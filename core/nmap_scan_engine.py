@@ -611,15 +611,14 @@ class NmapScanEngine:
         timeout = max(1.0, float(timeout))
         retries = max(0, min(int(retries), 3))  # bounded retries
 
-        base_dir = (Path(evidence_dir) if evidence_dir else self.evidence_dir).resolve()
-        safe_sub = re.sub(r"[^A-Za-z0-9_.-]", "_", str(scan_id or "adhoc")).strip("._")[:64] or "adhoc"
-        evidence_path = (base_dir / safe_sub).resolve()
-        try:
-            if not evidence_path.is_relative_to(base_dir) or evidence_path == base_dir:
-                evidence_path = base_dir / "adhoc"
-        except (ValueError, AttributeError):
-            if not str(evidence_path).startswith(str(base_dir)):
-                evidence_path = base_dir / "adhoc"
+        base_str = os.path.realpath(str(Path(evidence_dir) if evidence_dir else self.evidence_dir))
+        clean_id = os.path.basename(
+            re.sub(r"[^A-Za-z0-9_.-]", "_", str(scan_id or "adhoc")).strip("._")[:64] or "adhoc"
+        )
+        target_dir = os.path.realpath(os.path.join(base_str, clean_id))
+        if os.path.commonpath([base_str, target_dir]) != base_str:
+            raise ValueError("Access Denied: Path traversal detected.")
+        evidence_path = Path(target_dir)
 
         try:
             evidence_path.mkdir(parents=True, exist_ok=True)
@@ -629,8 +628,16 @@ class NmapScanEngine:
 
         stamp = _dt.datetime.now(_dt.UTC).strftime("%Y%m%dT%H%M%S%fZ")
         safe_proto = "tcp" if protocol == "tcp" else "udp"
-        discovery_xml = (evidence_path / f"discovery_{safe_proto}_{stamp}.xml").resolve()
-        service_xml = (evidence_path / f"services_{safe_proto}_{stamp}.xml").resolve()
+        disc_str = os.path.realpath(os.path.join(target_dir, f"discovery_{safe_proto}_{stamp}.xml"))
+        if os.path.commonpath([base_str, disc_str]) != base_str:
+            raise ValueError("Access Denied: Path traversal detected.")
+        discovery_xml = Path(disc_str)
+
+        svc_str = os.path.realpath(os.path.join(target_dir, f"services_{safe_proto}_{stamp}.xml"))
+        if os.path.commonpath([base_str, svc_str]) != base_str:
+            raise ValueError("Access Denied: Path traversal detected.")
+        service_xml = Path(svc_str)
+
         result["evidence"]["discovery_xml"] = str(discovery_xml)
         result["evidence"]["directory"] = str(evidence_path)
 
@@ -659,7 +666,8 @@ class NmapScanEngine:
                 )
 
             xml_source = ""
-            if discovery_xml.is_relative_to(evidence_path) and discovery_xml.is_file():
+            disc_read_str = os.path.realpath(str(discovery_xml))
+            if os.path.commonpath([base_str, disc_read_str]) == base_str and discovery_xml.is_file():
                 try:
                     xml_source = discovery_xml.read_text(encoding="utf-8", errors="ignore")
                 except OSError as exc:
@@ -729,7 +737,8 @@ class NmapScanEngine:
                             + safe_log_text(service_run["stderr"].strip()[:1000])
                         )
                     svc_source = ""
-                    if service_xml.is_relative_to(evidence_path) and service_xml.is_file():
+                    svc_read_str = os.path.realpath(str(service_xml))
+                    if os.path.commonpath([base_str, svc_read_str]) == base_str and service_xml.is_file():
                         try:
                             svc_source = service_xml.read_text(encoding="utf-8", errors="ignore")
                         except OSError:
