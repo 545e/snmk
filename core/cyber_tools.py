@@ -52,8 +52,10 @@ def _validate_safe_target_url(target_url: str, allow_lab: bool = False) -> str |
         parsed = urlparse(url)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             return None
-        is_restr, _ = scope_policy.is_private_or_restricted(parsed.hostname)
+        is_restr, restr_reason = scope_policy.is_private_or_restricted(parsed.hostname)
         if is_restr:
+            if "Metadata" in restr_reason or parsed.hostname == "169.254.169.254":
+                return None
             if not (allow_lab and scope_policy.is_lab_target(url)):
                 return None
         return urlunparse(parsed)

@@ -100,13 +100,14 @@ class SecurityPluginManager:
         if log_callback:
             await log_callback(f"Dispatching {len(enabled_plugins)} OWASP security plugins across {len(endpoints)} target endpoints...", "INFO")
 
-        limits = httpx.Limits(max_keepalive_connections=30, max_connections=60)
-        async with httpx.AsyncClient(**tls_policy.client_kwargs(timeout=5.0, follow_redirects=True, limits=limits)) as client:
+        limits = httpx.Limits(max_keepalive_connections=40, max_connections=80)
+        client_timeout = httpx.Timeout(connect=2.5, read=4.5, write=2.5, pool=2.5)
+        async with httpx.AsyncClient(**tls_policy.client_kwargs(timeout=client_timeout, follow_redirects=True, limits=limits)) as client:
             async def run_single_plugin(plugin: BaseSecurityPlugin):
                 try:
                     res = await asyncio.wait_for(
                         plugin.run(scan_id, client, endpoints, recon_data, log_callback),
-                        timeout=25.0
+                        timeout=12.0
                     )
                     return res or []
                 except Exception as e:

@@ -368,3 +368,33 @@ button:focus-visible, a:focus-visible, .swa-sidebar-link:focus-visible {
 ::-webkit-scrollbar-track { background: rgba(11, 15, 25, 0.6); }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.45); }
+
+/* SNMK dynamic port inventory (evidence-backed, all states visible) */
+.at-port-inventory { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 14px; }
+.at-port-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.at-port-control { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted, #94a3b8); font-size: 12px; }
+.at-port-control select, .at-port-search {
+    background: rgba(11, 15, 25, 0.85); color: var(--text-title, #e6edf3);
+    border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 6px;
+    padding: 5px 8px; font-size: 12px; outline: none;
+}
+.at-port-search { flex: 1 1 180px; min-width: 140px; }
+.at-port-control select:focus, .at-port-search:focus { border-color: rgba(56, 189, 248, 0.6); }
+.at-port-export, .at-port-pager button {
+    background: rgba(56, 189, 248, 0.12); color: #7dd3fc; cursor: pointer;
+    border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px;
+    padding: 5px 10px; font-size: 12px;
+}
+.at-port-export:hover, .at-port-pager button:not(:disabled):hover { background: rgba(56, 189, 248, 0.22); }
+.at-port-pager button:disabled { opacity: 0.4; cursor: not-allowed; }
+.at-port-summary { color: var(--text-muted, #94a3b8); font-size: 11px; }
+.at-port-table-wrap { max-height: 340px; overflow: auto; border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 8px; }
+.at-port-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.at-port-table th, .at-port-table td { padding: 7px 9px; text-align: left; border-bottom: 1px solid rgba(148, 163, 184, 0.12); }
+.at-port-table th { position: sticky; top: 0; background: rgba(11, 15, 25, 0.96); color: #7dd3fc; z-index: 1; white-space: nowrap; }
+.at-port-table td { color: var(--text-title, #e6edf3); vertical-align: top; }
+.at-port-num { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 700; }
+.at-port-open { color: #4ade80 !important; font-weight: 700; }
+.at-port-closed { color: #f87171 !important; }
+.at-port-other { color: #fbbf24 !important; }
+.at-port-pager { display: flex; justify-content: flex-end; gap: 8px; }

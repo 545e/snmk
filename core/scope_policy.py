@@ -227,9 +227,16 @@ class ScopePolicy:
             return True
         try:
             ip = ipaddress.ip_address(host)
+            if ip.is_link_local or host in _CLOUD_METADATA_IP_SET or host == "169.254.169.254":
+                return False
+            is_rfc1918 = any(ip in net for net in [
+                ipaddress.ip_network("10.0.0.0/8"),
+                ipaddress.ip_network("172.16.0.0/12"),
+                ipaddress.ip_network("192.168.0.0/16")
+            ])
+            return ip.is_loopback or is_rfc1918
         except ValueError:
             return False
-        return ip.is_loopback or ip.is_private
 
     def is_lab_authorized(self, target: str) -> bool:
         """Checks whether the target is an authorized lab target under active policy."""
@@ -542,7 +549,14 @@ def _is_builtin_lab_host(hostname: str) -> bool:
         return True
     try:
         ip = ipaddress.ip_address(clean)
-        if ip.is_loopback or ip.is_private:
+        if ip.is_link_local or clean in _CLOUD_METADATA_IP_SET or clean == "169.254.169.254":
+            return False
+        is_rfc1918 = any(ip in net for net in [
+            ipaddress.ip_network("10.0.0.0/8"),
+            ipaddress.ip_network("172.16.0.0/12"),
+            ipaddress.ip_network("192.168.0.0/16")
+        ])
+        if ip.is_loopback or is_rfc1918:
             return True
     except ValueError:
         logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)

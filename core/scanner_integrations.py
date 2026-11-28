@@ -964,113 +964,57 @@ class ScannerIntegrations:
     # Nmap Safe Execution
     # =====================================================================
     @staticmethod
-    async def run_nmap_safe(target_host: str, ports: str = "top100", timeout: int = 45) -> dict[str, Any]:
+    async def run_nmap_safe(
+        target_host: str,
+        ports: Any = "1-65535",
+        timeout: int | None = None,
+        *,
+        protocol: str = "tcp",
+        service_detection: bool = True,
+        syn: bool = False,
+        scan_id: str | None = None,
+        cancellation_event: Optional[asyncio.Event] = None,
+    ) -> dict[str, Any]:
+        """Authorized, evidence-preserving Nmap discovery via the structured engine.
+
+        Full TCP (``-p-``) is the default.  ``--open`` is never used: closed and
+        filtered states are retained.  Service detection is a second phase and
+        cannot remove already discovered ports.
+        """
         from core.scope_policy import validate_tool_target
-        if not target_host or target_host.strip().startswith("-"):
+        from core.nmap_scan_engine import nmap_scan_engine
+
+        if not target_host or str(target_host).strip().startswith("-"):
             return {
-                "tool": "nmap",
-                "executed": False,
-                "reason": "Invalid target host.",
-                "ports": []
+                "tool": "nmap", "executed": False,
+                "reason": "Invalid target host.", "ports": [],
+                "errors": ["Invalid target host."], "complete": False,
             }
         scope = validate_tool_target(target_host, tool_id="nmap")
         if not scope.is_allowed:
             return {
-                "tool": "nmap",
-                "executed": False,
+                "tool": "nmap", "executed": False,
                 "reason": f"Scope refusal: {scope.reason}",
-                "error_code": scope.error_code,
-                "ports": []
+                "error_code": scope.error_code, "ports": [],
+                "errors": [f"Scope refusal: {scope.reason}"], "complete": False,
             }
-
-        inventory = ScannerIntegrations.get_tool_inventory()
-        nmap_meta = inventory["nmap"]
-        if not nmap_meta["installed"]:
-            return {
-                "tool": "nmap",
-                "executed": False,
-                "reason": "Nmap binary is not installed on PATH.",
-                "install_guide": nmap_meta["install_guide"],
-                "ports": []
-            }
-
-        if ports == "top100":
-            port_arg = ["-F"]
-        else:
-            # Validate port spec: comma-separated integers and ranges (e.g. "22,80,443,8000-8010").
-            # Anything else is rejected to prevent flag injection into the nmap argv.
-            if not re.fullmatch(r"[0-9]{1,5}(?:[,\-][0-9]{1,5})*", ports.strip()):
-                return {
-                    "tool": "nmap",
-                    "executed": False,
-                    "reason": f"Invalid ports specification: {ports!r}. Use 'top100' or a comma-separated list of ports/ranges like '22,80,443,8000-8010'.",
-                    "ports": []
-                }
-            for part in re.split(r"[,\-]", ports.strip()):
-                pnum = int(part)
-                if not (1 <= pnum <= 65535):
-                    return {
-                        "tool": "nmap",
-                        "executed": False,
-                        "reason": f"Port out of range: {pnum}. Valid range is 1-65535.",
-                        "ports": []
-                    }
-            port_arg = ["-p", ports.strip()]
-        cmd = [
-            nmap_meta["binary_path"],
-            "-sV",
-            "-T3",
-            "-Pn",
-            "--open",
-            "--version-light",
-            "-oX", "-"
-        ] + port_arg + [target_host]
 
         try:
-            proc = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
+            result = await nmap_scan_engine.run_scan(
+                target_host, ports=ports, protocol=protocol, timeout=timeout,
+                retries=1, service_detection=service_detection, syn=syn,
+                scan_id=scan_id, cancellation_event=cancellation_event,
             )
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=float(timeout))
-            xml_text = stdout.decode("utf-8", errors="ignore")
-
-            parsed_ports = []
-            if xml_text.strip().startswith("<?xml") or "<nmaprun" in xml_text:
-                root = ET.fromstring(xml_text)
-                for host in root.findall("host"):
-                    ports_elem = host.find("ports")
-                    if ports_elem is not None:
-                        for p in ports_elem.findall("port"):
-                            port_id = p.attrib.get("portid")
-                            proto = p.attrib.get("protocol", "tcp")
-                            state_elem = p.find("state")
-                            state = state_elem.attrib.get("state") if state_elem is not None else "unknown"
-                            service_elem = p.find("service")
-                            svc_name = service_elem.attrib.get("name", "unknown") if service_elem is not None else "unknown"
-                            product = service_elem.attrib.get("product", "") if service_elem is not None else ""
-                            version = service_elem.attrib.get("version", "") if service_elem is not None else ""
-
-                            parsed_ports.append({
-                                "port": int(port_id),
-                                "protocol": proto,
-                                "state": state,
-                                "service": svc_name,
-                                "product": product,
-                                "version": version
-                            })
-
+        except Exception as exc:  # pragma: no cover - defensive top-level guard
+            logger.warning("Nmap execution failed: %s", safe_log_text(exc))
             return {
-                "tool": "nmap",
-                "executed": True,
-                "command": " ".join(cmd),
-                "ports": parsed_ports,
-                "raw_summary": f"Nmap discovered {len(parsed_ports)} open ports on {target_host}."
+                "tool": "nmap", "executed": False, "ports": [],
+                "reason": safe_error("Nmap execution failed.", exc),
+                "errors": [safe_error("Nmap execution failed.", exc)], "complete": False,
             }
-        except TimeoutError:
-            return {"tool": "nmap", "executed": False, "error": f"Nmap execution timed out after {timeout}s."}
-        except Exception as e:
-            return {"tool": "nmap", "executed": False, "error": safe_error("Nmap execution failed.", e)}
+        result.setdefault("reason", "")
+        result.setdefault("install_guide", "")
+        return result
 
     # =====================================================================
     # Nuclei Safe Execution

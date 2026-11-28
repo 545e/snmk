@@ -7,7 +7,9 @@ and synchronizes live state with the database and real-time event bus.
 import logging
 import asyncio
 import datetime
+import os
 import time
+from urllib.parse import urlparse
 
 from agents.attack_surface_agent import AttackSurfaceAgent
 from agents.exploit_validator_agent import ExploitValidatorAgent
@@ -65,6 +67,76 @@ class SWAOrchestrator:
         event = LogEvent(scan_id=self.scan_id, agent=agent, level=level, message=message)
         await queue_manager.emit_log(event)
 
+    async def _run_authoritative_port_discovery(self, recon_data) -> None:
+        """Run Nmap against the already-authorized scan target.
+
+        Config (environment, never baked into images):
+          SNMK_NMAP_ENABLED=0            disable Nmap and keep socket fallback
+          SNMK_NMAP_PORT_SPEC=1-65535    full TCP; 'top1000' or a list also valid
+          SNMK_NMAP_PROTOCOL=tcp|udp     separate protocol inventories
+          SNMK_NMAP_TIMEOUT=300          bounded timeout in seconds
+          SNMK_NMAP_SERVICE_DETECTION=0  skip the dynamic -sV phase
+        Failures are logged and leave the socket fallback results intact; a
+        failed Nmap run is never reported as a successful/complete scan.
+        """
+        enabled = os.environ.get("SNMK_NMAP_ENABLED", "1").strip().lower()
+        if enabled in ("0", "false", "no", "off"):
+            await self.log("Nmap discovery disabled by SNMK_NMAP_ENABLED; using socket fallback.", "WARN")
+            return
+        try:
+            from core.nmap_scan_engine import nmap_scan_engine
+            from core.persistent_store import persistent_store
+            from core.scope_policy import validate_tool_target
+
+            host = urlparse(self.job.target_url).hostname or self.job.target_url
+            scope = validate_tool_target(host, tool_id="nmap")
+            if not scope.is_allowed:
+                await self.log(f"Nmap skipped - scope refusal: {scope.reason}", "WARN")
+                return
+
+            await queue_manager.emit_progress(self.scan_id, 18, "Phase 1/5: Authoritative Nmap Discovery")
+            service_detection = os.environ.get(
+                "SNMK_NMAP_SERVICE_DETECTION", "1"
+            ).strip().lower() not in ("0", "false", "no", "off")
+            result = await nmap_scan_engine.run_scan(
+                host,
+                ports=os.environ.get("SNMK_NMAP_PORT_SPEC", "1-65535"),
+                protocol=os.environ.get("SNMK_NMAP_PROTOCOL", "tcp"),
+                service_detection=service_detection,
+                timeout=float(os.environ.get("SNMK_NMAP_TIMEOUT", "300")),
+                scan_id=self.scan_id,
+            )
+            persistent_store.record_result(self.scan_id, "nmap_ports", {
+                "target": host,
+                "ports": result.get("ports") or [],
+                "hosts": result.get("hosts") or [],
+                "scan_info": result.get("scan_info") or {},
+                "extraports": result.get("extraports") or [],
+                "command": result.get("command", ""),
+                "exit_code": result.get("exit_code"),
+                "evidence": result.get("evidence") or {},
+                "errors": result.get("errors") or [],
+                "complete": bool(result.get("complete")),
+                "partial": bool(result.get("partial")),
+                "timed_out": bool(result.get("timed_out")),
+                "cancelled": bool(result.get("cancelled")),
+                "duplicate_count": int(result.get("duplicate_count") or 0),
+                "duration_seconds": result.get("duration_seconds", 0),
+                "raw_summary": result.get("raw_summary", ""),
+            })
+            if result.get("ports"):
+                recon_data.open_ports = result["ports"]
+            status = "complete" if result.get("complete") else "partial/failed"
+            await self.log(
+                f"Nmap discovery {status}: {result.get('raw_summary') or result.get('reason') or 'no results'}",
+                "SUCCESS" if result.get("complete") else "WARN",
+            )
+        except Exception as exc:
+            await self.log(
+                f"Nmap discovery unavailable; retaining socket fallback results: {safe_error('scan failed', exc)}",
+                "WARN",
+            )
+
     async def execute(self):
         start_time = time.time()
         now_iso = datetime.datetime.now(datetime.UTC).isoformat()
@@ -99,6 +171,12 @@ class SWAOrchestrator:
             await queue_manager.emit_progress(self.scan_id, 15, "Phase 1/5: Autonomous Reconnaissance & OSINT")
             recon_agent = ReconAgent(self.scan_id, self.job.target_url, timeout=self.config.timeout_sec)
             recon_data = await recon_agent.run()
+
+            # Phase 2b: Authoritative Nmap discovery.  The built-in socket
+            # prober is a fallback, not the source of truth for port state.
+            # Full TCP (-p-) is the default; every observed state is preserved.
+            await self._run_authoritative_port_discovery(recon_data)
+
             db.update_scan_recon(self.scan_id, recon_data, 0)
             self.job.recon_data = recon_data
 
