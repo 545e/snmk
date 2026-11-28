@@ -126,9 +126,16 @@ class FuzzerAgent:
         await self.log(f"Calibrating dual baselines (clean root vs wildcard 404/catch-all) on {self.base_url}...", "INFO")
         
         limits = httpx.Limits(max_keepalive_connections=25, max_connections=50)
-        async with httpx.AsyncClient(base_url=self.base_url, headers=BROWSER_HEADERS, timeout=self.timeout or 2.5, limits=limits, follow_redirects=False, **tls_policy.client_kwargs()) as client:
+        fast_timeout = httpx.Timeout(connect=1.5, read=2.5, write=1.5, pool=1.5)
+        async with httpx.AsyncClient(base_url=self.base_url, headers=BROWSER_HEADERS, timeout=fast_timeout, limits=limits, follow_redirects=False, **tls_policy.client_kwargs()) as client:
             # 1. Establish Baselines
-            await self._calibrate_baseline(client)
+            reachable = await self._calibrate_baseline(client)
+            if not reachable:
+                await self.log(f"Target service {self.base_url} is unreachable or connection refused; skipping path and parameter fuzzing.", "WARN")
+                return {
+                    "paths": [],
+                    "parameters": []
+                }
 
             # 2. Path & Directory Fuzzing
             await self.log("Starting high-accuracy directory and sensitive endpoint fuzzing...", "INFO")
@@ -144,27 +151,33 @@ class FuzzerAgent:
             "parameters": discovered_params
         }
 
-    async def _calibrate_baseline(self, client: httpx.AsyncClient):
+    async def _calibrate_baseline(self, client: httpx.AsyncClient) -> bool:
         """Measure clean root page vs random wildcard slug to detect 404 or SPA 200 catch-all."""
+        root_reachable = False
         # 1. Clean root baseline (for parameter comparison)
         try:
             r_root = await client.get("/")
             self.root_status = r_root.status_code
             self.root_length = len(r_root.content)
+            root_reachable = True
         except Exception:
             self.root_status = 200
             self.root_length = 0
 
         # 2. Wildcard baseline (for path comparison)
         random_slug = f"/swa_anomaly_probe_{uuid.uuid4().hex[:12]}"
+        wildcard_reachable = False
         try:
             r_404 = await client.get(random_slug)
             self.wildcard_status = r_404.status_code
             self.wildcard_length = len(r_404.content)
+            wildcard_reachable = True
             await self.log(f"Baseline calibrated: Root HTTP {self.root_status} ({self.root_length}B) | Wildcard HTTP {self.wildcard_status} ({self.wildcard_length}B)", "INFO")
         except Exception:
             self.wildcard_status = 404
             self.wildcard_length = 0
+
+        return root_reachable or wildcard_reachable
 
     def _is_valid_exposure(self, path: str, content_type: str, body: str) -> bool:
         """

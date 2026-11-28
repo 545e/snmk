@@ -42,23 +42,33 @@ class AttackSurfaceAgent:
     async def run(self) -> list[DiscoveredEndpoint]:
         await self.log(f"Mapping attack surface and API routes starting from {self.base_url}...", "INFO")
         
+        from core.cyber_tools import _validate_safe_target_url
+        from core.scope_policy import scope_policy
+        allow_lab = scope_policy.is_lab_authorized(self.base_url) or scope_policy.is_lab_target(self.base_url)
+        safe_base = _validate_safe_target_url(self.base_url, allow_lab=allow_lab)
+        if not safe_base:
+            await self.log("Target host is invalid or points to restricted address space; skipping attack surface crawl.", "WARN")
+            return []
+
         # 1. Crawl seed URL
-        
         limits = httpx.Limits(max_keepalive_connections=20, max_connections=40)
         async with httpx.AsyncClient(**tls_policy.client_kwargs(timeout=4.0, follow_redirects=True, limits=limits)) as client:
             # Seed reachability check with protocol fallback
             try:
-                await client.get(self.base_url)
+                await client.get(safe_base)
             except Exception:
-                if self.base_url.startswith("https://"):
-                    http_seed = self.base_url.replace("https://", "http://", 1)
-                    try:
-                        await client.get(http_seed)
-                        await self.log(f"Attack surface protocol fallback: switched target to {http_seed}", "INFO")
-                        self.base_url = http_seed
-                        self.parsed_base = urlparse(http_seed)
-                    except Exception:
-                        pass
+                if safe_base.startswith("https://"):
+                    http_seed = safe_base.replace("https://", "http://", 1)
+                    safe_seed = _validate_safe_target_url(http_seed, allow_lab=allow_lab)
+                    if safe_seed:
+                        try:
+                            await client.get(safe_seed)
+                            await self.log(f"Attack surface protocol fallback: switched target to {safe_seed}", "INFO")
+                            self.base_url = safe_seed
+                            self.parsed_base = urlparse(safe_seed)
+                        except Exception:
+                            # Secondary HTTP fallback probe failed; retain original base URL
+                            pass
 
             sem = asyncio.Semaphore(self.concurrency or 12)
 

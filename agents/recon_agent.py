@@ -241,17 +241,21 @@ class ReconAgent:
                 if p in (80, 8080, 8000, 3000, 5000, 8443, 8001):
                     proto = "https" if p in (443, 8443) else "http"
                     alt_url = f"{proto}://{self.domain}:{p}"
-                    if alt_url not in candidate_urls:
-                        candidate_urls.append(alt_url)
+                    alt_safe = _validate_safe_target_url(alt_url, allow_lab=allow_lab)
+                    if alt_safe and alt_safe not in candidate_urls:
+                        candidate_urls.append(alt_safe)
 
             resp = None
             working_url = None
             async with httpx.AsyncClient(**tls_policy.client_kwargs(timeout=self.timeout, follow_redirects=False)) as client:
                 for test_url in candidate_urls:
+                    validated_url = _validate_safe_target_url(test_url, allow_lab=allow_lab)
+                    if not validated_url:
+                        continue
                     try:
-                        r = await client.get(test_url)
+                        r = await client.get(validated_url)
                         resp = r
-                        working_url = test_url
+                        working_url = validated_url
                         break
                     except Exception:
                         continue
