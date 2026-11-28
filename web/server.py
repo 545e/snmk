@@ -1665,8 +1665,13 @@ async def get_scan(scan_id: str):
 
 @app.post("/api/scans/{scan_id}/cancel")
 async def cancel_scan(scan_id: str):
-    """Cancel an active background scan or reconcile an orphaned scan."""
+    """Cancel an active background scan (including its Nmap subprocess)."""
+    from core.nmap_scan_engine import cancel_nmap_scan
+    nmap_cancelled = cancel_nmap_scan(scan_id)
     success = queue_manager.cancel_scan(scan_id)
+    if nmap_cancelled and not success:
+        db.update_scan_status(scan_id, ScanStatus.CANCELLED)
+        return {"status": "cancelled", "scan_id": scan_id, "nmap_cancelled": True}
     if not success:
         # Check if the scan is marked RUNNING in the database
         scan = db.get_scan(scan_id)

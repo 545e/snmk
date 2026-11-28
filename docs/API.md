@@ -122,3 +122,17 @@ Returns configured approved target allowlists, default lab targets, and global l
 - `POST /api/tools/probe`: Single-vector test for SQLi, XSS, LFI, SSRF, or CORS with reproducible cURL PoC.
 - `POST /api/tools/js-scan`: Scan target website and client-side JavaScript bundles for 150+ secret signatures.
 - `POST /api/tools/scan-file`: Upload local JavaScript bundle or manifest for offline audit.
+
+---
+
+## 4. Evidence-backed port inventory (Nmap)
+
+All endpoints derive the target from the stored scan; callers cannot supply arbitrary targets. Port states are the **actual** Nmap states (`open`, `closed`, `filtered`, `open|filtered`, `closed|filtered`, `unknown`); `open|filtered` is never reported as confirmed open.
+
+- `GET /api/scans/{scan_id}/ports` — every observed port with protocol, state, service, product, version, CPE, reason, confidence and scan time. Optional query params: `protocol`, `state`, `search`, `limit`, `offset`. Pagination is explicit (`total`, `returned`, `limit`, `offset`); no default truncation and no state rewriting.
+- `GET /api/scans/{scan_id}/services` — detected services only (ports with unknown services remain available via `/ports`).
+- `GET /api/scans/{scan_id}/port-report` — reconciled counts across stages (discovered/open/TCP/UDP/duplicates/completeness).
+- `POST /api/scans/{scan_id}/nmap-scan` — run an authorized Nmap discovery scan, persist all observed ports as `nmap_ports` evidence, and return the inventory. Body: `{ "ports": "1-65535", "protocol": "tcp", "service_detection": true, "timeout": 300, "syn": false }`.
+- `POST /api/scans/{scan_id}/cancel` — also signals cancellation of an in-flight Nmap subprocess.
+
+Configuration (non-secret environment variables): `SNMK_NMAP_ENABLED`, `SNMK_NMAP_PORT_SPEC` (default `1-65535`, i.e. `-p-`), `SNMK_NMAP_PROTOCOL`, `SNMK_NMAP_TIMEOUT` (default 300 s), `SNMK_NMAP_SERVICE_DETECTION`, `SNMK_NMAP_BINARY`. Raw XML evidence is written under `data/scan_evidence/<scan_id>/`. Service detection is a separate phase generated from discovered ports; its failure never removes a confirmed port.
