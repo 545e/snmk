@@ -52,8 +52,6 @@ STATE_PRIORITY = {
     "closed": 2,
     "unknown": 1,
 }
-# Highest confidence wins when Nmap reports the same port more than once.
-_SERVICE_CONFIDENCE = {"high": 3, "medium": 2, "low": 1, "unknown": 0}
 
 _SAFE_ID_RE = re.compile(r"[^A-Za-z0-9_.-]")
 _PORT_SPEC_RE = re.compile(r"[0-9]{1,5}(?:[,\-][0-9]{1,5})*")
@@ -479,6 +477,7 @@ class NmapScanEngine:
             try:
                 proc.terminate()
             except ProcessLookupError:
+                # Process has already terminated before SIGTERM was delivered
                 pass
             try:
                 await asyncio.wait_for(communicate_task, timeout=3.0)
@@ -486,6 +485,7 @@ class NmapScanEngine:
                 try:
                     proc.kill()
                 except ProcessLookupError:
+                    # Process has already terminated before SIGKILL was delivered
                     pass
                 # Drain best-effort so no task is left pending.
                 try:
@@ -611,8 +611,16 @@ class NmapScanEngine:
         timeout = max(1.0, float(timeout))
         retries = max(0, min(int(retries), 3))  # bounded retries
 
-        base_dir = Path(evidence_dir) if evidence_dir else self.evidence_dir
-        evidence_path = base_dir / _safe_id(scan_id)
+        base_dir = (Path(evidence_dir) if evidence_dir else self.evidence_dir).resolve()
+        safe_sub = re.sub(r"[^A-Za-z0-9_.-]", "_", str(scan_id or "adhoc")).strip("._")[:64] or "adhoc"
+        evidence_path = (base_dir / safe_sub).resolve()
+        try:
+            if not evidence_path.is_relative_to(base_dir) or evidence_path == base_dir:
+                evidence_path = base_dir / "adhoc"
+        except (ValueError, AttributeError):
+            if not str(evidence_path).startswith(str(base_dir)):
+                evidence_path = base_dir / "adhoc"
+
         try:
             evidence_path.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
@@ -620,8 +628,9 @@ class NmapScanEngine:
             return result
 
         stamp = _dt.datetime.now(_dt.UTC).strftime("%Y%m%dT%H%M%S%fZ")
-        discovery_xml = evidence_path / f"discovery_{protocol}_{stamp}.xml"
-        service_xml = evidence_path / f"services_{protocol}_{stamp}.xml"
+        safe_proto = "tcp" if protocol == "tcp" else "udp"
+        discovery_xml = (evidence_path / f"discovery_{safe_proto}_{stamp}.xml").resolve()
+        service_xml = (evidence_path / f"services_{safe_proto}_{stamp}.xml").resolve()
         result["evidence"]["discovery_xml"] = str(discovery_xml)
         result["evidence"]["directory"] = str(evidence_path)
 
@@ -650,7 +659,7 @@ class NmapScanEngine:
                 )
 
             xml_source = ""
-            if discovery_xml.is_file():
+            if discovery_xml.is_relative_to(evidence_path) and discovery_xml.is_file():
                 try:
                     xml_source = discovery_xml.read_text(encoding="utf-8", errors="ignore")
                 except OSError as exc:
@@ -720,7 +729,7 @@ class NmapScanEngine:
                             + safe_log_text(service_run["stderr"].strip()[:1000])
                         )
                     svc_source = ""
-                    if service_xml.is_file():
+                    if service_xml.is_relative_to(evidence_path) and service_xml.is_file():
                         try:
                             svc_source = service_xml.read_text(encoding="utf-8", errors="ignore")
                         except OSError:

@@ -1595,13 +1595,13 @@ class AgentRegistry:
                             title=f"Autonomous assessment: {agent.name}",
                             inputs={"target": target, "recon_data": recon_data, "endpoints": endpoints},
                         ),
-                        timeout=30.0,
+                        timeout=60.0,
                     )
                     if rec is None:
                         rec = {"status": "FAILED", "error_message": "Agent manifest resolved to None during dispatch."}
                     return agent, rec
                 except TimeoutError:
-                    return agent, {"status": "FAILED", "error_message": "Dispatch timed out after 30s."}
+                    return agent, {"status": "FAILED", "error_message": "Dispatch timed out after 60s."}
                 except Exception as e:
                     return agent, {"status": "FAILED", "error_message": safe_error("Internal error.", e)}
 
