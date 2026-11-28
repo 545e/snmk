@@ -53,7 +53,6 @@ STATE_PRIORITY = {
     "unknown": 1,
 }
 
-_SAFE_ID_RE = re.compile(r"[^A-Za-z0-9_.-]")
 _PORT_SPEC_RE = re.compile(r"[0-9]{1,5}(?:[,\-][0-9]{1,5})*")
 _SERVICE_BATCH_SIZE = 200
 
@@ -614,21 +613,18 @@ class NmapScanEngine:
         timeout = max(1.0, float(timeout))
         retries = max(0, min(int(retries), 3))  # bounded retries
 
-        base_dir = (Path(evidence_dir) if evidence_dir else self.evidence_dir).resolve()
-        base_str = os.path.realpath(str(base_dir))
+        base_str = os.path.normpath(str(Path(evidence_dir) if evidence_dir else self.evidence_dir))
         clean_id = _safe_id(scan_id)
-        evidence_str = os.path.realpath(os.path.join(base_str, clean_id))
-        if not evidence_str.startswith(base_str + os.sep) and evidence_str != base_str:
+        evidence_str = os.path.normpath(os.path.join(base_str, clean_id))
+        if not evidence_str.startswith(base_str):
             raise ValueError("Access Denied: Path traversal detected.")
-        if os.path.commonpath([base_str, evidence_str]) != base_str:
-            raise ValueError("Access Denied: Path traversal detected.")
-        evidence_path = Path(evidence_str)
 
         try:
-            evidence_path.mkdir(parents=True, exist_ok=True)
+            os.makedirs(evidence_str, exist_ok=True)
         except OSError as exc:
             result["errors"].append(f"Cannot create evidence directory: {safe_error('mkdir failed', exc)}")
             return result
+        evidence_path = Path(evidence_str)
 
         stamp = _dt.datetime.now(_dt.UTC).strftime("%Y%m%dT%H%M%S%fZ")
         safe_proto = "tcp" if protocol == "tcp" else "udp"
