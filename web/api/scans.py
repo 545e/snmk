@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import re
 from datetime import datetime, UTC
 from urllib.parse import urlparse
 
@@ -257,6 +259,8 @@ async def run_nmap_scan(scan_id: str, request: NmapScanRequest):
     The target and its authorization are derived from the existing scan; a
     caller cannot supply an arbitrary target through this endpoint.
     """
+    if not re.fullmatch(r"^[A-Za-z0-9_.-]{1,64}$", scan_id) or ".." in scan_id:
+        raise HTTPException(status_code=400, detail="Invalid scan_id format.")
     scan = db.get_scan(scan_id)
     if not scan:
         raise HTTPException(status_code=404, detail="Scan not found")
