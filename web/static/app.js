@@ -5091,11 +5091,9 @@ function atRenderRecon(recon) {
         if (subs.length > 12) html += `<div class="at-item-meta">+${subs.length-12} more…</div>`;
     }
     if (ports.length) {
-        html += `<div class="at-section-head">Open Ports</div><div class="at-tag-row">`;
-        ports.slice(0, 20).forEach(p => {
-            html += `<span class="at-tag">${escH(String(p))}</span>`;
-        });
-        html += '</div>';
+        // Full evidence-backed inventory (no 20-row truncation, no hardcoded ports).
+        html += `<div class="at-section-head">Port Inventory (${ports.length})</div>
+                 <div id="at-port-inventory" class="at-port-inventory"></div>`;
     }
     if (tech.length) {
         html += `<div class="at-section-head">Technologies</div><div class="at-tag-row">`;
@@ -5117,6 +5115,208 @@ function atRenderRecon(recon) {
 
     atSetBody('recon', html);
     atSetBadge('recon', (subs.length + ips.length) + ' items', 'badge-done');
+    if (ports.length) {
+        atMountPortInventory(ports, document.getElementById('at-port-inventory'));
+    }
+}
+
+// ── Full, dynamic port inventory ────────────────────────────────────
+// Renders every port supplied by the backend with its ACTUAL state.
+// Search / protocol / state / sorting / pagination / export are explicit;
+// truncation only happens through the user-controlled page selector.
+function atNormalizePortRows(ports) {
+    const rows = [];
+    const seen = new Set();
+    (Array.isArray(ports) ? ports : []).forEach(p => {
+        let row = null;
+        if (typeof p === 'number') {
+            row = { port: p, protocol: 'tcp', state: 'unknown', service: 'unknown',
+                    product: '', version: '', cpe: '', reason: '', scanned_at: '' };
+        } else if (p && typeof p === 'object') {
+            const cpe = p.cpe;
+            row = {
+                port: Number(p.port !== undefined ? p.port : p.portid),
+                protocol: String(p.protocol || 'tcp').toLowerCase(),
+                state: String(p.state || 'unknown').toLowerCase(),
+                service: String(p.service || 'unknown'),
+                product: String(p.product || ''),
+                version: String(p.version || ''),
+                cpe: Array.isArray(cpe) ? cpe.join(', ') : String(cpe || ''),
+                reason: String(p.reason || ''),
+                scanned_at: String(p.scanned_at || p.timestamp || '')
+            };
+        }
+        if (!row || !Number.isInteger(row.port) || row.port < 1 || row.port > 65535) return;
+        const key = row.protocol + ':' + row.port;
+        if (seen.has(key)) return;
+        seen.add(key);
+        rows.push(row);
+    });
+    rows.sort((a, b) => a.protocol.localeCompare(b.protocol) || a.port - b.port);
+    return rows;
+}
+
+function atMountPortInventory(ports, root) {
+    if (!root) return;
+    const rows = atNormalizePortRows(ports);
+    root.textContent = '';
+
+    const controls = document.createElement('div');
+    controls.className = 'at-port-controls';
+    const mkSelect = (labelText, options) => {
+        const wrap = document.createElement('label');
+        wrap.className = 'at-port-control';
+        wrap.appendChild(document.createTextNode(labelText + ' '));
+        const select = document.createElement('select');
+        options.forEach(o => {
+            const opt = document.createElement('option');
+            opt.value = o.value;
+            opt.textContent = o.label;
+            select.appendChild(opt);
+        });
+        wrap.appendChild(select);
+        controls.appendChild(wrap);
+        return select;
+    };
+
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = 'Search port, service, version…';
+    search.className = 'at-port-search';
+    search.setAttribute('aria-label', 'Search port inventory');
+    controls.appendChild(search);
+
+    const protocolFilter = mkSelect('Protocol', [
+        { value: '', label: 'All' }, { value: 'tcp', label: 'TCP' }, { value: 'udp', label: 'UDP' }
+    ]);
+    const stateOptions = [{ value: '', label: 'All' }];
+    [...new Set(rows.map(r => r.state))].sort().forEach(s => stateOptions.push({ value: s, label: s }));
+    const stateFilter = mkSelect('State', stateOptions);
+    const sortBy = mkSelect('Sort', [
+        { value: 'port', label: 'Port' }, { value: 'state', label: 'State' }, { value: 'service', label: 'Service' }
+    ]);
+    const pageSize = mkSelect('Rows', [
+        { value: '10', label: '10' }, { value: '25', label: '25' },
+        { value: '50', label: '50' }, { value: 'all', label: 'All' }
+    ]);
+    const exportBtn = document.createElement('button');
+    exportBtn.type = 'button';
+    exportBtn.className = 'at-port-export';
+    exportBtn.textContent = 'Export CSV';
+    controls.appendChild(exportBtn);
+    root.appendChild(controls);
+
+    const summary = document.createElement('div');
+    summary.className = 'at-port-summary';
+    root.appendChild(summary);
+
+    const tableWrap = document.createElement('div');
+    tableWrap.className = 'at-port-table-wrap';
+    const table = document.createElement('table');
+    table.className = 'at-port-table';
+    const thead = document.createElement('thead');
+    const headerRow = document.createElement('tr');
+    ['Port', 'Protocol', 'State', 'Service', 'Version', 'Evidence', 'Scan time'].forEach(h => {
+        const th = document.createElement('th');
+        th.scope = 'col';
+        th.textContent = h;
+        headerRow.appendChild(th);
+    });
+    thead.appendChild(headerRow);
+    const tbody = document.createElement('tbody');
+    table.appendChild(thead);
+    table.appendChild(tbody);
+    tableWrap.appendChild(table);
+    root.appendChild(tableWrap);
+
+    const pager = document.createElement('div');
+    pager.className = 'at-port-pager';
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.textContent = 'Previous';
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.textContent = 'Next';
+    pager.appendChild(prevBtn);
+    pager.appendChild(nextBtn);
+    root.appendChild(pager);
+
+    let page = 0;
+    const addCell = (tr, text, className) => {
+        const td = document.createElement('td');
+        td.textContent = text || '—';
+        if (className) td.className = className;
+        tr.appendChild(td);
+        return td;
+    };
+
+    const filtered = () => {
+        const q = search.value.trim().toLowerCase();
+        const protocol = protocolFilter.value;
+        const state = stateFilter.value;
+        return rows.filter(r =>
+            (!protocol || r.protocol === protocol) &&
+            (!state || r.state === state) &&
+            (!q || String(r.port).includes(q) || r.service.toLowerCase().includes(q) ||
+             r.product.toLowerCase().includes(q) || r.version.toLowerCase().includes(q))
+        );
+    };
+
+    const render = () => {
+        const list = filtered();
+        const sortKey = sortBy.value;
+        list.sort((a, b) => sortKey === 'port' ? a.port - b.port : String(a[sortKey]).localeCompare(String(b[sortKey])));
+        const size = pageSize.value === 'all' ? list.length : Math.max(1, parseInt(pageSize.value, 10));
+        const pages = Math.max(1, Math.ceil(list.length / size));
+        if (page >= pages) page = pages - 1;
+        const slice = list.slice(page * size, (page + 1) * size);
+        tbody.textContent = '';
+        if (!slice.length) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 7;
+            td.textContent = 'No ports match the current filters.';
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+        }
+        slice.forEach(r => {
+            const tr = document.createElement('tr');
+            addCell(tr, String(r.port), 'at-port-num');
+            addCell(tr, r.protocol.toUpperCase());
+            const stateCell = addCell(tr, r.state, r.state === 'open' ? 'at-port-open'
+                : r.state === 'closed' ? 'at-port-closed' : 'at-port-other');
+            stateCell.title = r.reason ? 'Reason: ' + r.reason : 'State as reported by scanner';
+            addCell(tr, r.service === 'unknown' ? 'unknown (unidentified service)' : r.service);
+            addCell(tr, r.product ? [r.product, r.version].filter(Boolean).join(' ') : r.version);
+            addCell(tr, r.reason || r.evidence_source || 'nmap-xml');
+            addCell(tr, r.scanned_at);
+            tbody.appendChild(tr);
+        });
+        summary.textContent = `Showing ${list.length ? page * size + 1 : 0}–${Math.min((page + 1) * size, list.length)} of ${list.length} ports (${rows.length} total observed)`;
+        prevBtn.disabled = page <= 0;
+        nextBtn.disabled = page >= pages - 1;
+    };
+
+    [search, protocolFilter, stateFilter, sortBy, pageSize].forEach(el => {
+        el.addEventListener('change', () => { page = 0; render(); });
+    });
+    search.addEventListener('input', () => { page = 0; render(); });
+    prevBtn.addEventListener('click', () => { if (page > 0) { page -= 1; render(); } });
+    nextBtn.addEventListener('click', () => { page += 1; render(); });
+    exportBtn.addEventListener('click', () => {
+        const list = filtered();
+        const cols = ['port', 'protocol', 'state', 'service', 'product', 'version', 'reason', 'scanned_at'];
+        const csv = [cols.join(',')].concat(list.map(r => cols.map(c =>
+            '"' + String(r[c] || '').replace(/"/g, '""') + '"'
+        ).join(','))).join('\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'snmk-port-inventory.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+    });
+    render();
 }
 
 // ── Panel render: Pentest / OWASP (Zero False-Positive Engine) ──────────

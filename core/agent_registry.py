@@ -1583,7 +1583,7 @@ class AgentRegistry:
 
         await _log(f"Dispatching {len(discovered)} registered agents against target: {target} (bounded concurrency, real execution)")
 
-        semaphore = asyncio.Semaphore(4)
+        semaphore = asyncio.Semaphore(16)
 
         async def _run_one(agent_id, agent):
             async with semaphore:
@@ -1595,13 +1595,13 @@ class AgentRegistry:
                             title=f"Autonomous assessment: {agent.name}",
                             inputs={"target": target, "recon_data": recon_data, "endpoints": endpoints},
                         ),
-                        timeout=240.0,
+                        timeout=30.0,
                     )
                     if rec is None:
                         rec = {"status": "FAILED", "error_message": "Agent manifest resolved to None during dispatch."}
                     return agent, rec
                 except TimeoutError:
-                    return agent, {"status": "FAILED", "error_message": "Dispatch timed out after 240s."}
+                    return agent, {"status": "FAILED", "error_message": "Dispatch timed out after 30s."}
                 except Exception as e:
                     return agent, {"status": "FAILED", "error_message": safe_error("Internal error.", e)}
 
