@@ -64,8 +64,11 @@ def _utc_now() -> str:
 
 def _safe_id(value: str | None) -> str:
     """Strip path traversal and unsafe characters from an identifier."""
-    cleaned = _SAFE_ID_RE.sub("_", (value or "adhoc")).strip("._") or "adhoc"
-    return cleaned[:64]
+    raw = (value or "adhoc").strip("._")
+    cleaned = re.sub(r"[^A-Za-z0-9_.-]", "_", raw)[:64] or "adhoc"
+    if not re.fullmatch(r"^[A-Za-z0-9_.-]+$", cleaned):
+        cleaned = "adhoc"
+    return cleaned
 
 
 def _tag_name(tag: str) -> str:
@@ -611,14 +614,15 @@ class NmapScanEngine:
         timeout = max(1.0, float(timeout))
         retries = max(0, min(int(retries), 3))  # bounded retries
 
-        base_str = os.path.realpath(str(Path(evidence_dir) if evidence_dir else self.evidence_dir))
-        clean_id = os.path.basename(
-            re.sub(r"[^A-Za-z0-9_.-]", "_", str(scan_id or "adhoc")).strip("._")[:64] or "adhoc"
-        )
-        target_dir = os.path.realpath(os.path.join(base_str, clean_id))
-        if os.path.commonpath([base_str, target_dir]) != base_str:
+        base_dir = (Path(evidence_dir) if evidence_dir else self.evidence_dir).resolve()
+        base_str = os.path.realpath(str(base_dir))
+        clean_id = _safe_id(scan_id)
+        evidence_str = os.path.realpath(os.path.join(base_str, clean_id))
+        if not evidence_str.startswith(base_str + os.sep) and evidence_str != base_str:
             raise ValueError("Access Denied: Path traversal detected.")
-        evidence_path = Path(target_dir)
+        if os.path.commonpath([base_str, evidence_str]) != base_str:
+            raise ValueError("Access Denied: Path traversal detected.")
+        evidence_path = Path(evidence_str)
 
         try:
             evidence_path.mkdir(parents=True, exist_ok=True)
@@ -628,13 +632,15 @@ class NmapScanEngine:
 
         stamp = _dt.datetime.now(_dt.UTC).strftime("%Y%m%dT%H%M%S%fZ")
         safe_proto = "tcp" if protocol == "tcp" else "udp"
-        disc_str = os.path.realpath(os.path.join(target_dir, f"discovery_{safe_proto}_{stamp}.xml"))
-        if os.path.commonpath([base_str, disc_str]) != base_str:
+        disc_filename = f"discovery_{safe_proto}_{stamp}.xml"
+        disc_str = os.path.realpath(os.path.join(evidence_str, disc_filename))
+        if not disc_str.startswith(base_str + os.sep) or os.path.commonpath([base_str, disc_str]) != base_str:
             raise ValueError("Access Denied: Path traversal detected.")
         discovery_xml = Path(disc_str)
 
-        svc_str = os.path.realpath(os.path.join(target_dir, f"services_{safe_proto}_{stamp}.xml"))
-        if os.path.commonpath([base_str, svc_str]) != base_str:
+        svc_filename = f"services_{safe_proto}_{stamp}.xml"
+        svc_str = os.path.realpath(os.path.join(evidence_str, svc_filename))
+        if not svc_str.startswith(base_str + os.sep) or os.path.commonpath([base_str, svc_str]) != base_str:
             raise ValueError("Access Denied: Path traversal detected.")
         service_xml = Path(svc_str)
 
@@ -667,7 +673,7 @@ class NmapScanEngine:
 
             xml_source = ""
             disc_read_str = os.path.realpath(str(discovery_xml))
-            if os.path.commonpath([base_str, disc_read_str]) == base_str and discovery_xml.is_file():
+            if disc_read_str.startswith(base_str + os.sep) and os.path.commonpath([base_str, disc_read_str]) == base_str and discovery_xml.is_file():
                 try:
                     xml_source = discovery_xml.read_text(encoding="utf-8", errors="ignore")
                 except OSError as exc:
@@ -738,7 +744,7 @@ class NmapScanEngine:
                         )
                     svc_source = ""
                     svc_read_str = os.path.realpath(str(service_xml))
-                    if os.path.commonpath([base_str, svc_read_str]) == base_str and service_xml.is_file():
+                    if svc_read_str.startswith(base_str + os.sep) and os.path.commonpath([base_str, svc_read_str]) == base_str and service_xml.is_file():
                         try:
                             svc_source = service_xml.read_text(encoding="utf-8", errors="ignore")
                         except OSError:
