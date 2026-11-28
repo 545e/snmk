@@ -309,7 +309,7 @@ async def run_nmap_scan(scan_id: str, request: NmapScanRequest):
     return _port_response(scan_id, records, meta, limit=None, offset=0)
 
 
-@router.get("/{scan_id}/report", response_model=dict)
+@router.get("/{scan_id}/port-report", response_model=dict)
 async def get_scan_report(scan_id: str):
     """Reconciled evidence report for a scan (counts across stored stages)."""
     if not db.get_scan(scan_id):
