@@ -54,8 +54,8 @@ Consequence: live Nmap verification against the authorized lab host `192.168.56.
 
 ## 5. Test suite baseline
 
-- Previous full-suite run at this exact tree: **647 passed, 1 warning in 516.89s (8m 36s)**.
-- A fresh background baseline run was started for this audit cycle; its final result will be appended here when it completes.
+- Fresh baseline run at `d40fa31` before this cycle's fixes: **647 collected; 3 transient failures** (`test_nmap_dashboard_browser.py` ×2, `test_nmap_pipeline.py` ×1) caused by an in-progress JavaScript edit during the run; all three were resolved before final verification.
+- Final full-suite verification after all fixes in this cycle: **654 passed, 1 warning in 553.16s (9m 13s)**.
 - Warning is `StarletteDeprecationWarning` about `httpx`/`httpx2` in `starlette.testclient`, not a test failure.
 
 ## 6. Known limitations recorded before changes

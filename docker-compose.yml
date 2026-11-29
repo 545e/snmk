@@ -19,9 +19,10 @@ services:
       - SWA_PORT=8000
       - DOCKER_CONTAINER=1
       - SWA_DB_PATH=/data/swa_data.db
-      # Authentication is on by default in the container.  Set a real
-      # SWA_API_KEY before exposing the port beyond the loopback interface.
-      - SWA_AUTH_ENABLED=true
+      # The published port is loopback-only, so the default single-user
+      # deployment stays usable without a key.  Before publishing it on
+      # another interface, set SWA_AUTH_ENABLED=true and a real SWA_API_KEY.
+      - SWA_AUTH_ENABLED=${SWA_AUTH_ENABLED:-false}
       - SWA_API_KEY=${SWA_API_KEY:-}
       - SWA_OPERATOR_PASSWORD=${SWA_OPERATOR_PASSWORD:-}
     volumes:

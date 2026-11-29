@@ -58,7 +58,7 @@ class StructuredVulnerabilityOutput(BaseModel):
     cvss_score: float
     description: str
     remediation_patch: str
-    confidence: str = "CONFIRMED"
+    confidence: str = "UNVERIFIED"
 
 
 class SNMKChatModel:
@@ -81,8 +81,8 @@ class SNMKChatModel:
             sanitized_prompt = pat.sub("[FLAGGED_INJECTION_NEUTRALIZED]", sanitized_prompt)
 
         try:
-            res = await self._client.generate(sanitized_prompt)
-            return res.get("text", "") or res.get("response", "")
+            response = await self._client.reason(sanitized_prompt)
+            return str(response) if response else ""
         except Exception as exc:  # noqa: BLE001
             logger.warning("LLM generation failed (%s); returning an explicit "
                            "no-analysis result instead of fabricated findings.", safe_log_text(type(exc).__name__))
@@ -152,13 +152,22 @@ class SecurityAnalysisChain:
         )
         raw_response = await self.model.ainvoke(formatted_prompt)
 
-        # Parse structured output
+        # LLM output is analysis, not verified scanner evidence. Never derive
+        # severity, CWE or CVSS from free text that may be an error message.
+        model_available = bool(raw_response) and not raw_response.startswith("LLM analysis unavailable")
         return StructuredVulnerabilityOutput(
-            title=f"Security Posture Assessment for {endpoint}",
-            severity="HIGH" if "error" in telemetry.lower() or "critical" in telemetry.lower() else "MEDIUM",
-            cwe_id="CWE-200: Exposure of Sensitive Information",
-            cvss_score=6.5,
-            description=f"Analysis of endpoint {endpoint}: {raw_response[:200]}",
-            remediation_patch=f"; Remediation policy for {endpoint}\nSet strict Content-Security-Policy and enforce TLS 1.3.",
-            confidence="CONFIRMED"
+            title=f"AI Security Posture Assessment for {endpoint}",
+            severity="UNVERIFIED",
+            cwe_id="NOT_DETERMINED",
+            cvss_score=0.0,
+            description=(
+                f"AI analysis for endpoint {endpoint}: {raw_response[:400]}"
+                if model_available
+                else f"No model analysis was available for {endpoint}; no finding is asserted."
+            ),
+            remediation_patch=(
+                "AI-generated recommendation (not verified scanner evidence); "
+                "review against actual scanner findings before remediation."
+            ),
+            confidence="UNVERIFIED",
         )

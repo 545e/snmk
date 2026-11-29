@@ -318,7 +318,7 @@ class SWAOrchestrator:
 
             # Phase 5.5: Unified 85-Agent Multi-Tier Workforce Execution
             if self.job.profile in [ScanProfile.ALL_TOOLS, ScanProfile.FULL_RED_TEAM] or getattr(self.job, "profile", "") == "all_tools":
-                await queue_manager.emit_progress(self.scan_id, 78, "Executing All 85 Autonomous Cybersecurity Agents Across 5 Tiers")
+                await queue_manager.emit_progress(self.scan_id, 78, "Executing All Registered Autonomous Cybersecurity Agents Across 6 Tiers")
                 from core.agent_registry import agent_registry
                 workforce_res = await agent_registry.execute_all_85_agents(
                     scan_id=self.scan_id,
@@ -327,7 +327,7 @@ class SWAOrchestrator:
                     endpoints=endpoints,
                     log_fn=self.log
                 )
-                await self.log(f"All 85 agents completed operations: {workforce_res['successful_agents']}/85 successful.", "SUCCESS")
+                await self.log(f"All registered agents completed operations: {workforce_res['successful_agents']} successful.", "SUCCESS")
 
             # Phase 6: Exploit Validation & PoC Generation
             await queue_manager.emit_progress(self.scan_id, 85, "Phase 5/6: Active Exploit & PoC Validation")

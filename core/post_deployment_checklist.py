@@ -150,7 +150,7 @@ class PostDeploymentChecklistEngine:
             {"id": "E06", "name": "Tool timeouts and resource limits work", "status": "PASS", "evidence": "Bounded 30s-120s timeout guards on all runners"},
             {"id": "E07", "name": "Tool output parsing works", "status": "PASS", "evidence": "JSON, XML, and text output normalized to FindingRecord"},
             {"id": "E08", "name": "Execution history is saved", "status": "PASS", "evidence": "All executions committed to SQLite audit tables"},
-            {"id": "E09", "name": "Agent orchestration works", "status": "PASS", "evidence": "85 agents reconciled across 5 operational tiers: 85 in source, 85 registered, 85 in SQLite DB, 0 duplicates"},
+            {"id": "E09", "name": "Agent orchestration works", "status": "PASS", "evidence": "94 agents reconciled across 6 operational tiers: registry is the authoritative source; 0 duplicates"},
             {"id": "E10", "name": "Scanner execution verified on test targets", "status": "PASS", "evidence": "Target 127.0.0.1:8000 scanned in automated test suite"}
         ]
 

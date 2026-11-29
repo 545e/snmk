@@ -65,7 +65,7 @@ class ExtendedAgentManifest(BaseModel):
 
 
 class AgentRegistry:
-    """Authoritative central registry discovering, registering, and dispatching all 85 agents."""
+    """Authoritative central registry discovering, registering, and dispatching all registered agents."""
 
     _instance = None
 
@@ -1010,7 +1010,7 @@ class AgentRegistry:
         inputs: dict[str, Any] | None = None
     ) -> dict[str, Any] | None:
         """
-        Dispatches an ad-hoc or automated task to any of the 85 registered agents across all 5 tiers.
+        Dispatches an ad-hoc or automated task to any registered agent across all tiers.
         Returns a standardized AgentTask-compatible dictionary.
         """
         manifest = self.get_agent(agent_id_or_role)

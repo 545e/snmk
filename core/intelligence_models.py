@@ -162,7 +162,7 @@ class GlobalSecurityContext(BaseModel):
     active_scan_id: str | None = None
     active_scan_status: str = "READY"
     active_tasks_count: int = 0
-    active_agents_count: int = 85
+    active_agents_count: int = 94
     pending_approvals_count: int = 0
     posture_score: float = 88.0
     posture_grade: str = "B"

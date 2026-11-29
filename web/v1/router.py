@@ -909,14 +909,14 @@ async def v1_test_ai_model(payload: V1AIModelTestPayload):
 
 @v1_router.get("/ai/agents")
 async def v1_list_ai_agents():
-    """List all 85 specialist agents across 5 operational tiers."""
+    """List all registered specialist agents across 6 operational tiers."""
     from web.enterprise_api import list_agents as get_enterprise_agents
     agents = await get_enterprise_agents()
     return v1_envelope(data=agents, meta={"total": len(agents)})
 
 @v1_router.get("/ai/agents/summary")
 async def v1_get_ai_agents_summary():
-    """Get KPI summary counts by tier for all 85 agents."""
+    """Get KPI summary counts by tier for all registered agents."""
     from web.enterprise_api import get_agents_summary
     summary = await get_agents_summary()
     return v1_envelope(data=summary)

@@ -7,6 +7,7 @@ STATIC = ROOT / "web" / "static"
 
 INDEX = (STATIC / "index.html").read_text(encoding="utf-8")
 APP_JS = (STATIC / "app.js").read_text(encoding="utf-8")
+MAP_JS = (STATIC / "map.js").read_text(encoding="utf-8")
 ENHANCE_CSS = (STATIC / "snmk-enhance.css").read_text(encoding="utf-8")
 
 
@@ -55,6 +56,19 @@ def test_asset_export_uses_filtered_rows():
     assert "visibleAssets" in export_fn
     assert "Blob(" in export_fn
     assert "window.open" not in export_fn
+
+
+def test_map_api_data_is_escaped_before_innerhtml():
+    for raw in ("${p.info}", "${d.hostname || 'None'}", "${e}</li>", "${h.isp || 'Backbone'}"):
+        assert raw not in MAP_JS, f"Unescaped API-derived sink: {raw}"
+    assert "${esc(p.info)}" in MAP_JS
+    assert "${escapeHtml(d.hostname || 'None')}" in MAP_JS
+    assert "escapeHtml(out.response || '')" in MAP_JS
+
+
+def test_evidence_payload_is_not_inlined_into_js_source():
+    assert "${JSON.stringify(ev.raw_data)}" not in APP_JS
+    assert "data-evidence-payload=" in APP_JS
 
 
 def test_visible_swa_branding_is_removed():
