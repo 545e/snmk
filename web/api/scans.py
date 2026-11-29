@@ -57,6 +57,7 @@ class PortInventoryResponse(BaseModel):
     duplicate_count: int = 0
     scan_complete: bool = True
     partial: bool = False
+    source: str = "unknown"
     errors: list[str] = Field(default_factory=list)
     limit: int | None = None
     offset: int = 0
@@ -116,7 +117,7 @@ def _load_port_records(scan_id: str) -> tuple[list[PortRecord], dict[str, object
     nmap_rows = [row for row in rows if row.get("result_type") == "nmap_ports"]
     meta: dict[str, object] = {
         "target": None, "scan_complete": True, "partial": False,
-        "errors": [], "duplicate_count": 0,
+        "errors": [], "duplicate_count": 0, "source": "unknown",
     }
     if nmap_rows:
         try:
@@ -130,12 +131,31 @@ def _load_port_records(scan_id: str) -> tuple[list[PortRecord], dict[str, object
             "partial": bool(payload.get("partial", False)),
             "errors": payload.get("errors") or [],
             "duplicate_count": int(payload.get("duplicate_count") or 0),
+            "source": "nmap",
         })
+        # A failed/unavailable Nmap run is recorded with an empty port list.
+        # That is not evidence of "no open ports" — retain the socket-derived
+        # inventory so valid observations are never silently discarded.
+        has_execution_evidence = bool(
+            payload.get("evidence")
+            or payload.get("exit_code") is not None
+            or payload.get("complete")
+            or payload.get("partial")
+            or raw_ports
+        )
+        if not has_execution_evidence:
+            scan = db.get_scan(scan_id)
+            recon = getattr(scan, "recon_data", None)
+            raw_ports = getattr(recon, "open_ports", None) or []
+            if not meta["target"]:
+                meta["target"] = getattr(scan, "target_url", None)
+            meta["source"] = "socket_fallback"
     else:
         scan = db.get_scan(scan_id)
         recon = getattr(scan, "recon_data", None)
         raw_ports = getattr(recon, "open_ports", None) or []
         meta["target"] = getattr(scan, "target_url", None)
+        meta["source"] = "socket_fallback"
 
     deduped: dict[tuple[str, int], PortRecord] = {}
     seen_duplicates = 0
@@ -178,6 +198,7 @@ def _port_response(
         duplicate_count=int(meta.get("duplicate_count") or 0),
         scan_complete=bool(meta.get("scan_complete", True)),
         partial=bool(meta.get("partial", False)),
+        source=str(meta.get("source") or "unknown"),
         errors=[str(e) for e in (meta.get("errors") or [])],
         limit=limit,
         offset=offset,

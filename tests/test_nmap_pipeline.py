@@ -478,6 +478,33 @@ def test_pipeline_counts_reconcile_across_all_five_stages(tmp_path, monkeypatch)
     assert report["scan_complete"] is True and report["partial"] is False
 
 
+def test_api_uses_socket_fallback_when_nmap_has_no_evidence(tmp_path, monkeypatch):
+    """A failed Nmap run must not erase valid socket-derived ports."""
+    store, fake_db, scan = _pipeline_scan(tmp_path)
+    parsed = parse_nmap_xml(DISCOVERY_XML)
+    scan.recon_data.open_ports = parsed.ports
+    store.record_result(scan.id, "nmap_ports", {
+        "target": TARGET,
+        "ports": [],
+        "complete": False,
+        "partial": False,
+        "errors": ["nmap binary unavailable"],
+        "evidence": {},
+        "exit_code": None,
+        "duplicate_count": 0,
+    })
+    monkeypatch.setattr(scans_api, "db", fake_db)
+    monkeypatch.setattr(scans_api, "persistent_store", store)
+
+    response = asyncio.run(scans_api.get_scan_ports(scan.id))
+    assert response.source == "socket_fallback"
+    assert response.total == len(parsed.ports) == 6
+    assert {(p.protocol, p.port) for p in response.ports} == {
+        (p["protocol"], p["port"]) for p in parsed.ports
+    }
+    assert response.scan_complete is False
+
+
 def test_historical_scan_records_remain_accessible(tmp_path, monkeypatch):
     store, fake_db, scan = _pipeline_scan(tmp_path)
     store.record_result(scan.id, "nmap_ports", {"ports": [], "target": TARGET})
