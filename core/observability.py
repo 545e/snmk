@@ -77,7 +77,11 @@ def otel_status() -> dict[str, Any]:
     enabled = os.environ.get("SWA_OTEL_ENABLED", "0").lower() in ("1", "true", "yes", "on")
     import importlib.util
 
-    installed = importlib.util.find_spec("opentelemetry.sdk") is not None
+    try:
+        installed = importlib.util.find_spec("opentelemetry.sdk") is not None
+    except (ImportError, ValueError):
+        # OpenTelemetry is optional; a missing parent package makes find_spec raise.
+        installed = False
     return {
         "otel_sdk_installed": installed,
         "tracing_enabled": bool(enabled and installed),
