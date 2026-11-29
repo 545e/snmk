@@ -30,12 +30,15 @@ async function initMapView() {
     const assessIdEl = document.getElementById("mapAssessmentId");
     if (assessIdEl) assessIdEl.textContent = mapCurrentAssessmentId;
 
+    // Initialize Leaflet Map before loading cards so vantage marker plots immediately
+    initMapLeaflet();
     // Load Local Posture and Cards
     await loadMapHeaderAndCards();
     // Load Interfaces into selector
     await loadMapInterfaces();
-    // Initialize Leaflet Map
-    initMapLeaflet();
+    if (mapLeafletInstance) {
+        setTimeout(() => mapLeafletInstance.invalidateSize(), 200);
+    }
     // Connect WebSocket stream
     connectMapWebSocket();
     // Load initial devices & packets
@@ -71,6 +74,15 @@ async function loadMapHeaderAndCards() {
         const cardLocIp = document.getElementById("cardLocalIp");
         if (cardLocIp) cardLocIp.textContent = posture.local_ipv4 || "127.0.0.1";
 
+        // Overview Vantage Point card
+        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        setTxt("overviewHost", posture.hostname || "Unknown");
+        setTxt("overviewLocalIp", posture.local_ipv4 || "—");
+        setTxt("overviewGateway", posture.gateway_ip || "—");
+        setTxt("overviewSubnet", posture.subnet_cidr || "—");
+        setTxt("overviewDns", Array.isArray(posture.dns_servers) && posture.dns_servers.length ? posture.dns_servers.join(", ") : "—");
+        setTxt("overviewPubIp", publicIp || "— (not measured)");
+
         // Card 10: Total Captured Packets
         const cardPkts = document.getElementById("cardTotalPackets");
         if (cardPkts) cardPkts.textContent = captureRes.packet_count || "0";
@@ -96,7 +108,15 @@ async function loadMapHeaderAndCards() {
 
                 // Card 5: Location
                 const cardLoc = document.getElementById("cardLocation");
-                if (cardLoc) cardLoc.textContent = `${geo.city || "Unknown"}, ${geo.country || "IN"}`;
+                if (cardLoc) cardLoc.textContent = `${geo.city || "Unknown"}, ${geo.country || "Unknown"}`;
+
+                // Overview Active Origin Infrastructure card
+                setTxt("overviewIsp", isp.isp || "Unknown ISP");
+                setTxt("overviewAsn", isp.asn || "AS-UNKNOWN");
+                setTxt("overviewRegion", [geo.region, geo.country_code || geo.country].filter(Boolean).join(", ") || "Unknown");
+                if (geo.latitude != null && geo.longitude != null) {
+                    setTxt("overviewCoords", `${Number(geo.latitude).toFixed(4)}°, ${Number(geo.longitude).toFixed(4)}°`);
+                }
 
                 // Update Leaflet marker with public IP location
                 if (geo.latitude && geo.longitude && mapLeafletInstance) {
@@ -697,11 +717,22 @@ function initMapLeaflet() {
 
     try {
         mapLeafletInstance = L.map('mapLeafletContainer').setView([20.0, 0.0], 2);
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        const darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
             attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
             subdomains: 'abcd',
             maxZoom: 19
-        }).addTo(mapLeafletInstance);
+        });
+        let fallbackApplied = false;
+        darkTiles.on('tileerror', () => {
+            if (fallbackApplied || !mapLeafletInstance) return;
+            fallbackApplied = true;
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(mapLeafletInstance);
+        });
+        darkTiles.addTo(mapLeafletInstance);
+        setTimeout(() => { if (mapLeafletInstance) mapLeafletInstance.invalidateSize(); }, 250);
     } catch (err) {
         console.error("[MAP] Leaflet initialization error:", err);
     }
