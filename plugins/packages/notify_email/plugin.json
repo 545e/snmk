@@ -1,0 +1,43 @@
+{
+  "plugin_id": "notify_email",
+  "name": "notify_email",
+  "display_name": "SMTP Email Alerting Plugin",
+  "version": "1.0.0",
+  "description": "Configurable TLS SMTP notification validator keeping SMTP passwords encrypted.",
+  "category": "notification",
+  "entry_point": "plugins.adapters.auth_notify:EmailNotificationPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "notification.send",
+    "config.read"
+  ],
+  "dependencies": [],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "smtp_host": {
+        "type": "string"
+      },
+      "smtp_port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535,
+        "default": 587
+      },
+      "smtp_password": {
+        "type": "string",
+        "format": "password",
+        "secret": true
+      },
+      "use_tls": {
+        "type": "boolean",
+        "default": true
+      }
+    }
+  },
+  "enabled_by_default": false,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

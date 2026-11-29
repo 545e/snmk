@@ -1,0 +1,33 @@
+{
+  "plugin_id": "security_nikto",
+  "name": "security_nikto",
+  "display_name": "Nikto Web Server Scanner",
+  "version": "1.0.0",
+  "description": "Automated web server dangerous files and outdated header auditing via Nikto.",
+  "category": "security",
+  "entry_point": "plugins.adapters.security_tools:NiktoPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "scan.execute",
+    "results.read",
+    "process.exec_tool",
+    "network.connect"
+  ],
+  "binary_dependencies": [
+    "nikto"
+  ],
+  "dependencies": [],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "default_target": {
+        "type": "string"
+      }
+    }
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

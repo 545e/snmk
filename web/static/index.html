@@ -292,6 +292,11 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
                 <span>Integrations</span>
             </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemPlugins" onclick="navToView('plugins')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M7 7l3 3M17 7l-3 3M4 12h4M16 12h4M7 17l3-3M17 17l-3-3M12 18v4"></path></svg>
+                <span>Plugins &amp; Extensions</span>
+                <span class="tab-badge" id="sidebarPluginsCountBadge">0</span>
+            </button>
             
             <button class="swa-sidebar-link soc-nav-item" id="navItemAiModels" onclick="navToView('ai_models')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="M2 12h2"></path><path d="M20 12h2"></path></svg>
@@ -5317,6 +5322,151 @@ Content-Type: application/json
     </div>
 </div>
 
+<!-- View: Enterprise Plugin Management -->
+<div id="viewPlugins" class="swa-view">
+    <div class="swa-page-header" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+        <div>
+            <h2 style="margin:0 0 4px 0;">SNMK Plugin &amp; Integration Manager</h2>
+            <p style="margin:0; color:var(--text-muted); font-size:12.5px;">
+                Manifest-validated lifecycle management, permission enforcement, subprocess sandboxing, encrypted configuration, and live DB execution history.
+            </p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary" onclick="discoverPlatformPlugins()">Discover Packages</button>
+            <button class="btn btn-secondary" onclick="openPluginModal('pluginRegisterModal')">+ Register Plugin Package</button>
+            <button class="btn btn-primary" onclick="loadPlatformPluginsView()">Refresh</button>
+        </div>
+    </div>
+
+    <div id="pluginsViewError" class="swa-card" style="display:none; border-color:#ef4444; color:#f87171; padding:12px; margin-bottom:12px;"></div>
+
+    <!-- Live Overview KPI Grid -->
+    <div class="vf-kpi-grid" style="display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:10px; margin-bottom:14px;">
+        <div class="swa-card" style="padding:12px;"><div style="font-size:11px; color:var(--text-muted);">TOTAL PLUGINS</div><div id="plugKpiTotal" style="font-size:22px; font-weight:800;">0</div></div>
+        <div class="swa-card" style="padding:12px;"><div style="font-size:11px; color:var(--text-muted);">INSTALLED</div><div id="plugKpiInstalled" style="font-size:22px; font-weight:800; color:#38bdf8;">0</div></div>
+        <div class="swa-card" style="padding:12px;"><div style="font-size:11px; color:var(--text-muted);">ENABLED</div><div id="plugKpiEnabled" style="font-size:22px; font-weight:800; color:#34d399;">0</div></div>
+        <div class="swa-card" style="padding:12px;"><div style="font-size:11px; color:var(--text-muted);">DISABLED</div><div id="plugKpiDisabled" style="font-size:22px; font-weight:800; color:#94a3b8;">0</div></div>
+        <div class="swa-card" style="padding:12px;"><div style="font-size:11px; color:var(--text-muted);">FAILED</div><div id="plugKpiFailed" style="font-size:22px; font-weight:800; color:#f87171;">0</div></div>
+        <div class="swa-card" style="padding:12px;"><div style="font-size:11px; color:var(--text-muted);">RUNNING</div><div id="plugKpiRunning" style="font-size:22px; font-weight:800; color:#fbbf24;">0</div></div>
+    </div>
+
+    <!-- Category Filters & Search -->
+    <div class="swa-card" style="padding:12px; margin-bottom:14px;">
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+            <input type="text" id="platformPluginsSearch" class="input-target" placeholder="Search plugins by ID, name, category, state, or health..." oninput="setPluginSearchQuery(this.value)" style="flex:1; min-width:220px; padding:8px 12px;">
+        </div>
+        <div id="pluginsCategoryPills" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+    </div>
+
+    <!-- Inventory Table -->
+    <div class="swa-card" style="padding:14px;">
+        <div style="overflow-x:auto;">
+            <table class="custom-table" style="min-width:980px;">
+                <thead>
+                    <tr>
+                        <th>Plugin &amp; Trust</th>
+                        <th>Category</th>
+                        <th>Version</th>
+                        <th>Status</th>
+                        <th>Compatibility</th>
+                        <th>Last Execution</th>
+                        <th>Health</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="pluginsInventoryTableBody">
+                    <tr><td colspan="8" style="color:var(--text-muted); text-align:center; padding:18px;">Loading live plugin registry...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Plugin Details Modal -->
+<div id="pluginDetailModal" class="modal-custom-overlay" style="display:none;">
+    <div class="modal-custom-card" style="max-width:860px; max-height:90vh; overflow-y:auto;">
+        <div class="modal-custom-header">
+            <h3 id="pluginDetailTitle" style="margin:0;">Plugin Details</h3>
+            <button onclick="closePluginModal('pluginDetailModal')" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:22px;">&times;</button>
+        </div>
+        <div id="pluginDetailBody" class="modal-custom-body" style="padding:16px 20px;"></div>
+    </div>
+</div>
+
+<!-- Plugin Configuration Modal -->
+<div id="pluginConfigModal" class="modal-custom-overlay" style="display:none;">
+    <div class="modal-custom-card" style="max-width:540px;">
+        <div class="modal-custom-header">
+            <h3 id="pluginConfigTitle" style="margin:0;">Configure Plugin</h3>
+            <button onclick="closePluginModal('pluginConfigModal')" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:22px;">&times;</button>
+        </div>
+        <div id="pluginConfigFields" class="modal-custom-body" style="padding:16px 20px;"></div>
+        <div class="modal-custom-footer">
+            <button class="btn btn-secondary" onclick="closePluginModal('pluginConfigModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="savePluginConfiguration()">Save Encrypted Config</button>
+        </div>
+    </div>
+</div>
+
+<!-- Plugin Execution Confirmation Modal -->
+<div id="pluginExecuteModal" class="modal-custom-overlay" style="display:none;">
+    <div class="modal-custom-card" style="max-width:600px;">
+        <div class="modal-custom-header">
+            <h3 id="pluginExecTitle" style="margin:0;">Execute Plugin</h3>
+            <button onclick="closePluginModal('pluginExecuteModal')" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:22px;">&times;</button>
+        </div>
+        <div class="modal-custom-body" style="padding:16px 20px;">
+            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Authorized Target (optional)</label>
+            <input type="text" id="pluginExecTarget" class="input-target" placeholder="e.g. 127.0.0.1:8000" style="width:100%; padding:7px 10px; margin-bottom:10px;">
+            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">JSON Request Parameters</label>
+            <textarea id="pluginExecJson" rows="3" class="input-target" style="width:100%; font-family:var(--mono); font-size:12px; padding:7px 10px;">{}</textarea>
+            <label style="display:flex; align-items:center; gap:8px; margin-top:10px; font-size:12px;">
+                <input type="checkbox" id="pluginExecConfirmChk">
+                <span>I confirm target authorization and least-privilege plugin execution.</span>
+            </label>
+            <pre id="pluginExecOutput" style="display:none; margin-top:12px; max-height:200px; overflow:auto; background:rgba(15,23,42,0.7); padding:10px; border-radius:6px; font-size:11px;"></pre>
+        </div>
+        <div class="modal-custom-footer">
+            <button class="btn btn-secondary" onclick="closePluginModal('pluginExecuteModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="submitPluginExecution()">Run Plugin</button>
+        </div>
+    </div>
+</div>
+
+<!-- Register Custom Third-Party Plugin Modal -->
+<div id="pluginRegisterModal" class="modal-custom-overlay" style="display:none;">
+    <div class="modal-custom-card" style="max-width:660px;">
+        <div class="modal-custom-header">
+            <h3 style="margin:0;">Register Custom Plugin Package (Sandboxed)</h3>
+            <button onclick="closePluginModal('pluginRegisterModal')" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:22px;">&times;</button>
+        </div>
+        <div class="modal-custom-body" style="padding:16px 20px;">
+            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Manifest (plugin.json)</label>
+            <textarea id="customPluginManifest" rows="7" class="input-target" style="width:100%; font-family:var(--mono); font-size:11.5px; padding:8px;">{
+  "name": "custom_security_check",
+  "display_name": "Custom Security Check",
+  "version": "1.0.0",
+  "description": "Isolated third-party plugin package",
+  "category": "security",
+  "entry_point": "main.py",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": ["results.read"]
+}</textarea>
+            <label style="display:block; font-size:12px; font-weight:600; margin:10px 0 4px 0;">Python Entry Script (runs via python -I subprocess isolation)</label>
+            <textarea id="customPluginCode" rows="5" class="input-target" style="width:100%; font-family:var(--mono); font-size:11.5px; padding:8px;">def run(request, context):
+    return {"status": "COMPLETED", "success": True, "summary": "Sandboxed check OK", "data": {"target": request.get("target")}}</textarea>
+            <label style="display:flex; align-items:center; gap:8px; margin-top:10px; font-size:12px; color:#fbbf24;">
+                <input type="checkbox" id="customPluginApproveChk">
+                <span>Explicitly approve third-party plugin installation under subprocess isolation (no .env access).</span>
+            </label>
+        </div>
+        <div class="modal-custom-footer">
+            <button class="btn btn-secondary" onclick="closePluginModal('pluginRegisterModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="submitRegisterCustomPlugin()">Validate, Approve &amp; Install</button>
+        </div>
+    </div>
+</div>
+
 <div id="viewAiAutomation" class="swa-view">
     <div class="swa-view-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
         <div>
@@ -7840,6 +7990,7 @@ Content-Type: application/json
 
 
     <script src="app.js?v=3.6.0"></script>
+    <script src="plugins.js?v=1.0.0"></script>
     <script src="digital_forensics.js"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->

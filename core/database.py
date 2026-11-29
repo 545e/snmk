@@ -3488,7 +3488,11 @@ class Database:
             except sqlite3.Error:
                 logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
 
-            # Schema version tracking table (Phase C persistence metadata)
+            # Plugin Management System tables (Phase AA — additive SQLite schema v2)
+            from core.plugin_schema import PLUGIN_SCHEMA_SQL
+            cursor.executescript(PLUGIN_SCHEMA_SQL)
+
+            # Schema version tracking table (Phase C & Phase AA persistence metadata)
             cursor.execute("""
             CREATE TABLE IF NOT EXISTS schema_migrations (
                 version INTEGER PRIMARY KEY,
@@ -3498,7 +3502,11 @@ class Database:
             """)
             cursor.execute(
                 "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
-                (1, "snmk_core_sqlite_schema_v2_4", datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")),
+                (1, "snmk_core_sqlite_schema_v2_4", datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")),
+            )
+            cursor.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+                (2, "snmk_plugin_architecture_schema_v2_5", datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")),
             )
             conn.commit()
 

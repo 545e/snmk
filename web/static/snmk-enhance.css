@@ -494,3 +494,12 @@ button:focus-visible, a:focus-visible, .swa-sidebar-link:focus-visible {
     #topbarApiKeysBtn { padding: 5px 8px !important; font-size: 11px !important; }
     .swa-action-btn { padding: 5px 8px; font-size: 11px; }
 }
+
+/* Plugin Management view badges & compact buttons */
+.btn-xs { padding: 3px 8px !important; font-size: 11px !important; border-radius: 5px; }
+.plug-badge-ok { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+.plug-badge-warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+.plug-badge-info { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+.plug-badge-err { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+.plug-badge-muted { background: rgba(148, 163, 184, 0.14); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.25); }
+

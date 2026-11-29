@@ -1,0 +1,36 @@
+{
+  "plugin_id": "notify_webhook",
+  "name": "notify_webhook",
+  "display_name": "HMAC Webhook Notification Plugin",
+  "version": "1.1.0",
+  "description": "Delivers SSRF-validated, HMAC-SHA256 signed webhook alerts via NotificationDispatcher.",
+  "category": "notification",
+  "entry_point": "plugins.adapters.auth_notify:WebhookNotificationPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "notification.send",
+    "network.connect",
+    "config.read"
+  ],
+  "dependencies": [
+    "httpx>=0.25.0"
+  ],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "webhook_url": {
+        "type": "string"
+      },
+      "webhook_secret": {
+        "type": "string",
+        "format": "password",
+        "secret": true
+      }
+    }
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

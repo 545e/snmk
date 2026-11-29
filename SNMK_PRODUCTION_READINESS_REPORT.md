@@ -17,7 +17,8 @@
 | Nmap 5-Stage Pipeline | **PASS (Fixture)** | `tests/test_nmap_pipeline.py` (29 tests passed); real Chromium `tests/test_nmap_dashboard_browser.py` (2 passed) |
 | API & OpenAPI Hygiene | **PASS** | `app.openapi()` -> **0 Duplicate Operation ID warnings**; **0 duplicate routes** |
 | File Formats & Branding | **PASS** | All 7 export formats (`json`, `csv`, `xml`, `html`, `pdf`, `markdown`, `sarif`) return HTTP `200`; original SNMK Shield SVG served at `/favicon.ico`, `/static/favicon.ico`, `/static/favicon.svg` |
-| CI/CD & CodeQL | **PASS** | Commit `0f6eb56`: all 5 workflows **`success`**, **0 open CodeQL alerts** |
+| Plugin Architecture (Phase AA) | **PASS** | `37` registered plugins (`10` OWASP + `27` manifest packages across categories A–G), DB schema `v2` (`8` plugin tables), `python -I` subprocess sandbox, encrypted config masking, `#viewPlugins` Playwright Chromium UI verified (`tests/test_plugin_system.py`, `bandit rc=0`) |
+| CI/CD & CodeQL | **PASS** | Commit `0f6eb56`: all 5 workflows **`success`**, **0 open CodeQL alerts**; `.github/workflows/ci.yml` executes `tests/test_plugin_system.py` |
 
 ---
 

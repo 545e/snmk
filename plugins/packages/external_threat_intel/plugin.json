@@ -1,0 +1,36 @@
+{
+  "plugin_id": "external_threat_intel",
+  "name": "external_threat_intel",
+  "display_name": "Threat Intelligence Feeds Connector",
+  "version": "1.1.0",
+  "description": "Connects CISA KEV, VirusTotal, AbuseIPDB, Shodan, Censys, and OTX adapters safely.",
+  "category": "api",
+  "entry_point": "plugins.adapters.external_services:ThreatIntelPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "network.connect",
+    "config.read"
+  ],
+  "dependencies": [
+    "httpx>=0.25.0"
+  ],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "provider_id": {
+        "type": "string",
+        "default": "cisa_kev"
+      },
+      "api_key": {
+        "type": "string",
+        "format": "password",
+        "secret": true
+      }
+    }
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

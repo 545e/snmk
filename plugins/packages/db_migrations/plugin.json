@@ -1,0 +1,23 @@
+{
+  "plugin_id": "db_migrations",
+  "name": "db_migrations",
+  "display_name": "Database Schema & Migration Monitor",
+  "version": "1.0.0",
+  "description": "Inspects applied SQLite schema_migrations versions and Alembic migration scripts.",
+  "category": "database",
+  "entry_point": "plugins.adapters.database_ops:DatabaseMigrationPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "database.read"
+  ],
+  "dependencies": [],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {}
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}
