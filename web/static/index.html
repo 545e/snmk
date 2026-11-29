@@ -15,6 +15,8 @@
     <meta http-equiv="Expires" content="0">
 
     <title>SNMK — Autonomous Cybersecurity Platform</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="alternate icon" href="/favicon.ico">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
 
@@ -1880,25 +1882,26 @@
                 <div class="map-tab-pane" id="tabPane_geolocation">
                     <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
                         <div class="map-input-panel">
-                            <h3 style="font-size:14px; margin:0 0 10px 0; color:#38bdf8;">Geographic Coordinates & Conversion</h3>
+                            <h3 style="font-size:14px; margin:0 0 10px 0; color:#38bdf8;">Geographic Coordinates &amp; Conversion</h3>
                             <div style="font-size:13px; line-height:1.9; color:#cbd5e1;">
-                                <div><strong>Decimal Degrees:</strong> <code>17.7331, 83.3162</code></div>
-                                <div><strong>Degrees/Minutes/Seconds:</strong> <code>17°43'59.2"N, 83°18'58.3"E</code></div>
-                                <div><strong>Accuracy Radius:</strong> ~25 km (ISP Routing Point)</div>
-                                <div><strong>Time Zone:</strong> Asia/Kolkata (UTC+05:30)</div>
+                                <div><strong>Decimal Degrees:</strong> <code id="geoDecimalCoords">&mdash;</code></div>
+                                <div><strong>Degrees/Minutes/Seconds:</strong> <code id="geoDmsCoords">&mdash;</code></div>
+                                <div><strong>Accuracy Radius:</strong> <span id="geoAccuracy">&mdash;</span></div>
+                                <div><strong>Time Zone:</strong> <span id="geoTimeZone">Asia/Kolkata (UTC+05:30)</span></div>
                             </div>
                             <div style="margin-top:15px; display:flex; gap:10px;">
-                                <button class="btn-map-primary" onclick="navigator.clipboard.writeText('17.7331, 83.3162'); alert('Coordinates copied!');">Copy Coordinates</button>
-                                <button class="btn-map-secondary" onclick="window.open('https://www.openstreetmap.org/?mlat=17.7331&mlon=83.3162#map=12/17.7331/83.3162', '_blank')">View on OpenStreetMap</button>
+                                <button class="btn-map-primary" onclick="copyGeoCoordinates()">Copy Coordinates</button>
+                                <button class="btn-map-secondary" id="btnViewOsm" onclick="openCurrentCoordsOsm()">View on OpenStreetMap</button>
                             </div>
                         </div>
                         <div class="map-input-panel">
                             <h3 style="font-size:14px; margin:0 0 10px 0; color:#818cf8;">Forward / Reverse Geocoding</h3>
-                            <input type="text" class="map-primary-input" id="geocodeInput" placeholder="Enter Place Address or Lat, Lon">
+                            <input type="text" class="map-primary-input" id="geocodeInput" placeholder="Enter Place Address or Lat, Lon" onkeydown="if(event.key==='Enter') forwardGeocodeAction()">
                             <div style="display:flex; gap:10px; margin-top:8px;">
-                                <button class="btn-map-secondary" onclick="alert('Geocoding query submitted.')">Convert Address ? Lat/Lon</button>
-                                <button class="btn-map-secondary" onclick="alert('Device GPS access requires explicit browser permission.')">Request Device GPS</button>
+                                <button class="btn-map-secondary" onclick="forwardGeocodeAction()">Convert Address &rarr; Lat/Lon</button>
+                                <button class="btn-map-secondary" onclick="requestDeviceGpsAction()">Request Device GPS</button>
                             </div>
+                            <div id="geocodeStatusMsg" style="font-size:12px; color:#94a3b8; margin-top:8px;"></div>
                         </div>
                     </div>
                 </div>

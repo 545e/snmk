@@ -15,8 +15,8 @@ from core.persistent_store import persistent_store
 router = APIRouter(prefix="/subdomains", tags=["subdomains"])
 
 
-@router.get("")
-@router.get("/{scan_id}")
+@router.get("", operation_id="list_persisted_subdomains")
+@router.get("/{scan_id}", operation_id="get_persisted_subdomains_by_scan")
 async def get_persisted_subdomains(
     scan_id: Optional[str] = None,
     root_domain: Optional[str] = None,
