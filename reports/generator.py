@@ -9,9 +9,20 @@ import json
 import csv
 import io
 import datetime
+import html as _html
+import xml.etree.ElementTree as ET
 from typing import List, Dict, Any
 from urllib.parse import urlparse
 from core.models import ScanJob, VulnerabilityFinding, Severity
+from core.time_utils import format_dual_timestamp
+
+_SNMK_SHIELD_SVG = (
+    '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">'
+    '<path d="M12 2L3 7V12C3 17.52 6.84 22.74 12 24C17.16 22.74 21 17.52 21 12V7L12 2Z" fill="#17223B" stroke="#3478F6" stroke-width="2"/>'
+    '<circle cx="12" cy="12" r="4" fill="#00D2FF"/>'
+    '<circle cx="12" cy="12" r="1.8" fill="#FFFFFF"/>'
+    '</svg>'
+)
 
 class ReportGenerator:
     def __init__(self, scan: ScanJob, findings: List[VulnerabilityFinding]):
@@ -89,7 +100,7 @@ class ReportGenerator:
         for f in self.findings:
             writer.writerow([
                 f.id,
-                f.created_at or datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC'),
+                f.created_at or format_dual_timestamp()["utc"],
                 f.severity.value,
                 f.cvss_score,
                 f.owasp_category or "N/A",
@@ -107,8 +118,11 @@ class ReportGenerator:
 
     def generate_json(self) -> str:
         posture = self._compute_posture()
+        ts_info = format_dual_timestamp()
         data = {
-            "swa_version": "2.0-autonomous",
+            "snmk_version": "2.4.0",
+            "swa_version": "2.4.0-autonomous",
+            "generated_at": ts_info,
             "scan_id": self.scan.id,
             "target": self.scan.target_url,
             "profile": self.scan.profile.value,
@@ -188,9 +202,9 @@ class ReportGenerator:
             "runs": [{
                 "tool": {
                     "driver": {
-                        "name": "SWA AI Autonomous Auditor",
-                        "semanticVersion": "2.0.0",
-                        "informationUri": "https://github.com/545e/SWA",
+                        "name": "SNMK Autonomous Security Auditor",
+                        "semanticVersion": "2.4.0",
+                        "informationUri": "https://github.com/545e/snmk",
                         "rules": rules
                     }
                 },
@@ -199,13 +213,60 @@ class ReportGenerator:
         }
         return json.dumps(sarif_doc, indent=2)
 
+    def generate_xml(self) -> str:
+        """Structured UTF-8 XML export containing scan metadata, ports, and verified findings."""
+        ts_info = format_dual_timestamp()
+        root = ET.Element("snmk_report", version="2.4.0", generated_utc=ts_info["utc"], generated_ist=ts_info["local"])
+        scan_el = ET.SubElement(
+            root,
+            "scan",
+            id=str(self.scan.id),
+            target=str(self.scan.target_url),
+            profile=str(self.scan.profile.value),
+            status=str(getattr(self.scan.status, "value", self.scan.status)),
+            duration_seconds=str(self.scan.duration_seconds or 0),
+        )
+        posture = self._compute_posture()
+        ET.SubElement(scan_el, "posture", grade=str(posture["grade"]), score=str(posture["score"]), risk=str(posture["risk"]))
+        ports_el = ET.SubElement(scan_el, "open_ports")
+        for p in (self.scan.recon_data.open_ports if self.scan.recon_data else []) or []:
+            if isinstance(p, dict):
+                ET.SubElement(
+                    ports_el,
+                    "port",
+                    number=str(p.get("port", "")),
+                    protocol=str(p.get("protocol", "tcp")),
+                    state=str(p.get("state", "open")),
+                    service=str(p.get("service", "")),
+                )
+        findings_el = ET.SubElement(scan_el, "findings", count=str(len(self.findings)))
+        for f in self.findings:
+            f_el = ET.SubElement(
+                findings_el,
+                "finding",
+                id=str(f.id),
+                severity=str(f.severity.value),
+                cvss=str(f.cvss_score),
+                cwe=str(f.cwe_id or ""),
+                owasp=str(f.owasp_category or ""),
+                verified=str(bool(f.verified)).lower(),
+            )
+            ET.SubElement(f_el, "title").text = str(f.title or "")
+            ET.SubElement(f_el, "endpoint", method=str(f.method or "GET")).text = str(f.endpoint or "")
+            ET.SubElement(f_el, "description").text = str(f.description or "")
+            ET.SubElement(f_el, "poc_curl").text = str(f.poc_curl or "")
+            ET.SubElement(f_el, "remediation").text = str(f.remediation_advice or "")
+        return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode")
+
     def generate_markdown(self) -> str:
         s = self.scan
         posture = self._compute_posture()
+        ts_info = format_dual_timestamp()
         lines = [
-            "# SWA AI Penetration Test Report",
+            "# SNMK Autonomous Cybersecurity Penetration Test Report",
             f"**Target:** `{s.target_url}`  ",
             f"**Scan ID:** `{s.id}`  ",
+            f"**Generated:** `{ts_info['combined']}`  ",
             f"**Security Grade:** `{posture['grade']}` ({posture['score']}/100) — {posture['risk']}  ",
             f"**Profile:** `{s.profile.value}`  ",
             f"**Duration:** `{s.duration_seconds or 0}s`  ",
@@ -271,7 +332,7 @@ class ReportGenerator:
         for i, f in enumerate(self.findings, 1):
             lines.extend([
                 f"### {i}. [{f.severity.value}] {f.title}",
-                f"- **Detected Date:** `{f.created_at or datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}`",
+                f"- **Detected Date:** `{f.created_at or format_dual_timestamp()['utc']}`",
                 f"- **Endpoint:** `{f.method} {f.endpoint}`",
                 f"- **CVSS v3.1 Score:** `{f.cvss_score}` ({f.cvss_vector or 'N/A'})",
                 f"- **CWE:** `{f.cwe_id or 'CWE-Unknown'}` | **OWASP:** `{f.owasp_category or 'N/A'}`",
@@ -394,7 +455,7 @@ class ReportGenerator:
                     <strong>Endpoint:</strong> <code>{f.method} {f.endpoint}</code> | 
                     <strong>OWASP:</strong> {f.owasp_category or 'N/A'} | 
                     <strong>CWE:</strong> {f.cwe_id or 'N/A'} | 
-                    <strong>Detected:</strong> {f.created_at or datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}
+                    <strong>Detected:</strong> {f.created_at or format_dual_timestamp()['utc']}
                 </div>
                 <p>{f.description}</p>
                 
@@ -703,11 +764,12 @@ class ReportGenerator:
         <div class="header">
             <div>
                 <div class="brand-title">
-                    <span>SWA AI</span>
+                    {_SNMK_SHIELD_SVG}
+                    <span>SNMK</span>
                     <span class="brand-tag">Cybersecurity Audit Report</span>
                 </div>
                 <div class="target-sub">
-                    Target: <strong>{s.target_url}</strong> | Audit ID: <code>{s.id}</code> | Generated: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M UTC')}
+                    Target: <strong>{_html.escape(str(s.target_url))}</strong> | Audit ID: <code>{_html.escape(str(s.id))}</code> | Generated: {format_dual_timestamp()['combined']}
                 </div>
             </div>
             <div class="actions-bar">
@@ -791,13 +853,13 @@ class ReportGenerator:
 
         s = self.scan
         posture = self._compute_posture()
-        now_str = datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+        now_str = format_dual_timestamp()["combined"]
 
         # 1. Header / Title
         title_p = doc.add_paragraph()
         title_p.paragraph_format.space_before = Pt(0)
         title_p.paragraph_format.space_after = Pt(6)
-        run_title = title_p.add_run("SWA AI — CYBERSECURITY AUDIT & PENETRATION TEST REPORT")
+        run_title = title_p.add_run("SNMK — CYBERSECURITY AUDIT & PENETRATION TEST REPORT")
         run_title.font.name = "Arial"
         run_title.font.size = Pt(18)
         run_title.font.bold = True
@@ -1000,10 +1062,10 @@ class ReportGenerator:
         story = []
         s = self.scan
         posture = self._compute_posture()
-        now_str = datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+        now_str = format_dual_timestamp()["combined"]
 
         # 1. Header Banner
-        story.append(Paragraph("SWA AI — EXECUTIVE PENETRATION TEST REPORT", title_style))
+        story.append(Paragraph("SNMK — EXECUTIVE PENETRATION TEST REPORT", title_style))
         story.append(Paragraph(f"Autonomous Security Operations & Vulnerability Intelligence | Generated: {now_str}", sub_style))
         story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#e2e8f0'), spaceAfter=12))
 

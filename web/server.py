@@ -610,14 +610,21 @@ async def enforce_scope(target: str | None, tool_id: str) -> str:
 
 
 
-@app.get("/favicon.ico")
-
+@app.get("/favicon.ico", include_in_schema=False)
+@app.get("/static/favicon.ico", include_in_schema=False)
 async def favicon():
-
-    """Favicon endpoint returning SWA electric bolt shield icon."""
-
-    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#6366f1"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
-
+    """Serve the canonical SNMK shield SVG icon without 404s."""
+    svg_path = os.path.join(os.path.dirname(__file__), "static", "favicon.svg")
+    if os.path.isfile(svg_path):
+        with open(svg_path, "r", encoding="utf-8") as fh:
+            return Response(content=fh.read(), media_type="image/svg+xml")
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">'
+        '<path d="M12 2L3 7V12C3 17.52 6.84 22.74 12 24C17.16 22.74 21 17.52 21 12V7L12 2Z" fill="#17223B" stroke="#3478F6" stroke-width="2"/>'
+        '<circle cx="12" cy="12" r="4" fill="#00D2FF"/>'
+        '<circle cx="12" cy="12" r="1.8" fill="#FFFFFF"/>'
+        '</svg>'
+    )
     return Response(content=svg, media_type="image/svg+xml")
 
 
@@ -1405,7 +1412,7 @@ Provide a concise, expert, directly actionable response. If the user asks about 
 
             "success": True,
 
-            "reply": f"**SNMK Scope Policy Verification:**\n\n• Authorized Target: `{target}`\n• Perimeter Mode: `ACTIVE`\n• Out-of-Scope SSRF Protection: `ENFORCED`\n• Dangerous Probe Restrictions: Enabled\n\nAll 85 specialist agents operate strictly within the authorized domain boundaries.",
+            "reply": f"**SNMK Scope Policy Verification:**\n\n• Authorized Target: `{target}`\n• Perimeter Mode: `ACTIVE`\n• Out-of-Scope SSRF Protection: `ENFORCED`\n• Dangerous Probe Restrictions: Enabled\n\nRegistered specialist agents operate within the authorized domain boundaries.",
 
             "provider": "heuristic",
 
@@ -2344,13 +2351,13 @@ async def export_report(
 
     scan_id: str, 
 
-    format: Literal["html", "json", "sarif", "markdown", "csv", "pdf", "docx"] = "html",
+    format: Literal["html", "json", "sarif", "markdown", "csv", "pdf", "docx", "xml"] = "html",
 
     download: bool | None = False
 
 ):
 
-    """Export complete penetration testing report in HTML, PDF, DOCX (Word Document), CSV, JSON, SARIF 2.1.0, or Markdown."""
+    """Export complete penetration testing report in HTML, PDF, DOCX, XML, CSV, JSON, SARIF 2.1.0, or Markdown."""
 
     scan = db.get_scan(scan_id)
 
@@ -2382,9 +2389,21 @@ async def export_report(
 
             content=generator.generate_sarif(), 
 
-            media_type="application/json", 
+            media_type="application/sarif+json", 
 
-            headers={"Content-Disposition": f"attachment; filename=swa_{scan_id}.sarif"}
+            headers={"Content-Disposition": f"attachment; filename=snmk_{scan_id}.sarif"}
+
+        )
+
+    elif format == "xml":
+
+        return Response(
+
+            content=generator.generate_xml(),
+
+            media_type="application/xml",
+
+            headers={"Content-Disposition": f"attachment; filename=snmk_{scan_id}.xml"}
 
         )
 
@@ -2821,15 +2840,10 @@ async def get_persisted_scan_reports(scan_id: str):
 
 @app.get("/api/reports/export")
 async def export_latest_report(format: str = "json", scan_id: str | None = None):
-    """Export a report built from persisted records (never from frontend state).
-
-    ``format=json`` returns the structured record; ``format=csv`` returns a
-    flat finding list.  When ``scan_id`` is omitted the most recently updated
-    scan is used.
-    """
+    """Export an authoritative report across JSON, CSV, XML, HTML, PDF, Markdown, or SARIF 2.1.0."""
     from fastapi.responses import PlainTextResponse
-
     from core.persistent_store import persistent_store
+    from core.time_utils import format_dual_timestamp
 
     with db.get_connection() as conn:
         if scan_id:
@@ -2841,9 +2855,34 @@ async def export_latest_report(format: str = "json", scan_id: str | None = None)
     if not row:
         raise HTTPException(status_code=404, detail="No scan records available to export")
     sid = row[0]
+    fmt = format.lower().strip()
     findings = persistent_store.get_findings(sid)
     subdomains = persistent_store.get_subdomains(sid)
-    if format.lower() == "csv":
+
+    scan_obj = db.get_scan(sid)
+    if scan_obj is not None and fmt in ("sarif", "xml", "html", "markdown", "md", "pdf", "docx"):
+        gen = ReportGenerator(scan_obj, db.list_findings(sid))
+        safe_id = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in sid)
+        if fmt == "sarif":
+            return Response(content=gen.generate_sarif(), media_type="application/sarif+json", headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.sarif"})
+        if fmt == "xml":
+            return Response(content=gen.generate_xml(), media_type="application/xml", headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.xml"})
+        if fmt == "html":
+            return HTMLResponse(content=gen.generate_html(), headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.html"})
+        if fmt in ("markdown", "md"):
+            return PlainTextResponse(content=gen.generate_markdown(), media_type="text/markdown", headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.md"})
+        if fmt == "docx":
+            docx_bytes = gen.generate_docx()
+            if not docx_bytes:
+                raise HTTPException(status_code=503, detail="DOCX generator unavailable")
+            return Response(content=docx_bytes, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document", headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.docx"})
+        if fmt == "pdf":
+            pdf_bytes = gen.generate_pdf()
+            if not pdf_bytes:
+                raise HTTPException(status_code=503, detail="PDF generator unavailable")
+            return Response(content=pdf_bytes, media_type="application/pdf", headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.pdf"})
+
+    if fmt == "csv":
         lines = ["scan_id,title,severity,scanner,evidence"]
         for f in findings:
             cells = [
@@ -2855,9 +2894,10 @@ async def export_latest_report(format: str = "json", scan_id: str | None = None)
             ]
             lines.append(",".join('"' + str(c).replace('"', '""') + '"' for c in cells))
         return PlainTextResponse("\n".join(lines), media_type="text/csv")
-    if format.lower() == "json":
+    if fmt == "json":
         return {
             "scan_id": sid,
+            "generated_at": format_dual_timestamp(),
             "scan": persistent_store.get_scan(sid),
             "findings": findings,
             "subdomains": subdomains,
@@ -4670,18 +4710,6 @@ class AlertCreateRequest(BaseModel):
     related_id: str = ""
 
     remediation: str = ""
-
-
-
-@app.get("/metrics", include_in_schema=False)
-
-async def prometheus_metrics():
-
-    """Prometheus exposition of live, measured counters."""
-
-    from core.observability import metrics_response
-
-    return metrics_response()
 
 
 
@@ -7303,9 +7331,9 @@ async def export_deployment_acceptance_checklist(deployment_id: str, format: str
 
 # --- Audit Logs Endpoint ---
 
-@app.get("/api/cyber/audit-logs")
+@app.get("/api/cyber/audit-logs", include_in_schema=False)
 
-@app.get("/api/cyber/audit/logs")
+@app.get("/api/cyber/audit/logs", operation_id="get_cyber_audit_logs_canonical")
 
 async def get_cyber_audit_logs(limit: int = 100):
 
@@ -7417,13 +7445,6 @@ app.include_router(network_router)
 # Include Digital Forensics & Data Recovery Router
 from web.forensics_api import forensics_router
 app.include_router(forensics_router)
-
-# Include Modular SNMK API Routers (Scans, Subdomains, Agents, Findings, Integrations, Reports)
-try:
-    from web.api import api_router
-    app.include_router(api_router)
-except Exception as _mod_err:
-    logger.warning("Failed mounting modular api_router: %s", _mod_err)
 
 
 
@@ -8407,11 +8428,6 @@ async def get_integrations():
     return {"integrations": integration_registry.list_configured_integrations()}
 
 
-
-@app.get("/api/integrations/summary")
-async def get_integrations_summary():
-    """Return real-time health and KPI statistics across all third-party integrations."""
-    return integration_registry.get_integrations_summary()
 
 @app.get("/api/integrations/{integration_id}")
 
@@ -9465,9 +9481,59 @@ async def client_config_js():
                              headers={"Cache-Control": "no-store"})
 
 
-# Mount static web UI files
+# Include Modular SNMK API Routers after all inline @app routes so shadowed duplicates are skipped cleanly
+try:
+    from fastapi import APIRouter as _APIRouter
+    from fastapi.routing import APIRoute as _APIRoute, iter_route_contexts as _iter_route_contexts
+    from fastapi.openapi.utils import _get_api_route_for_openapi as _resolve_api_route
+    from web.api import (
+        scans_router as _scans_r,
+        subdomains_router as _subdomains_r,
+        agents_router as _agents_r,
+        findings_router as _findings_r,
+        integrations_router as _integ_r,
+        reports_router as _reports_r,
+    )
+
+    _existing_route_keys: set[tuple[str, str]] = set()
+    for _ctx in _iter_route_contexts(app.routes):
+        _ar = _resolve_api_route(_ctx)
+        if _ar is not None and getattr(_ar, "methods", None):
+            for _m in _ar.methods:
+                _existing_route_keys.add((_m, _ar.path))
+
+    _clean_api_router = _APIRouter(prefix="/api")
+    for _sub_r in (_scans_r, _subdomains_r, _agents_r, _findings_r, _integ_r, _reports_r):
+        for _r in _sub_r.routes:
+            if not isinstance(_r, _APIRoute):
+                continue
+            _full_path = f"/api{_r.path}"
+            if any((_m, _full_path) in _existing_route_keys for _m in (_r.methods or ())):
+                continue
+            for _m in (_r.methods or ()):
+                _existing_route_keys.add((_m, _full_path))
+            _clean_api_router.add_api_route(
+                _r.path,
+                _r.endpoint,
+                methods=list(_r.methods or ["GET"]),
+                name=_r.name,
+                response_model=_r.response_model,
+                status_code=_r.status_code,
+                tags=list(_r.tags or []),
+                summary=_r.summary,
+                description=_r.description,
+                operation_id=_r.operation_id,
+                include_in_schema=_r.include_in_schema,
+            )
+    app.include_router(_clean_api_router)
+except Exception as _mod_err:
+    logger.warning("Failed mounting modular api_router: %s", _mod_err)
+
+# Mount static web UI files (both /static/* and / root SPA paths)
 
 if os.path.exists(STATIC_DIR):
+
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static_assets")
 
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 

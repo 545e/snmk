@@ -3488,6 +3488,20 @@ class Database:
             except sqlite3.Error:
                 logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
 
+            # Schema version tracking table (Phase C persistence metadata)
+            cursor.execute("""
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                applied_at TEXT NOT NULL
+            );
+            """)
+            cursor.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+                (1, "snmk_core_sqlite_schema_v2_4", datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")),
+            )
+            conn.commit()
+
 
 
 
@@ -9151,6 +9165,91 @@ class Database:
 
 
         return os.path.abspath(backup_path)
+
+    def get_schema_version(self) -> dict[str, Any]:
+        """Return applied SQLite schema migration metadata."""
+        with self.get_connection() as conn:
+            rows = conn.execute(
+                "SELECT version, name, applied_at FROM schema_migrations ORDER BY version DESC"
+            ).fetchall()
+            latest = rows[0] if rows else None
+            return {
+                "latest_version": latest[0] if latest else 0,
+                "latest_name": latest[1] if latest else "untracked",
+                "applied_at": latest[2] if latest else None,
+                "migrations": [{"version": r[0], "name": r[1], "applied_at": r[2]} for r in rows],
+            }
+
+    def validate_backup(self, backup_path: str) -> dict[str, Any]:
+        """Verify integrity and required SNMK schema tables of a SQLite backup file."""
+        abs_path = os.path.abspath(backup_path)
+        if not os.path.isfile(abs_path):
+            return {"valid": False, "path": abs_path, "error": "Backup file not found"}
+        try:
+            bconn = sqlite3.connect(abs_path)
+            try:
+                qc = bconn.execute("PRAGMA quick_check(1)").fetchone()
+                integrity = qc[0] if qc else "unknown"
+                tables = {
+                    r[0]
+                    for r in bconn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    ).fetchall()
+                }
+                required = {"scans", "findings", "logs", "settings", "scan_results"}
+                missing = sorted(required - tables)
+                scans_count = bconn.execute("SELECT COUNT(*) FROM scans").fetchone()[0] if "scans" in tables else 0
+                findings_count = bconn.execute("SELECT COUNT(*) FROM findings").fetchone()[0] if "findings" in tables else 0
+                valid = (integrity == "ok") and not missing
+                return {
+                    "valid": valid,
+                    "path": abs_path,
+                    "integrity": integrity,
+                    "tables_count": len(tables),
+                    "missing_tables": missing,
+                    "scans_count": scans_count,
+                    "findings_count": findings_count,
+                    "size_bytes": os.path.getsize(abs_path),
+                }
+            finally:
+                bconn.close()
+        except sqlite3.Error as exc:
+            return {"valid": False, "path": abs_path, "error": safe_error("backup validation", exc)}
+
+    def restore_database(self, backup_path: str, create_safety_backup: bool = True) -> dict[str, Any]:
+        """Safely restore database contents from a verified SQLite backup file."""
+        validation = self.validate_backup(backup_path)
+        if not validation.get("valid"):
+            raise ValueError(f"Refusing to restore invalid backup: {validation.get('error') or validation.get('missing_tables')}")
+
+        safety_snapshot = None
+        if create_safety_backup and os.path.isfile(self.db_path):
+            safety_snapshot = self.backup_database()
+
+        # Close cached thread-local connection cleanly before online restore
+        cached = getattr(self._local, "conn", None)
+        if cached is not None:
+            try:
+                cached.close()
+            except sqlite3.Error:
+                pass
+            self._local.conn = None
+
+        src_conn = sqlite3.connect(os.path.abspath(backup_path))
+        dst_conn = sqlite3.connect(self.db_path)
+        try:
+            src_conn.backup(dst_conn)
+        finally:
+            dst_conn.close()
+            src_conn.close()
+
+        self.init_db()
+        return {
+            "restored": True,
+            "source_backup": os.path.abspath(backup_path),
+            "safety_snapshot": safety_snapshot,
+            "health": self.check_health(deep=True),
+        }
 
 
 

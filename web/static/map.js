@@ -115,7 +115,14 @@ async function loadMapHeaderAndCards() {
                 setTxt("overviewAsn", isp.asn || "AS-UNKNOWN");
                 setTxt("overviewRegion", [geo.region, geo.country_code || geo.country].filter(Boolean).join(", ") || "Unknown");
                 if (geo.latitude != null && geo.longitude != null) {
-                    setTxt("overviewCoords", `${Number(geo.latitude).toFixed(4)}°, ${Number(geo.longitude).toFixed(4)}°`);
+                    const latNum = Number(geo.latitude);
+                    const lonNum = Number(geo.longitude);
+                    setTxt("overviewCoords", `${latNum.toFixed(4)}°, ${lonNum.toFixed(4)}°`);
+                    window._snmkGeoCoords = { lat: latNum, lon: lonNum };
+                    setTxt("geoDecimalCoords", `${latNum.toFixed(4)}, ${lonNum.toFixed(4)}`);
+                    if (geo.lat_dms && geo.lon_dms) setTxt("geoDmsCoords", `${geo.lat_dms}, ${geo.lon_dms}`);
+                    if (geo.accuracy_radius_km) setTxt("geoAccuracy", `~${geo.accuracy_radius_km} km (${geo.source_provider || 'IP Intelligence'})`);
+                    if (geo.timezone) setTxt("geoTimeZone", geo.timezone);
                 }
 
                 // Update Leaflet marker with public IP location
@@ -619,15 +626,15 @@ async function runRouteTrace() {
 
         res.hops.forEach(h => {
             const tr = document.createElement("tr");
-            const rttStr = h.avg_rtt_ms !== null ? `${h.avg_rtt_ms} ms` : `* (${h.packet_loss_pct}% loss)`;
-            const locStr = h.city ? `${h.city}, ${h.country || ''}` : 'Local / ISP Transit';
+            const rttStr = h.avg_rtt_ms !== null ? `${escapeHtml(h.avg_rtt_ms)} ms` : `* (${escapeHtml(h.packet_loss_pct)}% loss)`;
+            const locStr = h.city ? `${escapeHtml(h.city)}, ${escapeHtml(h.country || '')}` : 'Local / ISP Transit';
             tr.innerHTML = `
-                <td><strong>${h.hop}</strong></td>
-                <td><code>${h.ip}</code></td>
+                <td><strong>${escapeHtml(h.hop)}</strong></td>
+                <td><code>${escapeHtml(h.ip)}</code></td>
                 <td>${rttStr}</td>
-                <td>${h.packet_loss_pct}%</td>
-                <td>${h.asn || 'Transit'}</td>
-                <td>${h.isp || 'Backbone'}</td>
+                <td>${escapeHtml(h.packet_loss_pct)}%</td>
+                <td>${escapeHtml(h.asn || 'Transit')}</td>
+                <td>${escapeHtml(h.isp || 'Backbone')}</td>
                 <td>${locStr}</td>
             `;
             tbody.appendChild(tr);
@@ -753,7 +760,7 @@ function updateMapVantagePoint(lat, lon, ip, isp, city) {
             fillOpacity: 0.8
         }).addTo(mapLeafletInstance);
 
-        marker.bindPopup(`<b>Monitoring Vantage Point</b><br>IP: ${ip}<br>ISP: ${isp}<br>City: ${city}<br>Coordinates: ${lat}, ${lon}`).openPopup();
+        marker.bindPopup(`<b>Monitoring Vantage Point</b><br>IP: ${escapeHtml(ip)}<br>ISP: ${escapeHtml(isp)}<br>City: ${escapeHtml(city)}<br>Coordinates: ${escapeHtml(lat)}, ${escapeHtml(lon)}`).openPopup();
     } catch (e) {}
 }
 
@@ -775,24 +782,27 @@ async function askMapAi(queryText) {
 
         if (res.success && res.result) {
             const out = res.result;
-            // Convert markdown headings/bullets to HTML simply
-            let formatted = out.response
+            // Escape before applying a deliberately small markdown subset.
+            let formatted = escapeHtml(out.response || '')
                 .replace(/^### (.*$)/gim, '<h4 style="color:#38bdf8; margin:10px 0 4px 0;">$1</h4>')
                 .replace(/^## (.*$)/gim, '<h3 style="color:#818cf8; margin:12px 0 6px 0;">$1</h3>')
                 .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
                 .replace(/\*(.*?)\*/gim, '<em>$1</em>')
                 .replace(/`([^`]+)`/gim, '<code style="background:#0f172a; padding:2px 5px; border-radius:4px; color:#38bdf8;">$1</code>')
                 .replace(/^\- (.*$)/gim, '<li style="margin-left:18px;">$1</li>');
+            const citations = out.evidence_citations
+                ? out.evidence_citations.map(c => escapeHtml(c)).join(', ')
+                : 'Direct telemetry';
 
             respArea.innerHTML = `
                 <div style="font-size:11px; color:#94a3b8; margin-bottom:8px; border-bottom:1px solid #334155; padding-bottom:4px;">
-                    Model: <strong>${out.model_used}</strong> (${out.provider_used}) | Citations: ${out.evidence_citations ? out.evidence_citations.join(', ') : 'Direct telemetry'}
+                    Model: <strong>${escapeHtml(out.model_used)}</strong> (${escapeHtml(out.provider_used)}) | Citations: ${citations}
                 </div>
                 <div>${formatted}</div>
             `;
         }
     } catch (err) {
-        if (respArea) respArea.innerHTML = `<div style="color:#ef4444;">AI Query failed: ${err.message}</div>`;
+        if (respArea) respArea.innerHTML = `<div style="color:#ef4444;">AI Query failed: ${escapeHtml(err.message)}</div>`;
     }
 }
 
@@ -855,3 +865,95 @@ window.runRouteTrace = runRouteTrace;
 window.runSpeedBenchmark = runSpeedBenchmark;
 window.askMapAi = askMapAi;
 window.generateCurrentMapReport = generateCurrentMapReport;
+
+
+function copyGeoCoordinates() {
+    const coords = window._snmkGeoCoords;
+    const text = coords ? `${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)}` : (document.getElementById("geoDecimalCoords")?.textContent || "");
+    if (!text || text === "—") return;
+    navigator.clipboard?.writeText(text).then(() => {
+        const st = document.getElementById("geocodeStatusMsg");
+        if (st) st.textContent = `Copied ${text} to clipboard.`;
+    }).catch(() => {});
+}
+
+function openCurrentCoordsOsm() {
+    const coords = window._snmkGeoCoords;
+    const lat = coords ? coords.lat : 0;
+    const lon = coords ? coords.lon : 0;
+    window.open(`https://www.openstreetmap.org/?mlat=${encodeURIComponent(lat)}&mlon=${encodeURIComponent(lon)}#map=12/${encodeURIComponent(lat)}/${encodeURIComponent(lon)}`, '_blank');
+}
+
+async function forwardGeocodeAction() {
+    const input = document.getElementById("geocodeInput");
+    const status = document.getElementById("geocodeStatusMsg");
+    const q = input ? input.value.trim() : "";
+    if (!q) {
+        if (status) status.textContent = "Enter an address or coordinates (lat, lon) first.";
+        return;
+    }
+    if (status) status.textContent = "Querying geocoding service...";
+    const latLonMatch = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    try {
+        let data;
+        if (latLonMatch) {
+            const res = await apiFetch('/api/network/geolocation/reverse', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ latitude: parseFloat(latLonMatch[1]), longitude: parseFloat(latLonMatch[2]) })
+            });
+            data = await res.json();
+            if (status) status.textContent = data.display_name || `Reverse geocode resolved (${latLonMatch[1]}, ${latLonMatch[2]}).`;
+        } else {
+            const res = await apiFetch('/api/network/geolocation/forward', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: q })
+            });
+            data = await res.json();
+            if (data.latitude != null && data.longitude != null) {
+                const latNum = Number(data.latitude);
+                const lonNum = Number(data.longitude);
+                window._snmkGeoCoords = { lat: latNum, lon: lonNum };
+                const decEl = document.getElementById("geoDecimalCoords");
+                if (decEl) decEl.textContent = `${latNum.toFixed(4)}, ${lonNum.toFixed(4)}`;
+                if (mapLeafletInstance) updateMapVantagePoint(latNum, lonNum, q, "Geocoded Location", data.display_name || q);
+                if (status) status.textContent = `${data.display_name || q} (${latNum.toFixed(4)}, ${lonNum.toFixed(4)})`;
+            } else {
+                if (status) status.textContent = data.error || "Location could not be resolved.";
+            }
+        }
+    } catch (err) {
+        if (status) status.textContent = `Geocoding request failed: ${err.message}`;
+    }
+}
+
+function requestDeviceGpsAction() {
+    const status = document.getElementById("geocodeStatusMsg");
+    if (!navigator.geolocation) {
+        if (status) status.textContent = "Browser Geolocation API is unavailable.";
+        return;
+    }
+    if (status) status.textContent = "Requesting browser location permission...";
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
+            window._snmkGeoCoords = { lat, lon };
+            const decEl = document.getElementById("geoDecimalCoords");
+            if (decEl) decEl.textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+            const accEl = document.getElementById("geoAccuracy");
+            if (accEl && pos.coords.accuracy) accEl.textContent = `±${Math.round(pos.coords.accuracy)} m (Browser GPS)`;
+            if (mapLeafletInstance) updateMapVantagePoint(lat, lon, "Device GPS", "Local Browser", "Current Position");
+            if (status) status.textContent = `Device coordinates acquired: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+        },
+        (err) => {
+            if (status) status.textContent = `Location permission declined or unavailable (${err.message}).`;
+        },
+        { enableHighAccuracy: false, timeout: 8000 }
+    );
+}
+window.copyGeoCoordinates = copyGeoCoordinates;
+window.openCurrentCoordsOsm = openCurrentCoordsOsm;
+window.forwardGeocodeAction = forwardGeocodeAction;
+window.requestDeviceGpsAction = requestDeviceGpsAction;

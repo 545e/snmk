@@ -14,7 +14,7 @@ Supports:
 import re
 import urllib.parse
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 
@@ -288,7 +288,7 @@ class ForensicsEngine:
         return {
             "format": "Raw Log Heuristic",
             "ip": ip,
-            "timestamp": datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"),
+            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
             "method": method,
             "uri": uri,
             "status": status,
