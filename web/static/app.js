@@ -12697,30 +12697,37 @@ function renderAIModelsGrid(models) {
         return;
     }
 
-    grid.innerHTML = models.map(m => `
-        <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between;">
+    grid.innerHTML = models.map(m => {
+        const isDef = Boolean(m.is_default);
+        const st = String(m.status || 'CONFIGURED').toUpperCase();
+        const stColor = st === 'CONNECTED' ? '#22c55e' : (st === 'NOT_CONFIGURED' || st === 'FAILED' ? '#f59e0b' : '#38bdf8');
+        return `
+        <div style="background: var(--bg-card); border: 1px solid ${isDef ? '#22c55e' : 'var(--border)'}; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; ${isDef ? 'box-shadow: 0 0 0 1px rgba(34,197,94,0.25);' : ''}">
             <div>
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px;">
                     <div>
-                        <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--brand);">${m.provider}</span>
-                        <h4 style="margin: 2px 0 0 0; color: var(--text-title); font-size: 15px;">${m.display_name}</h4>
+                        <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--brand);">${escH(m.provider)}</span>
+                        <h4 style="margin: 2px 0 0 0; color: var(--text-title); font-size: 15px;">${escH(m.display_name)}</h4>
                     </div>
-                    ${m.is_default ? '<span style="font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; background: var(--safe-bg); color: var(--safe); border: 1px solid var(--safe);">DEFAULT</span>' : ''}
+                    <div style="display:flex; gap:5px; align-items:center; flex-shrink:0;">
+                        <span style="font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: rgba(56,189,248,0.1); color: ${stColor}; border: 1px solid ${stColor};">${escH(st)}</span>
+                        ${isDef ? '<span style="font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; background: var(--safe-bg); color: var(--safe); border: 1px solid var(--safe);">DEFAULT</span>' : ''}
+                    </div>
                 </div>
-                <div style="font-size: 11.5px; font-family: var(--mono); color: var(--text-muted); margin-bottom: 8px;">${m.model_id}</div>
-                <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4;">${m.description || 'Configured LLM inference model.'}</p>
+                <div style="font-size: 11.5px; font-family: var(--mono); color: var(--text-muted); margin-bottom: 8px;">${escH(m.model_id)}</div>
+                <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4;">${escH(m.description || 'Configured LLM inference model.')}</p>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11.5px; margin-bottom: 12px; background: var(--bg-input); padding: 8px; border-radius: 6px; border: 1px solid var(--border);">
-                    <div>Max Tokens: <strong style="color:var(--text-title);">${m.max_tokens}</strong></div>
-                    <div>Temp: <strong style="color:var(--text-title);">${m.temperature}</strong></div>
+                    <div>Max Tokens: <strong style="color:var(--text-title);">${Number(m.max_tokens) || 4096}</strong></div>
+                    <div>Temp: <strong style="color:var(--text-title);">${m.temperature ?? 0.2}</strong></div>
                 </div>
             </div>
             <div style="display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 12px;">
-                <button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="testAIModelAction('${m.id}')">Test</button>
-                ${!m.is_default ? `<button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="setDefaultAIModelAction('${m.id}')">Set Default</button>` : ''}
-                <button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px; color: var(--crit);" onclick="deleteAIModelAction('${m.id}')">Delete</button>
+                <button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="testAIModelAction('${escH(m.id)}')">Test</button>
+                ${!isDef ? `<button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="setDefaultAIModelAction('${escH(m.id)}')">Set Default</button>` : ''}
+                <button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px; color: var(--crit);" onclick="deleteAIModelAction('${escH(m.id)}')">Delete</button>
             </div>
         </div>
-    `).join('');
+    `}).join('');
 }
 
 async function testAIModelAction(id) {
@@ -12753,9 +12760,124 @@ async function deleteAIModelAction(id) {
     }
 }
 
-function openAddAIModelModal() {
-    alert('Use Settings -> AI Models to configure new models or select from the provider catalog.');
+async function openAddAIModelModal() {
+    let existing = document.getElementById('snmkAddAiModelModal');
+    if (existing) existing.remove();
+    let catalog = {};
+    try {
+        const res = await apiFetch('/api/ai/models/catalog');
+        if (res.ok) catalog = (await res.json()).catalog || {};
+    } catch (_) { /* keep empty catalog fallback */ }
+
+    const providers = Object.keys(catalog).length ? Object.keys(catalog) : ['openai', 'anthropic', 'gemini', 'openrouter', 'ollama'];
+    const modal = document.createElement('div');
+    modal.id = 'snmkAddAiModelModal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(2,6,23,0.75);display:flex;align-items:center;justify-content:center;padding:16px;';
+    modal.innerHTML = `
+        <div style="background:var(--bg-card,#0f172a);border:1px solid var(--border);border-radius:12px;max-width:480px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                <h3 style="margin:0;color:var(--text-title);font-size:16px;">Add AI Model Configuration</h3>
+                <button type="button" class="btn btn-secondary" style="padding:2px 8px;font-size:12px;" onclick="document.getElementById('snmkAddAiModelModal')?.remove()">✕</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;font-size:12.5px;">
+                <label>Provider
+                    <select id="newAiModProvider" class="input-target" style="width:100%;margin-top:4px;padding:7px;">
+                        ${providers.map(p => `<option value="${escH(p)}">${escH(p.toUpperCase())}</option>`).join('')}
+                    </select>
+                </label>
+                <label>Catalog Preset
+                    <select id="newAiModPreset" class="input-target" style="width:100%;margin-top:4px;padding:7px;"></select>
+                </label>
+                <label>Model ID
+                    <input id="newAiModId" type="text" class="input-target" style="width:100%;margin-top:4px;padding:7px;" placeholder="e.g. gpt-4o">
+                </label>
+                <label>Display Name
+                    <input id="newAiModName" type="text" class="input-target" style="width:100%;margin-top:4px;padding:7px;" placeholder="e.g. GPT-4o Security Auditor">
+                </label>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <label>Max Tokens
+                        <input id="newAiModTokens" type="number" min="256" max="200000" value="4096" class="input-target" style="width:100%;margin-top:4px;padding:7px;">
+                    </label>
+                    <label>Temperature
+                        <input id="newAiModTemp" type="number" step="0.05" min="0" max="2" value="0.2" class="input-target" style="width:100%;margin-top:4px;padding:7px;">
+                    </label>
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+                    <input id="newAiModDefault" type="checkbox"> Set as active default model
+                </label>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('snmkAddAiModelModal')?.remove()">Cancel</button>
+                <button type="button" class="btn btn-primary" id="saveNewAiModBtn">Save AI Model</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+
+    const provSel = document.getElementById('newAiModProvider');
+    const presetSel = document.getElementById('newAiModPreset');
+    const idIn = document.getElementById('newAiModId');
+    const nameIn = document.getElementById('newAiModName');
+    const fillPresets = () => {
+        const list = catalog[provSel.value] || [];
+        presetSel.innerHTML = '<option value="">Custom model...</option>' + list.map((m, idx) => `<option value="${idx}">${escH(m.name)} (${escH(m.model_id)})</option>`).join('');
+        if (list.length) {
+            presetSel.value = '0';
+            idIn.value = list[0].model_id;
+            nameIn.value = list[0].name;
+        }
+    };
+    provSel.addEventListener('change', fillPresets);
+    presetSel.addEventListener('change', () => {
+        const list = catalog[provSel.value] || [];
+        const item = list[Number(presetSel.value)];
+        if (item) {
+            idIn.value = item.model_id;
+            nameIn.value = item.name;
+        }
+    });
+    fillPresets();
+
+    document.getElementById('saveNewAiModBtn').addEventListener('click', async () => {
+        const modelId = idIn.value.trim();
+        const displayName = nameIn.value.trim() || modelId;
+        if (!modelId) { alert('Model ID is required.'); return; }
+        const res = await apiFetch('/api/ai/models', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                provider: provSel.value,
+                model_id: modelId,
+                display_name: displayName,
+                max_tokens: Number(document.getElementById('newAiModTokens').value) || 4096,
+                temperature: Number(document.getElementById('newAiModTemp').value) || 0.2,
+                is_default: Boolean(document.getElementById('newAiModDefault').checked),
+            }),
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            alert('Failed to save model: ' + (err.detail || res.status));
+            return;
+        }
+        modal.remove();
+        if (typeof switchSettingsTab === 'function') switchSettingsTab('ai_models');
+        await loadAIModelsUI();
+    });
 }
+
+(function initTopbarApiKeysSync() {
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            const res = await apiFetch('/api/integrations/summary');
+            if (!res.ok) return;
+            const data = await res.json();
+            const topBadge = document.getElementById('topbarApiKeysBadge');
+            if (topBadge && data && data.summary) {
+                topBadge.textContent = data.summary.total_configured || 0;
+            }
+        } catch (_) { /* non-blocking topbar badge sync */ }
+    });
+})();
 
 async function loadScopePolicyUI() {
     try {

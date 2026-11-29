@@ -117,9 +117,22 @@ class AIModelManager:
                 )
             conn.commit()
 
+    def _ensure_one_default_conn(self, conn: sqlite3.Connection) -> None:
+        """Guarantee at least one enabled model holds is_default = 1 when models exist."""
+        has_def = conn.execute("SELECT id FROM ai_models WHERE is_default = 1 AND enabled = 1 LIMIT 1").fetchone()
+        if has_def:
+            return
+        fallback = conn.execute(
+            "SELECT id FROM ai_models WHERE enabled = 1 ORDER BY CASE WHEN id = 'gpt-4o' THEN 0 ELSE 1 END, provider, display_name LIMIT 1"
+        ).fetchone()
+        if fallback:
+            conn.execute("UPDATE ai_models SET is_default = 1, updated_at = ? WHERE id = ?", (_utc_now(), fallback[0]))
+            conn.commit()
+
     def list_models(self) -> list[dict[str, Any]]:
         with db.get_connection() as conn:
             conn.row_factory = sqlite3.Row
+            self._ensure_one_default_conn(conn)
             rows = conn.execute("SELECT * FROM ai_models ORDER BY is_default DESC, provider, display_name").fetchall()
             return [dict(r) for r in rows]
 
@@ -189,7 +202,10 @@ class AIModelManager:
         with db.get_connection() as conn:
             res = conn.execute("DELETE FROM ai_models WHERE id = ?", (model_pk,))
             conn.commit()
-            return res.rowcount > 0
+            deleted = res.rowcount > 0
+            if deleted:
+                self._ensure_one_default_conn(conn)
+            return deleted
 
     def set_default(self, model_pk: str) -> dict[str, Any] | None:
         with db.get_connection() as conn:
