@@ -1,0 +1,24 @@
+{
+  "plugin_id": "auth_rbac_audit",
+  "name": "auth_rbac_audit",
+  "display_name": "Authentication & RBAC Policy Monitor",
+  "version": "1.0.0",
+  "description": "Audits authentication mode, session enforcement, and rate limiter status read-only.",
+  "category": "auth",
+  "entry_point": "plugins.adapters.auth_notify:AuthRbacAuditPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "config.read",
+    "results.read"
+  ],
+  "dependencies": [],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {}
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

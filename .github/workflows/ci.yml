@@ -89,6 +89,8 @@ jobs:
           python -c "
           import core.cyber_tools
           import agents.amass_engine
+          import plugins
+          import web.api.plugins
           import web.server
           import core.agent_registry
           import core.network

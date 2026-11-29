@@ -33,18 +33,21 @@ _FALLBACK_OFFSETS: dict[str, tuple[int, str]] = {
 }
 
 
+_UTC = datetime.timezone.utc
+
+
 def utc_now() -> datetime.datetime:
     """Return the current timezone-aware UTC datetime."""
-    return datetime.datetime.now(datetime.UTC)
+    return datetime.datetime.now(_UTC)
 
 
 def utc_iso(dt: datetime.datetime | None = None, *, timespec: str = "seconds") -> str:
     """Return an ISO-8601 UTC timestamp string (defaults to current UTC time)."""
     target = dt if dt is not None else utc_now()
     if target.tzinfo is None:
-        target = target.replace(tzinfo=datetime.UTC)
+        target = target.replace(tzinfo=_UTC)
     else:
-        target = target.astimezone(datetime.UTC)
+        target = target.astimezone(_UTC)
     return target.isoformat(timespec=timespec)
 
 
@@ -53,7 +56,7 @@ def parse_utc(value: str | datetime.datetime | None) -> datetime.datetime | None
     if value is None:
         return None
     if isinstance(value, datetime.datetime):
-        return value.replace(tzinfo=datetime.UTC) if value.tzinfo is None else value.astimezone(datetime.UTC)
+        return value.replace(tzinfo=_UTC) if value.tzinfo is None else value.astimezone(_UTC)
     raw = str(value).strip()
     if not raw:
         return None
@@ -73,8 +76,8 @@ def parse_utc(value: str | datetime.datetime | None) -> datetime.datetime | None
         else:
             return None
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=datetime.UTC)
-    return parsed.astimezone(datetime.UTC)
+        return parsed.replace(tzinfo=_UTC)
+    return parsed.astimezone(_UTC)
 
 
 def resolve_timezone(tz_name: str | None = None) -> datetime.tzinfo:

@@ -1,0 +1,27 @@
+{
+  "plugin_id": "automation_workflows",
+  "name": "automation_workflows",
+  "display_name": "Workflow & Scheduled Automation Plugin",
+  "version": "1.1.0",
+  "description": "Lists and dispatches AutomationEngine workflows with explicit approval & scope gates.",
+  "category": "automation",
+  "entry_point": "plugins.adapters.automation_ops:AutomationWorkflowPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "automation.trigger",
+    "scan.execute",
+    "results.read"
+  ],
+  "dependencies": [
+    "pydantic>=2.0.0"
+  ],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {}
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

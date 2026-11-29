@@ -1,0 +1,31 @@
+{
+  "plugin_id": "db_postgresql",
+  "name": "db_postgresql",
+  "display_name": "PostgreSQL External Database Adapter",
+  "version": "1.0.0",
+  "description": "Detects PostgreSQL client drivers (psycopg/asyncpg) and validates encrypted DSN setup.",
+  "category": "database",
+  "entry_point": "plugins.adapters.database_ops:PostgreSQLAdapterPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "database.read",
+    "network.connect",
+    "config.read"
+  ],
+  "dependencies": [],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "dsn": {
+        "type": "string",
+        "format": "password",
+        "secret": true
+      }
+    }
+  },
+  "enabled_by_default": false,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

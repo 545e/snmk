@@ -1,0 +1,41 @@
+{
+  "plugin_id": "security_nmap",
+  "name": "security_nmap",
+  "display_name": "Nmap Network Discovery & Service Fingerprint",
+  "version": "1.2.0",
+  "description": "Authorized Nmap XML port discovery (-p-), service detection, and DB scan_results persistence.",
+  "category": "security",
+  "entry_point": "plugins.adapters.security_tools:NmapPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "scan.execute",
+    "results.read",
+    "process.exec_tool",
+    "network.connect"
+  ],
+  "binary_dependencies": [
+    "nmap"
+  ],
+  "dependencies": [
+    "pydantic>=2.0.0"
+  ],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "default_target": {
+        "type": "string",
+        "title": "Default Lab Target"
+      },
+      "default_ports": {
+        "type": "string",
+        "title": "Port Range",
+        "default": "1-1000"
+      }
+    }
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

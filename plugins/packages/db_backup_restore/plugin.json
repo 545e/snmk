@@ -1,0 +1,29 @@
+{
+  "plugin_id": "db_backup_restore",
+  "name": "db_backup_restore",
+  "display_name": "Database Backup & Validation Plugin",
+  "version": "1.1.0",
+  "description": "Online sqlite3.backup snapshot creator and integrity validation suite.",
+  "category": "database",
+  "entry_point": "plugins.adapters.database_ops:DatabaseBackupRestorePlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "database.read",
+    "database.write",
+    "filesystem.read_workspace"
+  ],
+  "dependencies": [],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "backup_dir": {
+        "type": "string"
+      }
+    }
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

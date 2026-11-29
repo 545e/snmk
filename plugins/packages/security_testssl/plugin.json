@@ -1,0 +1,34 @@
+{
+  "plugin_id": "security_testssl",
+  "name": "security_testssl",
+  "display_name": "testssl.sh & Native TLS Inspector",
+  "version": "1.0.0",
+  "description": "TLS protocol, cipher suite strength, and X.509 certificate expiration audit.",
+  "category": "network",
+  "entry_point": "plugins.adapters.security_tools:TestSslPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "scan.execute",
+    "results.read",
+    "network.connect"
+  ],
+  "binary_dependencies": [
+    "testssl.sh"
+  ],
+  "dependencies": [],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+      }
+    }
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

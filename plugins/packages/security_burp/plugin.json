@@ -1,0 +1,39 @@
+{
+  "plugin_id": "security_burp",
+  "name": "security_burp",
+  "display_name": "Burp Suite Enterprise REST Integration",
+  "version": "1.0.0",
+  "description": "Authenticated Burp Suite Enterprise REST API bridge with SSRF check and encrypted key vault.",
+  "category": "security",
+  "entry_point": "plugins.adapters.security_tools:BurpSuitePlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "scan.execute",
+    "results.read",
+    "network.connect",
+    "config.read"
+  ],
+  "dependencies": [
+    "httpx>=0.25.0"
+  ],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "endpoint_url": {
+        "type": "string",
+        "title": "Burp REST Base URL"
+      },
+      "api_key": {
+        "type": "string",
+        "format": "password",
+        "secret": true,
+        "title": "Burp API Key"
+      }
+    }
+  },
+  "enabled_by_default": false,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

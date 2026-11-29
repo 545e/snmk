@@ -1,0 +1,43 @@
+{
+  "plugin_id": "ai_openrouter",
+  "name": "ai_openrouter",
+  "display_name": "OpenRouter Multi-Model Gateway Plugin",
+  "version": "1.1.0",
+  "description": "OpenRouter gateway adapter with fallback routing and encrypted credential protection.",
+  "category": "ai",
+  "entry_point": "plugins.adapters.ai_llm:OpenRouterPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "ai.invoke",
+    "network.connect",
+    "config.read"
+  ],
+  "dependencies": [
+    "httpx>=0.25.0"
+  ],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "default": "anthropic/claude-3.5-sonnet"
+      },
+      "retries": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3,
+        "default": 1
+      },
+      "api_key": {
+        "type": "string",
+        "format": "password",
+        "secret": true
+      }
+    }
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

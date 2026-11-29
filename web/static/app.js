@@ -1797,6 +1797,7 @@ const VIEW_CONTAINER_MAP = {
     'audit': 'viewCyberAudit',
     'cyber_audit': 'viewCyberAudit',
     'integrations': 'viewIntegrations',
+    'plugins': 'viewPlugins',
     'api_keys': 'viewApiKeys',
     'settings': 'viewSettings',
     'docs': 'viewDocs',
@@ -1847,6 +1848,7 @@ const BREADCRUMB_MAP = {
     'cyber_audit': 'Platform / Audit Logs & SIEM Telemetry',
     'audit': 'Platform / Audit Logs & SIEM Telemetry',
     'integrations': 'Platform / Enterprise Integrations & CI/CD Pipelines',
+    'plugins': 'Platform / Plugin & Extension Management',
     'settings': 'Platform / Settings & Scope Governance',
     'docs': 'Platform / Documentation & Architecture Reference',
     'recon': 'Security Tools / Network Security & Infrastructure Recon',
@@ -1984,6 +1986,8 @@ function navToView(view, updateHash = true) {
         // duplicated the /api/scans fetch and the archive fetches.
         loadReportsCenter();
         if (typeof renderDetailedReportView === 'function') renderDetailedReportView();
+    } else if (targetContainerId === 'viewPlugins') {
+        if (typeof loadPlatformPluginsView === 'function') loadPlatformPluginsView();
     } else if (targetContainerId === 'viewCyberAudit') {
         loadAuditLogsAction();
     } else if (targetContainerId === 'viewAiAutomation') {

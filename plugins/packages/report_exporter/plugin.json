@@ -1,0 +1,41 @@
+{
+  "plugin_id": "report_exporter",
+  "name": "report_exporter",
+  "display_name": "Enterprise 7-Format Report Exporter",
+  "version": "1.2.0",
+  "description": "Generates and validates JSON, CSV, XML, HTML, PDF, Markdown, and SARIF 2.1.0 reports.",
+  "category": "reporting",
+  "entry_point": "plugins.adapters.reporting_export:ReportExporterPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "report.generate",
+    "results.read",
+    "database.read"
+  ],
+  "dependencies": [
+    "reportlab>=4.0.0"
+  ],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "default_format": {
+        "type": "string",
+        "enum": [
+          "json",
+          "csv",
+          "xml",
+          "html",
+          "pdf",
+          "markdown",
+          "sarif"
+        ],
+        "default": "json"
+      }
+    }
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

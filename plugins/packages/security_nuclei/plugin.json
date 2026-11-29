@@ -1,0 +1,35 @@
+{
+  "plugin_id": "security_nuclei",
+  "name": "security_nuclei",
+  "display_name": "Nuclei CVE & Misconfiguration Engine",
+  "version": "1.2.0",
+  "description": "Template-based vulnerability and misconfiguration probing using ProjectDiscovery Nuclei.",
+  "category": "security",
+  "entry_point": "plugins.adapters.security_tools:NucleiPlugin",
+  "minimum_snmk_version": "2.0.0",
+  "permissions": [
+    "scan.execute",
+    "results.read",
+    "process.exec_tool",
+    "network.connect"
+  ],
+  "binary_dependencies": [
+    "nuclei"
+  ],
+  "dependencies": [
+    "httpx>=0.25.0"
+  ],
+  "configuration_schema": {
+    "type": "object",
+    "properties": {
+      "default_target": {
+        "type": "string"
+      }
+    }
+  },
+  "enabled_by_default": true,
+  "isolation_mode": "inprocess",
+  "trust_level": "builtin",
+  "requires_approval": false,
+  "timeout_seconds": 30.0
+}

@@ -45,6 +45,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import (
     BackgroundTasks,
+    Depends,
     FastAPI,
     File,
     Form,
@@ -57,6 +58,8 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
+
+from core.app_security import require_role
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -3638,113 +3641,7 @@ async def update_settings(settings: SettingsPayload):
 
 
 
-@app.get("/api/plugins")
-
-
-
-async def list_plugins():
-
-
-
-    """List all registered OWASP Top 10 and security plugins with status."""
-
-
-
-    return plugin_manager.list_plugins()
-
-
-
-
-
-
-
-@app.post("/api/plugins/{plugin_id}/toggle")
-
-
-
-async def toggle_plugin(plugin_id: str, enabled: bool | None = None):
-
-
-
-    """Enable or disable a specific security plugin."""
-
-
-
-    plugin_manager.toggle_plugin(plugin_id, enabled)
-
-
-
-    p = plugin_manager.get_plugin(plugin_id)
-
-
-
-    if not p:
-
-
-
-        raise HTTPException(status_code=404, detail="Plugin not found")
-
-
-
-    return {"plugin_id": plugin_id, "enabled": p.enabled}
-
-
-
-
-
-
-
-
-@app.post("/api/plugins/run")
-async def run_all_plugins_endpoint(payload: dict[str, Any] | None = None):
-    """Executes all enabled OWASP Top 10 security plugins against a target URL."""
-    payload = payload or {}
-    target = payload.get("target") or "127.0.0.1:8000"
-    from core.scope_policy import scope_policy
-    is_lab = payload.get("lab_mode", False) or scope_policy.is_lab_target(target)
-    scope_res = scope_policy.validate_target(target, explicit_lab_authorization=is_lab, auto_authorize=True)
-    if not scope_res.is_allowed:
-        raise HTTPException(status_code=403, detail=f"Scope Policy Refusal: {scope_res.reason}")
-
-    return await plugin_manager.run_all_enabled_plugins(target=target)
-
-
-@app.post("/api/plugins/{plugin_id}/run")
-async def run_single_plugin_endpoint(plugin_id: str, payload: dict[str, Any] | None = None):
-    """Executes a single specified OWASP Top 10 security plugin against a target."""
-    payload = payload or {}
-    target = payload.get("target") or "127.0.0.1:8000"
-    from core.scope_policy import scope_policy
-    is_lab = payload.get("lab_mode", False) or scope_policy.is_lab_target(target)
-    scope_res = scope_policy.validate_target(target, explicit_lab_authorization=is_lab, auto_authorize=True)
-    if not scope_res.is_allowed:
-        raise HTTPException(status_code=403, detail=f"Scope Policy Refusal: {scope_res.reason}")
-
-    res = await plugin_manager.run_single_plugin(plugin_id=plugin_id, target=target)
-    if res.get("status") == "ERROR" and "not found" in res.get("error", ""):
-        raise HTTPException(status_code=404, detail=res.get("error"))
-    return res
-
-
-
-@app.get("/api/plugins/owasp-matrix")
-
-
-
-async def get_owasp_matrix():
-
-
-
-    """Retrieve full OWASP Top 10 coverage matrix."""
-
-
-
-    return plugin_manager.get_owasp_matrix()
-
-
-
-
-
+# Plugin endpoints are served exclusively by modular web/api/plugins.py to avoid shadowed routes.
 
 
 # =====================================================================
@@ -4427,7 +4324,7 @@ async def get_scope_targets():
 
 
 
-@app.post("/api/scope/targets")
+@app.post("/api/scope/targets", dependencies=[Depends(require_role(["admin"]))])
 
 async def add_scope_target(payload: AddScopeTargetPayload):
 
@@ -8499,7 +8396,7 @@ async def delete_integration_endpoint(integration_id: str):
 
 
 
-@app.post("/api/integrations/test-all")
+@app.post("/api/integrations/test-all", dependencies=[Depends(require_role(["admin", "operator"]))])
 async def test_all_integrations_endpoint():
     """Execute live connection tests across all configured integrations with bounded concurrency."""
     result = await integration_registry.test_all_integrations()
@@ -8507,7 +8404,7 @@ async def test_all_integrations_endpoint():
     return result
 
 
-@app.post("/api/integrations/{integration_id}/test")
+@app.post("/api/integrations/{integration_id}/test", dependencies=[Depends(require_role(["admin", "operator"]))])
 
 async def test_integration_endpoint(integration_id: str):
 
@@ -8535,7 +8432,7 @@ async def toggle_integration_endpoint(integration_id: str, enabled: bool = Query
 
     return {"status": "SUCCESS", "integration": updated}
 
-@app.post("/api/integrations/test")
+@app.post("/api/integrations/test", dependencies=[Depends(require_role(["admin", "operator"]))])
 async def test_integration_adhoc(req: IntegrationTestRequest):
     """Run a live connection test against provider using supplied credentials before saving."""
     adapter = integration_registry.get_adapter(req.provider_id)
@@ -8810,7 +8707,7 @@ async def list_automation_workflows():
 
 
 
-@app.post("/api/automation/workflows")
+@app.post("/api/automation/workflows", dependencies=[Depends(require_role(["admin", "operator"]))])
 
 async def create_automation_workflow(req: Request):
 
@@ -8838,7 +8735,7 @@ async def get_automation_workflow(wf_id: str):
 
 
 
-@app.put("/api/automation/workflows/{wf_id}")
+@app.put("/api/automation/workflows/{wf_id}", dependencies=[Depends(require_role(["admin", "operator"]))])
 
 async def update_automation_workflow(wf_id: str, req: Request):
 
@@ -8856,7 +8753,7 @@ async def update_automation_workflow(wf_id: str, req: Request):
 
 
 
-@app.delete("/api/automation/workflows/{wf_id}")
+@app.delete("/api/automation/workflows/{wf_id}", dependencies=[Depends(require_role(["admin"]))])
 
 async def delete_automation_workflow(wf_id: str):
 
@@ -8872,7 +8769,7 @@ async def delete_automation_workflow(wf_id: str):
 
 
 
-@app.post("/api/automation/workflows/{wf_id}/duplicate")
+@app.post("/api/automation/workflows/{wf_id}/duplicate", dependencies=[Depends(require_role(["admin", "operator"]))])
 
 async def duplicate_automation_workflow(wf_id: str):
 
@@ -8888,7 +8785,7 @@ async def duplicate_automation_workflow(wf_id: str):
 
 
 
-@app.post("/api/automation/workflows/{wf_id}/toggle")
+@app.post("/api/automation/workflows/{wf_id}/toggle", dependencies=[Depends(require_role(["admin", "operator"]))])
 
 async def toggle_automation_workflow(wf_id: str):
 
@@ -8904,7 +8801,7 @@ async def toggle_automation_workflow(wf_id: str):
 
 
 
-@app.post("/api/automation/workflows/{wf_id}/run")
+@app.post("/api/automation/workflows/{wf_id}/run", dependencies=[Depends(require_role(["admin", "operator"]))])
 
 async def run_automation_workflow(wf_id: str, payload: WorkflowRunPayload):
 
@@ -9492,6 +9389,7 @@ try:
         agents_router as _agents_r,
         findings_router as _findings_r,
         integrations_router as _integ_r,
+        plugins_router as _plugins_r,
         reports_router as _reports_r,
     )
 
@@ -9503,7 +9401,7 @@ try:
                 _existing_route_keys.add((_m, _ar.path))
 
     _clean_api_router = _APIRouter(prefix="/api")
-    for _sub_r in (_scans_r, _subdomains_r, _agents_r, _findings_r, _integ_r, _reports_r):
+    for _sub_r in (_scans_r, _subdomains_r, _agents_r, _findings_r, _integ_r, _plugins_r, _reports_r):
         for _r in _sub_r.routes:
             if not isinstance(_r, _APIRoute):
                 continue
@@ -9523,6 +9421,7 @@ try:
                 summary=_r.summary,
                 description=_r.description,
                 operation_id=_r.operation_id,
+                dependencies=list(_r.dependencies or []),
                 include_in_schema=_r.include_in_schema,
             )
     app.include_router(_clean_api_router)
