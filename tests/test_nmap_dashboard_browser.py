@@ -8,7 +8,6 @@ five-stage pipeline tests. No live scan or network target is involved.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
