@@ -135,9 +135,11 @@ class TestIntegrationsAndAIModels(unittest.TestCase):
         self.assertEqual(def_res.status_code, 200)
         self.assertEqual(def_res.json()["default_model"]["id"], mid)
 
-        # 4. Delete model
+        # 4. Delete model and verify a fallback default model is automatically preserved
         del_res = client.delete(f"/api/ai/models/{mid}")
         self.assertEqual(del_res.status_code, 200)
+        after_list = client.get("/api/ai/models").json()["models"]
+        self.assertTrue(any(m.get("is_default") == 1 for m in after_list))
 
 
 if __name__ == "__main__":
