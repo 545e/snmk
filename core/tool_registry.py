@@ -341,7 +341,7 @@ class ToolRegistry:
     def update_all_tools(self) -> dict[str, Any]:
         """Updates metadata, version, and sync status for all registered tools."""
         updated = []
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         for tool_id, tool in self._tools.items():
             tool.version = "2.3.0"
             tool.status = "active"

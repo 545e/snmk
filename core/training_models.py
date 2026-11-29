@@ -47,4 +47,4 @@ class TrainingJob(BaseModel):
     completed_at: str | None = None
     duration_seconds: float = 0.0
     error_message: str | None = None
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())

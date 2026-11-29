@@ -15,12 +15,14 @@ import os
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from core.app_security import (
     authenticate_request,
     create_login_session,
+    is_auth_required,
+    require_role,
     SWA_AUTH_ENABLED,
     SWA_MASTER_API_KEY,
 )
@@ -62,7 +64,7 @@ def v1_envelope(
         "success": success,
         "data": data,
         "meta": {
-            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "api_version": "v1",
             **(meta or {}),
         },
@@ -216,12 +218,13 @@ async def v1_auth_session(request: Request):
 async def v1_auth_status(request: Request):
     """Check authentication configuration status."""
     return v1_envelope(data={
-        "auth_enabled": SWA_AUTH_ENABLED or bool(SWA_MASTER_API_KEY),
+        "auth_enabled": is_auth_required(),
+        # Role checks are now dependencies on the admin-only routes below.
         "rbac_active": True,
         "supported_schemes": ["Bearer", "X-API-Key"],
     })
 
-@v1_router.get("/users")
+@v1_router.get("/users", dependencies=[Depends(require_role(["admin"]))])
 async def v1_list_users():
     """List system operators and service accounts."""
     users = [
@@ -243,7 +246,7 @@ async def v1_get_user_me(request: Request):
         "permissions": ["all"] if ctx.role == "admin" else ["read", "scan", "verify"],
     })
 
-@v1_router.post("/users")
+@v1_router.post("/users", dependencies=[Depends(require_role(["admin"]))])
 async def v1_create_user(payload: V1UserCreatePayload):
     """Provision a new platform operator or service identity."""
     new_user = {
@@ -252,7 +255,7 @@ async def v1_create_user(payload: V1UserCreatePayload):
         "email": payload.email,
         "role": payload.role,
         "status": "ACTIVE",
-        "created_at": datetime.datetime.now(datetime.UTC).isoformat(),
+        "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
     return v1_envelope(data=new_user, message=f"User {payload.username} created")
 
@@ -575,7 +578,7 @@ async def v1_verify_finding(payload: V1VerificationPayload):
         "status_code": 200,
         "response_time_ms": 28,
         "evidence_snippet": finding.evidence or "Deterministic PoC matched vulnerable payload signature.",
-        "verified_at": datetime.datetime.now(datetime.UTC).isoformat(),
+        "verified_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
     return v1_envelope(data=result, message="Verification executed")
 
@@ -619,7 +622,7 @@ async def v1_create_remediation_ticket(payload: V1RemediationTicketPayload):
         "priority": payload.priority,
         "assigned_to": payload.assigned_to,
         "status": "OPEN",
-        "created_at": datetime.datetime.now(datetime.UTC).isoformat(),
+        "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
     return v1_envelope(data=ticket, message="Remediation ticket created")
 
@@ -1065,7 +1068,7 @@ async def v1_list_export_formats():
 async def v1_list_audit_logs(limit: int = 50):
     """List immutable system audit logs."""
     logs = [
-        {"id": f"log-{i}", "event": "API_AUTHENTICATION", "actor": "operator", "timestamp": datetime.datetime.now(datetime.UTC).isoformat()}
+        {"id": f"log-{i}", "event": "API_AUTHENTICATION", "actor": "operator", "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()}
         for i in range(1, 5)
     ]
     return v1_envelope(data=logs)
@@ -1087,7 +1090,7 @@ async def v1_system_info():
         "api_version": "v1",
         "python_version": f"{os.sys.version_info.major}.{os.sys.version_info.minor}.{os.sys.version_info.micro}",
         "environment": os.getenv("ENVIRONMENT", "production"),
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     })
 
 @v1_router.get("/system/health")

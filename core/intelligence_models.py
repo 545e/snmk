@@ -74,7 +74,7 @@ class AgentTask(BaseModel):
 
 class AgentMessage(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4())[:8])
-    timestamp: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    timestamp: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
     sender: AgentRole | str
     recipient: AgentRole | str
     message_type: str  # "TASK_DISPATCH", "EVIDENCE_SUBMIT", "APPROVAL_REQUEST", "TELEMETRY", "CORRELATION"
@@ -116,7 +116,7 @@ class ApprovalRequest(BaseModel):
     status: ApprovalStatus = ApprovalStatus.PENDING
     decided_by: str | None = None
     decision_reason: str | None = None
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
     decided_at: str | None = None
 
 
@@ -138,7 +138,7 @@ class Workspace(BaseModel):
     name: str
     description: str = ""
     organization: str = "Enterprise Security"
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 class Project(BaseModel):
@@ -149,7 +149,7 @@ class Project(BaseModel):
     authorized_domains: list[str] = Field(default_factory=list)
     business_criticality: str = "HIGH"  # CRITICAL, HIGH, MEDIUM, LOW
     owner: str = "Security Team"
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 class GlobalSecurityContext(BaseModel):
@@ -198,7 +198,7 @@ class GraphNode(BaseModel):
     label: str
     properties: dict[str, Any] = Field(default_factory=dict)
     criticality: str | None = None
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 class GraphEdge(BaseModel):
@@ -243,7 +243,7 @@ class AssetDriftEvent(BaseModel):
     current_state: dict[str, Any] = Field(default_factory=dict)
     confidence: str = "CONFIRMED"  # CONFIRMED, HIGH_PROBABILITY, SUSPECTED_TRANSIENT
     is_genuine_change: bool = True
-    detected_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    detected_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 # ---------------------------------------------------------------------------
@@ -398,8 +398,8 @@ class RemediationTicket(BaseModel):
     retest_evidence: str | None = None
     suppression_reason: str | None = None
     history: list[dict[str, Any]] = Field(default_factory=list)
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
-    updated_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 # ---------------------------------------------------------------------------
@@ -433,4 +433,4 @@ class ReportRecord(BaseModel):
     risk_score: float = 0.0
     generated_by: str = "Report Generation Agent"
     content: str
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())

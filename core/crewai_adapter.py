@@ -52,7 +52,7 @@ class CrewAIResult(BaseModel):
     duration_sec: float
     output: str
     task_results: list[dict[str, Any]] = Field(default_factory=list)
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 class SNMKCrewAIAgent:
@@ -72,7 +72,7 @@ class SNMKCrewAIAgent:
         if self.memory:
             self._memory_store.append({
                 **item,
-                "timestamp": datetime.datetime.now(datetime.UTC).isoformat()
+                "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
             })
             if len(self._memory_store) > 100:
                 self._memory_store = self._memory_store[-100:]

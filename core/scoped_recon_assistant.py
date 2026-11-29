@@ -64,7 +64,7 @@ class ScopedReconAssistant:
 
     def _log_action(self, purpose: str, details: str = ""):
         entry = {
-            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "target": self.hostname,
             "purpose": purpose,
             "details": details
@@ -128,7 +128,7 @@ class ScopedReconAssistant:
         return {
             "target": self.hostname,
             "base_url": base_url,
-            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "authorized_scope_verified": True,
             "audit_log": self.audit_log,
             "observations": self.observations,

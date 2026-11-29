@@ -48,7 +48,7 @@ class CyberDeployEngine:
         Initiate deployment pipeline.
         Environments: 'local', 'docker', 'compose', 'staging', 'production'
         """
-        timestamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d_%H%M%S")
         dep_id = f"dep_{timestamp}_{os.urandom(2).hex()}"
         rel_id = release_id or f"rel_v2.2.{timestamp}"
 
@@ -64,11 +64,11 @@ class CyberDeployEngine:
             "status": "PRECHECK",
             "current_step": "1/11: PRECHECK",
             "approved_by": approved_by,
-            "approval_timestamp": datetime.datetime.now(datetime.UTC).isoformat() if approved_by else None,
+            "approval_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat() if approved_by else None,
             "health_status": "PENDING",
-            "logs": f"[{datetime.datetime.now(datetime.UTC).isoformat()}] Deployment initialized for {environment.upper()}.\n",
+            "logs": f"[{datetime.datetime.now(datetime.timezone.utc).isoformat()}] Deployment initialized for {environment.upper()}.\n",
             "rollback_target": rollback_target,
-            "created_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "completed_at": None
         }
         db.save_cyber_deployment(dep_record)
@@ -85,7 +85,7 @@ class CyberDeployEngine:
         if dep["status"] != "APPROVAL_PENDING":
             return dep
 
-        now_ts = datetime.datetime.now(datetime.UTC).isoformat()
+        now_ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
         dep["approved_by"] = approver
         dep["approval_timestamp"] = now_ts
         dep["status"] = "APPROVED"
@@ -109,7 +109,7 @@ class CyberDeployEngine:
             raise ValueError(f"Deployment {deployment_id} not found.")
 
         target = dep.get("rollback_target") or "rel_v2.2.0_baseline"
-        now_ts = datetime.datetime.now(datetime.UTC).isoformat()
+        now_ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
         dep["status"] = "ROLLED_BACK"
         dep["current_step"] = f"ROLLED_BACK to {target}"
         dep["completed_at"] = now_ts
@@ -130,7 +130,7 @@ class CyberDeployEngine:
 
         def log_step(step_name: str, msg: str):
             nonlocal logs
-            ts = datetime.datetime.now(datetime.UTC).isoformat()
+            ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
             logs += f"[{ts}] [{step_name}] {msg}\n"
             dep["logs"] = logs
 
@@ -201,7 +201,7 @@ class CyberDeployEngine:
             return self._execute_post_approval(dep)
 
         except Exception as e:
-            now_ts = datetime.datetime.now(datetime.UTC).isoformat()
+            now_ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
             dep["status"] = "FAILED"
             dep["completed_at"] = now_ts
             dep["health_status"] = "UNHEALTHY"
@@ -220,7 +220,7 @@ class CyberDeployEngine:
 
         def log_step(step_name: str, msg: str):
             nonlocal logs
-            ts = datetime.datetime.now(datetime.UTC).isoformat()
+            ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
             logs += f"[{ts}] [{step_name}] {msg}\n"
             dep["logs"] = logs
 
@@ -254,7 +254,7 @@ class CyberDeployEngine:
             log_step("POST-DEPLOY TEST", f"Post-deploy verification successful: {len(tools)} cybersecurity tools active.")
 
             # Step 11: COMPLETE
-            now_ts = datetime.datetime.now(datetime.UTC).isoformat()
+            now_ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
             dep["status"] = "COMPLETED"
             dep["current_step"] = "11/11: COMPLETED"
             dep["completed_at"] = now_ts
@@ -279,7 +279,7 @@ class CyberDeployEngine:
             return dep
 
         except Exception as e:
-            now_ts = datetime.datetime.now(datetime.UTC).isoformat()
+            now_ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
             dep["status"] = "FAILED"
             dep["completed_at"] = now_ts
             dep["health_status"] = "UNHEALTHY"

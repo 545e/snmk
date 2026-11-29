@@ -29,7 +29,7 @@ class AttackSurfaceIntelligenceEngine:
                 previous_scan = s
                 break
 
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         if not previous_scan or not previous_scan.recon_data:
             # Baseline initial observation event

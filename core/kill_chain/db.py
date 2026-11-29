@@ -30,7 +30,7 @@ from core.kill_chain.models import (
 
 
 def _utc_now() -> str:
-    return datetime.datetime.now(datetime.UTC).isoformat()
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 def init_kill_chain_schema() -> None:

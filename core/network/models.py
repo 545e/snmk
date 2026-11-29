@@ -60,7 +60,7 @@ class GeolocationInfo(BaseModel):
     source_provider: str = "Direct IP Intelligence"
     confidence: str = "Approximate Network Location"  # Approximate, Verified Device, Network Infra
     physical_caveat: str = "IP geolocation represents network allocation routing points, not individual physical identity."
-    updated_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 class IspAsnInfo(BaseModel):
@@ -140,8 +140,8 @@ class OriginInvestigation(BaseModel):
     confidence: str = "Medium"
     classification_evidence: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
-    first_observed: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
-    last_observed: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    first_observed: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
+    last_observed: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 class DiscoveredDevice(BaseModel):
@@ -154,8 +154,8 @@ class DiscoveredDevice(BaseModel):
     is_reachable: bool = True
     response_time_ms: float | None = None
     open_ports: list[int] = Field(default_factory=list)
-    first_seen: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
-    last_seen: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    first_seen: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
+    last_seen: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
     status: str = "ACTIVE"  # ACTIVE, REMOVED, NEW, CHANGED
 
 
@@ -203,7 +203,7 @@ class SpeedTestResult(BaseModel):
     dns_time_ms: float = 0.0
     test_server: str = "Local Network Test Server"
     test_duration_seconds: float = 0.0
-    timestamp: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    timestamp: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
     status: str = "COMPLETED"
 
 

@@ -985,7 +985,7 @@ class AmassSubdomainEngine:
         resolver = self._create_resolver()
         sem = asyncio.Semaphore(self.concurrency)
         all_hosts = list(self.discovered_subs.keys())
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         async def inspect_single(sub: str):
             if self._check_cancelled():

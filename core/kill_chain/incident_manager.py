@@ -128,7 +128,7 @@ class IncidentManager:
         linked_evidence: list[str] | None = None,
     ) -> IncidentRecord:
         inc_id = f"inc_{uuid.uuid4().hex[:8]}"
-        now = datetime.datetime.now(datetime.UTC).isoformat()
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         stages = []
         for s in stages_involved:
@@ -191,7 +191,7 @@ class IncidentManager:
             raise ValueError(f"Invalid incident status: {new_status}")
 
         inc.status = IncidentStatusEnum[stat_str]
-        now = datetime.datetime.now(datetime.UTC).isoformat()
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         inc.updated_at = now
 
         inc.audit_trail.append({

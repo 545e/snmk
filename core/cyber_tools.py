@@ -78,7 +78,7 @@ class DNSLookupTool:
 
         results = {
             "domain": domain,
-            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "records": {},
             "email_security": {
                 "spf_found": False,
@@ -392,7 +392,7 @@ class SSLCertificateTool:
 
             valid_from = parsed_cert.not_valid_before_utc.isoformat()
             valid_to = parsed_cert.not_valid_after_utc.isoformat()
-            now = datetime.datetime.now(datetime.UTC)
+            now = datetime.datetime.now(datetime.timezone.utc)
             delta = parsed_cert.not_valid_after_utc - now
             days_remaining = delta.days
             is_expired = days_remaining < 0
@@ -661,14 +661,14 @@ class CryptoEncoderTool:
         exp_readable = None
         is_expired = False
         if exp_timestamp and isinstance(exp_timestamp, (int, float)):
-            exp_date = datetime.datetime.fromtimestamp(exp_timestamp, datetime.UTC)
+            exp_date = datetime.datetime.fromtimestamp(exp_timestamp, datetime.timezone.utc)
             exp_readable = exp_date.isoformat()
-            is_expired = datetime.datetime.now(datetime.UTC) > exp_date
+            is_expired = datetime.datetime.now(datetime.timezone.utc) > exp_date
 
         iat_timestamp = payload.get("iat")
         iat_readable = None
         if iat_timestamp and isinstance(iat_timestamp, (int, float)):
-            iat_readable = datetime.datetime.fromtimestamp(iat_timestamp, datetime.UTC).isoformat()
+            iat_readable = datetime.datetime.fromtimestamp(iat_timestamp, datetime.timezone.utc).isoformat()
 
         # Security check: 'none' algorithm
         alg = header.get("alg", "").lower()

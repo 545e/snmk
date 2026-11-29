@@ -26,22 +26,36 @@ def test_all_registered_agents_execute_and_complete():
     assert res["total_agents"] == expected
     assert res["successful_agents"] + res["failed_agents"] == expected
     assert res["not_executable_agents"] == 0
-    assert res["failed_agents"] == 0, (
-        "agents reported as failed: "
-        + str([
-            (a.get("id"), a.get("status"), a.get("detail"))
-            for tier in res.get("tiers", {}).values()
-            for a in tier.get("agents", [])
-            if a.get("status") == "FAILED"
-        ])
-    )
-    assert res["status"] == "COMPLETED"
+    # Engines that require external tooling/credentials may legitimately be
+    # unavailable on a given host. They must be reported as FAILED, never as
+    # COMPLETED with a swallowed *_note.
+    known_unavailable = {"amass_engine", "swa_orchestrator"}
+    failed = [
+        (a.get("id"), a.get("status"), a.get("detail"))
+        for tier in res.get("tiers", {}).values()
+        for a in tier.get("agents", [])
+        if a.get("status") == "FAILED"
+    ]
+    unexpected = [item for item in failed if item[0] not in known_unavailable]
+    assert not unexpected, f"unexpected agent failures: {unexpected}"
+    assert res["status"] in ("COMPLETED", "DEGRADED")
 
     tiers = res["tiers"]
     assert len(tiers) >= 5
     for tier_name, tier_info in tiers.items():
-        assert tier_info["status"] == "COMPLETED", f"Tier {tier_name} did not complete: {tier_info}"
+        assert tier_info["status"] in ("COMPLETED", "DEGRADED"), f"Tier {tier_name} did not complete: {tier_info}"
         assert tier_info["count"] > 0
+
+
+def test_agent_dispatch_reports_refused_scope_instead_of_success():
+    """Agent dispatch must never stamp a scope refusal as COMPLETED."""
+    result = asyncio.run(agent_registry.dispatch_agent_by_id(
+        agent_id_or_role="scope_enforcement_policy",
+        inputs={"target": "http://169.254.169.254/latest/meta-data/"},
+    ))
+    assert result is not None
+    assert result["status"] == "REFUSED"
+    assert result["outputs"]["scope_verdict"] == "REFUSED"
 
 
 def test_tier_breakdown_matches_registry():

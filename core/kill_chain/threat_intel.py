@@ -50,7 +50,7 @@ class ThreatIntelligenceEngine:
             "threat_actor": None,
             "malware_family": None,
             "details": {},
-            "checked_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         }
 
         # Check CISA KEV / NVD for CVEs

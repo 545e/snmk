@@ -220,7 +220,7 @@ class ToolRegistry:
             name=spec.name,
             category=spec.category,
             status=ToolStatus.NOT_AVAILABLE,
-            checked_at=datetime.datetime.now(datetime.UTC).isoformat(),
+            checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
         )
 
         env_name = f"SWA_TOOL_{spec.id.upper().replace('-', '_')}_DISABLED"

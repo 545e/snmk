@@ -126,7 +126,7 @@ class KillChainAIAnalyzer:
         return {
             "mode": "DETERMINISTIC_ENGINE",
             "provider": "SWA Expert Heuristic Rules Engine",
-            "generated_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "answers": {
                 "1_what_happened": what_happened,
                 "2_stage_involved": stage_detail,

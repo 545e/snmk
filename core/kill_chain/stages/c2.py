@@ -53,7 +53,7 @@ class CommandAndControlAnalyzer(BaseStageAnalyzer):
 
         target = telemetry.get("target") or telemetry.get("host") or "127.0.0.1"
         assets_seen.add(target)
-        now_utc = datetime.datetime.now(datetime.UTC).isoformat()
+        now_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         # 1. Analyze Outbound Network Flows & Beaconing
         net_flows = telemetry.get("network_flows") or telemetry.get("connections", [])

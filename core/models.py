@@ -82,7 +82,7 @@ class VulnerabilityFinding(BaseModel):
     affected_asset: str | None = Field(default=None, description="Affected host, asset, or component")
     reproduction_steps: str | None = Field(default=None, description="Step-by-step reproduction guide")
     impact: str | None = Field(default=None, description="Security and business impact assessment")
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
     lifecycle_status: str = Field(default="NEW", description="Finding lifecycle status code")
     verification_status: str = Field(default="NEEDS_VALIDATION", description="Independent verification status")
     remediation_status: str = Field(default="OPEN", description="Remediation lifecycle status")
@@ -139,7 +139,7 @@ class ScanJob(BaseModel):
     medium_count: int = 0
     low_count: int = 0
     info_count: int = 0
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
     started_at: str | None = None
     completed_at: str | None = None
     duration_seconds: float | None = None
@@ -149,7 +149,7 @@ class ScanJob(BaseModel):
     endpoints_count: int = 0
 
 class LogEvent(BaseModel):
-    timestamp: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).strftime("%H:%M:%S"))
+    timestamp: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S"))
     scan_id: str
     level: str = "INFO" # INFO, WARN, ERROR, SUCCESS, FINDING, AGENT
     agent: str = "Orchestrator"

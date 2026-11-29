@@ -26,7 +26,7 @@ _TOKEN_RE = re.compile(r"\b[a-zA-Z0-9_\-\.]{2,}\b")
 
 
 def _utc_now() -> str:
-    return datetime.datetime.now(datetime.UTC).isoformat()
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 def _tokenize(text: str) -> list[str]:

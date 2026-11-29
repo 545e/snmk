@@ -2,7 +2,7 @@
 SNMK Centralized Time Management & Timezone Utilities.
 
 Rules enforced across the platform:
-- All persisted and internal timestamps are timezone-aware UTC (`datetime.UTC`).
+- All persisted and internal timestamps are timezone-aware UTC (`datetime.timezone.utc`).
 - Elapsed durations use monotonic clocks (`time.monotonic()`).
 - Operator-facing display supports configured timezones, defaulting to
   ``Asia/Kolkata`` (IST, UTC+05:30), with a cross-platform fixed-offset

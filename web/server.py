@@ -747,7 +747,7 @@ async def health_check():
 
         "database": db_health,
 
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat()
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
 
     }
 
@@ -779,7 +779,7 @@ async def health_liveness():
 
         "version": __version__,
 
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
 
         "uptime_sec": round(time.time() - _SERVER_START_TIME, 2),
 
@@ -813,7 +813,7 @@ async def health_readiness():
 
         "readiness": is_ready,
 
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
 
     }
 
@@ -853,7 +853,7 @@ async def health_dependencies():
 
         "version": __version__,
 
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
 
         "dependencies": {
 
@@ -1069,7 +1069,7 @@ async def create_chat_completion(req: ChatCompletionRequest):
 
     completion_id = f"chatcmpl-swa-{uuid.uuid4().hex[:12]}"
 
-    created_ts = int(datetime.datetime.now(datetime.UTC).timestamp())
+    created_ts = int(datetime.datetime.now(datetime.timezone.utc).timestamp())
 
     return {
 
@@ -1618,7 +1618,7 @@ async def list_scans():
             try:
                 created_dt = datetime.datetime.fromisoformat(s.created_at) if s.created_at else None
                 # If the scan was created more than 5 minutes ago and has no active task in memory, reconcile to CANCELLED
-                if not created_dt or (datetime.datetime.now(datetime.UTC) - created_dt).total_seconds() > 300:
+                if not created_dt or (datetime.datetime.now(datetime.timezone.utc) - created_dt).total_seconds() > 300:
                     db.update_scan_status(s.id, ScanStatus.CANCELLED)
                     s.status = ScanStatus.CANCELLED
             except Exception:
@@ -4018,7 +4018,7 @@ async def websocket_endpoint(websocket: WebSocket):
 
                     "status": "HEALTHY",
 
-                    "timestamp": datetime.datetime.now(datetime.UTC).isoformat()
+                    "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
 
                 })
 
@@ -5432,7 +5432,7 @@ async def execute_tool_endpoint(tool_id: str, req: ToolExecuteRequest):
 
             "result": result_data,
 
-            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "scan_id": tool_scan_id,
             "persistence_status": _exec_state.value,
 
@@ -5689,7 +5689,7 @@ async def run_all_tools_endpoint(req: RunAllToolsRequest):
     # Mark Scan as COMPLETED
     t_dur = round(time.time() - t_start, 2)
     job.status = ScanStatus.COMPLETED
-    job.completed_at = datetime.datetime.now(datetime.UTC)
+    job.completed_at = datetime.datetime.now(datetime.timezone.utc)
     db.save_scan(job)
 
     # Retrieve all findings for scan (or fallback to existing scan findings)
@@ -5797,7 +5797,7 @@ async def run_all_tools_endpoint(req: RunAllToolsRequest):
         "json_url": report_data.get("json_url") or f"/api/reports/vulnerability-assessment/{report_id}/download?format=json",
         "nessus_xml_url": report_data.get("nessus_xml_url") or f"/api/reports/vulnerability-assessment/{report_id}/download?format=nessus_xml",
         "sarif_url": report_data.get("sarif_url") or f"/api/reports/vulnerability-assessment/{report_id}/download?format=sarif",
-        "completed_at": datetime.datetime.now(datetime.UTC).isoformat()
+        "completed_at": datetime.datetime.now(datetime.timezone.utc).isoformat()
     }
 
 
@@ -5855,7 +5855,7 @@ async def update_all_tools_endpoint():
 
         "registry_updates": registry_updates,
 
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat()
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
 
     }
 
@@ -5883,7 +5883,7 @@ async def update_single_tool_endpoint(tool_id: str):
 
         "result": result,
 
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat()
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
 
     }
 
@@ -6868,7 +6868,7 @@ async def api_ai_reason(req: AIReasonRequest):
         "session_id": req.session_id,
         "project_id": req.project_id,
         "rag_used": req.use_rag or bool(req.rag_query),
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat()
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
     }
 
 
@@ -7369,7 +7369,7 @@ app.include_router(forensics_router)
 
 def _now() -> str:
 
-    return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
 

@@ -36,7 +36,7 @@ class MapReportGenerator:
         ai_summary: dict[str, Any] | None
     ) -> dict[str, Any]:
         """Assembles all collected intelligence into a canonical report structure."""
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         report = {
             "report_id": f"MAP-REP-{uuid.uuid4().hex[:8].upper()}",

@@ -78,7 +78,7 @@ class IdentityAccessAuditor:
                 request_evidence="Payload claims: " + ", ".join(payload.keys()),
                 response_evidence="Token lifetime: Infinite",
                 remediation_advice="Always include an 'exp' claim with an appropriate short-lived time-to-live (e.g., 15 to 60 minutes).",
-                remediation_patch="payload['exp'] = datetime.datetime.utcnow() + datetime.timedelta(minutes=30)"
+                remediation_patch="payload['exp'] = datetime.datetime.timezone.utcnow() + datetime.timedelta(minutes=30)"
             ))
 
         # 3. Sensitive Data in Unencrypted Payload (CWE-312)

@@ -13,12 +13,13 @@ import time
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from urllib.parse import urlparse
 
 from core.agent_registry import agent_registry
+from core.app_security import require_role
 from core.credentials import credentials_vault, mask_secret
 from core.database import db
 from core.integrations.endpoint_policy import EndpointPolicyError, validate_integration_endpoint
@@ -287,7 +288,7 @@ async def test_uncommitted_connection(req: TestConnectionRequest):
     return res
 
 
-@router.post("/ai-agents")
+@router.post("/ai-agents", dependencies=[Depends(require_role(["admin"]))])
 async def create_ai_agent(req: CreateAIAgentRequest):
     """Creates a new AI agent with encrypted credentials."""
     p_lower = req.provider.lower().strip()
@@ -310,7 +311,7 @@ async def create_ai_agent(req: CreateAIAgentRequest):
         test_res = await _run_provider_test(p_lower, raw_key, base_url=base_url, model=req.model)
         conn_status = "CONNECTED" if test_res.get("success") else ("INVALID_KEY" if test_res.get("status") == "AUTHENTICATION_FAILED" else "DISCONNECTED")
         last_error = test_res.get("message", "")
-        last_tested = datetime.datetime.now(datetime.UTC).isoformat()
+        last_tested = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
     agent_id = f"agent_{uuid.uuid4().hex[:10]}"
     agent_data = {
@@ -363,7 +364,7 @@ async def get_provider_usage_metrics():
     avg_duration = metrics["avg_duration_seconds"]
     avg_latency_ms = round(avg_duration * 1000, 2) if avg_duration is not None else None
     return {
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "total_configured_agents": len(agents),
         "connected_agents": sum(1 for a in agents if a.get("connection_status") == "CONNECTED"),
         "active_agents": sum(1 for a in agents if a.get("enabled")),
@@ -395,7 +396,7 @@ async def get_ai_agent_fleet_status() -> dict[str, Any]:
         logger.warning("Agent registry summary unavailable: %s", safe_error("fleet summary", exc))
         fleet = {"total_discovered": 0, "tiers": {}, "available": 0}
     return {
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "configured_agents": len(agents),
         "enabled_agents": sum(1 for a in agents if a.get("enabled")),
         "connected_agents": sum(1 for a in agents if a.get("connection_status") == "CONNECTED"),
@@ -413,7 +414,7 @@ async def get_ai_agent_details(agent_id: str):
     return agent
 
 
-@router.put("/ai-agents/{agent_id}")
+@router.put("/ai-agents/{agent_id}", dependencies=[Depends(require_role(["admin"]))])
 async def update_ai_agent(agent_id: str, req: UpdateAIAgentRequest):
     """Updates an existing agent, re-encrypting key if a new one is provided."""
     existing = db.get_ai_agent(agent_id, include_encrypted_key=True)
@@ -454,7 +455,7 @@ async def update_ai_agent(agent_id: str, req: UpdateAIAgentRequest):
     return db.get_ai_agent(agent_id)
 
 
-@router.delete("/ai-agents/{agent_id}")
+@router.delete("/ai-agents/{agent_id}", dependencies=[Depends(require_role(["admin"]))])
 async def delete_ai_agent(agent_id: str):
     """Deletes an agent."""
     if agent_id == "agent_default_swa":
@@ -465,7 +466,7 @@ async def delete_ai_agent(agent_id: str):
     return {"success": True, "message": f"Agent {agent_id} deleted."}
 
 
-@router.post("/ai-agents/{agent_id}/test")
+@router.post("/ai-agents/{agent_id}/test", dependencies=[Depends(require_role(["admin"]))])
 async def test_saved_agent_connection(agent_id: str):
     """Tests connection for a saved agent using its decrypted key."""
     agent = db.get_ai_agent(agent_id, include_encrypted_key=True)
@@ -482,7 +483,7 @@ async def test_saved_agent_connection(agent_id: str):
         return {"success": False, "status": "NOT_CONFIGURED", "message": "No API key configured for agent."}
 
     res = await _run_provider_test(provider, decrypted_key, base_url=agent.get("base_url"), model=agent.get("model"))
-    now = datetime.datetime.now(datetime.UTC).isoformat()
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     new_status = "CONNECTED" if res.get("success") else ("INVALID_KEY" if res.get("status") == "AUTHENTICATION_FAILED" else "DISCONNECTED")
     db.update_ai_agent(agent_id, {
         "connection_status": new_status,
@@ -492,7 +493,7 @@ async def test_saved_agent_connection(agent_id: str):
     return res
 
 
-@router.post("/ai-agents/{agent_id}/set-default")
+@router.post("/ai-agents/{agent_id}/set-default", dependencies=[Depends(require_role(["admin"]))])
 async def set_default_agent(agent_id: str):
     """Sets the designated agent as default."""
     agent = db.get_ai_agent(agent_id)
@@ -507,7 +508,7 @@ async def set_default_agent(agent_id: str):
 # Multi-Agent Collaboration Pipeline
 # =====================================================================
 
-@router.post("/agents/collaborate")
+@router.post("/agents/collaborate", dependencies=[Depends(require_role(["admin", "operator"]))])
 async def run_multi_agent_collaboration(req: dict[str, Any]):
     """
     Executes a multi-agent orchestrated cybersecurity workflow across the specialist workforce:
@@ -716,5 +717,5 @@ async def copilot_scope_verification_endpoint(req: ScopeVerificationReq):
         "reason": res.reason or "Target authorized within approved assessment perimeter.",
         "ssrf_protection_enforced": True,
         "dangerous_probes_blocked": True,
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat()
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
     }

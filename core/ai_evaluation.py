@@ -71,7 +71,7 @@ class EvaluationResult(BaseModel):
     regression_detected: bool = False
     improvement_percent: float = 0.0
     comparison_summary: str = ""
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 # ---------------------------------------------------------------------------

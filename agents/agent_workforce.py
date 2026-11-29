@@ -90,7 +90,7 @@ class BaseSpecialistAgent:
 
         """Executes the agent task under strict boundary and timeout enforcement."""
 
-        task.started_at = datetime.datetime.now(datetime.UTC).isoformat()
+        task.started_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         task.status = "RUNNING"
 
@@ -138,7 +138,7 @@ class BaseSpecialistAgent:
 
             task.duration_seconds = round(time.time() - start_time, 2)
 
-            task.completed_at = datetime.datetime.now(datetime.UTC).isoformat()
+            task.completed_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
             db.save_agent_task(task.model_dump())
 
