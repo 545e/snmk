@@ -1,50 +1,74 @@
 # SNMK Baseline Test Report
 
-**Date:** 2026-11-29  
-**Repository:** `C:\Users\krish\snmk`  
-**Branch / Commit:** `main` (`f8ac806` + uncommitted local changes)  
-**Environment:** Windows (`win32`), Python `3.12.10`, `pytest 9.2.0`, `anyio 4.15.1`, `cov 7.1.0`
+**Date:** 2026-11-29
+**Repository:** `C:\Users\krish\snmk` (`https://github.com/545e/snmk.git`)
+**Branch / HEAD:** `main` at `d40fa31`
+**Scope:** Discovery and baseline verification before any new source modifications in this audit cycle.
 
 ---
 
-## 1. Baseline Checks Executed (Before Any Code Modifications)
+## 1. Environment and repository state
 
-| Check | Command | Result | Notes |
-|---|---|---|---|
-| Python version | `python --version` | `Python 3.12.10` | PASS |
-| Git branch & status | `git branch --show-current`, `git status` | `main`, `f8ac806` | 4 modified + 2 untracked files (preserved) |
-| JS syntax | `node --check web/static/app.js` | Exit `0` | PASS |
-| Python fatal lint | `flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=venv,.git,SWA` | `0` | PASS |
-| SQLite health | `PRAGMA journal_mode` + table/index count | `wal`, 66 tables, 164 indexes | PASS |
-| FastAPI startup | `TestClient(app)` -> `GET /health`, `GET /`, `app.openapi()` | `/health` 200 (`HEALTHY`), `/` 200 (`630220` B), `433` paths | 17 `Duplicate Operation ID` warnings |
-| Agent registry | `agent_registry.get_summary()` | `94` agents across `6` tiers (`OPERATIONAL`) | PASS |
-| Full pytest suite | `pytest -q --ignore=tests/e2e_map_browser_test.py` | **640 passed, 1 warning in 605.64s** | 1 `StarletteDeprecationWarning` (`httpx2`) |
-
----
-
-## 2. Installed Security & Build Tools Baseline
-
-| Tool | Status on Host | Location |
+| Check | Command | Result |
 |---|---|---|
-| `nmap` | NOT FOUND | Missing from PATH and `tools/bin/` |
-| `nuclei` | Bundled | `tools/bin/nuclei.exe` |
-| `bandit` | PATH + Bundled | `Scripts/bandit.exe`, `tools/bin/bandit.exe` |
-| `semgrep` | PATH + Bundled | `Scripts/semgrep.exe`, `tools/bin/semgrep.exe` |
-| `gitleaks` | Bundled | `tools/bin/gitleaks.exe` |
-| `trivy` | Bundled | `tools/bin/trivy.exe` |
-| `sqlmap` | Bundled | `tools/bin/sqlmap.exe` |
-| `httpx` | PATH | `Scripts/httpx.exe` |
-| `playwright` | PATH | `Scripts/playwright.exe` (Chromium tests passed) |
-| `flake8` | PATH | `Scripts/flake8.exe` |
-| `node` / `npm` | PATH | `C:\Program Files\nodejs\` |
-| `docker` | NOT FOUND | Unavailable on host |
-| `subfinder` | NOT FOUND | Unavailable on host |
-| `pip-audit` | NOT FOUND | Unavailable on host |
+| Branch | `git branch --show-current` | `main` |
+| HEAD | `git log -1 --oneline` | `d40fa31 feat(ui,api): polish SOC views, harden AI-agent API, finish SWA to SNMK branding` |
+| Working tree | `git status -sb` | Clean except generated/untracked `SNMK_BASELINE_TEST_REPORT.md`, `SNMK_REPOSITORY_AUDIT.md`, and stray empty `package-lock.json` |
+| Python | `python --version` | `Python 3.12.10` |
+| Dependency consistency | `python -m pip check` | `No broken requirements found.` |
+| pytest | `venv\Scripts\python.exe -m pytest --version` | `pytest 9.2.0` |
+| Node | `node --version` | `v26.13.0` |
+| JS syntax | `node --check web/static/app.js` | Exit `0` (pass) |
 
----
+## 2. Application startup and API smoke test
 
-## 3. Baseline Failures & Warnings Recorded
+`TestClient(app)` against `web.server.app` initialized successfully (261 route objects). A fresh smoke request set returned:
 
-- **Test failures:** `0` (all 640 collected tests passed, including `tests/test_nmap_pipeline.py` [26], `tests/test_nmap_dashboard_browser.py` [2], and `tests/test_all_85_agents.py` [2]).
-- **OpenAPI warnings:** `17` `UserWarning: Duplicate Operation ID` warnings in `app.openapi()`, and `1` duplicate route `('GET', '/metrics')` in `web/server.py`.
-- **External environment limitations:** `nmap`, `docker`, `subfinder`, and `pip-audit` are not installed on the host PATH, so live Nmap scanning against `192.168.56.10` and local Docker container builds cannot run without installing them.
+| Endpoint | Status |
+|---|---|
+| `/` | 200 |
+| `/docs` | 200 |
+| `/openapi.json` | 200 |
+| `/api/agents/summary` | 200 |
+| `/api/findings/metrics` | 200 |
+| `/api/ai-agents/fleet-status` | 200 |
+| `/api/assets?limit=5` | 200 |
+
+OpenAPI generation emits **17 `Duplicate Operation ID` warnings** across `web/server.py`, `web/api/scans.py`, `web/api/subdomains.py`, `web/api/agents.py`, `web/api/findings.py`, and `web/api/reports.py`. This is a real schema/routing defect and is recorded for repair.
+
+## 3. Database baseline
+
+- `swa_data.db` exists, 58,507,264 bytes.
+- Read-only connection: **66 tables** in `sqlite_master`.
+- Prior baseline recorded `journal_mode = WAL`, 164 indexes, `integrity_check = ok`, 441 scans and 721 findings. No data was modified.
+
+## 4. Security tool availability
+
+| Tool | Status |
+|---|---|
+| `nmap` | **NOT INSTALLED** — absent from PATH, `tools/bin/`, and standard Program Files locations |
+| `nuclei`, `bandit`, `semgrep`, `gitleaks`, `trivy`, `sqlmap`, `snmk_fast_scan` | Present in `tools/bin/` |
+| `docker`, `subfinder`, `pip-audit` | Not found on host |
+
+Consequence: live Nmap verification against the authorized lab host `192.168.56.10` cannot be executed on this host. Pipeline verification must use the repository's XML fixtures and mocked process execution until Nmap is installed (with user approval).
+
+## 5. Test suite baseline
+
+- Previous full-suite run at this exact tree: **647 passed, 1 warning in 516.89s (8m 36s)**.
+- A fresh background baseline run was started for this audit cycle; its final result will be appended here when it completes.
+- Warning is `StarletteDeprecationWarning` about `httpx`/`httpx2` in `starlette.testclient`, not a test failure.
+
+## 6. Known limitations recorded before changes
+
+1. No live `nmap` binary, so scanner execution cannot be independently reproduced on this host.
+2. No Docker daemon, so container verification is deferred.
+3. No SonarQube credentials/services were exercised in this baseline.
+4. Duplicate OpenAPI operation IDs remain unresolved at baseline.
+5. Generated audit reports in the repository root were produced by the test suite and were stale relative to `d40fa31`; this report supersedes their baseline section.
+
+## 7. Change policy for this audit
+
+- No source files modified during discovery/baseline.
+- `.env`, databases and production data untouched.
+- No external/intrusive scans executed.
+- Every subsequent fix must have a regression test and be verified with the full suite.
