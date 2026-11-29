@@ -33,8 +33,8 @@ class CyberTestEngine:
         Execute automated cyber testing across requested profile.
         Profiles: 'smoke', 'security', 'infrastructure', 'performance', 'functional', 'comprehensive'
         """
-        run_id = f"testrun_{datetime.datetime.now(datetime.UTC).strftime('%Y%m%d_%H%M%S')}_{os.urandom(2).hex()}"
-        start_time_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        run_id = f"testrun_{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d_%H%M%S')}_{os.urandom(2).hex()}"
+        start_time_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         t0 = time.time()
 
         initial_run = {
@@ -72,7 +72,7 @@ class CyberTestEngine:
                 blocked += 1
 
         total_duration = round(time.time() - t0, 3)
-        completed_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        completed_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         overall_status = "PASSED" if failed == 0 and blocked == 0 else "FAILED" if failed > 0 else "BLOCKED"
 
         summary = f"Completed {len(results)} tests in {total_duration}s: {passed} PASSED, {failed} FAILED, {blocked} BLOCKED."
@@ -257,7 +257,7 @@ class CyberTestEngine:
         fn = test_def["fn"]
 
         t0 = time.time()
-        now_ts = datetime.datetime.now(datetime.UTC).isoformat()
+        now_ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
         res_id = f"res_{test_id}_{os.urandom(3).hex()}"
 
         try:

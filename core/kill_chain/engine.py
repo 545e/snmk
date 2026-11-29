@@ -260,7 +260,7 @@ class CyberKillChainEngine:
             control_coverage_percentage=coverage.get("overall_coverage_pct", 0.0),
             attack_paths=attack_paths,
             system_health={"status": "HEALTHY", "version": "SWA-KC-2.0", "engine": "Operational"},
-            updated_at=datetime.datetime.now(datetime.UTC).isoformat(),
+            updated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
         )
 
     def get_stage_detail(self, stage_id: str) -> dict[str, Any] | None:

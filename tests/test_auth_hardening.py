@@ -205,5 +205,26 @@ class TestAuthenticationBypass(unittest.TestCase):
             self.assertIn("access-control-allow-origin", unauthorized.headers)
 
 
+    def test_15_admin_routes_enforce_roles(self):
+        """RBAC dependency must reject auditor sessions on admin-only routes."""
+        with _config():
+            ok, admin_token, _, _ = security.create_login_session(
+                identity="admin", api_key=security.SWA_MASTER_API_KEY
+            )
+            self.assertTrue(ok)
+            auditor_token = security.create_session(identity="viewer", role="auditor")
+            client = TestClient(app)
+
+            denied = client.get(
+                "/api/v1/users", headers={"Authorization": f"Bearer {auditor_token}"}
+            )
+            self.assertEqual(denied.status_code, 403)
+
+            allowed = client.get(
+                "/api/v1/users", headers={"Authorization": f"Bearer {admin_token}"}
+            )
+            self.assertEqual(allowed.status_code, 200)
+
+
 if __name__ == "__main__":
     unittest.main()

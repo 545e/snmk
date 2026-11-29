@@ -3702,7 +3702,7 @@ class Database:
 
     def reconcile_orphaned_scans(self) -> int:
         """Marks any scans stuck in RUNNING from a prior interrupted server process as CANCELLED."""
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
@@ -6787,7 +6787,7 @@ class Database:
 
 
 
-        now_ts = datetime.datetime.now(datetime.UTC).isoformat()
+        now_ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 
@@ -6955,7 +6955,7 @@ class Database:
 
 
 
-                  workspace.get("created_at", datetime.datetime.now(datetime.UTC).isoformat())))
+                  workspace.get("created_at", datetime.datetime.now(datetime.timezone.utc).isoformat())))
 
 
 
@@ -7067,7 +7067,7 @@ class Database:
 
 
 
-                  project.get("created_at", datetime.datetime.now(datetime.UTC).isoformat())))
+                  project.get("created_at", datetime.datetime.now(datetime.timezone.utc).isoformat())))
 
 
 
@@ -7159,7 +7159,7 @@ class Database:
 
 
 
-                "updated_at": datetime.datetime.now(datetime.UTC).isoformat()
+                "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 
@@ -7183,7 +7183,7 @@ class Database:
 
 
 
-            now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+            now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 
@@ -7323,7 +7323,7 @@ class Database:
 
 
 
-                req.get("created_at", datetime.datetime.now(datetime.UTC).isoformat())
+                req.get("created_at", datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 
@@ -7483,7 +7483,7 @@ class Database:
 
 
 
-            now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+            now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 
@@ -7579,7 +7579,7 @@ class Database:
 
 
 
-                node.get("created_at", datetime.datetime.now(datetime.UTC).isoformat())
+                node.get("created_at", datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 
@@ -7643,7 +7643,7 @@ class Database:
 
 
 
-                edge.get("created_at", datetime.datetime.now(datetime.UTC).isoformat())
+                edge.get("created_at", datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 
@@ -7879,7 +7879,7 @@ class Database:
 
 
 
-                event.get("detected_at", datetime.datetime.now(datetime.UTC).isoformat())
+                event.get("detected_at", datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 
@@ -8099,11 +8099,11 @@ class Database:
 
 
 
-                ticket.get("created_at", datetime.datetime.now(datetime.UTC).isoformat()),
+                ticket.get("created_at", datetime.datetime.now(datetime.timezone.utc).isoformat()),
 
 
 
-                ticket.get("updated_at", datetime.datetime.now(datetime.UTC).isoformat())
+                ticket.get("updated_at", datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 
@@ -8291,7 +8291,7 @@ class Database:
 
 
 
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 
@@ -8483,7 +8483,7 @@ class Database:
 
 
 
-                report.get("created_at", datetime.datetime.now(datetime.UTC).isoformat())
+                report.get("created_at", datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 
@@ -8584,7 +8584,7 @@ class Database:
                 report.get("file_size", 0),
                 report.get("config_json", ""),
                 report.get("created_by", "SWA Vulnerability Assessment Engine"),
-                report.get("created_at", datetime.datetime.now(datetime.UTC).isoformat())
+                report.get("created_at", datetime.datetime.now(datetime.timezone.utc).isoformat())
             ))
             conn.commit()
 
@@ -9128,7 +9128,7 @@ class Database:
 
 
 
-            timestamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%d_%H%M%S")
+            timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d_%H%M%S")
 
 
 
@@ -9273,7 +9273,7 @@ class Database:
 
             agent_id = data.get("id") or f"agent_{uuid.uuid4().hex[:10]}"
 
-            now = datetime.datetime.now(datetime.UTC).isoformat()
+            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
             
 
@@ -9441,7 +9441,7 @@ class Database:
 
             set_clauses.append("updated_at = ?")
 
-            now = datetime.datetime.now(datetime.UTC).isoformat()
+            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
             params.append(now)
 
@@ -9541,9 +9541,9 @@ class Database:
 
             cursor = conn.cursor()
 
-            now = datetime.datetime.now(datetime.UTC).isoformat()
+            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
-            inc_id = incident.get("id") or f"inc_{datetime.datetime.now(datetime.UTC).strftime('%Y%m%d_%H%M%S')}_{os.urandom(2).hex()}"
+            inc_id = incident.get("id") or f"inc_{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d_%H%M%S')}_{os.urandom(2).hex()}"
 
             cursor.execute("""
 
@@ -9629,7 +9629,7 @@ class Database:
 
             cursor = conn.cursor()
 
-            now = datetime.datetime.now(datetime.UTC).isoformat()
+            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
             if analyst:
 
@@ -9679,7 +9679,7 @@ class Database:
 
             cursor = conn.cursor()
 
-            now = datetime.datetime.now(datetime.UTC).isoformat()
+            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
             cursor.execute("UPDATE detection_rules SET enabled = CASE WHEN enabled = 1 THEN 0 ELSE 1 END, updated_at = ? WHERE id = ?", (now, rule_id))
 
@@ -10221,7 +10221,7 @@ class Database:
                 def get(self, k, d=None): return d
             return FailureResult()
 
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         status_type = status_type.upper()
 
         with self.get_connection() as conn:
@@ -10399,7 +10399,7 @@ class Database:
                 job.get("installed_version"),
                 logs_json,
                 job.get("requested_by") or job.get("user", "admin"),
-                job.get("started_at") or datetime.datetime.now(datetime.UTC).isoformat(),
+                job.get("started_at") or datetime.datetime.now(datetime.timezone.utc).isoformat(),
                 job.get("completed_at")
             ))
             conn.commit()
@@ -10499,7 +10499,7 @@ class Database:
                 checks_failed_str,
                 snapshot.get("remediation_advice") or snapshot.get("remediation"),
                 diag_str,
-                snapshot.get("last_checked") or snapshot.get("timestamp") or datetime.datetime.now(datetime.UTC).isoformat()
+                snapshot.get("last_checked") or snapshot.get("timestamp") or datetime.datetime.now(datetime.timezone.utc).isoformat()
             ))
             conn.commit()
 

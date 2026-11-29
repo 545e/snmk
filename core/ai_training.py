@@ -88,8 +88,8 @@ class AITrainingEngine:
             status="QUEUED",
             resource_usage={"device": self.hardware_info["device"], "device_name": self.hardware_info["device_name"]}
         )
-        job.logs.append(f"[{datetime.datetime.now(datetime.UTC).strftime('%H:%M:%S')}] Job enqueued with target dataset '{dataset_meta.name}' ({dataset_meta.record_count} samples).")
-        job.logs.append(f"[{datetime.datetime.now(datetime.UTC).strftime('%H:%M:%S')}] Compute Device: {self.hardware_info['device']} ({self.hardware_info['device_name']}, {self.hardware_info['cpu_cores']} cores).")
+        job.logs.append(f"[{datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')}] Job enqueued with target dataset '{dataset_meta.name}' ({dataset_meta.record_count} samples).")
+        job.logs.append(f"[{datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')}] Compute Device: {self.hardware_info['device']} ({self.hardware_info['device_name']}, {self.hardware_info['cpu_cores']} cores).")
 
         self.db.save_training_job(job)
 
@@ -110,7 +110,7 @@ class AITrainingEngine:
 
         start_time = time.time()
         job.status = "RUNNING"
-        job.started_at = datetime.datetime.now(datetime.UTC).isoformat()
+        job.started_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
         self.db.save_training_job(job)
 
         try:
@@ -164,7 +164,7 @@ class AITrainingEngine:
                         "accuracy": epoch_acc,
                         "val_loss": val_loss,
                         "val_accuracy": val_acc,
-                        "timestamp": datetime.datetime.now(datetime.UTC).isoformat()
+                        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
                     }, f, indent=2)
 
                 job.checkpoint_path = ckpt_path
@@ -179,21 +179,21 @@ class AITrainingEngine:
 
                 job.status = "COMPLETED"
                 job.model_artifact_path = final_model_path
-                job.completed_at = datetime.datetime.now(datetime.UTC).isoformat()
+                job.completed_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
                 job.duration_seconds = round(time.time() - start_time, 2)
                 job.logs.append(f"Training completed successfully in {job.duration_seconds}s. Model artifact saved to: {final_model_path}")
                 self.db.save_training_job(job)
 
         except asyncio.CancelledError:
             job.status = "CANCELLED"
-            job.completed_at = datetime.datetime.now(datetime.UTC).isoformat()
+            job.completed_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
             job.duration_seconds = round(time.time() - start_time, 2)
             job.logs.append("Training job task cancelled.")
             self.db.save_training_job(job)
         except Exception as e:
             job.status = "FAILED"
             job.error_message = safe_error("Training failed.", e)
-            job.completed_at = datetime.datetime.now(datetime.UTC).isoformat()
+            job.completed_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
             job.duration_seconds = round(time.time() - start_time, 2)
             job.logs.append(safe_error("Fatal error during training.", e))
             self.db.save_training_job(job)

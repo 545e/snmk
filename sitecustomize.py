@@ -1,7 +1,7 @@
 """
 Site-wide runtime customizer for SNMK.
 Automatically executed on Python startup when PYTHONPATH contains the repository root.
-Ensures uniform datetime.UTC availability on Python 3.10 and earlier.
+Ensures uniform datetime.timezone.utc availability on Python 3.10 and earlier.
 """
 
 import datetime

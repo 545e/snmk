@@ -507,7 +507,7 @@ async def map_websocket_stream(websocket: WebSocket):
             status = live_capture.get_status()
             await websocket.send_json({
                 "type": "CAPTURE_STATUS",
-                "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+                "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                 "status": status
             })
             await asyncio.sleep(1.0)

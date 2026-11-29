@@ -30,9 +30,10 @@ import asyncio
 import datetime
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from core.app_security import require_role
 from core.scoring import compute_posture, deduplicate_findings
 
 from core.approval_engine import approval_engine
@@ -809,7 +810,7 @@ async def list_approvals(status: str | None = None):
 
 
 
-@router.post("/approvals")
+@router.post("/approvals", dependencies=[Depends(require_role(["admin", "operator"]))])
 
 
 
@@ -865,7 +866,7 @@ async def create_approval(req: ApprovalCreateReq):
 
 
 
-@router.post("/approvals/{request_id}/decide")
+@router.post("/approvals/{request_id}/decide", dependencies=[Depends(require_role(["admin"]))])
 
 
 
@@ -1486,7 +1487,7 @@ async def get_detailed_diagnostics():
 
 
 
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
 
 
 
@@ -1608,7 +1609,7 @@ async def enrich_indicator(payload: dict):
     if matches:
         return {"indicator": val, "matched": True, "details": matches[0],
                 "sources_checked": ["local_ioc_repository"],
-                "timestamp": datetime.datetime.now(datetime.UTC).isoformat()}
+                "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()}
 
     return {
         "indicator": val,
@@ -1617,7 +1618,7 @@ async def enrich_indicator(payload: dict):
         "confidence": "none",
         "sources_checked": ["local_ioc_repository"],
         "note": "No external threat-intel provider is configured or was queried. Configure an integration (e.g. VirusTotal, AlienVault OTX) to enable live enrichment.",
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat()
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
     }
 
 # -------------------------------------------------------------

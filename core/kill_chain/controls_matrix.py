@@ -112,7 +112,7 @@ class SecurityControlMatrix:
             "stage_coverage": stage_coverage,
             "matrix": matrix,
             "gaps": gaps,
-            "generated_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         }
 
     def _get_recommendation_for_gap(self, stage: KillChainStageEnum, cap: ControlCapabilityEnum) -> str:
@@ -134,7 +134,7 @@ class SecurityControlMatrix:
 
     def _seed_default_matrix(self) -> None:
         """Seeds standard defensive controls across all 7 stages and 5 capabilities."""
-        now = datetime.datetime.now(datetime.UTC).isoformat()
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         defaults = [
             # 1. Recon
             ("ctrl_rec_det", KillChainStageEnum.RECONNAISSANCE, "Attack Surface Monitor", ControlCapabilityEnum.DETECT, ControlStatusEnum.VERIFIED, "SWA Scoped Recon"),

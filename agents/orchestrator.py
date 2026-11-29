@@ -139,7 +139,7 @@ class SWAOrchestrator:
 
     async def execute(self):
         start_time = time.time()
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         db.update_scan_status(self.scan_id, ScanStatus.RUNNING, started_at=now_iso)
         await queue_manager.broadcast_event("SCAN_STARTED", {"scan_id": self.scan_id, "target": self.job.target_url})
 
@@ -390,7 +390,7 @@ class SWAOrchestrator:
 
     async def _finalize_scan(self, start_time: float, recon_data):
         duration = round(time.time() - start_time, 2)
-        completed_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        completed_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         db.update_scan_status(self.scan_id, ScanStatus.COMPLETED, completed_at=completed_iso, duration_seconds=duration)
         db.update_scan_progress(self.scan_id, 100, "Completed")
         db.update_scan_counts(self.scan_id)

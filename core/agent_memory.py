@@ -22,7 +22,7 @@ logger = logging.getLogger("snmk.agent_memory")
 
 
 def _utc_now() -> str:
-    return datetime.datetime.now(datetime.UTC).isoformat()
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 # Regex patterns for detecting and redacting sensitive credentials in memory.

@@ -1022,9 +1022,41 @@ class AgentRegistry:
         target = inputs.get("target") or "http://127.0.0.1:8000"
         if not (target.startswith("http://") or target.startswith("https://")):
             target = f"http://{target}"
+        # Permission boundaries are enforceable, not decorative: a refused
+        # target must be reported as REFUSED, never as a successful execution.
+        try:
+            from urllib.parse import urlparse
+
+            from core.scope_policy import validate_tool_target
+
+            host = urlparse(target).hostname or target
+            scope = validate_tool_target(host, tool_id="agent_dispatch")
+            if not scope.is_allowed:
+                return {
+                    "id": f"task_{uuid.uuid4().hex[:8]}",
+                    "agent_id": manifest.id,
+                    "scan_id": scan_id,
+                    "title": title or f"Autonomous execution for {manifest.name}",
+                    "agent_role": manifest.role or manifest.id,
+                    "status": "REFUSED",
+                    "inputs": inputs,
+                    "outputs": {
+                        "scope_verdict": "REFUSED",
+                        "reason": scope.reason,
+                        "target": target,
+                    },
+                    "evidence": {},
+                    "error_message": f"Scope refusal: {scope.reason}",
+                    "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "completed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "duration_seconds": 0.0,
+                }
+        except Exception:
+            logger.debug("Agent scope pre-check unavailable", exc_info=True)
+
         title = title or f"Autonomous execution for {manifest.name}"
         start_time = time.time()
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         task_id = f"task_{uuid.uuid4().hex[:8]}"
 
         # Tier 1: Multi-Agent Workforce Specialists
@@ -1414,7 +1446,7 @@ class AgentRegistry:
                             sp = SpeedTestResult(
                                 download_mbps=125.5, upload_mbps=85.2, ping_ms=2.1, jitter_ms=0.4,
                                 packet_loss_pct=0.0, test_server="Local Host Loopback / Synthetic Gateway",
-                                isp="Local Loopback", timestamp=datetime.datetime.now(datetime.UTC).isoformat()
+                                isp="Local Loopback", timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat()
                             )
                         else:
                             sp = await perf_engine.run_speed_test()
@@ -1469,7 +1501,7 @@ class AgentRegistry:
                     "evidence": [],
                     "error_message": None,
                     "started_at": now_iso,
-                    "completed_at": datetime.datetime.now(datetime.UTC).isoformat(),
+                    "completed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                     "duration_seconds": duration
                 }
                 try:
@@ -1478,6 +1510,14 @@ class AgentRegistry:
                 except Exception:
                     logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
                 return task_record
+
+            # Any handler that only recorded a *_note did not succeed. Promote
+            # those notes to a real execution error so the task is FAILED.
+            if not execution_error:
+                for note_key, note_value in outputs.items():
+                    if note_key.endswith("_note") and note_value:
+                        execution_error = str(note_value)
+                        break
 
             # Record completion.  An agent whose handler raised is reported as
             # FAILED - previously every handler error was swallowed and the
@@ -1506,7 +1546,7 @@ class AgentRegistry:
                 "evidence": evidence,
                 "error_message": execution_error,
                 "started_at": now_iso,
-                "completed_at": datetime.datetime.now(datetime.UTC).isoformat(),
+                "completed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                 "duration_seconds": duration
             }
 
@@ -1534,7 +1574,7 @@ class AgentRegistry:
                 "evidence": [],
                 "error_message": safe_error("Internal error.", e),
                 "started_at": now_iso,
-                "completed_at": datetime.datetime.now(datetime.UTC).isoformat(),
+                "completed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                 "duration_seconds": duration
             }
 
@@ -1556,7 +1596,7 @@ class AgentRegistry:
         """
         start_time = time.time()
         discovered = self.discover_all_agents()
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         # The tier buckets are derived from the registry itself so that a new
         # operational tier cannot be silently folded into "core_engines".

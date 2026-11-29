@@ -270,7 +270,7 @@ class DataManagementEngine:
         meta.train_split_count = train_count
         meta.val_split_count = val_count
         meta.test_split_count = test_count
-        meta.updated_at = datetime.datetime.now(datetime.UTC).isoformat()
+        meta.updated_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
         db.save_dataset(meta)
 
         return {

@@ -41,7 +41,7 @@ class RemediationEngine:
                 "to_status": FindingLifecycleStatus.DISCOVERED.value,
                 "actor": "VulnHunterAgent",
                 "reason": "Initial discovery from security assessment",
-                "timestamp": datetime.datetime.now(datetime.UTC).isoformat()
+                "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
             }]
         )
         db.save_remediation_ticket(ticket.model_dump())
@@ -71,7 +71,7 @@ class RemediationEngine:
         if suppression_reason:
             ticket.suppression_reason = suppression_reason
 
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         ticket.history.append({
             "from_status": prev_status.value,
             "to_status": new_status.value,

@@ -80,11 +80,11 @@ class EvidenceItem(BaseModel):
     normalized_data: dict[str, Any] = Field(default_factory=dict)
     source_tool: str = "SWA Core Scanner"
     affected_asset: str = "unknown"
-    observed_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    observed_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
     evidence_hash: str | None = None
     confidence_level: ConfidenceLevelEnum = ConfidenceLevelEnum.SUSPECTED
     confidence_score: float = 75.0
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 class ThreatIndicator(BaseModel):
@@ -99,8 +99,8 @@ class ThreatIndicator(BaseModel):
     source_attribution: str = "Local Engine"
     verified: bool = False
     details: dict[str, Any] = Field(default_factory=dict)
-    first_seen: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
-    last_checked: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    first_seen: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
+    last_checked: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 class KillChainFinding(BaseModel):
@@ -119,15 +119,15 @@ class KillChainFinding(BaseModel):
     evidence: str = ""
     evidence_ids: list[str] = Field(default_factory=list)
     detection_source: str = "SWA Detection Engine"
-    first_observed: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
-    last_observed: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    first_observed: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
+    last_observed: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
     confidence_level: ConfidenceLevelEnum = ConfidenceLevelEnum.CONFIRMED
     confidence_score: float = 85.0  # 0.0 to 100.0 based on evidence quality & corroboration
     risk_score: float = 65.0        # 0.0 to 100.0 based on impact, asset criticality, exposure
     remediation: str = "Apply defense-in-depth security controls."
     references: list[str] = Field(default_factory=list)
     status: str = "OPEN"
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 class StageAnalysisResult(BaseModel):
@@ -146,7 +146,7 @@ class StageAnalysisResult(BaseModel):
     security_controls: list[dict[str, Any]] = Field(default_factory=list)
     recommended_remediations: list[str] = Field(default_factory=list)
     summary: str = ""
-    assessed_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    assessed_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 class CorrelatedAttackPath(BaseModel):
@@ -193,8 +193,8 @@ class IncidentRecord(BaseModel):
     containment_actions_taken: list[dict[str, Any]] = Field(default_factory=list)
     remediation_notes: str = ""
     audit_trail: list[dict[str, Any]] = Field(default_factory=list)
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
-    updated_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 class KillChainOverview(BaseModel):
@@ -207,4 +207,4 @@ class KillChainOverview(BaseModel):
     control_coverage_percentage: float = 0.0
     attack_paths: list[CorrelatedAttackPath] = Field(default_factory=list)
     system_health: dict[str, Any] = Field(default_factory=dict)
-    updated_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())

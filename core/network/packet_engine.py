@@ -73,7 +73,7 @@ class PacketDissector:
         from scapy.all import ARP, DNS, ICMP, IP, TCP, UDP, Ether, IPv6
 
         pkt_time = float(getattr(pkt, "time", time.time()))
-        time_str = datetime.datetime.fromtimestamp(pkt_time, tz=datetime.UTC).strftime("%H:%M:%S.%f")[:-2]
+        time_str = datetime.datetime.fromtimestamp(pkt_time, tz=datetime.timezone.utc).strftime("%H:%M:%S.%f")[:-2]
 
         src_ip = "0.0.0.0"
         dst_ip = "0.0.0.0"

@@ -39,8 +39,8 @@ class AutomationWorkflow(BaseModel):
     trigger_type: str = "manual"  # manual, scheduled, continuous
     schedule_cron: str | None = None
     steps: list[WorkflowStep] = Field(default_factory=list)
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
-    updated_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
     last_run_at: str | None = None
     last_status: str | None = "IDLE"
 
@@ -53,7 +53,7 @@ class WorkflowExecutionRecord(BaseModel):
     status: str = "RUNNING"  # RUNNING, COMPLETED, FAILED, PAUSED, PENDING_APPROVAL
     current_step: int = 0
     total_steps: int = 0
-    started_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    started_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
     completed_at: str | None = None
     duration_sec: float = 0.0
     initiated_by: str = "Security_Operator"
@@ -332,7 +332,7 @@ class AutomationEngine:
             cursor = conn.cursor()
             cursor.execute("SELECT COUNT(*) FROM automation_workflows")
             if cursor.fetchone()[0] == 0:
-                now = datetime.datetime.now(datetime.UTC).isoformat()
+                now = datetime.datetime.now(datetime.timezone.utc).isoformat()
                 for wf in DEFAULT_WORKFLOWS:
                     cursor.execute("""
                     INSERT INTO automation_workflows (id, name, description, category, enabled, trigger_type, schedule_cron, steps, created_at, updated_at, last_run_at, last_status)
@@ -396,7 +396,7 @@ class AutomationEngine:
 
     def create_workflow(self, workflow_data: dict[str, Any]) -> dict[str, Any]:
         wf_id = workflow_data.get("id") or f"wf_{uuid.uuid4().hex[:8]}"
-        now = datetime.datetime.now(datetime.UTC).isoformat()
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         name = workflow_data.get("name", "Custom Security Automation")
         desc = workflow_data.get("description", "")
         cat = workflow_data.get("category", "Custom Automation")
@@ -418,7 +418,7 @@ class AutomationEngine:
         existing = self.get_workflow(workflow_id)
         if not existing:
             return None
-        now = datetime.datetime.now(datetime.UTC).isoformat()
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         name = updates.get("name", existing["name"])
         desc = updates.get("description", existing["description"])
         cat = updates.get("category", existing["category"])
@@ -529,8 +529,8 @@ class AutomationEngine:
         if not val_res.is_allowed:
             raise ScopeViolation(f"Target scope validation failed for {target}: {val_res.reason}")
 
-        exec_id = f"exec_{datetime.datetime.now(datetime.UTC).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}"
-        start_time_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        exec_id = f"exec_{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}"
+        start_time_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         t0 = time.time()
         steps = wf.get("steps", [])
         total_steps = len(steps)
@@ -667,7 +667,7 @@ class AutomationEngine:
 
         # Update final execution record
         duration = round(time.time() - t0, 2)
-        completed_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        completed_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         simulated_steps = sum(1 for s in step_logs if s["status"] == "SIMULATED")
         not_executed_steps = sum(1 for s in step_logs if s["status"] == "NOT_EXECUTED")
         if overall_status == "COMPLETED" and (simulated_steps or not_executed_steps):
@@ -710,7 +710,7 @@ class AutomationEngine:
             row = cursor.fetchone()
             if not row or row[0] not in ("RUNNING", "PENDING", "QUEUED"):
                 return False
-            now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+            now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
             cursor.execute("UPDATE workflow_executions SET status = 'CANCELLED', completed_at = ?, error = 'Execution cancelled by security operator' WHERE id = ?", (now_iso, exec_id))
             cursor.execute("UPDATE automation_workflows SET last_status = 'CANCELLED' WHERE id = ?", (row[1],))
             conn.commit()

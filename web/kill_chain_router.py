@@ -95,7 +95,7 @@ def get_kill_chain_health():
         "service": "Cyber Kill Chain Intelligence & Attack Lifecycle Analyzer",
         "version": "2.0.0",
         "stages_active": 7,
-        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
 
 

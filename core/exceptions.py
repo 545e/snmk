@@ -89,7 +89,7 @@ class StandardErrorEnvelope(BaseModel):
     """Standardized error response model across all SNMK REST and WebSocket endpoints."""
     success: bool = False
     error: dict[str, Any] = Field(..., description="Error metadata containing code, message, and request_id")
-    timestamp: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    timestamp: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
     @classmethod
     def create(cls, code: str, message: str, request_id: str = "", details: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -101,5 +101,5 @@ class StandardErrorEnvelope(BaseModel):
                 "request_id": request_id,
                 "details": details or {}
             },
-            "timestamp": datetime.datetime.now(datetime.UTC).isoformat()
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
         }

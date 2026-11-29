@@ -502,7 +502,7 @@ class ScannerIntegrations:
         if inventory is None:
             ScannerIntegrations.invalidate_inventory_cache()
         import datetime
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         t_id = tool_id.lower().strip()
         tool_aliases = {
             "zap": "owasp_zap",
@@ -598,7 +598,7 @@ class ScannerIntegrations:
         ScannerIntegrations.invalidate_inventory_cache()
         import concurrent.futures
         import datetime
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         inventory = ScannerIntegrations.get_tool_inventory()
         results = []
         updated_count = 0

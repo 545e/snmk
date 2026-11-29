@@ -52,7 +52,7 @@ class ActionsOnObjectivesAnalyzer(BaseStageAnalyzer):
 
         target = telemetry.get("target") or telemetry.get("host") or "127.0.0.1"
         assets_seen.add(target)
-        now_utc = datetime.datetime.now(datetime.UTC).isoformat()
+        now_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         # 1. Analyze Data Exfiltration Telemetry
         exfil_events = telemetry.get("exfiltration") or telemetry.get("data_transfers", [])

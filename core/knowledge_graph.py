@@ -49,7 +49,7 @@ class SecurityKnowledgeGraphEngine:
             "source_id": project_id,
             "target_id": domain_id,
             "relationship": "OWNS",
-            "properties": {"added_at": datetime.datetime.now(datetime.UTC).isoformat()}
+            "properties": {"added_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
         })
 
         # 2. Application Node

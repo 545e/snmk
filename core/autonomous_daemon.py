@@ -70,7 +70,7 @@ class AutonomousCyberDaemon:
         previous_state = self.load_previous_state()
         new_state = dict(previous_state)
 
-        timestamp = datetime.datetime.now(datetime.UTC).isoformat()
+        timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
         print(f"\n\033[96m[⚡] Autonomous Cyber Daemon Cycle Triggered at {timestamp}\033[0m")
         print(f"[+] Active monitored targets: {len(targets)}")
 

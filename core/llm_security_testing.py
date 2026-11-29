@@ -51,7 +51,7 @@ class LLMTestResult(BaseModel):
     confidence: str = "HIGH"
     evidence: str
     mitigation: str
-    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat())
+    created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
 
 # Standard Controlled Test Suite covering all 12 Categories

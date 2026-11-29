@@ -46,7 +46,7 @@ class KillChainReportGenerator:
         """
         Builds complete multi-format report packages (HTML, PDF, JSON, CSV, Markdown).
         """
-        now = datetime.datetime.now(datetime.UTC).isoformat()
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         report_id = f"kc_rep_{uuid.uuid4().hex[:10]}"
         formats = export_formats or ["html", "json", "csv", "markdown", "pdf"]
 

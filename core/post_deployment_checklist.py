@@ -60,10 +60,10 @@ class PostDeploymentChecklistEngine:
         dep = db.get_cyber_deployment(deployment_id)
         if not dep:
             # Fallback mock/synthetic deployment record for testing if not yet in DB
-            now_str = datetime.datetime.now(datetime.UTC).isoformat()
+            now_str = datetime.datetime.now(datetime.timezone.utc).isoformat()
             dep = {
                 "id": deployment_id,
-                "release_id": f"rel_v2.2.{datetime.datetime.now(datetime.UTC).strftime('%Y%m%d_%H%M%S')}",
+                "release_id": f"rel_v2.2.{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d_%H%M%S')}",
                 "environment": "production",
                 "method": "local_process",
                 "status": "COMPLETED",
@@ -254,7 +254,7 @@ class PostDeploymentChecklistEngine:
             "release_id": dep["release_id"],
             "environment": dep["environment"],
             "overall_status": overall_verdict,
-            "generated_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "summary": summary,
             "metrics": {
                 "total_checks": len(all_items),

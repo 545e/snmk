@@ -603,7 +603,7 @@ class SecureToolInstaller:
         self._cancellation_tokens[job_id] = True
         if job_id in self._active_jobs:
             self._active_jobs[job_id]["status"] = InstallStatus.CANCELLED
-            ts = datetime.datetime.now(datetime.UTC).strftime('%H:%M:%S')
+            ts = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')
             self._active_jobs[job_id]["logs"].append(f"[{ts}] Installation cancelled by administrator.")
             try:
                 from core.database import db
@@ -701,13 +701,13 @@ class SecureToolInstaller:
                 "job_id": job_id,
                 "tool_id": item.tool_id,
                 "status": InstallStatus.DETECTING,
-                "started_at": datetime.datetime.now(datetime.UTC).isoformat(),
-                "logs": [f"[{datetime.datetime.now(datetime.UTC).strftime('%H:%M:%S')}] Initialized installation job for {item.name}"]
+                "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "logs": [f"[{datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')}] Initialized installation job for {item.name}"]
             }
             self._active_jobs[job_id] = job_record
 
             def log(msg: str):
-                ts = datetime.datetime.now(datetime.UTC).strftime('%H:%M:%S')
+                ts = datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')
                 job_record["logs"].append(f"[{ts}] {msg}")
                 try:
                     from core.database import db
@@ -1155,7 +1155,7 @@ class ToolHealthEngine:
     ) -> ToolHealthDiagnostic:
         """Runs tiered Level 1 to 5 verification for the specified tool."""
         start_time = time.time()
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         diag = ToolHealthDiagnostic(
             tool_id=item.tool_id,
@@ -1546,7 +1546,7 @@ class ToolHealthEngine:
                     installed=False,
                     required_version=item.required_version,
                     diagnostics=safe_error("Health check execution failure.", res),
-                    last_check=datetime.datetime.now(datetime.UTC).isoformat()
+                    last_check=datetime.datetime.now(datetime.timezone.utc).isoformat()
                 )
             else:
                 snapshot[item.tool_id] = res
@@ -1575,7 +1575,7 @@ class ToolHealthEngine:
             unknown=unknown,
             nav_text=f"{healthy}/{total_monitored} Tools Healthy",
             overall_status=overall,
-            last_refresh=datetime.datetime.now(datetime.UTC).isoformat(),
+            last_refresh=datetime.datetime.now(datetime.timezone.utc).isoformat(),
             cached=False
         )
 

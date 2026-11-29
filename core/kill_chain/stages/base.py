@@ -111,7 +111,7 @@ class BaseStageAnalyzer(abc.ABC):
             evidence_hash=ev_hash,
             confidence_level=conf_level,
             confidence_score=conf_score,
-            observed_at=datetime.datetime.now(datetime.UTC).isoformat(),
+            observed_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
         )
 
     def determine_stage_status(self, findings: list[KillChainFinding]) -> StageStatusEnum:

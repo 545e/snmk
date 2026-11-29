@@ -68,7 +68,7 @@ class JSONLogFormatter(logging.Formatter):
         safe_message = redact_sensitive_log_text(raw_message)
 
         log_entry: dict[str, Any] = {
-            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "service": self.service_name,

@@ -109,8 +109,8 @@ class ThreatCorrelationEngine:
 
             # Time range
             times = [f.first_observed for f in f_list if f.first_observed]
-            first_event = min(times) if times else datetime.datetime.now(datetime.UTC).isoformat()
-            latest_event = max(times) if times else datetime.datetime.now(datetime.UTC).isoformat()
+            first_event = min(times) if times else datetime.datetime.now(datetime.timezone.utc).isoformat()
+            latest_event = max(times) if times else datetime.datetime.now(datetime.timezone.utc).isoformat()
 
             # Vector summary
             stage_names = [s.value.capitalize() for s in stages_detected]
