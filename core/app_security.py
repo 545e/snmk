@@ -286,7 +286,7 @@ def create_login_session(
     """
     identity = (identity or "").strip() or "operator"
 
-    if SWA_MASTER_API_KEY and api_key:
+    if is_real_master_key() and api_key:
         if hmac.compare_digest(api_key, SWA_MASTER_API_KEY):
             token = create_session(identity=identity, role="admin")
             return True, token, "admin", identity
@@ -332,7 +332,7 @@ def authenticate_request(request: Request) -> SecurityContext:
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header.split(" ", 1)[1].strip()
         # Check against Master API Key
-        if SWA_MASTER_API_KEY and hmac.compare_digest(token, SWA_MASTER_API_KEY):
+        if is_real_master_key() and hmac.compare_digest(token, SWA_MASTER_API_KEY):
             return SecurityContext(authenticated=True, role="admin", identity="master_api_key")
         # Check session store
         session = verify_session_token(token)
@@ -342,7 +342,7 @@ def authenticate_request(request: Request) -> SecurityContext:
     # 2. Check X-API-Key header
     api_key_header = request.headers.get("X-API-Key")
     if api_key_header:
-        if SWA_MASTER_API_KEY and hmac.compare_digest(api_key_header, SWA_MASTER_API_KEY):
+        if is_real_master_key() and hmac.compare_digest(api_key_header, SWA_MASTER_API_KEY):
             return SecurityContext(authenticated=True, role="admin", identity="master_api_key")
         session = verify_session_token(api_key_header)
         if session:
@@ -351,7 +351,7 @@ def authenticate_request(request: Request) -> SecurityContext:
     # 3. Check query param (for WebSocket or download links)
     query_key = request.query_params.get("api_key") or request.query_params.get("token")
     if query_key:
-        if SWA_MASTER_API_KEY and hmac.compare_digest(query_key, SWA_MASTER_API_KEY):
+        if is_real_master_key() and hmac.compare_digest(query_key, SWA_MASTER_API_KEY):
             return SecurityContext(authenticated=True, role="admin", identity="master_api_key")
         session = verify_session_token(query_key)
         if session:

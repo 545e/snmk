@@ -437,11 +437,21 @@ class NmapScanEngine:
         timing: str,
         xml_path: Path,
     ) -> list[str | Path]:
-        port_csv = ",".join(str(port) for _, port in sorted(set(ports)))
-        return [
-            binary, "-Pn", "-n", "-sV", "--version-light", "-p", port_csv,
-            timing, "--reason", "-oX", str(xml_path), target,
+        tcp_ports = sorted({port for proto, port in ports if proto != "udp"})
+        udp_ports = sorted({port for proto, port in ports if proto == "udp"})
+        port_specs: list[str] = []
+        if tcp_ports:
+            port_specs.append(",".join(str(port) for port in tcp_ports))
+        if udp_ports:
+            # Nmap treats -p values as TCP unless explicitly marked with U:.
+            port_specs.append("U:" + ",".join(str(port) for port in udp_ports))
+        command: list[str | Path] = [
+            binary, "-Pn", "-n", "-sV", "--version-light", "-p", ",".join(port_specs),
         ]
+        if udp_ports:
+            command.append("-sU")
+        command += [timing, "--reason", "-oX", str(xml_path), target]
+        return command
 
     # -- process handling ---------------------------------------------------
     @staticmethod

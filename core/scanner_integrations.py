@@ -143,7 +143,7 @@ class ScannerIntegrations:
             "docs_url": "https://nmap.org/docs.html",
             "install_guide": "Install via 'choco install nmap' (Windows) or 'apt install nmap' (Linux).",
             "scan_profiles": ["Quick Port Discovery", "Full Service & Version Audit"],
-            "safe_command_example": "nmap -sV -T3 -Pn --open 127.0.0.1",
+            "safe_command_example": "nmap -sV -T3 -Pn -F 127.0.0.1",
             "health_status": "HEALTHY" if nmap_path else "NOT INSTALLED"
         }
 
@@ -665,13 +665,13 @@ class ScannerIntegrations:
                 "tool": "Nmap Network Scanner",
                 "tool_id": "nmap",
                 "category": "Network Discovery",
-                "command": "nmap -sV -T3 -Pn --open 127.0.0.1",
+                "command": "nmap -sV -T3 -Pn -p- 127.0.0.1",
                 "purpose": "Identify open ports and fingerprint services on authorized targets with moderate timing.",
                 "options": [
                     {"flag": "-sV", "desc": "Attempts service and banner version identification."},
                     {"flag": "-T3", "desc": "Moderate timing profile; avoids aggressive traffic bursts."},
                     {"flag": "-Pn", "desc": "Skips initial ICMP ping host discovery and probes ports directly."},
-                    {"flag": "--open", "desc": "Suppresses filtered and closed ports to display only actionable findings."}
+                    {"flag": "-p-", "desc": "Scans the full TCP 1-65535 range; every valid port state is preserved."}
                 ],
                 "expected_input": "Target IPv4, IPv6, or domain name.",
                 "expected_output": "List of open ports, protocols (TCP/UDP), detected service names, product versions.",
@@ -1406,7 +1406,7 @@ class ScannerIntegrations:
         binary = tool["binary_path"]
 
         if tool_id == "nmap":
-            return binary, ["-sV", "-T3", "-Pn", "--open", "--version-light", target]
+            return binary, ["-sV", "-T3", "-Pn", "-F", "--reason", target]
         if tool_id == "nuclei":
             return binary, [
                 "-u", target,
