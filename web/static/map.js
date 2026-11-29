@@ -333,20 +333,21 @@ async function loadCapturedPackets(offset = 0, limit = 100) {
             if (mapSelectedPacketNo === p.no) tr.classList.add("selected");
             tr.onclick = () => selectPacket(p.no, tr);
 
-            const protoLower = p.protocol.toLowerCase();
-            const protoBadge = `<span class="proto-badge proto-${protoLower}">${p.protocol}</span>`;
+            const esc = escapeHtml;
+            const protoRaw = String(p.protocol || 'unknown').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+            const protoBadge = `<span class="proto-badge proto-${protoRaw}">${esc(p.protocol)}</span>`;
 
             tr.innerHTML = `
-                <td>${p.no}</td>
-                <td>${p.time_str}</td>
-                <td>${p.source_ip}</td>
-                <td>${p.destination_ip}</td>
-                <td>${p.source_port || '-'}</td>
-                <td>${p.destination_port || '-'}</td>
+                <td>${esc(p.no)}</td>
+                <td>${esc(p.time_str)}</td>
+                <td>${esc(p.source_ip)}</td>
+                <td>${esc(p.destination_ip)}</td>
+                <td>${esc(p.source_port || '-')}</td>
+                <td>${esc(p.destination_port || '-')}</td>
                 <td>${protoBadge}</td>
-                <td>${p.length}</td>
-                <td>${p.interface}</td>
-                <td style="max-width:320px; overflow:hidden; text-overflow:ellipsis;">${p.info}</td>
+                <td>${esc(p.length)}</td>
+                <td>${esc(p.interface)}</td>
+                <td style="max-width:320px; overflow:hidden; text-overflow:ellipsis;">${esc(p.info)}</td>
             `;
             tbody.appendChild(tr);
         });
@@ -369,17 +370,17 @@ async function selectPacket(pktNo, rowEl) {
         if (treeContainer) {
             let treeHtml = "";
             // Frame info
-            treeHtml += `<div class="tree-node"><div class="tree-header">? Frame ${pkt.frame_info['Frame Number']}: ${pkt.frame_info['Frame Length']} on interface ${pkt.frame_info['Capture Interface']}</div><div class="tree-fields">`;
+            treeHtml += `<div class="tree-node"><div class="tree-header">? Frame ${escapeHtml(pkt.frame_info['Frame Number'])}: ${escapeHtml(pkt.frame_info['Frame Length'])} on interface ${escapeHtml(pkt.frame_info['Capture Interface'])}</div><div class="tree-fields">`;
             for (const [k, v] of Object.entries(pkt.frame_info)) {
-                treeHtml += `<div class="tree-field"><span>${k}:</span><strong>${v}</strong></div>`;
+                treeHtml += `<div class="tree-field"><span>${escapeHtml(k)}:</span><strong>${escapeHtml(v)}</strong></div>`;
             }
             treeHtml += `</div></div>`;
 
             // Layer details
             for (const [layerName, fields] of Object.entries(pkt.layer_fields || {})) {
-                treeHtml += `<div class="tree-node"><div class="tree-header">? ${layerName}</div><div class="tree-fields">`;
+                treeHtml += `<div class="tree-node"><div class="tree-header">? ${escapeHtml(layerName)}</div><div class="tree-fields">`;
                 for (const [k, v] of Object.entries(fields)) {
-                    treeHtml += `<div class="tree-field"><span>${k}:</span><strong>${v}</strong></div>`;
+                    treeHtml += `<div class="tree-field"><span>${escapeHtml(k)}:</span><strong>${escapeHtml(v)}</strong></div>`;
                 }
                 treeHtml += `</div></div>`;
             }
@@ -451,15 +452,16 @@ async function loadTrafficFlows() {
         tbody.innerHTML = "";
         res.flows.forEach(f => {
             const tr = document.createElement("tr");
+            const protoClass = String(f.protocol || 'unknown').toLowerCase().replace(/[^a-z0-9_-]/g, '');
             tr.innerHTML = `
-                <td><code>${f.source_ip}:${f.source_port}</code></td>
-                <td><code>${f.destination_ip}:${f.destination_port}</code></td>
-                <td><span class="proto-badge proto-${f.protocol.toLowerCase()}">${f.protocol}</span></td>
-                <td>${f.packets_sent} / ${f.packets_received}</td>
-                <td>${(f.bytes_sent / 1024).toFixed(1)} KB / ${(f.bytes_received / 1024).toFixed(1)} KB</td>
-                <td>${f.first_seen}</td>
-                <td>${f.last_seen}</td>
-                <td><span class="map-badge-pill badge-online">${f.state}</span></td>
+                <td><code>${escapeHtml(f.source_ip)}:${escapeHtml(f.source_port)}</code></td>
+                <td><code>${escapeHtml(f.destination_ip)}:${escapeHtml(f.destination_port)}</code></td>
+                <td><span class="proto-badge proto-${protoClass}">${escapeHtml(f.protocol)}</span></td>
+                <td>${escapeHtml(f.packets_sent)} / ${escapeHtml(f.packets_received)}</td>
+                <td>${(Number(f.bytes_sent) / 1024).toFixed(1)} KB / ${(Number(f.bytes_received) / 1024).toFixed(1)} KB</td>
+                <td>${escapeHtml(f.first_seen)}</td>
+                <td>${escapeHtml(f.last_seen)}</td>
+                <td><span class="map-badge-pill badge-online">${escapeHtml(f.state)}</span></td>
             `;
             tbody.appendChild(tr);
         });
@@ -499,12 +501,12 @@ function renderDeviceTable(devices, comparison) {
             : (d.status === 'NEW' ? `<span class="map-badge-pill badge-active">NEW</span>` : `<span class="map-badge-pill badge-online">ACTIVE</span>`);
 
         tr.innerHTML = `
-            <td><code>${d.ip}</code></td>
-            <td><code>${d.mac_address || 'Unresolved'}</code></td>
-            <td>${d.vendor || 'Unknown Vendor'}</td>
-            <td>${d.hostname || 'None'}</td>
-            <td>${d.device_type}</td>
-            <td>${d.response_time_ms ? d.response_time_ms + ' ms' : 'Reachability OK'}</td>
+            <td><code>${escapeHtml(d.ip)}</code></td>
+            <td><code>${escapeHtml(d.mac_address || 'Unresolved')}</code></td>
+            <td>${escapeHtml(d.vendor || 'Unknown Vendor')}</td>
+            <td>${escapeHtml(d.hostname || 'None')}</td>
+            <td>${escapeHtml(d.device_type)}</td>
+            <td>${d.response_time_ms ? escapeHtml(d.response_time_ms) + ' ms' : 'Reachability OK'}</td>
             <td>${statusBadge}</td>
         `;
         tbody.appendChild(tr);
@@ -514,7 +516,7 @@ function renderDeviceTable(devices, comparison) {
     const diffEl = document.getElementById("discoveryDiffAlert");
     if (diffEl && comparison) {
         diffEl.style.display = "block";
-        diffEl.innerHTML = `<strong>Baseline Comparison:</strong> ${comparison.current_count} active endpoints | ${comparison.new_devices_count} new devices detected | ${comparison.changed_devices_count} MAC changes`;
+        diffEl.innerHTML = `<strong>Baseline Comparison:</strong> ${escapeHtml(comparison.current_count)} active endpoints | ${escapeHtml(comparison.new_devices_count)} new devices detected | ${escapeHtml(comparison.changed_devices_count)} MAC changes`;
     }
 }
 
@@ -543,7 +545,7 @@ async function investigateOriginTarget(target) {
 
             const evList = document.getElementById("originEvidenceList");
             if (evList && o.classification_evidence) {
-                evList.innerHTML = o.classification_evidence.map(e => `<li>${e}</li>`).join('');
+                evList.innerHTML = o.classification_evidence.map(e => `<li>${escapeHtml(e)}</li>`).join('');
             }
         }
     } catch (err) {

@@ -178,24 +178,10 @@ else:
 
 
 
-app.add_middleware(
-
-    CORSMiddleware,
-
-    allow_origins=allowed_origins,
-
-    allow_credentials=allow_credentials,
-
-    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-
-    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With", "Origin", "X-Request-ID", "X-Correlation-ID"],
-
-    expose_headers=["Content-Length", "X-Total-Count", "X-Request-ID", "X-Correlation-ID"],
-
-    max_age=86400,
-
-)
-
+# CORS is registered at the very end of this module so it becomes the
+# OUTERMOST middleware. Starlette inserts middleware at index 0: an innermost
+# CORS layer never saw auth/rate-limit rejections, so 401/429 responses and
+# browser preflights arrived without Access-Control-Allow-Origin headers.
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 _SERVER_START_TIME = time.time()
@@ -460,6 +446,10 @@ async def auth_enforcement_middleware(request: Request, call_next):
     # Use the shared policy helper instead of duplicating key validation here.
     # Divergent checks previously left the MAP/network views returning 401
     # while every other API view worked with the same configuration.
+    # CORS preflights carry no credentials; let the (outermost) CORS layer
+    # answer them instead of turning every cross-origin request into a 401.
+    if request.method == "OPTIONS":
+        return await call_next(request)
     if not is_auth_required():
         return await call_next(request)
     path = request.url.path
@@ -9497,4 +9487,16 @@ from core.observability import ObservabilityMiddleware as _ObservabilityMiddlewa
 app.add_middleware(_ObservabilityMiddleware)
 
 app.middleware("http")(_rate_limit_middleware_impl)
+
+# Registered last => outermost. CORS must wrap auth, rate limiting and error
+# responses so browsers can read 401/429 bodies and preflights succeed.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=allow_credentials,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With", "Origin", "X-Request-ID", "X-Correlation-ID"],
+    expose_headers=["Content-Length", "X-Total-Count", "X-Request-ID", "X-Correlation-ID"],
+    max_age=86400,
+)
 

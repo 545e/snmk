@@ -208,6 +208,17 @@ def test_udp_command_uses_sU():
     assert "-sU" in cmd and "-sT" not in cmd
 
 
+def test_service_command_qualifies_udp_ports():
+    cmd = NmapScanEngine.build_service_command(
+        "nmap", TARGET, [("tcp", 22), ("udp", 53), ("tcp", 80)], "-T3", Path("services.xml")
+    )
+    assert "-sU" in cmd
+    assert "-p" in cmd
+    port_spec = cmd[cmd.index("-p") + 1]
+    assert "U:53" in port_spec
+    assert "22" in port_spec and "80" in port_spec
+
+
 def test_port_spec_normalization_fixes_list_type_bug():
     assert normalize_port_spec(["21", "22", "80"]) == "21,22,80"
     assert normalize_port_spec("all") == "1-65535"
@@ -446,6 +457,26 @@ def test_dashboard_renders_every_api_record(tmp_path, monkeypatch):
     assert "443:tcp:closed" in payload["ports"]
     assert "8080:tcp:filtered" in payload["ports"]
     assert "53:udp:open|filtered" in payload["ports"]
+
+
+def test_dashboard_dedup_keeps_strongest_state():
+    """Frontend dedup must match API/parser precedence, not keep the first row."""
+    app_js = Path(__file__).resolve().parent.parent / "web" / "static" / "app.js"
+    source = app_js.read_text(encoding="utf-8")
+    start = source.index("function atNormalizePortRows")
+    end = source.index("\n}\n", start) + 3
+    harness = (
+        source[start:end]
+        + "\nconst rows = atNormalizePortRows(["
+        + "{port:22,protocol:'tcp',state:'filtered'},"
+        + "{port:22,protocol:'tcp',state:'open'}]);"
+        + "console.log(JSON.stringify(rows));"
+    )
+    proc = subprocess.run(["node", "-e", harness], capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    rows = json.loads(proc.stdout)
+    assert len(rows) == 1
+    assert rows[0]["state"] == "open"
 
 
 def test_pipeline_counts_reconcile_across_all_five_stages(tmp_path, monkeypatch):

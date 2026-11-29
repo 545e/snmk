@@ -164,5 +164,46 @@ class TestAuthenticationBypass(unittest.TestCase):
                     self.assertEqual(client.get(path).status_code, 200)
 
 
+    def test_13_placeholder_master_key_is_never_an_admin_credential(self):
+        """A documented template key must not authenticate as admin."""
+        from fastapi import HTTPException
+        from starlette.requests import Request
+
+        placeholder = "change_me_to_a_secure_random_api_key_for_production"
+        with _config(SWA_MASTER_API_KEY=placeholder):
+            ok, _, _, _ = security.create_login_session(identity="x", api_key=placeholder)
+            self.assertFalse(ok)
+
+            scope = {
+                "type": "http",
+                "headers": [(b"authorization", f"Bearer {placeholder}".encode())],
+                "query_string": b"",
+            }
+            with self.assertRaises(HTTPException) as raised:
+                security.authenticate_request(Request(scope))
+            self.assertEqual(raised.exception.status_code, 401)
+
+
+    def test_14_cors_wraps_preflight_and_auth_rejections(self):
+        """CORS must be outermost so 401/429 and preflights carry CORS headers."""
+        origin = "http://127.0.0.1:8000"
+        with _config():
+            client = TestClient(app)
+            preflight = client.options(
+                "/api/findings",
+                headers={
+                    "Origin": origin,
+                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Headers": "Authorization",
+                },
+            )
+            self.assertEqual(preflight.status_code, 200)
+            self.assertIn("access-control-allow-origin", preflight.headers)
+
+            unauthorized = client.get("/api/findings", headers={"Origin": origin})
+            self.assertEqual(unauthorized.status_code, 401)
+            self.assertIn("access-control-allow-origin", unauthorized.headers)
+
+
 if __name__ == "__main__":
     unittest.main()

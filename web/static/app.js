@@ -5137,7 +5137,11 @@ function atRenderRecon(recon) {
 // truncation only happens through the user-controlled page selector.
 function atNormalizePortRows(ports) {
     const rows = [];
-    const seen = new Set();
+    const byKey = new Map();
+    const stateRank = {
+        'open': 7, 'open|filtered': 6, 'unfiltered': 5,
+        'closed|filtered': 4, 'filtered': 3, 'closed': 2, 'unknown': 1
+    };
     (Array.isArray(ports) ? ports : []).forEach(p => {
         let row = null;
         if (typeof p === 'number') {
@@ -5159,12 +5163,18 @@ function atNormalizePortRows(ports) {
         }
         if (!row || !Number.isInteger(row.port) || row.port < 1 || row.port > 65535) return;
         const key = row.protocol + ':' + row.port;
-        if (seen.has(key)) return;
-        seen.add(key);
-        rows.push(row);
+        const previous = byKey.get(key);
+        if (previous) {
+            const previousRank = stateRank[previous.state] || 0;
+            const currentRank = stateRank[row.state] || 0;
+            if (currentRank > previousRank) byKey.set(key, row);
+            return;
+        }
+        byKey.set(key, row);
     });
-    rows.sort((a, b) => a.protocol.localeCompare(b.protocol) || a.port - b.port);
-    return rows;
+    const result = Array.from(byKey.values());
+    result.sort((a, b) => a.protocol.localeCompare(b.protocol) || a.port - b.port);
+    return result;
 }
 
 function atMountPortInventory(ports, root) {
