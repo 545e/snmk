@@ -1,4 +1,4 @@
-name: SWA AI Cross-Platform CI & Verification Pipeline
+name: SNMK Cross-Platform CI & Verification Pipeline
 
 on:
   push:

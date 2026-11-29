@@ -163,7 +163,7 @@ function openAiCopilotDrawer() {
 }
 
 // =========================================================================
-// SWA AI Generation 2 / 3 Core Dashboard, Assessment & Telemetry Controllers
+// SNMK Generation 2 / 3 Core Dashboard, Assessment & Telemetry Controllers
 // =========================================================================
 
 let currentScanId = null;
@@ -809,7 +809,7 @@ async function selectScan(scanId) {
 
 
 // ==========================================================================
-// AI Agent Management & SWA AI Security Copilot Engine
+// AI Agent Management & SNMK Security Copilot Engine
 // ==========================================================================
 
 let configuredAiAgents = [];
@@ -1435,7 +1435,7 @@ async function sendAiCopilotMessage() {
     // Append thinking bubble
     const aiMsgEl = document.createElement("div");
     aiMsgEl.className = "swa-ai-msg assistant";
-    aiMsgEl.innerHTML = `<span class="spin-anim" style="display:inline-block;margin-right:6px;">⚡</span><em>Consulting SWA AI Security Copilot...</em>`;
+    aiMsgEl.innerHTML = `<span class="spin-anim" style="display:inline-block;margin-right:6px;">⚡</span><em>Consulting SNMK Security Copilot...</em>`;
     list.appendChild(aiMsgEl);
     list.scrollTop = list.scrollHeight;
 
@@ -2040,7 +2040,7 @@ function navToView(view, updateHash = true) {
 
 // Global Finding Data Loader
 // ==========================================================================
-// SWA AI — Vulnerabilities & Findings Module Enterprise Controller
+// SNMK — Vulnerabilities & Findings Module Enterprise Controller
 // ==========================================================================
 
 let vfCurrentPage = 1;
@@ -2174,9 +2174,15 @@ function updateVulnMetricsUI(m) {
     if (Array.isArray(m.status_distribution)) {
         const track = document.getElementById('vfLifecycleBarTrack');
         if (track) {
-            track.innerHTML = m.status_distribution.map(st => `
-                <div class="vuln-dist-segment" style="width: ${st.percentage}%; background: ${st.color || '#6366f1'};" title="${st.label}: ${st.count} (${st.percentage}%)"></div>
-            `).join('');
+            track.replaceChildren(...m.status_distribution.map(st => {
+                const seg = document.createElement('div');
+                seg.className = 'vuln-dist-segment';
+                seg.style.width = `${Number(st.percentage) || 0}%`;
+                const color = typeof st.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(st.color) ? st.color : '#6366f1';
+                seg.style.background = color;
+                seg.title = `${escapeHtml(st.label || 'Status')}: ${escapeHtml(st.count)} (${escapeHtml(st.percentage)}%)`;
+                return seg;
+            }));
         }
         const activeStatuses = m.status_distribution.filter(st => st.count > 0);
         const stSummary = document.getElementById('vfLifecycleBarSummary');
@@ -2266,73 +2272,78 @@ function renderVulnTable(items) {
         return;
     }
 
+    const esc = escapeHtml;
+    const safeClass = value => String(value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
     tbody.innerHTML = items.map(f => {
-        const sev = (typeof f.severity === 'object' && f.severity ? f.severity.value : f.severity) || 'UNCLASSIFIED';
-        const sevLower = sev.toLowerCase();
-        const lStatus = f.lifecycle_status || 'CONFIRMED';
-        const lStatusLower = lStatus.toLowerCase();
-        const rStatus = f.remediation_status || 'OPEN';
-        const rStatusLower = rStatus.toLowerCase();
-        const pocState = f.poc_verification_state || (f.poc_curl ? 'POC VERIFIED' : 'SCANNER DETECTED');
+        const id = esc(f.id || '');
+        const title = esc(f.title || 'Untitled');
+        const sev = esc((typeof f.severity === 'object' && f.severity ? f.severity.value : f.severity) || 'UNCLASSIFIED');
+        const sevLower = safeClass(sev);
+        const lStatus = esc(f.lifecycle_status || 'CONFIRMED');
+        const lStatusLower = safeClass(lStatus);
+        const rStatus = esc(f.remediation_status || 'OPEN');
+        const rStatusLower = safeClass(rStatus);
+        const pocState = esc(f.poc_verification_state || (f.poc_curl ? 'POC VERIFIED' : 'SCANNER DETECTED'));
         const isPocVerified = pocState.toUpperCase() === 'POC VERIFIED';
         const isChecked = vfSelectedFindingIds.has(f.id) ? 'checked' : '';
+        const cvss = f.cvss_score !== undefined ? esc(Number(f.cvss_score).toFixed(1)) : '&mdash;';
+        const epss = f.epss_score !== undefined ? `${esc(Number(f.epss_score * 100).toFixed(1))}%` : '&mdash;';
 
         return `
             <tr>
                 <td>
-                    <input type="checkbox" ${isChecked} onchange="toggleSelectFinding('${f.id}', this.checked)">
+                    <input type="checkbox" class="vf-row-select" data-finding-id="${id}" ${isChecked} aria-label="Select ${id}">
                 </td>
                 <td>
-                    <span class="sev-badge sev-${sevLower}">
-                        ${sev} ${f.cvss_score ? f.cvss_score.toFixed(1) : ''}
-                    </span>
+                    <span class="sev-badge sev-${sevLower}">${sev} ${cvss}</span>
                 </td>
                 <td>
                     <div style="font-weight: 700; color: #f8fafc; font-size: 13px; margin-bottom: 2px;">
-                        <a href="javascript:void(0)" onclick="openFindingDrawer('${f.id}')" style="color: #f8fafc; text-decoration: none;">${escapeHtml(f.title || 'Untitled')}</a>
+                        <a href="#" class="vf-detail-link" data-finding-id="${id}" style="color: #f8fafc; text-decoration: none;">${title}</a>
                     </div>
                     <div style="display: flex; gap: 6px; align-items: center; font-size: 11px;">
-                        <code style="color: #38bdf8;">${f.id}</code>
-                        ${f.cwe_id ? `<span class="badge" style="background: rgba(255,255,255,0.06); color: #94a3b8; font-size: 10px;">${f.cwe_id}</span>` : ''}
-                        ${f.cve_id ? `<span class="badge" style="background: rgba(255,255,255,0.06); color: #cbd5e1; font-size: 10px;">${f.cve_id}</span>` : ''}
+                        <code style="color: #38bdf8;">${id}</code>
+                        ${f.cwe_id ? `<span class="badge" style="background: rgba(255,255,255,0.06); color: #94a3b8; font-size: 10px;">${esc(f.cwe_id)}</span>` : ''}
+                        ${f.cve_id ? `<span class="badge" style="background: rgba(255,255,255,0.06); color: #cbd5e1; font-size: 10px;">${esc(f.cve_id)}</span>` : ''}
                     </div>
                 </td>
                 <td>
-                    <code style="color: #e2e8f0; font-size: 12px;">${escapeHtml(f.endpoint || '')}</code>
-                    <div style="font-size: 11px; color: #64748b;">${escapeHtml(f.affected_asset || '127.0.0.1:8000')}</div>
+                    <code style="color: #e2e8f0; font-size: 12px;">${esc(f.endpoint || '')}</code>
+                    <div style="font-size: 11px; color: #64748b;">${esc(f.affected_asset || '127.0.0.1:8000')}</div>
                 </td>
-                <td>
-                    <span class="status-badge status-${lStatusLower}">
-                        ${lStatus.replace(/_/g, ' ')}
-                    </span>
-                </td>
-                <td>
-                    <span class="rem-badge rem-${rStatusLower}">
-                        ${rStatus.replace(/_/g, ' ')}
-                    </span>
-                </td>
+                <td><span class="status-badge status-${lStatusLower}">${lStatus.replace(/_/g, ' ')}</span></td>
+                <td><span class="rem-badge rem-${rStatusLower}">${rStatus.replace(/_/g, ' ')}</span></td>
                 <td>
                     <span class="poc-badge ${isPocVerified ? 'verified' : 'scanner'}">
                         ${isPocVerified ? '&#10004; ' : ''}${pocState}
                     </span>
                 </td>
                 <td>
-                    <div style="font-family: var(--mono); font-size: 12px; font-weight: 700; color: #f8fafc;">
-                        ${f.cvss_score !== undefined ? f.cvss_score : '—'}
-                    </div>
-                    <div style="font-size: 10.5px; color: #64748b;">
-                        EPSS: ${f.epss_score !== undefined ? (f.epss_score * 100).toFixed(1) + '%' : '—'}
-                    </div>
+                    <div style="font-family: var(--mono); font-size: 12px; font-weight: 700; color: #f8fafc;">${cvss}</div>
+                    <div style="font-size: 10.5px; color: #64748b;">EPSS: ${epss}</div>
                 </td>
                 <td style="text-align: right;">
                     <div style="display: inline-flex; gap: 6px;">
-                        <button class="btn btn-secondary" onclick="openFindingDrawer('${f.id}')" style="padding: 4px 8px; font-size: 11px;" title="View all 8 technical tabs">Details</button>
-                        <button class="btn btn-secondary" onclick="openFpModal('${f.id}', '${escapeHtml(f.title || '')}')" style="padding: 4px 8px; font-size: 11px; color: #f97316;" title="Mark False Positive">Review FP</button>
+                        <button class="btn btn-secondary vf-detail-link" data-finding-id="${id}" style="padding: 4px 8px; font-size: 11px;" title="View all 8 technical tabs">Details</button>
+                        <button class="btn btn-secondary vf-fp-btn" data-finding-id="${id}" data-finding-title="${title}" style="padding: 4px 8px; font-size: 11px; color: #f97316;" title="Mark False Positive">Review FP</button>
                     </div>
                 </td>
             </tr>
         `;
     }).join('');
+
+    tbody.querySelectorAll('.vf-row-select').forEach(el => {
+        el.addEventListener('change', () => toggleSelectFinding(el.dataset.findingId, el.checked));
+    });
+    tbody.querySelectorAll('.vf-detail-link').forEach(el => {
+        el.addEventListener('click', event => {
+            event.preventDefault();
+            openFindingDrawer(el.dataset.findingId);
+        });
+    });
+    tbody.querySelectorAll('.vf-fp-btn').forEach(el => {
+        el.addEventListener('click', () => openFpModal(el.dataset.findingId, el.dataset.findingTitle));
+    });
 }
 
 function updateVulnPaginationUI() {
@@ -6855,7 +6866,7 @@ function renderBugBountyGrid(searchTerm = "") {
                 </div>
                 <div style="display: flex; gap: 8px; margin-top: 6px;">
                     <button class="btn btn-primary btn-sm" onclick="selectBountyTarget('${escapeHtml(cleanScope)}')" style="flex: 1; padding: 6px 10px; font-size: 11.5px; font-weight: 700;">
-                        Target in SWA
+                        Target in SNMK
                     </button>
                     ${prog.policy_url ? `<a href="${prog.policy_url}" target="_blank" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 11.5px;">Policy ↗</a>` : ''}
                 </div>
@@ -7738,7 +7749,7 @@ function copyReaOutput(btn) {
 }
 
 // =====================================================================
-// SWA AI — Unified Handlers: Assets, Scan Diff, Datasets, AI & Red-Team
+// SNMK — Unified Handlers: Assets, Scan Diff, Datasets, AI & Red-Team
 // =====================================================================
 
 // --- 1. External Asset Inventory ---
@@ -7761,36 +7772,49 @@ async function loadAssetsTable() {
     }
 }
 
+let visibleAssets = [];
+
 function renderAssetsTable(assets) {
     const tbody = document.getElementById('assetsTableBody');
     if (!tbody) return;
-    if (!assets || assets.length === 0) {
+    visibleAssets = Array.isArray(assets) ? assets : [];
+    if (visibleAssets.length === 0) {
         tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">No persistent assets found. Run a scan to discover assets.</td></tr>';
         return;
     }
 
-    tbody.innerHTML = assets.map(a => {
-        const ipStr = (a.ip_addresses && a.ip_addresses.length) ? a.ip_addresses.join(', ') : (a.ip || '—');
-        const cnameStr = a.cname || '—';
-        const statusStr = a.status_code ? `<span class="badge" style="background: rgba(16,185,129,0.15); color: #10b981; font-weight: 700;">HTTP ${a.status_code}</span>` : '<span style="color: var(--text-muted);">Unresponsive</span>';
-        const vStatus = a.dns_confirmed ? '<span class="status-badge pass">DNS Confirmed</span>' : '<span class="status-badge warn">Unresolved</span>';
-        const toRisk = a.takeover_risk ? `<span class="sev-tag tag-CRITICAL">TAKEOVER: ${a.takeover_provider || 'Dangling'}</span>` : '<span style="color: #10b981; font-size: 11px;">✓ Secure</span>';
-        const srcStr = (a.sources && a.sources.length) ? a.sources.slice(0, 2).join(' + ') : 'Active OSINT';
+    const esc = escapeHtml;
+    tbody.innerHTML = visibleAssets.map(a => {
+        const ipStr = esc((a.ip_addresses && a.ip_addresses.length) ? a.ip_addresses.join(', ') : (a.ip || '—'));
+        const cnameStr = esc(a.cname || '—');
+        const statusStr = a.status_code
+            ? `<span class="badge" style="background: rgba(16,185,129,0.15); color: #10b981; font-weight: 700;">HTTP ${esc(a.status_code)}</span>`
+            : '<span style="color: var(--text-muted);">Unresponsive</span>';
+        const vStatus = a.dns_confirmed
+            ? '<span class="status-badge pass">DNS Confirmed</span>'
+            : '<span class="status-badge warn">Unresolved</span>';
+        const toRisk = a.takeover_risk
+            ? `<span class="sev-tag tag-CRITICAL">TAKEOVER: ${esc(a.takeover_provider || 'Dangling')}</span>`
+            : '<span style="color: #10b981; font-size: 11px;">&#10004; Secure</span>';
+        const srcList = (Array.isArray(a.sources) && a.sources.length)
+            ? a.sources.map(s => `<span class="source-tag">${esc(s)}</span>`).join('')
+            : '<span class="source-tag">Active OSINT</span>';
 
         return `<tr>
-            <td style="font-weight: 600; font-family: var(--mono); color: var(--text-title);">${a.subdomain}</td>
+            <td style="font-weight: 600; font-family: var(--mono); color: var(--text-title);">${esc(a.subdomain)}</td>
             <td style="font-family: var(--mono); font-size: 11.5px;">${ipStr}</td>
             <td style="font-family: var(--mono); font-size: 11.5px; color: var(--text-muted);">${cnameStr}</td>
             <td>${statusStr}</td>
             <td>${vStatus}</td>
             <td>${toRisk}</td>
-            <td style="font-size: 11.5px; color: var(--text-muted);">${srcStr}</td>
+            <td style="font-size: 11.5px; color: var(--text-muted);">${srcList}</td>
         </tr>`;
     }).join('');
 }
 
 function filterAssetsTable() {
-    const query = (document.getElementById('assetSearchFilter').value || '').toLowerCase().trim();
+    const input = document.getElementById('assetSearchFilter');
+    const query = (input && input.value || '').toLowerCase().trim();
     if (!query) {
         renderAssetsTable(cachedAssets);
         return;
@@ -7798,13 +7822,35 @@ function filterAssetsTable() {
     const filtered = cachedAssets.filter(a =>
         (a.subdomain || '').toLowerCase().includes(query) ||
         (a.cname || '').toLowerCase().includes(query) ||
-        (a.ip_addresses || []).some(ip => ip.includes(query))
+        (a.ip_addresses || []).some(ip => String(ip).includes(query)) ||
+        (a.sources || []).some(s => String(s).toLowerCase().includes(query))
     );
     renderAssetsTable(filtered);
 }
 
 function exportAssetsCsv() {
-    window.open('/api/assets/export?format=csv', '_blank');
+    const quote = value => `"${String(value === undefined || value === null ? '' : value).replace(/"/g, '""')}"`;
+    const rows = [
+        ['Domain', 'IP bindings', 'CNAME', 'HTTP status', 'DNS status', 'Takeover', 'Sources']
+    ];
+    visibleAssets.forEach(a => rows.push([
+        a.subdomain,
+        (a.ip_addresses && a.ip_addresses.length) ? a.ip_addresses.join(', ') : (a.ip || ''),
+        a.cname || '',
+        a.status_code ? `HTTP ${a.status_code}` : 'Unresponsive',
+        a.dns_confirmed ? 'DNS Confirmed' : 'Unresolved',
+        a.takeover_risk ? `TAKEOVER: ${a.takeover_provider || 'Dangling'}` : 'Secure',
+        (a.sources || []).join(' + ')
+    ]));
+    const csv = '\uFEFF' + rows.map(row => row.map(quote).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'snmk-asset-inventory.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
 }
 
 // --- 2. Scan Comparison & Diff ---
@@ -8674,7 +8720,7 @@ async function loadAuditLogsAction() {
 
 
 // ==========================================================================
-// SWA AI Enterprise Intelligence & Multi-Agent UI Handlers
+// SNMK Enterprise Intelligence & Multi-Agent UI Handlers
 // ==========================================================================
 
 async function loadGlobalContext(targetScanId) {
@@ -11226,6 +11272,18 @@ async function loadAgentsGrid(forceRefresh = false) {
         const registryLive = !!(agentsRes && agentsRes.ok) && !!(summaryRes && summaryRes.ok);
         updateSocAgentFleetKpis(summary, registryLive);
 
+        // Keep the workforce header and tier pills honest — never hardcode counts.
+        const titleCount = document.getElementById('agentsTitleCount');
+        if (titleCount) titleCount.textContent = summary.total_discovered;
+        document.querySelectorAll('#agentTierFilterPills [data-tier]').forEach(btn => {
+            const tier = btn.dataset.tier;
+            const count = tier === 'ALL'
+                ? summary.total_discovered
+                : ((summary.tiers || {})[tier] || 0);
+            const label = btn.textContent.split(' (')[0];
+            btn.textContent = `${label} (${count})`;
+        });
+
         // Update KPI Counters using values derived from the live registry.
         if (summary.tiers) {
             const kpiTotal = document.getElementById('agentKpiTotal');
@@ -12320,7 +12378,7 @@ if (document.readyState === "loading") {
 
 
 // ==============================================================================
-// SWA AI — Settings, Integrations & AI Models Frontend Controller
+// SNMK — Settings, Integrations & AI Models Frontend Controller
 // ==============================================================================
 
 let configuredIntegrationsCache = [];
@@ -15060,7 +15118,7 @@ function runSingleToolFromAllTools(toolKey) {
 
 
 // =========================================================================
-// SWA AI — CYBER KILL CHAIN CONTROLLER & ANALYSIS ENGINE (7 STAGES)
+// SNMK — CYBER KILL CHAIN CONTROLLER & ANALYSIS ENGINE (7 STAGES)
 // =========================================================================
 
 let currentKcOverview = null;
@@ -15846,7 +15904,7 @@ async function executeKcAiAnalysis() {
 
     if (resultCard) {
         resultCard.style.display = 'block';
-        resultCard.innerHTML = '<div style="text-align:center; padding: 20px; color: var(--text-muted);">SWA AI analyzing event across all 7 SOC dimensions...</div>';
+        resultCard.innerHTML = '<div style="text-align:center; padding: 20px; color: var(--text-muted);">SNMK analyzing event across all 7 SOC dimensions...</div>';
     }
 
     try {

@@ -1,0 +1,62 @@
+"""Static contract checks for the SOC dashboard UI polish."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+STATIC = ROOT / "web" / "static"
+
+INDEX = (STATIC / "index.html").read_text(encoding="utf-8")
+APP_JS = (STATIC / "app.js").read_text(encoding="utf-8")
+ENHANCE_CSS = (STATIC / "snmk-enhance.css").read_text(encoding="utf-8")
+
+
+def test_no_fabricated_counts_in_dashboard_html():
+    for stale in ("472 Detections", ">472<", ">470<", "85 Agents", "Loading 85"):
+        assert stale not in INDEX, f"Stale hardcoded figure remains: {stale}"
+
+
+def test_filter_controls_are_labelled():
+    for control_id in (
+        "vfFilterSeverity",
+        "vfFilterLifecycle",
+        "vfFilterRemediation",
+        "vfFilterPoc",
+        "vfSortBy",
+    ):
+        assert f'id="{control_id}"' in INDEX
+    assert 'aria-label="Filter by severity"' in INDEX
+    assert 'aria-label="Sort findings"' in INDEX
+    assert 'aria-label="Filter assets by domain, IP, CNAME, or source"' in INDEX
+
+
+def test_table_headers_use_scope():
+    assert '<th scope="col">PoC Verification</th>' in INDEX
+    assert '<th scope="col">Discovery Source</th>' in INDEX
+
+
+def test_findings_rows_are_event_wired_not_inline_script():
+    assert "javascript:void(0)" not in APP_JS
+    assert "vf-row-select" in APP_JS
+    assert ".vf-detail-link" in APP_JS
+    assert "addEventListener('change'" in APP_JS
+
+
+def test_asset_table_is_styled_and_escaped():
+    assert ".custom-table" in ENHANCE_CSS
+    assert ".table-container" in ENHANCE_CSS
+    asset_render = APP_JS[APP_JS.index("function renderAssetsTable"):APP_JS.index("function filterAssetsTable")]
+    assert "esc(a.subdomain)" in asset_render
+    assert "escapeHtml(a.sources" not in asset_render  # sources are rendered as individual tags
+    assert "source-tag" in asset_render
+
+
+def test_asset_export_uses_filtered_rows():
+    export_fn = APP_JS[APP_JS.index("function exportAssetsCsv"):APP_JS.index("// --- 2. Scan Comparison")]
+    assert "visibleAssets" in export_fn
+    assert "Blob(" in export_fn
+    assert "window.open" not in export_fn
+
+
+def test_visible_swa_branding_is_removed():
+    for stale in ("Consulting SWA AI Security Copilot", "Target in SWA", "SWA AI Enterprise"):
+        assert stale not in APP_JS

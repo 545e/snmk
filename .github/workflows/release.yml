@@ -1,4 +1,4 @@
-name: SWA AI Release & Deployment Pipeline
+name: SNMK Release & Deployment Pipeline
 
 on:
   push:

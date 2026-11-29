@@ -16,8 +16,12 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from urllib.parse import urlparse
+
+from core.agent_registry import agent_registry
 from core.credentials import credentials_vault, mask_secret
 from core.database import db
+from core.integrations.endpoint_policy import EndpointPolicyError, validate_integration_endpoint
 from core.integrations.ai_providers import (
     AnthropicAdapter,
     GoogleGeminiAdapter,
@@ -28,7 +32,7 @@ from core.integrations.ai_providers import (
 from core.scope_policy import scope_policy
 from core.error_sanitizer import safe_error, safe_log_text
 
-logger = logging.getLogger("swa.ai_agent_api")
+logger = logging.getLogger("snmk.ai_agent_api")
 
 router = APIRouter(prefix="/api", tags=["AI Agents & Copilot"])
 
@@ -88,11 +92,11 @@ PROVIDER_CATALOG = {
         ]
     },
     "heuristic": {
-        "display_name": "SWA Deterministic Heuristic",
+        "display_name": "SNMK Deterministic Heuristic",
         "description": "Zero-dependency local cybersecurity reasoning engine with deterministic rules and CVSS calculation.",
         "requires_api_key": False,
         "recommended_models": [
-            {"id": "swa-cyber-reasoning-v2", "name": "SWA Deterministic Engine v2.2 (Offline Safe)"}
+            {"id": "swa-cyber-reasoning-v2", "name": "SNMK Deterministic Engine v2.2 (Offline Safe)"}
         ]
     }
 }
@@ -191,6 +195,32 @@ def _decrypt_key(encrypted_str: str) -> str | None:
         return None
 
 
+def _validate_agent_endpoint(provider: str, base_url: str | None) -> str | None:
+    """Validate a provider base URL before any credential is sent to it.
+
+    Self-hosted providers may use private addresses by design, but every
+    provider must use http(s) with no embedded credentials. Hosted providers
+    additionally go through the shared integration endpoint policy so this
+    endpoint cannot be used as an SSRF primitive.
+    """
+    if not base_url or not base_url.strip():
+        return None
+    candidate = base_url.strip()
+    parsed = urlparse(candidate)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or "@" in parsed.netloc:
+        raise HTTPException(
+            status_code=400,
+            detail="base_url must be an http(s) URL with a host and no embedded credentials.",
+        )
+    p_lower = provider.lower().strip()
+    if p_lower in ("custom", "ollama", "heuristic"):
+        return candidate.rstrip("/")
+    try:
+        return validate_integration_endpoint(candidate, provider_id=p_lower)
+    except EndpointPolicyError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid base_url: {exc}") from exc
+
+
 async def _run_provider_test(provider: str, api_key: str, base_url: str | None = None, model: str | None = None) -> dict[str, Any]:
     """Tests provider connectivity using appropriate adapter."""
     p_lower = provider.lower().strip()
@@ -242,7 +272,8 @@ async def test_uncommitted_connection(req: TestConnectionRequest):
     """Tests provider credentials before saving an agent."""
     if req.provider.lower() not in PROVIDER_CATALOG:
         raise HTTPException(status_code=400, detail=f"Unsupported provider: {req.provider}")
-    
+    req.base_url = _validate_agent_endpoint(req.provider, req.base_url)
+
     key = (req.api_key or "").strip()
     if PROVIDER_CATALOG[req.provider.lower()]["requires_api_key"] and not key:
         return {
@@ -266,6 +297,7 @@ async def create_ai_agent(req: CreateAIAgentRequest):
     raw_key = (req.api_key or "").strip()
     if PROVIDER_CATALOG[p_lower]["requires_api_key"] and not raw_key:
         raise HTTPException(status_code=400, detail=f"API key is required for provider {req.provider}.")
+    base_url = _validate_agent_endpoint(p_lower, req.base_url)
 
     # Encrypt secret at rest
     enc_key, masked_key = _encrypt_key(raw_key)
@@ -275,7 +307,7 @@ async def create_ai_agent(req: CreateAIAgentRequest):
     last_error = ""
     last_tested = None
     if req.test_connection_now and p_lower != "heuristic" and raw_key:
-        test_res = await _run_provider_test(p_lower, raw_key, base_url=req.base_url, model=req.model)
+        test_res = await _run_provider_test(p_lower, raw_key, base_url=base_url, model=req.model)
         conn_status = "CONNECTED" if test_res.get("success") else ("INVALID_KEY" if test_res.get("status") == "AUTHENTICATION_FAILED" else "DISCONNECTED")
         last_error = test_res.get("message", "")
         last_tested = datetime.datetime.now(datetime.UTC).isoformat()
@@ -286,7 +318,7 @@ async def create_ai_agent(req: CreateAIAgentRequest):
         "name": req.name,
         "provider": p_lower,
         "model": req.model,
-        "base_url": req.base_url,
+        "base_url": base_url,
         "api_key_encrypted": enc_key,
         "api_key_masked": masked_key,
         "description": req.description or f"{req.role} powered by {req.provider}",
@@ -349,6 +381,29 @@ async def get_provider_usage_metrics():
     }
 
 
+@router.get("/ai-agents/fleet-status")
+async def get_ai_agent_fleet_status() -> dict[str, Any]:
+    """One-call view of configured AI providers and the live specialist fleet.
+
+    Replaces the old pattern of three separate client requests and gives the UI
+    an honest, single source of truth for agent readiness.
+    """
+    agents = db.list_ai_agents()
+    try:
+        fleet = agent_registry.get_summary()
+    except Exception as exc:
+        logger.warning("Agent registry summary unavailable: %s", safe_error("fleet summary", exc))
+        fleet = {"total_discovered": 0, "tiers": {}, "available": 0}
+    return {
+        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+        "configured_agents": len(agents),
+        "enabled_agents": sum(1 for a in agents if a.get("enabled")),
+        "connected_agents": sum(1 for a in agents if a.get("connection_status") == "CONNECTED"),
+        "providers": sorted({a["provider"] for a in agents if a.get("provider")}),
+        "fleet": fleet,
+    }
+
+
 @router.get("/ai-agents/{agent_id}")
 async def get_ai_agent_details(agent_id: str):
     """Retrieves single agent metadata without raw secrets."""
@@ -364,6 +419,12 @@ async def update_ai_agent(agent_id: str, req: UpdateAIAgentRequest):
     existing = db.get_ai_agent(agent_id, include_encrypted_key=True)
     if not existing:
         raise HTTPException(status_code=404, detail="Agent not found.")
+
+    new_provider = (req.provider or existing.get("provider") or "").lower()
+    if new_provider and new_provider not in PROVIDER_CATALOG:
+        raise HTTPException(status_code=400, detail=f"Unsupported provider: {new_provider}")
+    if req.base_url is not None:
+        req.base_url = _validate_agent_endpoint(new_provider or "custom", req.base_url)
 
     updates: dict[str, Any] = {}
     if req.name is not None:
