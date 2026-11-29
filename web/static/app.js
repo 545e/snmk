@@ -15829,7 +15829,7 @@ function renderKillChainEvidence(items) {
             <td style="padding: 10px 12px;"><span style="color: #4ade80; font-weight: 700;">${ev.confidence_score}%</span></td>
             <td style="padding: 10px 12px; font-size: 11px; color: var(--text-muted);">${escapeHtml(ev.observed_at)}</td>
             <td style="padding: 10px 12px; text-align: center;">
-                <button class="btn btn-sm btn-secondary" onclick="alert('Evidence Payload:\n' + ${JSON.stringify(ev.raw_data)})" style="font-size: 10.5px; padding: 2px 6px;">Inspect</button>
+                <button class="btn btn-sm btn-secondary" data-evidence-payload="${escapeHtml(JSON.stringify(ev.raw_data || ''))}" onclick="alert('Evidence Payload:\n' + this.dataset.evidencePayload)" style="font-size: 10.5px; padding: 2px 6px;">Inspect</button>
             </td>
         </tr>
     `).join('');
@@ -16400,6 +16400,8 @@ function updateApiKeyKPIs(sum) {
 
     if (elSupported) elSupported.textContent = sum.total_supported || 23;
     if (elConfigured) elConfigured.textContent = sum.total_configured || 0;
+    const topBadge = document.getElementById('topbarApiKeysBadge');
+    if (topBadge) topBadge.textContent = sum.total_configured || 0;
     if (elConfigSub) {
         const count = sum.total_configured || 0;
         elConfigSub.textContent = `${count} Encrypted Credential${count === 1 ? '' : 's'}`;

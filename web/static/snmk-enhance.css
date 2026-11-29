@@ -467,12 +467,14 @@ button:focus-visible, a:focus-visible, .swa-sidebar-link:focus-visible {
 
 
 /* Keep topbar controls and Tool Health badge unclipped on 1280px-1480px viewports */
-.swa-topbar { gap: 10px; padding: 0 16px; }
-.swa-topbar-center { flex: 1 1 180px; min-width: 140px; max-width: 320px; }
-.swa-topbar-right { min-width: 0; flex: 0 1 auto; gap: 8px; }
-.swa-topbar-select { max-width: 155px; text-overflow: ellipsis; }
+.swa-topbar { gap: 8px; padding: 0 14px; }
+.swa-topbar-center { flex: 0 1 220px; min-width: 120px; max-width: 260px; }
+.swa-topbar-right { min-width: 0; flex: 0 1 auto; gap: 6px; overflow: visible; }
+.swa-topbar-select-wrap { min-width: 0; max-width: 148px; overflow: hidden; flex: 0 1 auto; }
+.swa-topbar-select { width: 100%; max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool-health-nav-btn { flex-shrink: 0; white-space: nowrap; }
 @media (max-width: 1420px) {
-    .swa-topbar-select { max-width: 120px; font-size: 11px; }
-    .swa-topbar-center { max-width: 210px; }
+    .swa-topbar-select-wrap { max-width: 126px; padding: 3px 6px; }
+    .swa-topbar-select { max-width: 96px; font-size: 11px; }
+    .swa-topbar-center { flex: 0 1 160px; max-width: 170px; }
 }
