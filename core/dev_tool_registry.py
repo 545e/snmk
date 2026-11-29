@@ -213,14 +213,14 @@ class ToolRegistry:
         return output[0].strip()[:160] if output else None
 
     def check(self, spec: ToolSpec) -> ToolStatusRecord:
-        import datetime
+        from core.time_utils import utc_iso
 
         record = ToolStatusRecord(
             id=spec.id,
             name=spec.name,
             category=spec.category,
             status=ToolStatus.NOT_AVAILABLE,
-            checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            checked_at=utc_iso(),
         )
 
         env_name = f"SWA_TOOL_{spec.id.upper().replace('-', '_')}_DISABLED"
