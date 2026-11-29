@@ -47,3 +47,29 @@
 2. Add targeted regression tests for OpenAPI uniqueness and route health.
 3. Keep `.env` untouched, preserve all user uncommitted changes, and keep `SNMK_*` documentation synchronized with actual runtime counts (`94` agents across `6` tiers).
 4. For live `192.168.56.10` verification, install `nmap` on the host (or run inside a container with `nmap` installed and network access to the authorized lab VM).
+
+---
+
+## 4. Addendum — enterprise repair cycle (2026-11-29, HEAD `59048df` + local fixes)
+
+Four independent read-only investigations (Nmap pipeline, backend/database/AppSec, frontend/agents/LLM, DevOps/CI/docs) were reconciled against source and executed tests. Changes made in this cycle:
+
+| Area | Change | Evidence |
+|---|---|---|
+| Nmap pipeline | `/ports` now falls back to socket-derived ports when a stored Nmap run has no execution evidence; service detection uses protocol-qualified `-p U:` + `-sU`; frontend dedup keeps the strongest state; stale `--open` command examples removed. | `web/api/scans.py`, `core/nmap_scan_engine.py`, `web/static/app.js`, `core/scanner_integrations.py`; `tests/test_nmap_pipeline.py` (29 tests) |
+| Auth/CORS | Placeholder API keys can no longer authenticate as admin; CORS wraps auth/rate-limit responses and OPTIONS preflights; limiter still precedes auth. | `core/app_security.py`, `web/server.py`; `tests/test_auth_hardening.py`, `tests/test_post_audit_hardening.py` |
+| XSS | All API-derived `innerHTML` sinks in `map.js` escaped; evidence payload moved out of inline JS source. | `web/static/map.js`, `web/static/app.js`; `tests/test_ui_polish.py` |
+| AI honesty | `SecurityAnalysisChain` now uses the real `SWALLMClient.reason()` path and no longer hardcodes HIGH/CWE/CVSS/CONFIRMED; LLM output is labelled unverified. | `core/langchain_adapter.py`; `tests/test_langchain_adapter.py` |
+| DevOps | Workflow inputs passed via `env:` instead of shell interpolation (command-injection fix); Docker Compose auth deadlock removed for loopback default. | `.github/workflows/autonomous-audit.yml`, `docker-compose.yml` |
+| Counts/docs | Stale 85-agent/5-tier strings corrected to the authoritative 94/6 registry. | `core/agent_registry.py`, `agents/orchestrator.py`, `web/server.py`, `web/v1/router.py`, `web/enterprise_api.py`, `core/intelligence_models.py`, `core/post_deployment_checklist.py` |
+
+Final verification: **654 passed, 1 warning** (`pytest -q`, 9m 13s); `node --check` passes for `app.js` and `map.js`.
+
+### Remaining critical issues — NOT fixed, so production readiness is NOT claimed
+
+1. Live Nmap verification remains impossible on this host (`nmap` absent); all five stages are reconciled only with fixtures.
+2. RBAC is defined but unused; `/v1` reports `rbac_active: true` incorrectly. Query-string credentials, no logout revocation, and client-controlled audit actors remain open.
+3. 17 duplicate OpenAPI operation IDs and 24 shadowed duplicate routes remain.
+4. Agent permission boundaries are declarative only; dispatch can report COMPLETED after a refusal, some agents are 0-ms no-ops, and automation cancel/approval/scheduling are not wired.
+5. Default auth-off means every request is local admin; enable only with a rollout plan.
+6. Several generated audit reports (especially in `reports/audit/` and `docs/reports/`) are stale and overstate security posture; they should be marked historical or rewritten.

@@ -75,20 +75,24 @@ class TestRateLimiterOrdering(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app, client=("198.51.100.23", 51000))
 
-    def test_10_rate_limiter_is_the_outermost_middleware(self):
-        """The limiter must run before the auth gate.
+    def test_10_rate_limiter_runs_before_auth_gate(self):
+        """The limiter must see requests before the auth gate.
 
-        Starlette inserts each middleware at index 0, so the outermost one is
-        at index 0 of ``user_middleware``. If auth ran first, a bad credential
-        would return 401 before the limiter ever saw the request.
+        Starlette inserts middleware at index 0. CORS is intentionally the
+        outermost layer so 401/429 responses carry CORS headers, but the rate
+        limiter must still precede auth so failed logins are throttled.
         """
         from web.server import app as current_app
 
-        first = current_app.user_middleware[0]
-        dispatch = getattr(first, "kwargs", {}).get("dispatch")
-        self.assertEqual(
-            getattr(dispatch, "__name__", None),
-            "_rate_limit_middleware_impl",
+        names = [
+            getattr(getattr(item, "kwargs", {}).get("dispatch"), "__name__", None)
+            for item in current_app.user_middleware
+        ]
+        self.assertIn("_rate_limit_middleware_impl", names)
+        self.assertIn("auth_enforcement_middleware", names)
+        self.assertLess(
+            names.index("_rate_limit_middleware_impl"),
+            names.index("auth_enforcement_middleware"),
         )
 
     def test_11_failed_login_is_throttled(self):

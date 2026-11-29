@@ -59,19 +59,25 @@ jobs:
           pip install -r requirements.txt
 
       - name: Execute Autonomous Subdomain & Attack Surface Discovery
+        env:
+          AUDIT_TARGET: ${{ github.event.inputs.target || 'example.com' }}
+          AUDIT_RECURSIVE: ${{ github.event.inputs.recursive || 'false' }}
         run: |
-          TARGET="${{ github.event.inputs.target || 'example.com' }}"
+          TARGET="$AUDIT_TARGET"
           RECURSIVE_FLAG=""
-          if [ "${{ github.event.inputs.recursive }}" != "false" ]; then
+          if [ "$AUDIT_RECURSIVE" != "false" ]; then
             RECURSIVE_FLAG="--recursive"
           fi
           echo "Starting autonomous discovery on: $TARGET"
           python swa_cli.py --subdomains "$TARGET" $RECURSIVE_FLAG --export-subs discovered_subdomains.txt
 
       - name: Run Autonomous Security Audit & PoC Verification
+        env:
+          AUDIT_TARGET: ${{ github.event.inputs.target || 'example.com' }}
+          AUDIT_PROFILE: ${{ github.event.inputs.profile || 'quick' }}
         run: |
-          TARGET="${{ github.event.inputs.target || 'example.com' }}"
-          PROFILE="${{ github.event.inputs.profile || 'quick' }}"
+          TARGET="$AUDIT_TARGET"
+          PROFILE="$AUDIT_PROFILE"
           python swa_cli.py -t "$TARGET" \
             --profile "$PROFILE" \
             --export-html report.html \

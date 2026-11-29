@@ -583,7 +583,7 @@ async def get_agents_summary():
 
 
 
-    """Returns workforce metrics and tier counts across all 85 agents."""
+    """Returns workforce metrics and tier counts across all registered agents."""
 
 
 
@@ -669,7 +669,7 @@ class AgentTaskDispatchReq(BaseModel):
 
 @router.post("/agents/{agent_role}/task")
 async def dispatch_agent_task(agent_role: str, req: AgentTaskDispatchReq):
-    """Dispatches a standalone task to any of the 85 specialist agents across 5 operational tiers."""
+    """Dispatches a standalone task to any of the registered specialist agents across 6 operational tiers."""
     from core.agent_registry import agent_registry
     result = await agent_registry.dispatch_agent_by_id(
         agent_id_or_role=agent_role,
@@ -678,7 +678,7 @@ async def dispatch_agent_task(agent_role: str, req: AgentTaskDispatchReq):
         inputs=req.inputs
     )
     if not result:
-        raise HTTPException(status_code=404, detail=f"Invalid agent role or ID: {agent_role}. 85 agents registered.")
+        raise HTTPException(status_code=404, detail=f"Invalid agent role or ID: {agent_role}. registered agents available.")
     return result
 
 @router.get("/agents/tasks")

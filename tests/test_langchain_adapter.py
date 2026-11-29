@@ -74,8 +74,11 @@ def test_security_analysis_chain():
             telemetry="HTTP 500 error stack trace exposed in JSON body"
         )
         assert isinstance(result, StructuredVulnerabilityOutput)
-        assert result.severity == "HIGH"
-        assert "CWE-200" in result.cwe_id
-        assert "TLS 1.3" in result.remediation_patch
+        # AI output is never promoted to verified scanner evidence.
+        assert result.confidence == "UNVERIFIED"
+        assert result.severity == "UNVERIFIED"
+        assert result.cwe_id == "NOT_DETERMINED"
+        assert result.cvss_score == 0.0
+        assert "not verified scanner evidence" in result.remediation_patch
 
     asyncio.run(_test())
