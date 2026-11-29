@@ -109,6 +109,21 @@ def test_tracer_span_execution():
     assert span.status == "OK"
 
 
+def test_observability_status_without_otel_sdk(monkeypatch):
+    """The observability endpoint must degrade gracefully when OTel is absent."""
+    import importlib.util
+
+    from core.observability import otel_status
+
+    def missing(name):
+        raise ModuleNotFoundError(f"No module named {name!r}")
+
+    monkeypatch.setattr(importlib.util, "find_spec", missing)
+    status = otel_status()
+    assert status["otel_sdk_installed"] is False
+    assert status["tracing_enabled"] is False
+
+
 def test_grafana_dashboards_validity():
     """Verify that all 15 required Grafana dashboards exist with valid schema."""
     dashboards_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "deploy", "monitoring", "grafana", "dashboards")
