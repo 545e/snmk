@@ -464,3 +464,15 @@ button:focus-visible, a:focus-visible, .swa-sidebar-link:focus-visible {
     .vf-toolbar { flex-direction: column; align-items: stretch; }
     .vf-toolbar input, .vf-toolbar select { width: 100%; }
 }
+
+
+/* Keep topbar controls and Tool Health badge unclipped on 1280px-1480px viewports */
+.swa-topbar { gap: 10px; padding: 0 16px; }
+.swa-topbar-center { flex: 1 1 180px; min-width: 140px; max-width: 320px; }
+.swa-topbar-right { min-width: 0; flex: 0 1 auto; gap: 8px; }
+.swa-topbar-select { max-width: 155px; text-overflow: ellipsis; }
+.tool-health-nav-btn { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 1420px) {
+    .swa-topbar-select { max-width: 120px; font-size: 11px; }
+    .swa-topbar-center { max-width: 210px; }
+}
