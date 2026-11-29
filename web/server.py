@@ -8326,6 +8326,16 @@ async def get_integrations():
 
 
 
+@app.get("/api/integrations/summary")
+async def get_integrations_summary():
+    """Dashboard KPI summary used by the shipped integration views.
+
+    Registered before the /{integration_id} route so 'summary' is never
+    interpreted as an integration identifier.
+    """
+    return integration_registry.get_integrations_summary()
+
+
 @app.get("/api/integrations/{integration_id}")
 
 async def get_integration_detail(integration_id: str):
