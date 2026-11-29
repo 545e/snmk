@@ -398,3 +398,69 @@ button:focus-visible, a:focus-visible, .swa-sidebar-link:focus-visible {
 .at-port-closed { color: #f87171 !important; }
 .at-port-other { color: #fbbf24 !important; }
 .at-port-pager { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* =====================================================================
+   SNMK v3.7 — Data table & responsive toolbar polish
+   The asset inventory previously used .custom-table/.table-container with
+   no styling at all. These rules give it the same dense, scannable SOC
+   treatment as the port inventory, and make wide tables usable on laptops.
+   ===================================================================== */
+.table-container {
+    max-height: 460px;
+    overflow: auto;
+    border: 1px solid var(--border, rgba(148, 163, 184, 0.18));
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--bg-card, #0d1321) 92%, transparent);
+}
+.table-container::-webkit-scrollbar { width: 9px; height: 9px; }
+.table-container::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35); border-radius: 999px;
+}
+.custom-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 12px;
+    min-width: 760px;
+}
+.custom-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    text-align: left;
+    white-space: nowrap;
+    padding: 10px 12px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-muted, #94a3b8);
+    background: var(--bg-subtle, rgba(15, 23, 42, .96));
+    border-bottom: 1px solid var(--border, rgba(148, 163, 184, .18));
+}
+.custom-table tbody td {
+    padding: 9px 12px;
+    vertical-align: middle;
+    color: var(--text-title, #e6edf3);
+    border-bottom: 1px solid color-mix(in srgb, var(--border, rgba(148,163,184,.18)) 60%, transparent);
+}
+.custom-table tbody tr:nth-child(even) { background: rgba(148, 163, 184, .04); }
+.custom-table tbody tr:hover { background: color-mix(in srgb, var(--brand, #38bdf8) 10%, transparent); }
+.custom-table tbody tr:last-child td { border-bottom: 0; }
+.custom-table .badge, .custom-table .status-badge, .custom-table .sev-tag { white-space: nowrap; }
+.custom-table .source-tag {
+    display: inline-block; margin: 1px 3px 1px 0; padding: 1px 6px;
+    border-radius: 999px; font-size: 10px;
+    background: rgba(148, 163, 184, .12); color: var(--text-muted, #94a3b8);
+}
+
+/* Findings toolbar and grid stay usable on narrow screens */
+.vf-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vf-toolbar > * { min-width: 0; }
+.vf-table-wrap { overflow-x: auto; }
+.vf-table-wrap table { min-width: 1040px; }
+@media (max-width: 768px) {
+    .vf-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    .vf-toolbar { flex-direction: column; align-items: stretch; }
+    .vf-toolbar input, .vf-toolbar select { width: 100%; }
+}

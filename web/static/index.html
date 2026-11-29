@@ -480,9 +480,9 @@
                 <span class="ctx-label">POSTURE GRADE</span>
                 <span class="ctx-value grade-badge" id="ctxPostureGrade">Grade B (85)</span>
             </div>
-            <button type="button" class="ctx-item ctx-tasks swa-plain swa-plain-block" onclick="navToView('agents')" style="cursor: pointer;" title="View all 85 Specialist Agents">
+            <button type="button" class="ctx-item ctx-tasks swa-plain swa-plain-block" onclick="navToView('agents')" style="cursor: pointer;" title="View all specialist agents">
                 <span class="ctx-label">ACTIVE AGENTS</span>
-                <span class="ctx-value" id="ctxActiveAgents" style="font-family: var(--mono); color: #38bdf8;">85 Ready</span>
+                <span class="ctx-value" id="ctxActiveAgents" style="font-family: var(--mono); color: #38bdf8;" aria-live="polite">&mdash; Ready</span>
             </button>
             <div class="ctx-item ctx-approvals">
                 <span class="ctx-label">PENDING APPROVALS</span>
@@ -975,7 +975,7 @@
                     <div>
                         <div style="font-size: 15px; font-weight: 800; color: var(--text-title); display: flex; align-items: center; gap: 8px;">
                             <span>SNMK Autonomous Multi-Agent Workforce</span>
-                            <span class="badge" style="background: rgba(34, 197, 94, 0.15); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.35); font-size: 11px; padding: 2px 7px; font-weight: 700;">85 REGISTERED AGENTS</span>
+                            <span class="badge" style="background: rgba(34, 197, 94, 0.15); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.35); font-size: 11px; padding: 2px 7px; font-weight: 700;">LIVE AGENT REGISTRY</span>
                         </div>
                         <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
                             17 Specialist Workforce Agents &bull; 9 Offensive/Recon &bull; 10 OWASP Top 10 &bull; 32 Core Engines &bull; 17 Tool Adapters
@@ -984,7 +984,7 @@
                 </div>
                 <div>
                     <button class="btn btn-secondary" onclick="navToView('agents')" style="font-size: 12px; padding: 6px 14px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); font-weight: 700;">
-                        View All 85 Agents &rarr;
+                        View All Agents &rarr;
                     </button>
                 </div>
             </div>
@@ -993,15 +993,15 @@
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px;">
                 <div style="background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;">
                     <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Registered</div>
-                    <div style="font-size: 18px; font-weight: 800; color: #38bdf8; margin-top: 2px;" id="wfStatRegistered">85</div>
+                    <div style="font-size: 18px; font-weight: 800; color: #38bdf8; margin-top: 2px;" id="wfStatRegistered">&mdash;</div>
                 </div>
                 <div style="background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;">
                     <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Initialized</div>
-                    <div style="font-size: 18px; font-weight: 800; color: #a78bfa; margin-top: 2px;" id="wfStatInitialized">85</div>
+                    <div style="font-size: 18px; font-weight: 800; color: #a78bfa; margin-top: 2px;" id="wfStatInitialized">&mdash;</div>
                 </div>
                 <div style="background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;">
                     <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Active / Idle</div>
-                    <div style="font-size: 18px; font-weight: 800; color: #22c55e; margin-top: 2px;" id="wfStatActive">85</div>
+                    <div style="font-size: 18px; font-weight: 800; color: #22c55e; margin-top: 2px;" id="wfStatActive">&mdash;</div>
                 </div>
                 <div style="background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;">
                     <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Busy (Executing)</div>
@@ -2626,7 +2626,7 @@
         <div>
             <div style="display: flex; align-items: center; gap: 8px;">
                 <h2 class="swa-view-title" style="font-size: 20px; font-weight: 800; color: var(--text-title); margin: 0;">Vulnerabilities & Findings</h2>
-                <span class="badge" id="vfHeaderCountBadge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); font-size: 11px;">472 Detections</span>
+                <span class="badge" id="vfHeaderCountBadge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); font-size: 11px;" aria-live="polite">&mdash; Detections</span>
             </div>
             <p class="swa-view-subtitle" style="font-size: 13px; color: var(--text-muted); margin: 4px 0 0 0;">Unified vulnerability governance, CVSS/EPSS scoring, evidence-backed PoC verification, and remediation lifecycle</p>
         </div>
@@ -2646,65 +2646,65 @@
     </div>
 
     <!-- 10 Summary KPI Cards (§8.1) -->
-    <div class="vuln-summary-grid">
+    <div class="vuln-summary-grid vf-kpi-grid">
         <!-- 1. Total Findings -->
         <button type="button" class="vuln-stat-card swa-plain swa-plain-block" onclick="quickFilterVulns('ALL')" title="All discovered security detections">
             <div class="vuln-stat-header"><span>Total Detections</span><span style="color:#38bdf8;">&#128065;</span></div>
-            <div class="vuln-stat-value" id="vfStatTotal">472</div>
+            <div class="vuln-stat-value" id="vfStatTotal" aria-live="polite">&mdash;</div>
             <div class="vuln-stat-sub">Across all endpoints</div>
         </button>
         <!-- 2. Open Vulnerabilities -->
         <button type="button" class="vuln-stat-card swa-plain swa-plain-block" onclick="quickFilterVulns('OPEN_VULNS')" title="Unresolved active vulnerabilities">
             <div class="vuln-stat-header"><span>Open Vulnerabilities</span><span style="color:#ef4444;">&#9888;</span></div>
-            <div class="vuln-stat-value" id="vfStatOpen" style="color: #f87171;">472</div>
+            <div class="vuln-stat-value" id="vfStatOpen" style="color: #f87171;" aria-live="polite">&mdash;</div>
             <div class="vuln-stat-sub">Action required</div>
         </button>
         <!-- 3. PoC Verified -->
         <button type="button" class="vuln-stat-card swa-plain swa-plain-block" onclick="quickFilterVulns('POC_VERIFIED')" title="Vulnerabilities with authorized reproduction commands">
             <div class="vuln-stat-header"><span>PoC Verified</span><span style="color:#22c55e;">&#10004;</span></div>
-            <div class="vuln-stat-value" id="vfStatPoc" style="color: #4ade80;">470</div>
+            <div class="vuln-stat-value" id="vfStatPoc" style="color: #4ade80;" aria-live="polite">&mdash;</div>
             <div class="vuln-stat-sub">Exploitability proven</div>
         </button>
         <!-- 4. Critical Findings -->
         <button type="button" class="vuln-stat-card swa-plain swa-plain-block" onclick="quickFilterVulns('SEV_CRITICAL')" title="CVSS 9.0 - 10.0 Critical findings">
             <div class="vuln-stat-header"><span>Critical Findings</span><span style="color:#ef4444;">&#9873;</span></div>
-            <div class="vuln-stat-value" id="vfStatCrit" style="color: #f87171;">0</div>
+            <div class="vuln-stat-value" id="vfStatCrit" style="color: #f87171;" aria-live="polite">&mdash;</div>
             <div class="vuln-stat-sub">CVSS 9.0 - 10.0</div>
         </button>
         <!-- 5. High Findings -->
         <button type="button" class="vuln-stat-card swa-plain swa-plain-block" onclick="quickFilterVulns('SEV_HIGH')" title="CVSS 7.0 - 8.9 High findings">
             <div class="vuln-stat-header"><span>High Findings</span><span style="color:#f97316;">&#9873;</span></div>
-            <div class="vuln-stat-value" id="vfStatHigh" style="color: #fb923c;">45</div>
+            <div class="vuln-stat-value" id="vfStatHigh" style="color: #fb923c;" aria-live="polite">&mdash;</div>
             <div class="vuln-stat-sub">CVSS 7.0 - 8.9</div>
         </button>
         <!-- 6. False Positives -->
         <button type="button" class="vuln-stat-card swa-plain swa-plain-block" onclick="quickFilterVulns('FALSE_POSITIVES')" title="Suppressed and reviewed false alarms">
             <div class="vuln-stat-header"><span>False Positives</span><span style="color:#94a3b8;">&#10006;</span></div>
-            <div class="vuln-stat-value" id="vfStatFp" style="color: #94a3b8;">0</div>
+            <div class="vuln-stat-value" id="vfStatFp" style="color: #94a3b8;" aria-live="polite">&mdash;</div>
             <div class="vuln-stat-sub">Analyst suppressed</div>
         </button>
         <!-- 7. Needs Validation -->
         <button type="button" class="vuln-stat-card swa-plain swa-plain-block" onclick="quickFilterVulns('NEEDS_VALIDATION')" title="Findings requiring analyst review">
             <div class="vuln-stat-header"><span>Needs Validation</span><span style="color:#f59e0b;">&#9684;</span></div>
-            <div class="vuln-stat-value" id="vfStatNeedsVal" style="color: #fbbf24;">0</div>
+            <div class="vuln-stat-value" id="vfStatNeedsVal" style="color: #fbbf24;" aria-live="polite">&mdash;</div>
             <div class="vuln-stat-sub">Triage queue</div>
         </button>
         <!-- 8. Fix In Progress -->
         <button type="button" class="vuln-stat-card swa-plain swa-plain-block" onclick="quickFilterVulns('FIX_IN_PROGRESS')" title="Remediation active in engineering">
             <div class="vuln-stat-header"><span>Fix In Progress</span><span style="color:#0ea5e9;">&#9881;</span></div>
-            <div class="vuln-stat-value" id="vfStatFixProg" style="color: #38bdf8;">0</div>
+            <div class="vuln-stat-value" id="vfStatFixProg" style="color: #38bdf8;" aria-live="polite">&mdash;</div>
             <div class="vuln-stat-sub">Assigned to engineers</div>
         </button>
         <!-- 9. Pending Retest -->
         <button type="button" class="vuln-stat-card swa-plain swa-plain-block" onclick="quickFilterVulns('PENDING_RETEST')" title="Fix submitted awaiting autonomous verification">
             <div class="vuln-stat-header"><span>Pending Retest</span><span style="color:#8b5cf6;">&#8635;</span></div>
-            <div class="vuln-stat-value" id="vfStatRetest" style="color: #a78bfa;">0</div>
+            <div class="vuln-stat-value" id="vfStatRetest" style="color: #a78bfa;" aria-live="polite">&mdash;</div>
             <div class="vuln-stat-sub">Verification queue</div>
         </button>
         <!-- 10. Resolved & Verified -->
         <button type="button" class="vuln-stat-card swa-plain swa-plain-block" onclick="quickFilterVulns('RESOLVED_VERIFIED')" title="Vulnerabilities fixed and confirmed resolved">
             <div class="vuln-stat-header"><span>Resolved & Verified</span><span style="color:#22c55e;">&#9989;</span></div>
-            <div class="vuln-stat-value" id="vfStatResolved" style="color: #4ade80;">0</div>
+            <div class="vuln-stat-value" id="vfStatResolved" style="color: #4ade80;" aria-live="polite">&mdash;</div>
             <div class="vuln-stat-sub">Closure confirmed</div>
         </button>
     </div>
@@ -2714,33 +2714,33 @@
         <!-- Severity Bar -->
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; color: var(--text-title); letter-spacing: 0.5px;">Severity Breakdown</span>
-            <span id="vfSevBarSummary" style="font-size: 11.5px; color: var(--text-muted); font-family: var(--mono);">45 High (9.5%) &bull; 39 Medium (8.3%) &bull; 288 Low (61%) &bull; 100 Info</span>
+            <span id="vfSevBarSummary" style="font-size: 11.5px; color: var(--text-muted); font-family: var(--mono);" aria-live="polite">Awaiting live metrics</span>
         </div>
         <div class="vuln-dist-bar-track" id="vfSeverityBarTrack">
             <div id="vfBarCrit" class="vuln-dist-segment" style="width: 0%; background: #ef4444;" title="Critical: 0 (0%)"></div>
-            <div id="vfBarHigh" class="vuln-dist-segment" style="width: 9.5%; background: #f97316;" title="High: 45 (9.5%)"></div>
-            <div id="vfBarMed" class="vuln-dist-segment" style="width: 8.3%; background: #eab308;" title="Medium: 39 (8.3%)"></div>
-            <div id="vfBarLow" class="vuln-dist-segment" style="width: 61%; background: #3b82f6;" title="Low: 288 (61%)"></div>
-            <div id="vfBarNone" class="vuln-dist-segment" style="width: 0%; background: #64748b;" title="None: 0 (0%)"></div>
-            <div id="vfBarUnclass" class="vuln-dist-segment" style="width: 21.2%; background: #a855f7;" title="Unclassified: 100 (21.2%)"></div>
+            <div id="vfBarHigh" class="vuln-dist-segment" style="width: 0%; background: #f97316;" title="High: awaiting data"></div>
+            <div id="vfBarMed" class="vuln-dist-segment" style="width: 0%; background: #eab308;" title="Medium: awaiting data"></div>
+            <div id="vfBarLow" class="vuln-dist-segment" style="width: 0%; background: #3b82f6;" title="Low: awaiting data"></div>
+            <div id="vfBarNone" class="vuln-dist-segment" style="width: 0%; background: #64748b;" title="None: awaiting data"></div>
+            <div id="vfBarUnclass" class="vuln-dist-segment" style="width: 0%; background: #a855f7;" title="Unclassified: awaiting data"></div>
         </div>
 
         <!-- Lifecycle Status Bar -->
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; margin-bottom: 4px;">
             <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; color: var(--text-title); letter-spacing: 0.5px;">Finding Lifecycle Distribution</span>
-            <span id="vfLifecycleBarSummary" style="font-size: 11.5px; color: var(--text-muted); font-family: var(--mono);">472 Confirmed (100%)</span>
+            <span id="vfLifecycleBarSummary" style="font-size: 11.5px; color: var(--text-muted); font-family: var(--mono);" aria-live="polite">Awaiting live metrics</span>
         </div>
         <div class="vuln-dist-bar-track" id="vfLifecycleBarTrack">
-            <div id="vfBarStatusConfirmed" class="vuln-dist-segment" style="width: 100%; background: #6366f1;" title="Confirmed: 472 (100%)"></div>
+            <div id="vfBarStatusConfirmed" class="vuln-dist-segment" style="width: 0%; background: #6366f1;" title="Lifecycle: awaiting data"></div>
         </div>
     </div>
 
     <!-- Search & Advanced Filter Toolbar (§8.3) -->
-    <div class="vuln-toolbar">
+    <div class="vuln-toolbar vf-toolbar">
         <div class="vuln-toolbar-row">
             <input type="text" id="vfSearchInput" class="vuln-search-input" placeholder="Search finding title, ID, CVE, CWE, or endpoint (Press Enter)..." onkeydown="if(event.key==='Enter') applyVulnFilters()">
             
-            <select id="vfFilterSeverity" class="vuln-filter-select" onchange="applyVulnFilters()">
+            <select id="vfFilterSeverity" class="vuln-filter-select" aria-label="Filter by severity" onchange="applyVulnFilters()">
                 <option value="ALL">All Severities</option>
                 <option value="CRITICAL">Critical</option>
                 <option value="HIGH">High</option>
@@ -2750,7 +2750,7 @@
                 <option value="UNCLASSIFIED">Unclassified</option>
             </select>
 
-            <select id="vfFilterLifecycle" class="vuln-filter-select" onchange="applyVulnFilters()">
+            <select id="vfFilterLifecycle" class="vuln-filter-select" aria-label="Filter by lifecycle status" onchange="applyVulnFilters()">
                 <option value="ALL">All Lifecycle Statuses</option>
                 <option value="NEW">New</option>
                 <option value="NEEDS_VALIDATION">Needs Validation</option>
@@ -2766,7 +2766,7 @@
                 <option value="REOPENED">Reopened</option>
             </select>
 
-            <select id="vfFilterRemediation" class="vuln-filter-select" onchange="applyVulnFilters()">
+            <select id="vfFilterRemediation" class="vuln-filter-select" aria-label="Filter by remediation state" onchange="applyVulnFilters()">
                 <option value="ALL">All Remediation States</option>
                 <option value="OPEN">Open</option>
                 <option value="ASSIGNED">Assigned</option>
@@ -2777,7 +2777,7 @@
                 <option value="RISK_ACCEPTED">Risk Accepted</option>
             </select>
 
-            <select id="vfFilterPoc" class="vuln-filter-select" onchange="applyVulnFilters()">
+            <select id="vfFilterPoc" class="vuln-filter-select" aria-label="Filter by PoC state" onchange="applyVulnFilters()">
                 <option value="ALL">All PoC States</option>
                 <option value="POC VERIFIED">PoC Verified</option>
                 <option value="SCANNER DETECTED">Scanner Detected</option>
@@ -2785,7 +2785,7 @@
                 <option value="EVIDENCE VERIFIED">Evidence Verified</option>
             </select>
 
-            <select id="vfSortBy" class="vuln-filter-select" onchange="applyVulnFilters()">
+            <select id="vfSortBy" class="vuln-filter-select" aria-label="Sort findings" onchange="applyVulnFilters()">
                 <option value="cvss_score:desc">CVSS Score (Highest First)</option>
                 <option value="cvss_score:asc">CVSS Score (Lowest First)</option>
                 <option value="created_at:desc">Date (Newest First)</option>
@@ -2798,19 +2798,19 @@
     </div>
 
     <!-- Enterprise Findings Data Table (§8.4) -->
-    <div class="vuln-table-wrapper">
+    <div class="vuln-table-wrapper vf-table-wrap">
         <table class="vuln-table" id="vfDataTable">
             <thead>
                 <tr>
-                    <th style="width: 38px;"><input type="checkbox" id="vfSelectAllCheckbox" onchange="toggleSelectAllFindings(this.checked)"></th>
+                    <th scope="col" style="width: 38px;"><input type="checkbox" id="vfSelectAllCheckbox" aria-label="Select all findings" onchange="toggleSelectAllFindings(this.checked)"></th>
                     <th scope="col"><button type="button" class="link-btn" onclick="toggleSortColumn('severity')">Severity</button></th>
                     <th scope="col"><button type="button" class="link-btn" onclick="toggleSortColumn('title')">Finding Title & Identifiers</button></th>
                     <th scope="col"><button type="button" class="link-btn" onclick="toggleSortColumn('endpoint')">Affected Asset / Endpoint</button></th>
                     <th scope="col"><button type="button" class="link-btn" onclick="toggleSortColumn('lifecycle_status')">Lifecycle Status</button></th>
                     <th scope="col"><button type="button" class="link-btn" onclick="toggleSortColumn('remediation_status')">Remediation</button></th>
-                    <th>PoC Verification</th>
+                    <th scope="col">PoC Verification</th>
                     <th scope="col"><button type="button" class="link-btn" onclick="toggleSortColumn('cvss_score')">CVSS / EPSS</button></th>
-                    <th style="text-align: right;">Actions</th>
+                    <th scope="col" style="text-align: right;">Actions</th>
                 </tr>
             </thead>
             <tbody id="vfTableBody">
@@ -2826,7 +2826,7 @@
     <!-- Pagination Controls -->
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px;">
         <div style="font-size: 12.5px; color: var(--text-muted);" id="vfPaginationSummary">
-            Showing <strong id="vfPageRange" style="color: #f8fafc;">1 - 50</strong> of <strong id="vfTotalRecords" style="color: #f8fafc;">472</strong> findings
+            Showing <strong id="vfPageRange" style="color: #f8fafc;">&mdash;</strong> of <strong id="vfTotalRecords" style="color: #f8fafc;">&mdash;</strong> findings
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
             <select id="vfPageSize" class="vuln-filter-select" onchange="onPageSizeChange(this.value)" style="padding: 4px 8px; font-size: 12px;">
@@ -3062,7 +3062,7 @@ Content-Type: application/json
         <p style="font-size: 13px; color: #94a3b8; margin: 0 0 16px 0;">Record contradictory evidence and senior analyst sign-off to suppress or classify this finding.</p>
         
         <div style="margin-bottom: 14px;">
-            <span style="display: block; font-size: 11px; text-transform: uppercase; color: #94a3b8; margin-bottom: 4px;">Target Finding</label>
+            <span style="display: block; font-size: 11px; text-transform: uppercase; color: #94a3b8; margin-bottom: 4px;">Target Finding</span>
             <strong id="fpModalFindingLabel" style="font-size: 13px; color: #38bdf8;">FIND-TEST-0000</strong>
         </div>
 
@@ -4300,7 +4300,7 @@ Content-Type: application/json
                                     <p style="color: var(--text-muted); font-size: 12.5px;">Live database inventory of discovered domains, IP bindings, CNAME alias chains, and takeover vulnerabilities.</p>
                                 </div>
                                 <div style="display: flex; gap: 8px;">
-                                    <input type="text" id="assetSearchFilter" class="input-target" placeholder="Filter domain/IP..." style="max-width: 200px; padding: 6px 12px; font-size: 12px;" oninput="__debounced_filterAssetsTable()">
+                                    <input type="text" id="assetSearchFilter" class="input-target" aria-label="Filter assets by domain, IP, CNAME, or source" placeholder="Filter domain/IP..." style="max-width: 200px; padding: 6px 12px; font-size: 12px;" oninput="__debounced_filterAssetsTable()">
                                     <button class="btn btn-secondary" onclick="exportAssetsCsv()" style="font-size: 12px; padding: 6px 12px;">Export CSV</button>
                                     <button class="btn btn-primary" onclick="loadAssetsTable()" style="font-size: 12px; padding: 6px 12px;">Refresh</button>
                                 </div>
@@ -4309,13 +4309,13 @@ Content-Type: application/json
                                 <table class="custom-table" id="assetsTable">
                                     <thead>
                                         <tr>
-                                            <th>Subdomain / Asset</th>
-                                            <th>Resolution (IPv4 / IPv6)</th>
-                                            <th>CNAME Alias</th>
-                                            <th>HTTP Status</th>
-                                            <th>Verification</th>
-                                            <th>Takeover Risk</th>
-                                            <th>Discovery Source</th>
+                                            <th scope="col">Subdomain / Asset</th>
+                                            <th scope="col">Resolution (IPv4 / IPv6)</th>
+                                            <th scope="col">CNAME Alias</th>
+                                            <th scope="col">HTTP Status</th>
+                                            <th scope="col">Verification</th>
+                                            <th scope="col">Takeover Risk</th>
+                                            <th scope="col">Discovery Source</th>
                                         </tr>
                                     </thead>
                                     <tbody id="assetsTableBody">
@@ -5194,8 +5194,8 @@ Content-Type: application/json
                     <div id="viewAgents" class="swa-view">
     <div class="swa-view-header" style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
         <div>
-            <h2 class="swa-view-title" style="font-size: 20px; font-weight: 800; color: var(--text-title); margin: 0 0 4px 0;">SNMK AI Agent Workforce (85 Agents)</h2>
-            <p class="swa-view-subtitle" style="font-size: 13px; color: var(--text-muted); margin: 0;">85 autonomous specialist cybersecurity agents across 5 operational tiers with strict boundaries and auditable execution</p>
+            <h2 class="swa-view-title" style="font-size: 20px; font-weight: 800; color: var(--text-title); margin: 0 0 4px 0;">SNMK AI Agent Workforce <span id="agentsTitleCount" style="color: var(--brand);" aria-live="polite">&mdash;</span> agents</h2>
+            <p class="swa-view-subtitle" style="font-size: 13px; color: var(--text-muted); margin: 0;">Live registry of specialist cybersecurity agents across operational tiers with strict boundaries and auditable execution</p>
         </div>
         <div class="swa-view-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button class="btn btn-primary" onclick="openAddAgentModal()" style="padding: 6px 14px; font-size: 12.5px;">+ Add AI Agent</button>
@@ -5209,42 +5209,42 @@ Content-Type: application/json
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px;">
         <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center;">
             <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; font-family: var(--mono);">TOTAL AGENTS</div>
-            <div id="agentKpiTotal" style="font-size: 20px; font-weight: 800; color: var(--brand); margin-top: 2px;">85</div>
+            <div id="agentKpiTotal" style="font-size: 20px; font-weight: 800; color: var(--brand); margin-top: 2px;" aria-live="polite">&mdash;</div>
         </div>
         <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center;">
             <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; font-family: var(--mono);">WORKFORCE</div>
-            <div id="agentKpiWorkforce" style="font-size: 20px; font-weight: 800; color: #10b981; margin-top: 2px;">17</div>
+            <div id="agentKpiWorkforce" style="font-size: 20px; font-weight: 800; color: #10b981; margin-top: 2px;" aria-live="polite">&mdash;</div>
         </div>
         <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center;">
             <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; font-family: var(--mono);">OFFENSIVE / RECON</div>
-            <div id="agentKpiOffensive" style="font-size: 20px; font-weight: 800; color: #f59e0b; margin-top: 2px;">9</div>
+            <div id="agentKpiOffensive" style="font-size: 20px; font-weight: 800; color: #f59e0b; margin-top: 2px;" aria-live="polite">&mdash;</div>
         </div>
         <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center;">
             <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; font-family: var(--mono);">OWASP PLUGINS</div>
-            <div id="agentKpiOwasp" style="font-size: 20px; font-weight: 800; color: #3b82f6; margin-top: 2px;">10</div>
+            <div id="agentKpiOwasp" style="font-size: 20px; font-weight: 800; color: #3b82f6; margin-top: 2px;" aria-live="polite">&mdash;</div>
         </div>
         <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center;">
             <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; font-family: var(--mono);">CORE ENGINES</div>
-            <div id="agentKpiEngines" style="font-size: 20px; font-weight: 800; color: #8b5cf6; margin-top: 2px;">32</div>
+            <div id="agentKpiEngines" style="font-size: 20px; font-weight: 800; color: #8b5cf6; margin-top: 2px;" aria-live="polite">&mdash;</div>
         </div>
         <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center;">
             <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; font-family: var(--mono);">TOOL ADAPTERS</div>
-            <div id="agentKpiAdapters" style="font-size: 20px; font-weight: 800; color: #ec4899; margin-top: 2px;">17</div>
+            <div id="agentKpiAdapters" style="font-size: 20px; font-weight: 800; color: #ec4899; margin-top: 2px;" aria-live="polite">&mdash;</div>
         </div>
     </div>
 
     <!-- Filter and Search Toolbar -->
     <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
         <div style="display: flex; gap: 8px; flex-wrap: wrap;" id="agentTierFilterPills">
-            <button class="pill-item active" onclick="filterAgentsByTier('ALL', this)">All (85)</button>
-            <button class="pill-item" onclick="filterAgentsByTier('specialist_workforce', this)">Workforce (17)</button>
-            <button class="pill-item" onclick="filterAgentsByTier('offensive_recon', this)">Offensive & Recon (9)</button>
-            <button class="pill-item" onclick="filterAgentsByTier('owasp_plugins', this)">OWASP Plugins (10)</button>
-            <button class="pill-item" onclick="filterAgentsByTier('core_engines', this)">Core Engines (32)</button>
-            <button class="pill-item" onclick="filterAgentsByTier('tool_adapters', this)">Tool Adapters (17)</button>
+            <button class="pill-item active" data-tier="ALL" onclick="filterAgentsByTier('ALL', this)">All</button>
+            <button class="pill-item" data-tier="specialist_workforce" onclick="filterAgentsByTier('specialist_workforce', this)">Workforce</button>
+            <button class="pill-item" data-tier="offensive_recon" onclick="filterAgentsByTier('offensive_recon', this)">Offensive &amp; Recon</button>
+            <button class="pill-item" data-tier="owasp_plugins" onclick="filterAgentsByTier('owasp_plugins', this)">OWASP Plugins</button>
+            <button class="pill-item" data-tier="core_engines" onclick="filterAgentsByTier('core_engines', this)">Core Engines</button>
+            <button class="pill-item" data-tier="tool_adapters" onclick="filterAgentsByTier('tool_adapters', this)">Tool Adapters</button>
         </div>
         <div style="flex: 1; max-width: 320px; min-width: 200px;">
-            <input type="text" id="agentSearchInput" class="search-input" placeholder="Search 85 agents by name, role, tags..." oninput="filterAgentsSearch(this.value)" style="width: 100%; padding: 7px 12px; font-size: 12.5px; border-radius: 6px; background: var(--bg-subtle); border: 1px solid var(--border); color: var(--text-title);">
+            <input type="text" id="agentSearchInput" class="search-input" aria-label="Search agents" placeholder="Search agents by name, role, tags..." oninput="filterAgentsSearch(this.value)" style="width: 100%; padding: 7px 12px; font-size: 12.5px; border-radius: 6px; background: var(--bg-subtle); border: 1px solid var(--border); color: var(--text-title);">
         </div>
     </div>
 
@@ -5252,15 +5252,15 @@ Content-Type: application/json
     <div id="tabAgents" class="tab-content" style="display: block;">
         <div style="background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 12px; padding: 22px;">
             <div class="agents-workforce-grid" id="agentsGridContainer">
-                <div style="color: var(--text-muted); text-align: center; padding: 30px;">Loading 85 cybersecurity agent manifests...</div>
+                <div style="color: var(--text-muted); text-align: center; padding: 30px;">Loading live cybersecurity agent manifests...</div>
             </div>
 
             <!-- Pagination Bar -->
             <div id="agentsPaginationBar" style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--text-muted);">
-                <div id="agentsPaginationCount">Showing 1-12 of 85 agents</div>
+                <div id="agentsPaginationCount" aria-live="polite">Loading agents&hellip;</div>
                 <div style="display: flex; gap: 6px; align-items: center;">
                     <button class="btn btn-secondary" id="btnAgentPrevPage" onclick="changeAgentPage(-1)" style="padding: 4px 10px; font-size: 11.5px;">&laquo; Previous</button>
-                    <span id="agentsCurrentPageDisplay" style="font-family: var(--mono); font-weight: 700; color: var(--text-title); padding: 0 8px;">Page 1 of 8</span>
+                    <span id="agentsCurrentPageDisplay" style="font-family: var(--mono); font-weight: 700; color: var(--text-title); padding: 0 8px;">&mdash;</span>
                     <button class="btn btn-secondary" id="btnAgentNextPage" onclick="changeAgentPage(1)" style="padding: 4px 10px; font-size: 11.5px;">Next &raquo;</button>
                 </div>
             </div>
