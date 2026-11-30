@@ -136,5 +136,26 @@ class TestScopePolicy(unittest.TestCase):
         self.assertTrue(res_raw_auth.is_allowed)
         self.assertTrue(res_raw_auth.is_lab_target)
 
+    def test_dns_error_does_not_suggest_unrelated_domain(self):
+        """A failed DNS lookup must not suggest an arbitrary allowlisted host."""
+        from fastapi.testclient import TestClient
+
+        import core.scope_policy as scope_module
+        from web.server import app
+
+        original = getattr(scope_module.scope_policy, "allowed_domains", set())
+        scope_module.scope_policy.allowed_domains = {"starasia.org"}
+        try:
+            client = TestClient(app)
+            response = client.post(
+                "/api/tools/run-all", json={"target": "http://clean-target.local"}
+            )
+            self.assertIn(response.status_code, (400, 403))
+            if response.status_code == 400:
+                self.assertNotIn("Did you mean", response.json()["detail"])
+        finally:
+            scope_module.scope_policy.allowed_domains = original
+
+
 if __name__ == "__main__":
     unittest.main()

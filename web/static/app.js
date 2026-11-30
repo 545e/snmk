@@ -597,11 +597,12 @@ async function loadScans(triggerBtn) {
         const elWfBusy = document.getElementById('wfStatBusy');
         const elWfFailed = document.getElementById('wfStatFailed');
         const elWfUnavail = document.getElementById('wfStatUnavailable');
-        if (elWfReg) elWfReg.textContent = '85';
-        if (elWfInit) elWfInit.textContent = '85';
-        const busyAgents = Math.min(85, activeCount * 3);
+        const workforceTotal = agentRegistryTotal || allDiscoveredAgents.length || 94;
+        if (elWfReg) elWfReg.textContent = workforceTotal;
+        if (elWfInit) elWfInit.textContent = workforceTotal;
+        const busyAgents = Math.min(workforceTotal, activeCount * 3);
         if (elWfBusy) elWfBusy.textContent = busyAgents;
-        if (elWfActive) elWfActive.textContent = Math.max(0, 85 - busyAgents);
+        if (elWfActive) elWfActive.textContent = Math.max(0, workforceTotal - busyAgents);
         if (elWfFailed) elWfFailed.textContent = '0';
         if (elWfUnavail) elWfUnavail.textContent = '0';
 
@@ -1637,7 +1638,7 @@ async function triggerCopilotScopeVerification() {
                 • Resolved IP: <code>${escapeHtml(data.resolved_ip || 'N/A')}</code><br>
                 • Lab Authorization Mode: <strong>${data.is_lab_target ? 'ENABLED (Local Lab)' : 'PRODUCTION'}</strong><br>
                 • SSRF Protection: <span style="color:#10b981;">ENFORCED</span><br>
-                • Boundary Policy: <strong>85 specialist agents restricted to authorized scope.</strong>
+                • Boundary Policy: <strong>Registered specialist agents are restricted to authorized scope.</strong>
             </div>
             <div class="copilot-bubble-footer">
                 <button type="button" class="copilot-copy-btn" onclick="copyBubbleText(this)">Copy</button>
@@ -8776,7 +8777,7 @@ async function loadGlobalContext(targetScanId) {
         const agentsEl = document.getElementById('ctxActiveAgents');
         if (agentsEl) {
             const rawCount = ctx.active_agents_count;
-            const count = (typeof rawCount === 'number' && rawCount > 0) ? rawCount : 85;
+            const count = (typeof rawCount === 'number' && rawCount > 0) ? rawCount : 94;
             agentsEl.textContent = `${count} Ready`;
             agentsEl.title = `${count} specialist agent roles are registered and ready for dispatch.`;
         }
@@ -8795,7 +8796,7 @@ async function refreshAgentCounts() {
         const res = await apiFetch('/api/agents');
         if (!res.ok) return;
         const agents = await res.json();
-        const total = Array.isArray(agents) && agents.length > 0 ? agents.length : 85;
+        const total = Array.isArray(agents) && agents.length > 0 ? agents.length : 94;
         _agentCountCache = total;
 
         const el = document.getElementById('ctxActiveAgents');
@@ -11113,6 +11114,7 @@ const DEFAULT_85_AGENTS_MANIFEST = [
   }
 ];
 
+let agentRegistryTotal = 0;
 let allDiscoveredAgents = [...DEFAULT_85_AGENTS_MANIFEST];
 let currentAgentTierFilter = 'ALL';
 let currentAgentSearchQuery = '';
@@ -11144,6 +11146,7 @@ function updateSocAgentFleetKpis(summary, registryLive) {
     const totalAgents = typeof summary.total_discovered === 'number'
         ? summary.total_discovered
         : (Array.isArray(allDiscoveredAgents) ? allDiscoveredAgents.length : 0);
+    agentRegistryTotal = totalAgents;
     const readyAgents = typeof summary.available === 'number' ? summary.available : totalAgents;
 
     const socAgentsEl = document.getElementById('socKpiAgents');
@@ -11416,8 +11419,8 @@ function renderFilteredAgents() {
         emptyDiv.innerHTML = `
             <div style="font-size: 28px; margin-bottom: 8px;">🤖</div>
             <div style="font-weight: 700; color: var(--text-title); font-size: 15px; margin-bottom: 4px;">No agents match the current filter criteria</div>
-            <div style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 16px;">Try clearing your search term or select "All (85)" to display the full cybersecurity workforce.</div>
-            <button class="btn btn-primary" onclick="resetAndLoadAllAgents()" style="padding: 7px 18px; font-size: 12.5px; background: #0284c7; color: #fff; font-weight: 600;">Retrieve All 85 Agents</button>
+            <div style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 16px;">Try clearing your search term or select "All" to display the full cybersecurity workforce.</div>
+            <button class="btn btn-primary" onclick="resetAndLoadAllAgents()" style="padding: 7px 18px; font-size: 12.5px; background: #0284c7; color: #fff; font-weight: 600;">Retrieve All Agents</button>
         `;
         container.replaceChildren(emptyDiv);
         return;

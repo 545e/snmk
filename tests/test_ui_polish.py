@@ -71,6 +71,12 @@ def test_evidence_payload_is_not_inlined_into_js_source():
     assert "data-evidence-payload=" in APP_JS
 
 
+def test_dashboard_agent_kpis_are_not_hardcoded():
+    assert "elWfReg.textContent = '85'" not in APP_JS
+    assert "elWfInit.textContent = '85'" not in APP_JS
+    assert "const workforceTotal = agentRegistryTotal" in APP_JS
+
+
 def test_visible_swa_branding_is_removed():
     for stale in ("Consulting SWA AI Security Copilot", "Target in SWA", "SWA AI Enterprise"):
         assert stale not in APP_JS
