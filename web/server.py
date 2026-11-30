@@ -5532,8 +5532,15 @@ async def run_all_tools_endpoint(req: RunAllToolsRequest):
         if "Failed to resolve DNS" in (scope_res.reason or ""):
             auth_targets = getattr(scope_policy, "allowed_domains", [])
             suggestion = ""
+            clean_req = str(req.target).replace("http://", "").replace("https://", "").split("/")[0]
             for dom in auth_targets:
-                if isinstance(dom, str) and dom and dom != req.target and dom != "127.0.0.1" and dom != "localhost" and dom != "example.com":
+                if not isinstance(dom, str) or not dom or dom in ("127.0.0.1", "localhost", "example.com"):
+                    continue
+                if (
+                    dom.replace(".", "") == clean_req.replace(".", "")
+                    or dom in clean_req
+                    or clean_req in dom
+                ):
                     suggestion = f" Did you mean '{dom}'?"
                     break
             raise HTTPException(
