@@ -606,7 +606,7 @@
                     <svg class="soc-target-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2">
                         <circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
                     </svg>
-                    <input type="text" id="targetInput" class="soc-target-input" placeholder="Enter target domain, IP, or API endpoint (e.g. 127.0.0.1:8000, target.corp.net)" value="127.0.0.1:8000">
+                    <input type="text" id="targetInput" class="soc-target-input" placeholder="Enter target domain, IP, or API endpoint (e.g. 127.0.0.1:8000, target.corp.net)" value="127.0.0.1:8000" onkeydown="if(event.key==='Enter') launchScan()">
                 </div>
 
                 <button class="soc-btn-launch" id="btnLaunch" onclick="launchScan()">
@@ -647,6 +647,46 @@
                         <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="all_tools" onclick="selectProfile('all_tools', this)">
                             <span>🛠️ All Tools Integrated Audit</span>
                         </button>
+                </div>
+            </div>
+
+            <!-- Advanced Options Dropdown -->
+            <div style="margin-top: 12px;">
+                <button type="button" class="swa-plain swa-plain-inline" onclick="toggleAdvancedOptions()" style="color: var(--brand); font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    <span>Advanced Scope & Concurrency Controls</span>
+                    <span id="advArrow" style="font-size: 11px;">▼</span>
+                </button>
+
+                <div id="advancedOptions" style="display: none; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border);">
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; color: var(--text-muted); font-weight: 600;" for="optMaxDepth">Max Crawl Depth</label>
+                        <input type="number" id="optMaxDepth" class="input-target" style="padding: 8px 12px; font-size: 13px;" value="2" min="1" max="5">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; color: var(--text-muted); font-weight: 600;" for="optConcurrency">Concurrency (Threads)</label>
+                        <input type="number" id="optConcurrency" class="input-target" style="padding: 8px 12px; font-size: 13px;" value="15" min="1" max="20">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; color: var(--text-muted); font-weight: 600;" for="optBearerToken">Auth Bearer Token</label>
+                        <input type="text" id="optBearerToken" class="input-target" style="padding: 8px 12px; font-size: 13px;" placeholder="Optional Bearer token">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; color: var(--text-muted); font-weight: 600;" for="optCustomHeader">Custom Header</label>
+                        <input type="text" id="optCustomHeader" class="input-target" style="padding: 8px 12px; font-size: 13px;" placeholder="X-Auth: secret">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px; justify-content: flex-end;">
+                        <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-body); cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="optLabMode" style="cursor: pointer; accent-color: #10b981;">
+                            <span>🧪 Lab Mode (127.0.0.1 / PortSwigger)</span>
+                        </label>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px; justify-content: flex-end;">
+                        <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-body); cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="optEnableSqlmap" style="cursor: pointer; accent-color: #f59e0b;">
+                            <span>💉 Enable SQLmap (Safe Lab Detection)</span>
+                        </label>
+                    </div>
                 </div>
             </div>
         </div>
@@ -868,103 +908,7 @@
             </div>
         </div>
 
-        <div class="hero-box swa-launch-card">
-            <div class="swa-launch-header">
-                <div class="swa-launch-title">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                    <span>Launch Security Assessment</span>
-                </div>
-                <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">
-                    Autonomous multi-agent recon, vulnerability discovery & verified PoC exploits
-                </div>
-            </div>
-
-            <div class="search-bar-row">
-                <div class="search-input-wrapper">
-                    <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                    </svg>
-                    <input type="text" id="targetInput" class="input-target" placeholder="Enter target domain, IP, or API (e.g. 127.0.0.1:8000, example.com)" autofocus>
-                    <span class="input-shortcut">Enter ↵</span>
-                </div>
-
-                <button class="btn btn-launch" id="btnLaunch" onclick="launchScan()">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                    </svg>
-                    <span>Start Assessment</span>
-                </button>
-            </div>
-
-            <!-- Profile Selector Pills with Crisp SVGs -->
-            <div class="profile-pills">
-                <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="passive_recon" onclick="selectProfile('passive_recon', this)" title="Zero Active Traffic - OSINT, Certificates, DNS & Headers" style="font-weight: 700;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
-                    <span>🛡️ Passive Recon</span>
-                </button>
-                <button type="button" class="pill-item active swa-plain swa-plain-block" data-profile="standard" onclick="selectProfile('standard', this)" title="Comprehensive standard assessment: Recon, Subdomains, Ports, OWASP Top 10" style="font-weight: 700;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
-                    <span>⚡ Standard Assessment</span>
-                </button>
-                <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="lab_assessment" onclick="selectProfile('lab_assessment', this)" title="Authorized local/test lab assessment for 127.0.0.1, PortSwigger, DVWA" style="font-weight: 700; border-color: rgba(16, 185, 129, 0.45);">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 2v7.31L4.69 18.2A2 2 0 0 0 6.4 21h11.2a2 2 0 0 0 1.71-2.8L14 9.31V2"></path></svg>
-                    <span>🧪 Authorized Lab Assessment</span>
-                </button>
-                <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="full_red_team" onclick="selectProfile('full_red_team', this)" title="Full deep red team assessment with crawler and exploit validation">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
-                    <span>Full Red Team</span>
-                </button>
-                <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="owasp_top10" onclick="selectProfile('owasp_top10', this)" title="Systematic OWASP Top 10 web vulnerabilities">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect></svg>
-                    <span>OWASP Top 10</span>
-                </button>
-                <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="all_tools" onclick="selectProfile('all_tools', this)" title="Unified multi-engine execution">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                    <span>All Tools Suite</span>
-                </button>
-            </div>
-
-            <!-- Advanced Options Dropdown -->
-            <div>
-                <button type="button" class="swa-plain swa-plain-inline" onclick="toggleAdvancedOptions()" style="color: var(--brand); font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                    <span>Advanced Scope & Concurrency Controls</span>
-                    <span id="advArrow" style="font-size: 11px;">▼</span>
-                </button>
-
-                <div id="advancedOptions" style="display: none; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border);">
-                    <div style="display: flex; flex-direction: column; gap: 4px;">
-                        <label style="font-size: 12px; color: var(--text-muted); font-weight: 600;" for="optMaxDepth">Max Crawl Depth</label>
-                        <input type="number" id="optMaxDepth" class="input-target" style="padding: 8px 12px; font-size: 13px;" value="2" min="1" max="5">
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 4px;">
-                        <label style="font-size: 12px; color: var(--text-muted); font-weight: 600;" for="optConcurrency">Concurrency (Threads)</label>
-                        <input type="number" id="optConcurrency" class="input-target" style="padding: 8px 12px; font-size: 13px;" value="15" min="1" max="20">
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 4px;">
-                        <label style="font-size: 12px; color: var(--text-muted); font-weight: 600;" for="optBearerToken">Auth Bearer Token</label>
-                        <input type="text" id="optBearerToken" class="input-target" style="padding: 8px 12px; font-size: 13px;" placeholder="Optional Bearer token">
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 4px;">
-                        <label style="font-size: 12px; color: var(--text-muted); font-weight: 600;" for="optCustomHeader">Custom Header</label>
-                        <input type="text" id="optCustomHeader" class="input-target" style="padding: 8px 12px; font-size: 13px;" placeholder="X-Auth: secret">
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 4px; justify-content: flex-end;">
-                        <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-body); cursor: pointer; user-select: none;">
-                            <input type="checkbox" id="optLabMode" style="cursor: pointer; accent-color: #10b981;">
-                            <span>🧪 Lab Mode (127.0.0.1 / PortSwigger)</span>
-                        </label>
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 4px; justify-content: flex-end;">
-                        <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-body); cursor: pointer; user-select: none;">
-                            <input type="checkbox" id="optEnableSqlmap" style="cursor: pointer; accent-color: #f59e0b;">
-                            <span>💉 Enable SQLmap (Safe Lab Detection)</span>
-                        </label>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <!-- Duplicate swa-launch-card removed: unified into soc-launch-bar-container above so #targetInput and #btnLaunch are unique -->
 
         <!-- Autonomous Multi-Agent Workforce Operational Registry -->
         <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 22px; margin-top: 18px; margin-bottom: 20px;">
