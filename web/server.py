@@ -190,6 +190,9 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 _SERVER_START_TIME = time.time()
 
 
+_scheduler_task = None
+
+
 @app.on_event("startup")
 async def on_startup():
     """Startup event: reconcile orphaned scans from prior server sessions and refresh state."""
@@ -199,6 +202,18 @@ async def on_startup():
             logger.info(f"Reconciled {safe_log_text(reconciled)} orphaned scan(s) from prior session to CANCELLED.")
     except Exception as e:
         logger.warning(f"Error reconciling orphaned scans on startup: {safe_log_text(e)}")
+
+    try:
+        from core.app_security import is_auth_required
+
+        if not is_auth_required():
+            logger.warning(
+                "SNMK authentication is DISABLED: every API request is treated as "
+                "local admin. Before exposing this service beyond loopback, set "
+                "SNMK_AUTH_ENABLED=true and a real SNMK_API_KEY."
+            )
+    except Exception as exc:
+        logger.debug("Auth status check failed during startup: %s", safe_log_text(exc))
 
     # Tool/version discovery spawns several short-lived subprocesses and takes
     # ~10s on a cold start. Warm those caches in the background so the first
@@ -222,6 +237,27 @@ async def on_startup():
 
     asyncio.create_task(_warm_tool_caches())
 
+    global _scheduler_task
+    if os.environ.get("SNMK_AUTOMATION_SCHEDULER", "0").strip().lower() in ("1", "true", "yes"):
+        async def _scheduler_loop():
+            while True:
+                try:
+                    await asyncio.sleep(60)
+                    await automation_engine.run_due_scheduled_workflows()
+                except asyncio.CancelledError:
+                    break
+                except Exception as exc:
+                    logger.warning("Scheduled workflow tick failed: %s", safe_log_text(exc))
+
+        _scheduler_task = asyncio.create_task(_scheduler_loop())
+        logger.info("Automation scheduler enabled (60s tick).")
+
+
+@app.on_event("shutdown")
+async def on_shutdown():
+    """Stop background scheduler cleanly."""
+    if _scheduler_task is not None:
+        _scheduler_task.cancel()
 
 
 @app.middleware("http")
@@ -8871,6 +8907,21 @@ async def cancel_automation_execution(exec_id: str):
     if not automation_engine.cancel_execution(exec_id):
         raise HTTPException(status_code=404, detail=f"Runnable execution {exec_id} not found.")
     return {"status": "CANCELLED", "execution_id": exec_id}
+
+
+@app.post("/api/automation/executions/{exec_id}/resume", dependencies=[Depends(require_role(["admin"]))])
+async def resume_automation_execution(exec_id: str, decided_by: str = "Security_Operator"):
+    """Resume a workflow paused at an approval gate after sign-off."""
+    try:
+        return await automation_engine.resume_execution(exec_id, decided_by)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/automation/scheduler/tick", dependencies=[Depends(require_role(["admin"]))])
+async def run_scheduled_workflows():
+    """Execute due scheduled workflows (manual trigger for the scheduler loop)."""
+    return {"results": await automation_engine.run_due_scheduled_workflows()}
 
 
 # =====================================================================

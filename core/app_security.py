@@ -20,9 +20,20 @@ from typing import Any, Dict, Optional, Tuple
 from fastapi import HTTPException, Request, status
 
 # --- Configuration ---
-SWA_AUTH_ENABLED = os.getenv("SWA_AUTH_ENABLED", "false").lower() in ("true", "1", "yes")
-SWA_MASTER_API_KEY = os.getenv("SWA_API_KEY", "")
-SWA_RATE_LIMIT_ENABLED = os.getenv("SWA_RATE_LIMIT_ENABLED", "true").lower() in ("true", "1", "yes")
+def _env(*names: str, default: str = "") -> str:
+    """Read the first configured canonical/legacy environment variable."""
+    for name in names:
+        value = os.getenv(name)
+        if value is not None and value.strip():
+            return value.strip()
+    return default
+
+
+# Canonical SNMK_* names take precedence; legacy SWA_* names remain supported
+# so existing deployments and .env files keep working during the rollout.
+SWA_AUTH_ENABLED = _env("SNMK_AUTH_ENABLED", "SWA_AUTH_ENABLED", default="false").lower() in ("true", "1", "yes")
+SWA_MASTER_API_KEY = _env("SNMK_API_KEY", "SWA_API_KEY")
+SWA_RATE_LIMIT_ENABLED = _env("SNMK_RATE_LIMIT_ENABLED", "SWA_RATE_LIMIT_ENABLED", default="true").lower() in ("true", "1", "yes")
 
 # Values that are clearly documentation placeholders rather than real credentials.
 # A template API key left in .env must not silently switch the whole API into
@@ -54,10 +65,10 @@ def is_auth_required() -> bool:
 # The role a session receives when no more specific credential was presented.
 # It is server-side configuration; it is never derived from anything the
 # client sends.  See ``create_login_session``.
-SWA_DEFAULT_ROLE = os.getenv("SWA_DEFAULT_ROLE", "auditor").strip().lower() or "auditor"
+SWA_DEFAULT_ROLE = _env("SNMK_DEFAULT_ROLE", "SWA_DEFAULT_ROLE", default="auditor").lower() or "auditor"
 # Optional password for the interactive login form.  When it is set, a
 # matching password grants SWA_DEFAULT_ROLE.
-SWA_OPERATOR_PASSWORD = os.getenv("SWA_OPERATOR_PASSWORD", "")
+SWA_OPERATOR_PASSWORD = _env("SNMK_OPERATOR_PASSWORD", "SWA_OPERATOR_PASSWORD")
 # Known public paths that bypass authentication
 PUBLIC_PATHS = {
     "/",

@@ -305,6 +305,12 @@ class AutomationEngine:
                 last_status TEXT DEFAULT 'IDLE'
             )
             """)
+            # Additive migration: scheduled workflows need an explicit,
+            # authorized target before they may run unattended.
+            try:
+                cursor.execute("ALTER TABLE automation_workflows ADD COLUMN default_target TEXT")
+            except Exception:
+                pass  # column already present
             cursor.execute("""
             CREATE TABLE IF NOT EXISTS workflow_executions (
                 id TEXT PRIMARY KEY,
@@ -405,14 +411,15 @@ class AutomationEngine:
         enabled = 1 if workflow_data.get("enabled", True) else 0
         trigger = workflow_data.get("trigger_type", "manual")
         cron = workflow_data.get("schedule_cron")
+        default_target = workflow_data.get("default_target") or workflow_data.get("target")
         steps = workflow_data.get("steps", [])
-        
+
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
-            INSERT INTO automation_workflows (id, name, description, category, enabled, trigger_type, schedule_cron, steps, created_at, updated_at, last_run_at, last_status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (wf_id, name, desc, cat, enabled, trigger, cron, json.dumps(steps), now, now, None, "IDLE"))
+            INSERT INTO automation_workflows (id, name, description, category, enabled, trigger_type, schedule_cron, default_target, steps, created_at, updated_at, last_run_at, last_status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (wf_id, name, desc, cat, enabled, trigger, cron, default_target, json.dumps(steps), now, now, None, "IDLE"))
             conn.commit()
         return self.get_workflow(wf_id)
 
@@ -426,16 +433,17 @@ class AutomationEngine:
         cat = updates.get("category", existing["category"])
         enabled = 1 if updates.get("enabled", existing["enabled"]) else 0
         trigger = updates.get("trigger_type", existing["trigger_type"])
-        cron = updates.get("schedule_cron", existing["schedule_cron"])
+        cron = updates.get("schedule_cron", existing.get("schedule_cron"))
+        default_target = updates.get("default_target", updates.get("target", existing.get("default_target")))
         steps = updates.get("steps", existing["steps"])
-        
+
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
             UPDATE automation_workflows
-            SET name = ?, description = ?, category = ?, enabled = ?, trigger_type = ?, schedule_cron = ?, steps = ?, updated_at = ?
+            SET name = ?, description = ?, category = ?, enabled = ?, trigger_type = ?, schedule_cron = ?, default_target = ?, steps = ?, updated_at = ?
             WHERE id = ?
-            """, (name, desc, cat, enabled, trigger, cron, json.dumps(steps), now, workflow_id))
+            """, (name, desc, cat, enabled, trigger, cron, default_target, json.dumps(steps), now, workflow_id))
             conn.commit()
         return self.get_workflow(workflow_id)
 
@@ -514,7 +522,14 @@ class AutomationEngine:
                 "error": r[13]
             }
 
-    async def execute_workflow(self, workflow_id: str, target: str, initiated_by: str = "Security_Operator") -> dict[str, Any]:
+    async def execute_workflow(
+        self,
+        workflow_id: str,
+        target: str,
+        initiated_by: str = "Security_Operator",
+        resume_execution_id: str | None = None,
+        resume_after_step: int = 0,
+    ) -> dict[str, Any]:
         """
         Executes an automation workflow sequentially step-by-step against the authorized target.
         Enforces target scoping, records step telemetry, and updates persistent database state.
@@ -531,20 +546,24 @@ class AutomationEngine:
         if not val_res.is_allowed:
             raise ScopeViolation(f"Target scope validation failed for {target}: {val_res.reason}")
 
-        # Duplicate-job guard: never queue the same workflow against the same
-        # target twice while a run is still active.
-        with self._get_connection() as conn:
-            existing = conn.execute(
-                "SELECT id FROM workflow_executions WHERE workflow_id = ? AND target = ? AND status IN ('RUNNING','PENDING','QUEUED') LIMIT 1",
-                (workflow_id, target),
-            ).fetchone()
-        if existing:
-            raise ValueError(
-                f"Workflow {workflow_id} is already running for target {target} "
-                f"(execution {existing[0]})."
-            )
+        is_resume = bool(resume_execution_id)
+        if not is_resume:
+            # Duplicate-job guard: never queue the same workflow against the
+            # same target twice while a run is still active.
+            with self._get_connection() as conn:
+                existing = conn.execute(
+                    "SELECT id FROM workflow_executions WHERE workflow_id = ? AND target = ? AND status IN ('RUNNING','PENDING','QUEUED') LIMIT 1",
+                    (workflow_id, target),
+                ).fetchone()
+            if existing:
+                raise ValueError(
+                    f"Workflow {workflow_id} is already running for target {target} "
+                    f"(execution {existing[0]})."
+                )
 
-        exec_id = f"exec_{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}"
+        exec_id = resume_execution_id or (
+            f"exec_{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}"
+        )
         cancel_event = asyncio.Event()
         self._cancel_events[exec_id] = cancel_event
         start_time_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -552,20 +571,37 @@ class AutomationEngine:
         steps = wf.get("steps", [])
         total_steps = len(steps)
 
-        with self._get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute("""
-            INSERT INTO workflow_executions (id, workflow_id, workflow_name, target, status, current_step, total_steps, started_at, completed_at, duration_sec, initiated_by, step_logs, summary, error)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (exec_id, wf["id"], wf["name"], target, "RUNNING", 0, total_steps, start_time_iso, None, 0.0, initiated_by, "[]", "{}", None))
-            cursor.execute("UPDATE automation_workflows SET last_run_at = ?, last_status = ? WHERE id = ?", (start_time_iso, "RUNNING", wf["id"]))
-            conn.commit()
+        prior = self.get_execution(exec_id) if is_resume else None
+        if is_resume and (not prior or prior.get("status") != "PENDING_APPROVAL"):
+            raise ValueError(f"Execution {exec_id} is not awaiting approval.")
 
-        step_logs = []
+        if not is_resume:
+            with self._get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute("""
+                INSERT INTO workflow_executions (id, workflow_id, workflow_name, target, status, current_step, total_steps, started_at, completed_at, duration_sec, initiated_by, step_logs, summary, error)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (exec_id, wf["id"], wf["name"], target, "RUNNING", 0, total_steps, start_time_iso, None, 0.0, initiated_by, "[]", "{}", None))
+                cursor.execute("UPDATE automation_workflows SET last_run_at = ?, last_status = ? WHERE id = ?", (start_time_iso, "RUNNING", wf["id"]))
+                conn.commit()
+            step_logs = []
+            start_at = 0
+        else:
+            step_logs = list(prior.get("step_logs") or [])
+            start_at = max(0, min(resume_after_step, total_steps))
+            with self._get_connection() as conn:
+                conn.execute(
+                    "UPDATE workflow_executions SET status = 'RUNNING', error = NULL WHERE id = ?",
+                    (exec_id,),
+                )
+                conn.commit()
+
         overall_status = "COMPLETED"
         error_msg = None
+        pending_approval_id: str | None = None
+        pending_resume_step = start_at
 
-        for idx, step in enumerate(steps, start=1):
+        for idx, step in enumerate(steps[start_at:], start=start_at + 1):
             step_start = time.time()
             step_name = step.get("name", f"Step {idx}")
             action_type = step.get("action_type", "agent_task")
@@ -593,10 +629,39 @@ class AutomationEngine:
                 break
 
             try:
-                # Handle approval gate step
+                # Handle approval gate step — create a real, auditable request
+                # that can be approved and resumed later.
                 if requires_appr and not is_lab:
+                    from core.approval_engine import approval_engine
+                    from core.intelligence_models import ApprovalActionType
+
+                    raw_action = (step.get("input_config") or {}).get(
+                        "action_type", "aggressive_scanning"
+                    )
+                    try:
+                        action_enum = ApprovalActionType(raw_action)
+                    except ValueError:
+                        action_enum = ApprovalActionType.AGGRESSIVE_SCANNING
+                    approval = await approval_engine.request_approval(
+                        action_type=action_enum,
+                        target=target,
+                        rationale=f"Workflow {workflow_id} step {idx} ({step_name}) requires human authorization",
+                        impact_assessment=step.get("description") or step_name,
+                        requested_by=initiated_by,
+                        scope_details={
+                            "workflow_id": workflow_id,
+                            "execution_id": exec_id,
+                            "step_index": idx,
+                        },
+                    )
+                    pending_approval_id = approval.id
+                    pending_resume_step = idx - 1
+                    step_rec["approval_request_id"] = approval.id
                     step_rec["status"] = "PENDING_APPROVAL"
-                    step_rec["output"] = f"Approval gate held: Human authorization required for action {step.get('input_config', {}).get('action_type', 'SENSITIVE_OPERATION')} on {target}."
+                    step_rec["output"] = (
+                        f"Approval request {approval.id} created; execution paused "
+                        f"before step {idx} ({step_name})."
+                    )
                     step_logs.append(step_rec)
                     overall_status = "PENDING_APPROVAL"
                     break
@@ -704,8 +769,16 @@ class AutomationEngine:
             "simulated_steps": simulated_steps,
             "not_executed_steps": not_executed_steps,
             "status": overall_status,
-            "target": target
+            "target": target,
         }
+        if overall_status == "PENDING_APPROVAL" and pending_approval_id:
+            summary["pending_approval"] = {
+                "approval_request_id": pending_approval_id,
+                "resume_after_step": pending_resume_step,
+                "workflow_id": workflow_id,
+                "target": target,
+                "initiated_by": initiated_by,
+            }
 
         with self._get_connection() as conn:
             cursor = conn.cursor()
@@ -744,10 +817,94 @@ class AutomationEngine:
             conn.commit()
             return True
 
+    async def resume_execution(self, exec_id: str, decided_by: str = "Security_Operator") -> dict[str, Any]:
+        """Resume a workflow paused at an approval gate after human sign-off."""
+        rec = self.get_execution(exec_id)
+        if not rec or rec.get("status") != "PENDING_APPROVAL":
+            raise ValueError(f"Execution {exec_id} is not awaiting approval.")
+        pending = (rec.get("summary") or {}).get("pending_approval") or {}
+        approval_id = pending.get("approval_request_id")
+        if not approval_id:
+            raise ValueError(f"Execution {exec_id} has no approval request to resume.")
+        approval = db.get_approval_request(approval_id)
+        if not approval or str(approval.get("status", "")).upper() != "APPROVED":
+            raise ValueError(f"Approval request {approval_id} has not been approved.")
+        return await self.execute_workflow(
+            pending["workflow_id"],
+            pending["target"],
+            initiated_by=decided_by or pending.get("initiated_by", "Security_Operator"),
+            resume_execution_id=exec_id,
+            resume_after_step=int(pending.get("resume_after_step", 0)),
+        )
+
+    async def run_due_scheduled_workflows(self) -> list[dict[str, Any]]:
+        """Execute scheduled workflows that are due.
+
+        Only workflows with an explicit authorized ``target`` are eligible;
+        missing targets are skipped rather than defaulted to an arbitrary host.
+        This is opt-in at the application layer via SNMK_AUTOMATION_SCHEDULER.
+        """
+        now = datetime.datetime.now(datetime.timezone.utc)
+        results: list[dict[str, Any]] = []
+        for wf in self.get_scheduled_workflows():
+            if not wf.get("enabled"):
+                continue
+            target = wf.get("target") or wf.get("default_target")
+            if not target:
+                results.append({"workflow_id": wf["id"], "status": "SKIPPED", "reason": "no authorized target configured"})
+                continue
+            if not self._schedule_is_due(wf.get("schedule_cron"), wf.get("last_run_at"), now):
+                continue
+            try:
+                result = await self.execute_workflow(
+                    wf["id"], target, initiated_by="automation_scheduler"
+                )
+                results.append({"workflow_id": wf["id"], "status": result.get("status", "UNKNOWN")})
+            except Exception as exc:
+                results.append({
+                    "workflow_id": wf["id"],
+                    "status": "FAILED",
+                    "reason": safe_error("Scheduled execution failed", exc),
+                })
+        return results
+
+    @staticmethod
+    def _schedule_is_due(
+        spec: str | None,
+        last_run_at: str | None,
+        now: datetime.datetime,
+    ) -> bool:
+        """Minimal scheduler for ``every_N_minutes`` and common cron forms."""
+        if not spec:
+            return False
+        if not last_run_at:
+            return True
+        try:
+            last = datetime.datetime.fromisoformat(last_run_at.replace("Z", "+00:00"))
+        except (ValueError, AttributeError):
+            return True
+        elapsed = (now - last).total_seconds()
+        spec = spec.strip()
+        if spec.startswith("every_") and spec.endswith("_minutes"):
+            try:
+                return elapsed >= int(spec[6:-8]) * 60
+            except ValueError:
+                return False
+        parts = spec.split()
+        if len(parts) == 5:
+            if parts[0].startswith("*/"):
+                try:
+                    return elapsed >= int(parts[0][2:]) * 60
+                except ValueError:
+                    return False
+            if parts[0] == "0" and parts[1].isdigit():
+                return last.hour != int(parts[1]) and now.hour == int(parts[1])
+        return False
+
     def get_scheduled_workflows(self) -> list[dict[str, Any]]:
         with self._get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT id, name, trigger_type, schedule_cron, enabled, last_run_at FROM automation_workflows WHERE trigger_type != 'manual'")
+            cursor.execute("SELECT id, name, trigger_type, schedule_cron, enabled, last_run_at, default_target FROM automation_workflows WHERE trigger_type != 'manual'")
             cols = [col[0] for col in cursor.description]
             return [dict(zip(cols, row)) for row in cursor.fetchall()]
 
