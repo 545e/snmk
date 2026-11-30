@@ -202,5 +202,61 @@ class TestAiAutomationAndOperations(unittest.TestCase):
                 conn.commit()
 
 
+    def test_17_schedule_due_logic(self):
+        """Scheduler supports interval forms without running real scans."""
+        import datetime
+
+        from core.automation_engine import automation_engine
+
+        now = datetime.datetime.now(datetime.timezone.utc)
+        self.assertTrue(
+            automation_engine._schedule_is_due(
+                "every_5_minutes", (now - datetime.timedelta(minutes=6)).isoformat(), now
+            )
+        )
+        self.assertFalse(
+            automation_engine._schedule_is_due(
+                "every_5_minutes", (now - datetime.timedelta(minutes=1)).isoformat(), now
+            )
+        )
+
+    def test_18_resume_requires_approved_gate(self):
+        """A paused execution cannot resume until the approval is granted."""
+        import datetime
+        import uuid
+
+        from core.automation_engine import automation_engine
+
+        exec_id = f"exec_resume_test_{uuid.uuid4().hex[:8]}"
+        started = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        summary = {
+            "pending_approval": {
+                "approval_request_id": "apr_not_approved",
+                "resume_after_step": 0,
+                "workflow_id": "wf-full-pentest-01",
+                "target": "http://127.0.0.1:8000",
+                "initiated_by": "test",
+            }
+        }
+        with automation_engine._get_connection() as conn:
+            conn.execute(
+                """INSERT INTO workflow_executions
+                (id, workflow_id, workflow_name, target, status, current_step, total_steps,
+                 started_at, completed_at, duration_sec, initiated_by, step_logs, summary, error)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (exec_id, "wf-full-pentest-01", "Resume Test", "http://127.0.0.1:8000",
+                 "PENDING_APPROVAL", 1, 2, started, None, 0.0, "test", "[]",
+                 __import__("json").dumps(summary), None),
+            )
+            conn.commit()
+        try:
+            resp = self.client.post(f"/api/automation/executions/{exec_id}/resume")
+            self.assertEqual(resp.status_code, 409)
+        finally:
+            with automation_engine._get_connection() as conn:
+                conn.execute("DELETE FROM workflow_executions WHERE id = ?", (exec_id,))
+                conn.commit()
+
+
 if __name__ == "__main__":
     unittest.main()

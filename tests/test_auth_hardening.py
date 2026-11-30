@@ -226,5 +226,17 @@ class TestAuthenticationBypass(unittest.TestCase):
             self.assertEqual(allowed.status_code, 200)
 
 
+    def test_16_canonical_env_names_take_precedence(self):
+        """SNMK_* auth variables must override legacy SWA_* aliases."""
+        import os
+        from unittest.mock import patch
+
+        with patch.dict(os.environ, {
+            "SNMK_TEST_AUTH": "canonical",
+            "SWA_TEST_AUTH": "legacy",
+        }, clear=False):
+            self.assertEqual(security._env("SNMK_TEST_AUTH", "SWA_TEST_AUTH"), "canonical")
+
+
 if __name__ == "__main__":
     unittest.main()
