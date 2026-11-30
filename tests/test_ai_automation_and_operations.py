@@ -168,5 +168,39 @@ class TestAiAutomationAndOperations(unittest.TestCase):
         self.assertIn("navToView('api_keys')", html)
 
 
+    def test_16_cancel_execution_endpoint(self):
+        """A RUNNING execution can be cancelled through the API."""
+        import datetime
+        import uuid
+
+        from core.automation_engine import automation_engine
+
+        exec_id = f"exec_cancel_test_{uuid.uuid4().hex[:8]}"
+        started = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        with automation_engine._get_connection() as conn:
+            conn.execute(
+                """INSERT INTO workflow_executions
+                (id, workflow_id, workflow_name, target, status, current_step, total_steps,
+                 started_at, completed_at, duration_sec, initiated_by, step_logs, summary, error)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (exec_id, "wf-cancel-test", "Cancel Test", "http://127.0.0.1:8000",
+                 "RUNNING", 1, 2, started, None, 0.0, "test", "[]", "{}", None),
+            )
+            conn.commit()
+        try:
+            resp = self.client.post(f"/api/automation/executions/{exec_id}/cancel")
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.json()["status"], "CANCELLED")
+            with automation_engine._get_connection() as conn:
+                row = conn.execute(
+                    "SELECT status FROM workflow_executions WHERE id = ?", (exec_id,)
+                ).fetchone()
+            self.assertEqual(row[0], "CANCELLED")
+        finally:
+            with automation_engine._get_connection() as conn:
+                conn.execute("DELETE FROM workflow_executions WHERE id = ?", (exec_id,))
+                conn.commit()
+
+
 if __name__ == "__main__":
     unittest.main()
