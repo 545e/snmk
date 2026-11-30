@@ -8865,6 +8865,14 @@ async def get_automation_execution_details(exec_id: str):
 
 
 
+@app.post("/api/automation/executions/{exec_id}/cancel", dependencies=[Depends(require_role(["admin", "operator"]))])
+async def cancel_automation_execution(exec_id: str):
+    """Cooperatively cancel a running automation execution."""
+    if not automation_engine.cancel_execution(exec_id):
+        raise HTTPException(status_code=404, detail=f"Runnable execution {exec_id} not found.")
+    return {"status": "CANCELLED", "execution_id": exec_id}
+
+
 # =====================================================================
 # Static asset cache correctness
 # =====================================================================

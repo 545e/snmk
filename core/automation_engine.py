@@ -4,6 +4,7 @@ Provides autonomous, multi-step, human-gated cybersecurity workflows using
 registered AI agents, security tools, and threat intelligence adapters.
 """
 
+import asyncio
 import datetime
 import json
 import time
@@ -278,6 +279,7 @@ DEFAULT_WORKFLOWS: list[AutomationWorkflow] = [
 
 class AutomationEngine:
     def __init__(self):
+        self._cancel_events: dict[str, Any] = {}
         self._ensure_tables()
         self._seed_default_workflows()
 
@@ -529,7 +531,22 @@ class AutomationEngine:
         if not val_res.is_allowed:
             raise ScopeViolation(f"Target scope validation failed for {target}: {val_res.reason}")
 
+        # Duplicate-job guard: never queue the same workflow against the same
+        # target twice while a run is still active.
+        with self._get_connection() as conn:
+            existing = conn.execute(
+                "SELECT id FROM workflow_executions WHERE workflow_id = ? AND target = ? AND status IN ('RUNNING','PENDING','QUEUED') LIMIT 1",
+                (workflow_id, target),
+            ).fetchone()
+        if existing:
+            raise ValueError(
+                f"Workflow {workflow_id} is already running for target {target} "
+                f"(execution {existing[0]})."
+            )
+
         exec_id = f"exec_{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}"
+        cancel_event = asyncio.Event()
+        self._cancel_events[exec_id] = cancel_event
         start_time_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         t0 = time.time()
         steps = wf.get("steps", [])
@@ -567,6 +584,13 @@ class AutomationEngine:
                 "error": None,
                 "duration_sec": 0.0
             }
+
+            if cancel_event.is_set():
+                step_rec["status"] = "CANCELLED"
+                step_logs.append(step_rec)
+                overall_status = "CANCELLED"
+                error_msg = "Execution cancelled by security operator"
+                break
 
             try:
                 # Handle approval gate step
@@ -701,6 +725,7 @@ class AutomationEngine:
             ip_address="127.0.0.1"
         )
 
+        self._cancel_events.pop(exec_id, None)
         return self.get_execution(exec_id)
 
     def cancel_execution(self, exec_id: str) -> bool:
@@ -711,6 +736,9 @@ class AutomationEngine:
             if not row or row[0] not in ("RUNNING", "PENDING", "QUEUED"):
                 return False
             now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            event = self._cancel_events.get(exec_id)
+            if event is not None:
+                event.set()
             cursor.execute("UPDATE workflow_executions SET status = 'CANCELLED', completed_at = ?, error = 'Execution cancelled by security operator' WHERE id = ?", (now_iso, exec_id))
             cursor.execute("UPDATE automation_workflows SET last_status = 'CANCELLED' WHERE id = ?", (row[1],))
             conn.commit()
