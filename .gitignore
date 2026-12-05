@@ -64,6 +64,9 @@ snmk_evidence.db
 backups/
 reports/kc_rep_*
 
+# Local migration archive (secrets/databases/backups — never commit)
+archive/
+
 # Coverage & static-analysis artefacts
 coverage.xml
 .coverage
