@@ -2131,6 +2131,33 @@ async function loadFindings(scanId) {
     }
 }
 
+/**
+ * Paint the workspace tab badges from live data instead of the static HTML
+ * placeholders, so "Verified Findings 0" can never contradict the database.
+ */
+async function syncWorkspaceTabBadges() {
+    try {
+        const metricsRes = await apiFetch('/api/findings/metrics');
+        if (metricsRes.ok) {
+            const metrics = await metricsRes.json();
+            const badge = document.getElementById('findingsCountBadge');
+            if (badge) badge.textContent = metrics.total_findings ?? 0;
+        }
+    } catch (e) {
+        console.debug('Findings badge sync failed:', e);
+    }
+    try {
+        const assetsRes = await apiFetch('/api/assets?limit=1');
+        if (assetsRes.ok) {
+            const assets = await assetsRes.json();
+            const badge = document.getElementById('assetsCountBadge');
+            if (badge) badge.textContent = assets.total ?? (assets.assets || []).length;
+        }
+    } catch (e) {
+        console.debug('Assets badge sync failed:', e);
+    }
+}
+
 function updateVulnMetricsUI(m) {
     if (!m) return;
     const s = m.summary || {};
@@ -2230,11 +2257,18 @@ function renderFindings(items) {
 
     const list = Array.isArray(items) ? items : [];
     if (!list.length) {
+        // Never claim a clean target when there is nothing to judge: an empty
+        // list without a selected assessment is "unknown", not "zero flaws".
+        const hasAssessment = Boolean(currentScanId);
+        const headline = hasAssessment ? 'No findings for this assessment' : 'No assessment selected';
+        const detail = hasAssessment
+            ? 'The selected assessment produced no findings. Open the Vulnerabilities hub to review all historic findings.'
+            : 'Pick an assessment (or open the Vulnerabilities hub) to review the findings already stored in the database.';
         const emptyHtml = `
             <div style="text-align: center; padding: 40px 20px; color: var(--text-muted); background: var(--bg-card); border: 1px dashed var(--border); border-radius: 8px;">
                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom: 8px; opacity: 0.6;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                <div style="font-size: 14px; font-weight: 600; color: var(--text-title); margin-bottom: 4px;">Zero Security Flaws Detected</div>
-                <div style="font-size: 12px;">This target assessment verified no active vulnerabilities.</div>
+                <div style="font-size: 14px; font-weight: 600; color: var(--text-title); margin-bottom: 4px;">${headline}</div>
+                <div style="font-size: 12px;">${detail}</div>
             </div>`;
         containers.forEach(c => { c.innerHTML = emptyHtml; });
         return;
@@ -12379,6 +12413,7 @@ function initSwaDashboard() {
         loadRecentActivity();
         loadToolsHealth();
         loadScans();
+        syncWorkspaceTabBadges();
         if (typeof loadDashboardFindings === 'function') loadDashboardFindings();
         const hash = window.location.hash.replace(/^#\/?/, '').trim();
         if (hash && hash !== 'dashboard') {
