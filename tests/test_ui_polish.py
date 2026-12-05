@@ -71,6 +71,19 @@ def test_evidence_payload_is_not_inlined_into_js_source():
     assert "data-evidence-payload=" in APP_JS
 
 
+def test_empty_findings_state_never_claims_a_clean_target():
+    assert "Zero Security Flaws Detected" not in APP_JS
+    assert "No assessment selected" in APP_JS
+    assert "No findings for this assessment" in APP_JS
+
+
+def test_workspace_badges_sync_from_live_data():
+    assert "async function syncWorkspaceTabBadges" in APP_JS
+    init_fn = APP_JS[APP_JS.index("function initSwaDashboard"):]
+    init_fn = init_fn[: init_fn.index("\n}\n") + 3]
+    assert "syncWorkspaceTabBadges()" in init_fn
+
+
 def test_dashboard_agent_kpis_are_not_hardcoded():
     assert "elWfReg.textContent = '85'" not in APP_JS
     assert "elWfInit.textContent = '85'" not in APP_JS
