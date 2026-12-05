@@ -116,7 +116,10 @@ def setup_test_assessment_data():
     for f in findings:
         db.save_finding(f)
 
-    return {"scan_id": scan_id, "findings": findings}
+    try:
+        yield {"scan_id": scan_id, "findings": findings}
+    finally:
+        db.delete_scan(scan_id)
 
 
 class TestNessusReportEngine:
@@ -282,17 +285,19 @@ class TestNessusReportEngine:
             config=ScanConfig(target_url=target)
         )
         db.save_scan(scan)
+        try:
+            data = NessusVulnerabilityReportEngine.aggregate_data(scan_id=empty_scan_id)
+            assert data["total_detections"] == 0
+            assert data["unique_findings_count"] == 0
+            assert data["severity_counts"]["CRITICAL"] == 0
 
-        data = NessusVulnerabilityReportEngine.aggregate_data(scan_id=empty_scan_id)
-        assert data["total_detections"] == 0
-        assert data["unique_findings_count"] == 0
-        assert data["severity_counts"]["CRITICAL"] == 0
-
-        # PDF and HTML should still generate cleanly
-        pdf = NessusVulnerabilityReportEngine.generate_pdf(data)
-        assert len(pdf) > 1000
-        html = NessusVulnerabilityReportEngine.generate_html(data)
-        assert "VULNERABILITY ASSESSMENT REPORT" in html
+            # PDF and HTML should still generate cleanly
+            pdf = NessusVulnerabilityReportEngine.generate_pdf(data)
+            assert len(pdf) > 1000
+            html = NessusVulnerabilityReportEngine.generate_html(data)
+            assert "VULNERABILITY ASSESSMENT REPORT" in html
+        finally:
+            db.delete_scan(empty_scan_id)
 
 
 class TestReportEngineAPIEndpoints:
