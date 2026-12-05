@@ -1,0 +1,119 @@
+# SNMK — Structure Map
+
+**Canonical installation path:** `E:\SNMK`  
+**Repository:** `https://github.com/545e/snmk.git` · branch `main`
+
+This document explains where things live. The repository is organized by **Python package**, not by folder names like `Client/`, `Server/` or `Database/`. Do not physically move these folders — imports, FastAPI routes, tests and CI all depend on their current paths.
+
+---
+
+## 1. The three layers
+
+| Layer | What it is | Where it lives |
+|---|---|---|
+| **Client** | The browser UI the operator sees | `web/static/` |
+| **Server** | FastAPI backend, scanners, agents, automation, tooling | `web/` (excluding `static/`), `core/`, `agents/`, `services/`, `plugins/`, `reports/`, `tools/`, `native/` |
+| **Database** | SQLite state, evidence, schemas, exports | `swa_data.db`, `snmk_evidence.db`, `core/database.py`, `core/persistent_store.py`, `migrations/`, `data/`, `archive/` |
+
+---
+
+## 2. CLIENT — `web/static/`
+
+| File / folder | Role |
+|---|---|
+| `index.html` | Single-page app shell. Holds every view container (`#viewDashboard`, `#viewVulnerabilities`, `#viewAssets`, `#viewAgents`, …) and the sidebar/topbar. |
+| `app.js` | Main SPA controller: router (`navToView`), findings table, asset inventory, agent workforce, scan launch, Copilot. |
+| `map.js` | MAP / network-intelligence view: Leaflet map, packet analysis, flows, devices, route trace. |
+| `api-client.js` | Shared `apiFetch()` wrapper: base URL, auth token, timeout, retries, correlation IDs. |
+| `digital_forensics.js` | Forensics view controller. |
+| `styles.css` | Base dark/light design tokens, layout, KPI cards, tables, findings UI. |
+| `snmk-enhance.css` | Additive polish layer (glassmorphism, animations, responsive tables). |
+| `js/modules/` | ES6 helper modules (currently not loaded by `index.html`; classic scripts are authoritative). |
+| `favicon.svg` | Canonical SNMK shield icon. |
+
+`ui-concepts.html` at the repository root is a design concept, **not** part of the running app.
+
+---
+
+## 3. SERVER — backend and engines
+
+### Entry points and API
+- `web/server.py` — the FastAPI application (~9k lines): middleware, auth, CORS, rate limiting, routers, scan endpoints, export endpoints.
+- `web/api/` — modular routers: `agents.py`, `findings.py`, `scans.py`, `subdomains.py`, `reports.py`, `integrations.py`, `system.py`.
+- `web/v1/` — versioned `/api/v1/*` envelope API.
+- `web/ai_agent_api.py` — AI agent CRUD, provider catalog, Copilot helpers, fleet status.
+- `web/enterprise_api.py` — workforce, approvals, knowledge graph, remediation, enterprise reports.
+- `web/kill_chain_router.py`, `web/network_router.py`, `web/forensics_router.py`, `web/forensics_api.py` — specialist APIs.
+
+### Engines and subsystems (`core/`)
+- `core/agent_registry.py` — authoritative 94-agent registry, dispatch, execution history.
+- `core/nmap_scan_engine.py` — Nmap command construction (`-p-` full TCP by default), XML parsing, service detection, cancellation.
+- `core/scanner_integrations.py` — tool inventory and safe command templates.
+- `core/automation_engine.py` — workflows, executions, approval gates, cancellation, opt-in scheduler.
+- `core/llm_client.py`, `core/langchain_adapter.py`, `core/crew_coordinator.py` — LLM / LangChain / CrewAI integration.
+- `core/app_security.py` — auth, sessions, RBAC dependency, rate limiter, secret redaction.
+- `core/scope_policy.py` — target authorization / SSRF guard.
+- `core/integrations/` — provider adapters and endpoint policy.
+- `core/database.py`, `core/persistent_store.py` — persistence layer (see Database below).
+
+### Agents, tools, deployment
+- `agents/` — specialist agent implementations (recon, fuzzer, orchestrator, amass engine, …).
+- `services/`, `plugins/`, `native/`, `tools/` — service wrappers, OWASP plugins, C++ fast scanner, bundled binaries.
+- `reports/` — report generators (`nessus_report_engine.py`, `generator.py`, enterprise reports).
+- `run.py`, `swa_cli.py` — server launcher and CLI entry point.
+- `config/`, `deploy/`, `migrations/`, `Dockerfile`, `docker-compose*.yml`, `alembic.ini` — configuration and deployment.
+- `.github/workflows/` — CI, CodeQL, SonarQube, Docker, release, autonomous audit.
+- `tests/`, `benchmarks/`, `docs/` — verification and documentation.
+- `requirements*.txt`, `setup.py`, `pytest.ini`, `sonar-project.properties` — dependency and tool configuration.
+
+---
+
+## 4. DATABASE — state and evidence
+
+| Item | Role |
+|---|---|
+| `swa_data.db` (+ `-wal`, `-shm`) | Main SQLite database: scans, findings, assets, agents, sessions, workflows. **Do not delete.** |
+| `snmk_evidence.db` | Evidence store. |
+| `core/database.py` | Schema, migrations, WAL connections, transactions, queries. |
+| `core/persistent_store.py` | Scan result / port inventory persistence. |
+| `migrations/`, `alembic.ini` | Schema migrations. |
+| `data/` | Exports, model checkpoints, generated artifacts. |
+| `archive/` | Archived `.env`, databases, keyfile and git bundles from the old `C:` installations. Gitignored, never commit. |
+
+### Secrets (not client, not database — keep protected)
+- `.env` — live configuration; never commit, never print.
+- `.swa_master.key` — master key for the credential vault; deleting it invalidates stored secrets.
+- `.env.example` — safe template with canonical `SNMK_*` names and legacy `SWA_*` aliases.
+
+---
+
+## 5. Housekeeping
+
+- `venv/` — Python 3.12 virtualenv, recreated at `E:\SNMK` after the move.
+- `__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `*.egg-info/` — generated caches.
+- `package-lock.json` — stray 83-byte artifact from a failed `npm install`; this project has no Node build step.
+- Root `SNMK_*.md` files — historical audit reports; several are stale and should be treated as snapshots, not current truth.
+
+---
+
+## 6. Startup reference
+
+```powershell
+cd E:\SNMK
+.\venv\Scripts\python.exe -m pytest -q          # full test suite
+.\venv\Scripts\python.exe run.py                # start server (default 127.0.0.1:8000)
+.\venv\Scripts\python.exe swa_cli.py --help     # CLI
+```
+
+Browser UI: `http://127.0.0.1:8000/` (or the forwarded port shown in your browser, e.g. `18001`).
+
+Auth rollout: set `SNMK_AUTH_ENABLED=true` and a real `SNMK_API_KEY` in `.env` before exposing the service beyond loopback. Canonical `SNMK_*` variables override legacy `SWA_*` names.
+
+---
+
+## 7. Rule of thumb
+
+- Changing what the operator **sees** → `web/static/`.
+- Changing what the platform **does** → `web/`, `core/`, `agents/`, `services/`, `plugins/`.
+- Changing what is **stored** → `core/database.py`, `core/persistent_store.py`, `migrations/`, `data/`.
+- Never move a top-level folder just to make the tree look cleaner — use this map instead.

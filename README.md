@@ -16,6 +16,8 @@
   <img src="https://img.shields.io/badge/License-MIT-purple?style=for-the-badge" alt="License">
 </p>
 
+> **New here?** See [STRUCTURE.md](STRUCTURE.md) for the client / server / database map and startup commands. The canonical installation path is `E:\SNMK`.
+
 ---
 
 ## Table of Contents
