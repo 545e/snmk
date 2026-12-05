@@ -53,7 +53,6 @@ from plugins.sdk import (
 )
 from plugins.security import (
     DependencyResolver,
-    PluginPermissionError,
     PluginPermissionManager,
     PluginSecurityError,
     PluginValidationError,

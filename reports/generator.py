@@ -8,7 +8,6 @@ with print-to-PDF formatting.
 import json
 import csv
 import io
-import datetime
 import html as _html
 import xml.etree.ElementTree as ET
 from typing import List, Dict, Any
@@ -821,7 +820,6 @@ class ReportGenerator:
     def generate_docx(self) -> bytes:
         """Generates a professional executive penetration testing report in Microsoft Word (.docx) format."""
         import io
-        import datetime
         try:
             import docx
             from docx.shared import Inches, Pt, RGBColor
@@ -985,7 +983,6 @@ class ReportGenerator:
     def generate_pdf(self) -> bytes:
         """Generates a high-resolution, enterprise penetration testing report in true binary PDF format."""
         import io
-        import datetime
         try:
             from reportlab.lib.pagesizes import letter
             from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether, HRFlowable

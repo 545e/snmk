@@ -201,7 +201,16 @@ async def v1_auth_login(payload: V1LoginPayload):
 @v1_router.post("/auth/logout")
 async def v1_auth_logout(request: Request):
     """Invalidate current operator session."""
-    return v1_envelope(data={"logged_out": True}, message="Session invalidated successfully")
+    from core.app_security import revoke_session
+
+    auth_header = request.headers.get("Authorization", "")
+    token = auth_header.split(" ", 1)[1].strip() if auth_header.lower().startswith("bearer ") else None
+    token = token or request.headers.get("X-API-Key")
+    revoked = revoke_session(token)
+    return v1_envelope(
+        data={"logged_out": True, "session_revoked": revoked},
+        message="Session invalidated successfully" if revoked else "No active session token was presented",
+    )
 
 @v1_router.get("/auth/session")
 async def v1_auth_session(request: Request):

@@ -178,8 +178,23 @@ def test_false_positive_review_workflow():
 # 4. Metrics & Multi-Dimensional Advanced Search (§8.1 & §8.3)
 # ---------------------------------------------------------------------------
 
+def _seed_high_findings(count=4):
+    """Insert deterministic HIGH findings so the tests do not rely on ambient DB data."""
+    for i in range(count):
+        db.save_finding(VulnerabilityFinding(
+            id=f"FIND-CI-SEED-HIGH-{i:03d}",
+            scan_id="scan-ci-seed",
+            title=f"CI seed high finding {i}",
+            description="Deterministic seed for hermetic filtering test",
+            severity=Severity.HIGH,
+            cvss_score=8.0 + i / 10,
+            endpoint=f"/api/ci-seed/{i}",
+        ))
+
+
 def test_finding_metrics_10_cards_and_distributions():
     """Verify 10 summary KPI counts and distribution bars."""
+    _seed_high_findings()
     metrics = db.get_finding_metrics()
     assert "total_findings" in metrics
     assert "open_vulnerabilities" in metrics
@@ -191,13 +206,16 @@ def test_finding_metrics_10_cards_and_distributions():
     assert "fix_in_progress" in metrics
     assert "pending_retest" in metrics
     assert "resolved_verified" in metrics
-    assert metrics["total_findings"] >= 20
+    # Real invariant: every finding lands in exactly one severity bucket.
+    assert metrics["total_findings"] == sum(s["count"] for s in metrics["severity_distribution"])
+    assert metrics["high_findings"] >= 4
     assert len(metrics["severity_distribution"]) == 6
     assert len(metrics["status_distribution"]) == 13
 
 
 def test_list_findings_advanced_filtering_and_sorting():
     """Test multi-dimensional querying, filtering by severity and status, and pagination."""
+    _seed_high_findings()
     items, total = db.list_findings_advanced(
         severity="HIGH",
         limit=10,
@@ -218,10 +236,12 @@ def test_list_findings_advanced_filtering_and_sorting():
 
 def test_api_findings_metrics_endpoint():
     """GET /api/findings/metrics returns 200 with complete metrics schema."""
+    _seed_high_findings()
     resp = client.get("/api/findings/metrics")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["total_findings"] >= 20
+    assert data["total_findings"] == sum(s["count"] for s in data["severity_distribution"])
+    assert data["high_findings"] >= 4
     assert "severity_distribution" in data
 
 
@@ -237,7 +257,7 @@ def test_api_findings_paged_and_compatibility():
     assert resp_paged.status_code == 200
     paged = resp_paged.json()
     assert "items" in paged and "total" in paged
-    assert len(paged["items"]) == 5
+    assert len(paged["items"]) == min(5, paged["total"])
 
 
 def test_api_finding_detail_and_history():

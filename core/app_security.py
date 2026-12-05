@@ -272,6 +272,13 @@ def create_session(identity: str, role: str = "auditor", ttl_seconds: int = 8640
     }
     return token
 
+def revoke_session(token: str | None) -> bool:
+    """Removes a session token so it can no longer authenticate."""
+    if not token:
+        return False
+    return ACTIVE_SESSIONS.pop(token, None) is not None
+
+
 def create_login_session(
     identity: str,
     api_key: Optional[str] = None,
@@ -359,8 +366,13 @@ def authenticate_request(request: Request) -> SecurityContext:
         if session:
             return SecurityContext(authenticated=True, role=session["role"], identity=session["identity"])
 
-    # 3. Check query param (for WebSocket or download links)
-    query_key = request.query_params.get("api_key") or request.query_params.get("token")
+    # 3. Check query param - WebSocket handshakes only.
+    # Browsers cannot set headers on the WS upgrade, so the token has to travel
+    # in the query string there.  For HTTP it is refused: URLs end up in access
+    # logs, proxies and Referer headers, which would leak the credential.
+    query_key = None
+    if request.scope.get("type") == "websocket":
+        query_key = request.query_params.get("api_key") or request.query_params.get("token")
     if query_key:
         if is_real_master_key() and hmac.compare_digest(query_key, SWA_MASTER_API_KEY):
             return SecurityContext(authenticated=True, role="admin", identity="master_api_key")

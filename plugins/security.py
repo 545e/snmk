@@ -132,11 +132,18 @@ def resolve_safe_entry_point(package_dir: Path, entry_point: str) -> Path:
         raise PluginSecurityError("Entry point path is empty or contains null bytes")
     if os.path.isabs(ep):
         raise PluginSecurityError(f"Absolute entry_point paths are forbidden: {ep!r}")
-    root_resolved = package_dir.resolve()
-    candidate = (root_resolved / ep).resolve()
-    if not candidate.is_relative_to(root_resolved):
+    # Validate the untrusted segments BEFORE building any path from them.
+    ep_path = Path(ep)
+    if ep_path.drive or ep_path.is_absolute() or ".." in ep_path.parts:
+        raise PluginSecurityError(f"Entry point contains forbidden path segments: {ep!r}")
+
+    # Canonical containment check (same commonpath pattern used elsewhere in
+    # this codebase) so the resolved path can never leave the package root.
+    root_resolved = os.path.realpath(str(package_dir))
+    candidate_resolved = os.path.realpath(os.path.join(root_resolved, ep))
+    if os.path.commonpath([root_resolved, candidate_resolved]) != root_resolved:
         raise PluginSecurityError(f"Entry point escapes plugin package directory: {ep!r}")
-    return candidate
+    return Path(candidate_resolved)
 
 
 def load_manifest_file(manifest_path: Path) -> dict[str, Any]:

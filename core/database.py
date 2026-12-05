@@ -163,6 +163,9 @@ class Database:
 
                 findings_count = cursor.fetchone()[0]
 
+                # Report the real journal mode instead of assuming WAL.
+                journal_mode = cursor.execute("PRAGMA journal_mode;").fetchone()[0]
+
                 # NOTE: ``PRAGMA quick_check`` is a full integrity scan of
                 # the database file (O(database size), not O(1)).  It used to
                 # run on every /health, /health/ready and /health/dependencies
@@ -186,7 +189,7 @@ class Database:
 
                     "findings_count": findings_count,
 
-                    "journal_mode": "WAL",
+                    "journal_mode": str(journal_mode).upper(),
 
                     "integrity": quick_check
 

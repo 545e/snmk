@@ -16,7 +16,6 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from plugins.events import PluginEventBus
-from plugins.plugin_manager import plugin_manager
 from plugins.sdk import PluginCategory, PluginManifest
 from plugins.security import (
     DependencyResolver,
@@ -372,6 +371,13 @@ class TestPluginSystem(unittest.TestCase):
             "trust_level": "third_party",
             "health_status": "HEALTHY",
         }]
+
+        # Bound to defaults so the post-with assertions can never reference an
+        # unassigned name (CodeQL: potentially uninitialized local variable).
+        page_errors: list[str] = []
+        kpi_total = "0"
+        row_count = 0
+        xss_flag = False
 
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)

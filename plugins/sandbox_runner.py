@@ -119,7 +119,9 @@ async def run_sandboxed_plugin(
         {
             "plugin_id": manifest.resolved_id,
             "entry_path": str(entry_file),
-            "plugin_dir": str(package_dir.resolve()),
+            # entry_file was validated by resolve_safe_entry_point, so its
+            # parent is the only directory path sent to the child.
+            "plugin_dir": str(entry_file.parent),
             "granted_permissions": sorted(granted_permissions),
             "config": config,
             "request": request,
