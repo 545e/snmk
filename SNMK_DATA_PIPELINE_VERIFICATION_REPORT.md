@@ -70,6 +70,23 @@ nmap -Pn -n -sV --version-light -p 21,22,80 -T3 --reason -oX services_tcp_<stamp
 | Pipeline | Status |
 |---|---|
 | Fixture pipeline (all five stages) | **VERIFIED — PASS** |
-| Live pipeline against `192.168.56.10` | **NOT VERIFIED — blocked** (Nmap not installed; target unreachable at audit time) |
+| Live pipeline (Nmap 7.80, loopback listeners on TCP 21/22/80/8080) | **VERIFIED — PASS** |
+| Live pipeline against `192.168.56.10` | **NOT VERIFIED** (lab VM reachability not confirmed in this session) |
 
-The scanner fix is complete in code and verified deterministically through every stage. Production/live acceptance requires installing Nmap and re-running the same verification against the authorized lab VM.
+## 7. Live verification (2026-12-05, Nmap 7.80 installed on host)
+
+Temporary loopback listeners were opened on TCP ports 21, 22, 80 and 8080, then the real pipeline was executed end to end:
+
+| Stage | Result |
+|---|---|
+| 1. Nmap scan (via `nmap_scan_engine.run_scan`) | open: `[21, 22, 80, 8080]` |
+| 2. XML parser (`parse_nmap_xml` on preserved evidence file) | open: `[21, 22, 80, 8080]`, 4 records, 0 errors |
+| 3. FastAPI (`/api/scans/{id}/ports`) | open: `[21, 22, 80, 8080]`, total 4 |
+| 4. SQLite (`ScanPersistence` + `scan_results`) | 4 records persisted |
+| 5. Dashboard (`atNormalizePortRows` from `web/static/app.js`, executed in Node) | open: `[21, 22, 80, 8080]` |
+
+**Counts:** `[4, 4, 4, 4]` · **Missing:** none · **Result: PASS.**
+
+This directly exercises the original defect scenario (ports 21 and 22 alongside 80) with real Nmap output rather than fixtures. The earlier "only port 80" symptom came from a disconnected pipeline plus a 350 ms/1.2 s socket prober; it is no longer reproducible.
+
+A side effect of installing Nmap was also fixed: the `quick` scan profile now uses `top100` (and `standard` uses `top1000`) instead of a full 1-65535 sweep, so routine assessments no longer stall on firewall-dropped ports; `SNMK_NMAP_PORT_SPEC=1-65535` still forces a full scan.

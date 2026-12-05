@@ -140,11 +140,11 @@ class TestScopePolicy(unittest.TestCase):
         """A failed DNS lookup must not suggest an arbitrary allowlisted host."""
         from fastapi.testclient import TestClient
 
-        import core.scope_policy as scope_module
+        from core.scope_policy import scope_policy as active_scope_policy
         from web.server import app
 
-        original = getattr(scope_module.scope_policy, "allowed_domains", set())
-        scope_module.scope_policy.allowed_domains = {"starasia.org"}
+        original = getattr(active_scope_policy, "allowed_domains", set())
+        active_scope_policy.allowed_domains = {"starasia.org"}
         try:
             client = TestClient(app)
             response = client.post(
@@ -154,7 +154,7 @@ class TestScopePolicy(unittest.TestCase):
             if response.status_code == 400:
                 self.assertNotIn("Did you mean", response.json()["detail"])
         finally:
-            scope_module.scope_policy.allowed_domains = original
+            active_scope_policy.allowed_domains = original
 
 
 if __name__ == "__main__":

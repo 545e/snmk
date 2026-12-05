@@ -1025,8 +1025,6 @@ class AgentRegistry:
         # Permission boundaries are enforceable, not decorative: a refused
         # target must be reported as REFUSED, never as a successful execution.
         try:
-            from urllib.parse import urlparse
-
             from core.scope_policy import validate_tool_target
 
             host = urlparse(target).hostname or target

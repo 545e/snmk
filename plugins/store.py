@@ -7,7 +7,6 @@ permissions, execution records, execution logs, and installation history.
 from __future__ import annotations
 
 import json
-import sqlite3
 from typing import Any
 
 from core.database import db

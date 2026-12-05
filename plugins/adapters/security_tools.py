@@ -7,8 +7,6 @@ theHarvester, and Burp Suite using SNMK's scope guard and tool integrations.
 from __future__ import annotations
 
 import asyncio
-import datetime as _dt
-import json
 import socket
 import ssl
 import urllib.parse
@@ -322,7 +320,12 @@ class TestSslPlugin(BasePlugin):
         port = int(request.get("port") or parsed.port or 443)
 
         def _inspect_tls() -> dict[str, Any]:
+            # Explicitly require certificate verification and a modern TLS
+            # floor instead of relying on interpreter defaults.
             ctx = ssl.create_default_context()
+            ctx.check_hostname = True
+            ctx.verify_mode = ssl.CERT_REQUIRED
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_2
             with socket.create_connection((host, port), timeout=5.0) as sock:
                 with ctx.wrap_socket(sock, server_hostname=host) as ssock:
                     cert = ssock.getpeercert()

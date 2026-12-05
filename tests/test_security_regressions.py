@@ -190,3 +190,104 @@ class TestSignatureMatchingSafety:
         assert matcher.matches("PostgreSQL.*ERROR") is True
         assert matcher.matches("sqlite3.OperationalError: no such table") is True
         assert matcher.matches("completely clean response") is False
+
+
+# ---------------------------------------------------------------------------
+# Credential handling: query-string secrets, logout revocation, upload limits
+# ---------------------------------------------------------------------------
+class TestCredentialHandling:
+    def _request(self, scope_type, query=b"", headers=None):
+        from starlette.requests import Request
+        from starlette.websockets import WebSocket
+
+        scope = {
+            "type": scope_type,
+            "headers": headers or [],
+            "query_string": query,
+        }
+        if scope_type == "websocket":
+            scope.update({
+                "path": "/ws", "scheme": "ws", "root_path": "",
+                "server": ("testserver", 8000), "client": ("testclient", 50000),
+                "subprotocols": [],
+            })
+            async def _receive():
+                return {"type": "websocket.disconnect"}
+
+            async def _send(_message):
+                return None
+
+            return WebSocket(scope, receive=_receive, send=_send)
+        return Request(scope)
+
+    def test_query_string_token_is_refused_for_http(self, monkeypatch):
+        import core.app_security as security
+        from fastapi import HTTPException
+
+        token = security.create_session(identity="operator", role="admin")
+        monkeypatch.setattr(security, "SWA_AUTH_ENABLED", True)
+        request = self._request("http", query=f"token={token}".encode())
+        with pytest.raises(HTTPException) as raised:
+            security.authenticate_request(request)
+        assert raised.value.status_code == 401
+        security.revoke_session(token)
+
+    def test_query_string_token_still_works_for_websocket(self, monkeypatch):
+        import core.app_security as security
+
+        token = security.create_session(identity="operator", role="admin")
+        monkeypatch.setattr(security, "SWA_AUTH_ENABLED", True)
+        request = self._request("websocket", query=f"token={token}".encode())
+        ctx = security.authenticate_request(request)
+        assert ctx.authenticated is True
+        security.revoke_session(token)
+
+    def test_logout_endpoint_revokes_the_session(self, monkeypatch):
+        import core.app_security as security
+        from fastapi.testclient import TestClient
+        from web.server import app
+
+        token = security.create_session(identity="operator", role="admin")
+        assert token in security.ACTIVE_SESSIONS
+        response = TestClient(app).post(
+            "/api/v1/auth/logout", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code == 200
+        assert response.json()["data"]["session_revoked"] is True
+        assert token not in security.ACTIVE_SESSIONS
+
+
+class TestUploadLimits:
+    def test_oversized_upload_is_rejected_without_full_buffering(self):
+        import asyncio
+        import io
+
+        from fastapi import HTTPException, UploadFile
+        from web.server import _read_upload_limited
+
+        payload = b"x" * (3 * 1024 * 1024)
+        upload = UploadFile(filename="big.bin", file=io.BytesIO(payload))
+        with pytest.raises(HTTPException) as raised:
+            asyncio.run(_read_upload_limited(upload, 2 * 1024 * 1024))
+        assert raised.value.status_code == 413
+
+    def test_small_upload_is_returned_intact(self):
+        import asyncio
+        import io
+
+        from fastapi import UploadFile
+        from web.server import _read_upload_limited
+
+        payload = b"abc" * 1000
+        upload = UploadFile(filename="small.bin", file=io.BytesIO(payload))
+        assert asyncio.run(_read_upload_limited(upload, 1024 * 1024)) == payload
+
+
+class TestDatabaseHealthHonesty:
+    def test_reported_journal_mode_matches_sqlite(self):
+        from core.database import db
+
+        health = db.check_health()
+        with db.get_connection() as conn:
+            actual = conn.execute("PRAGMA journal_mode;").fetchone()[0]
+        assert health["journal_mode"] == str(actual).upper()

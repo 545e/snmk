@@ -5,7 +5,6 @@ Regression Tests for SNMK Enterprise Database, Time Management, File Formats, Br
 from __future__ import annotations
 
 import json
-import sqlite3
 import tempfile
 import time
 import warnings
@@ -13,7 +12,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from fastapi.openapi.utils import _get_api_route_for_openapi
-from fastapi.routing import APIRoute, iter_route_contexts
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 
 from core.database import Database

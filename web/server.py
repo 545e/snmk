@@ -2114,6 +2114,33 @@ async def delete_vuln_assessment_report(report_id: str):
         db.delete_vuln_assessment_report(report_id)
     return {"status": "SUCCESS", "message": f"Report {report_id} deleted"}
 
+_UPLOAD_CHUNK_BYTES = 1024 * 1024
+
+
+async def _read_upload_limited(file: UploadFile, max_bytes: int) -> bytes:
+    """Read an upload in bounded chunks, rejecting oversized files early.
+
+    ``UploadFile.read()`` buffers the whole body in memory before any size
+    check can run, which is a memory-exhaustion primitive.  This reads at most
+    one chunk past ``max_bytes`` and then raises HTTP 413.
+    """
+    safe_name = os.path.basename(file.filename or "upload")
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(_UPLOAD_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File '{safe_name}' exceeds {max_bytes // (1024 * 1024)} MB size limit.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 @app.post("/api/reports/vulnerability-assessment/import/nessus")
 async def import_nessus_report(
     scan_id: str | None = None,
@@ -2123,7 +2150,7 @@ async def import_nessus_report(
     from reports.nessus_report_engine import NessusVulnerabilityReportEngine
     if not file:
         raise HTTPException(status_code=400, detail="No XML file uploaded")
-    content_bytes = await file.read()
+    content_bytes = await _read_upload_limited(file, 50 * 1024 * 1024)
     xml_str = content_bytes.decode("utf-8", errors="replace")
     try:
         imported = NessusVulnerabilityReportEngine.import_nessus_xml(xml_str, scan_id=scan_id)
@@ -4550,11 +4577,7 @@ async def upload_and_analyze_rea(
 
     try:
 
-        content = await file.read()
-
-        if len(content) > 50 * 1024 * 1024:
-
-            raise HTTPException(status_code=413, detail="File size exceeds maximum 50MB limit.")
+        content = await _read_upload_limited(file, 50 * 1024 * 1024)
 
         with open(save_path, "wb") as f:
 
@@ -5702,7 +5725,6 @@ async def run_all_tools_endpoint(req: RunAllToolsRequest):
 
     # Run all enabled OWASP Top 10 plugins
     try:
-        from plugins.plugin_manager import plugin_manager
         await asyncio.wait_for(
             plugin_manager.run_all_enabled_plugins(target=req.target, scan_id=scan_id),
             timeout=10.0
@@ -6353,11 +6375,11 @@ async def upload_dataset(
 
     """Uploads, validates, parses, and scans security datasets for PII/secret leakage."""
 
-    from core.data_management import dataset_manager
+    from core.data_management import MAX_UPLOAD_BYTES, dataset_manager
 
     try:
 
-        raw_bytes = await file.read()
+        raw_bytes = await _read_upload_limited(file, MAX_UPLOAD_BYTES)
 
         meta, preview = dataset_manager.validate_and_save(
 
@@ -9166,17 +9188,14 @@ async def universal_scan_upload_endpoint(
         safe_name = re.sub(r"[^a-zA-Z0-9_.-]", "_", raw_name)
         save_path = os.path.join(scan_dir, safe_name)
 
-        content = await upload.read()
+        content = await _read_upload_limited(upload, 25 * 1024 * 1024)
         total_size += len(content)
-        if len(content) > 25 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail=f"File '{safe_name}' exceeds 25 MB size limit")
+        if total_size > 100 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Total upload payload exceeds 100 MB limit")
 
         with open(save_path, "wb") as f:
             f.write(content)
         saved_paths.append(save_path)
-
-    if total_size > 100 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Total upload payload exceeds 100 MB limit")
 
     background_tasks.add_task(universal_scanner.scan_files, job, saved_paths)
 

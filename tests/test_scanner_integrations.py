@@ -55,7 +55,23 @@ class TestScannerIntegrations(unittest.TestCase):
         self.assertIn("latency_ms", res)
 
     def test_health_check_uninstalled(self):
-        res = asyncio.run(ScannerIntegrations.run_tool_health_check("nmap"))
+        """Hermetic: the tool is missing by construction, not by host state."""
+        from unittest.mock import patch
+
+        fake_inventory = {
+            "nmap": {
+                "name": "Nmap",
+                "installed": False,
+                "binary_path": None,
+                "version": None,
+                "install_guide": "Install via https://nmap.org/download",
+                "capability": "Network discovery",
+                "supported_os": ["Windows", "Linux", "macOS"],
+                "output_format": "xml",
+            }
+        }
+        with patch.object(ScannerIntegrations, "get_tool_inventory", return_value=fake_inventory):
+            res = asyncio.run(ScannerIntegrations.run_tool_health_check("nmap"))
         self.assertEqual(res["status"], "UNAVAILABLE")
         self.assertFalse(res["installed"])
         self.assertIn("Install via", res["message"])

@@ -98,9 +98,20 @@ class SWAOrchestrator:
             service_detection = os.environ.get(
                 "SNMK_NMAP_SERVICE_DETECTION", "1"
             ).strip().lower() not in ("0", "false", "no", "off")
+            # Profile-appropriate port scope: a quick sweep must not run a
+            # full 1-65535 scan (on Windows, firewall-dropped ports can stall
+            # it for minutes). SNMK_NMAP_PORT_SPEC always overrides.
+            profile = getattr(getattr(self.job, "config", None), "profile", None)
+            profile_value = str(getattr(profile, "value", profile) or "").lower()
+            if profile_value in ("quick", "passive_recon", "recon_only"):
+                default_port_spec = "top100"
+            elif profile_value in ("standard", "owasp_top10", "api_security", "lab_assessment"):
+                default_port_spec = "top1000"
+            else:
+                default_port_spec = "1-65535"
             result = await nmap_scan_engine.run_scan(
                 host,
-                ports=os.environ.get("SNMK_NMAP_PORT_SPEC", "1-65535"),
+                ports=os.environ.get("SNMK_NMAP_PORT_SPEC", default_port_spec),
                 protocol=os.environ.get("SNMK_NMAP_PROTOCOL", "tcp"),
                 service_detection=service_detection,
                 timeout=float(os.environ.get("SNMK_NMAP_TIMEOUT", "300")),
