@@ -293,7 +293,8 @@ async function launchScan() {
         const _host = String(target).replace(/^https?:\/\//i, '').split('/')[0].split(':')[0].toLowerCase();
         const isLabTarget = _host === 'localhost' || _host === '::1' || _host === '127.0.0.1' ||
             /^127\./.test(_host) || /^192\.168\./.test(_host) || /^10\./.test(_host) ||
-            /^172\.(1[6-9]|2\d|3[01])\./.test(_host);
+            /^172\.(1[6-9]|2\d|3[01])\./.test(_host) ||
+            /\.(local|localhost|internal|lan|lab)$/.test(_host);
         const payload = {
             target_url: target,
             profile: selectedProfile || 'standard',
@@ -418,7 +419,12 @@ async function launchScan() {
             }
             return;
         }
-        alert('Failed to launch assessment: ' + e.message);
+        if (/Unable to resolve domain/i.test(e.message || '') && input) {
+            input.focus();
+            input.style.borderColor = 'var(--crit, #ef4444)';
+            setTimeout(() => { input.style.borderColor = ''; }, 2500);
+        }
+        alert('Failed to launch assessment: ' + (e.message || 'Unknown error'));
     } finally {
         if (btn) {
             btn.disabled = false;
@@ -770,9 +776,13 @@ async function selectScan(scanId) {
     const cardTargetEl = document.getElementById('socKpiTarget');
     if (cardTargetEl && scan.target_url) cardTargetEl.textContent = scan.target_url;
 
-    // Update Launch Input Target
+    // Update Launch Input Target (skip synthetic test/file targets so they don't hijack the launch bar)
     const launchInputEl = document.getElementById('targetInput');
-    if (launchInputEl && scan.target_url) launchInputEl.value = scan.target_url;
+    const isSyntheticTarget = !scan.target_url ||
+        /clean-target\.local|standalone-test-target/i.test(scan.target_url) ||
+        /^[a-zA-Z]:\\/.test(scan.target_url);
+    if (launchInputEl && !isSyntheticTarget) launchInputEl.value = scan.target_url;
+    if (typeof syncSocTargetScope === 'function') syncSocTargetScope();
 
     // Synchronize Topbar Assessment Dropdown
     const topSelect = document.getElementById('topbarAssessmentSelect');
