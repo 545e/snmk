@@ -14,6 +14,61 @@ from web.server import app
 client = TestClient(app)
 
 
+def test_unverified_findings_are_included_in_docx_report():
+    """A scanner-detected (not PoC verified) finding must still be reported."""
+    import io
+    import re
+    import zipfile
+
+    from reports.generator import ReportGenerator
+
+    target = "http://127.0.0.1:8000"
+    scan = ScanJob(
+        id="scan_report_visibility_001",
+        target_url=target,
+        profile=ScanProfile.QUICK,
+        status=ScanStatus.COMPLETED,
+        config=ScanConfig(target_url=target),
+    )
+    findings = [
+        VulnerabilityFinding(
+            id="find_unverified_info_01",
+            scan_id=scan.id,
+            title="Robots.txt Information Disclosure",
+            severity=Severity.INFO,
+            cvss_score=5.0,
+            endpoint=f"{target}/robots.txt",
+            description="Publicly accessible sensitive asset found at /robots.txt.",
+            verified=False,
+        ),
+        VulnerabilityFinding(
+            id="find_unverified_403_01",
+            scan_id=scan.id,
+            title="Fuzzed Backup Config Exposed",
+            severity=Severity.HIGH,
+            cvss_score=7.0,
+            endpoint=f"{target}/backup/config.bak",
+            description="Request returned HTTP 403 Forbidden when probing for exposed config.",
+            response_evidence="HTTP 403 Forbidden",
+            verified=False,
+        ),
+    ]
+
+    generator = ReportGenerator(scan, findings)
+    assert len(generator.findings) == 2, "no finding may be silently dropped"
+    assert "find_unverified_403_01" in generator.likely_false_positive_ids
+
+    docx_bytes = generator.generate_docx()
+    assert docx_bytes, "DOCX generation must succeed"
+    with zipfile.ZipFile(io.BytesIO(docx_bytes)) as archive:
+        xml = archive.read("word/document.xml").decode("utf-8", "ignore")
+    text = " ".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", xml))
+    assert "Robots.txt Information Disclosure" in text
+    assert "Fuzzed Backup Config Exposed" in text
+    assert "SCANNER DETECTED" in text
+    assert "Zero active vulnerabilities detected" not in text
+
+
 @pytest.fixture(scope="module")
 def setup_test_assessment_data():
     """Seeds test scan and findings to verify report reconciliation."""

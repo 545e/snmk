@@ -26,20 +26,25 @@ _SNMK_SHIELD_SVG = (
 class ReportGenerator:
     def __init__(self, scan: ScanJob, findings: List[VulnerabilityFinding]):
         self.scan = scan
-        # Autonomous Zero False Positive Filter:
-        # Strict validation: HTTP 403 Forbidden indicates access denial, not exposure.
-        cleaned_findings = []
-        for f in findings:
+        # Reports must show every detection the platform made.  A finding that
+        # is not PoC-verified is still a real observation and is labelled as
+        # such in the report; dropping it made an exported report claim "zero
+        # vulnerabilities" while the dashboard listed ten.
+        self.findings = list(findings)
+
+        # Autonomous Zero False Positive heuristic:
+        # HTTP 401/403 on an "exposed file" style finding is usually access
+        # denial rather than exposure.  It is presented as a likely false
+        # positive, never silently deleted.
+        self.likely_false_positive_ids: set[str] = set()
+        for f in self.findings:
             desc = (f.description or "").lower()
             expl = (f.poc_explanation or "").lower()
             evid = (f.response_evidence or "").lower()
             title = (f.title or "").lower()
-            
-            # Check if this finding is claiming exposure based on 401/403/404
             is_403_fp = any(term in desc or term in expl or term in evid for term in ["403", "http 403", "status 403", "returning http 403", "401", "http 401"]) and any(k in title for k in ["fuzzed", "exposed", "environment", "git", "subversion", "backup", ".env", "config"])
-            if not is_403_fp and getattr(f, 'verified', True) is not False:
-                cleaned_findings.append(f)
-        self.findings = cleaned_findings
+            if is_403_fp:
+                self.likely_false_positive_ids.add(f.id)
 
     def _compute_posture(self) -> Dict[str, Any]:
         """Compute realistic security grade and score based on findings."""
@@ -941,20 +946,27 @@ class ReportGenerator:
             for idx, f in enumerate(self.findings, 1):
                 sev_str = f.severity.value
                 doc.add_heading(f"#{idx} [{sev_str}] {f.title}", level=2)
-                
-                f_table = doc.add_table(rows=6, cols=2)
-                f_table.alignment = WD_TABLE_ALIGNMENT.CENTER
-                f_table.columns[0].width = Inches(1.8)
-                f_table.columns[1].width = Inches(5.2)
+
+                if getattr(f, "verified", False):
+                    verification = "PoC VERIFIED"
+                else:
+                    verification = "SCANNER DETECTED - not PoC verified"
+                if f.id in self.likely_false_positive_ids:
+                    verification += " (likely false positive: 401/403 evidence)"
 
                 fields = [
                     ("Severity & CVSS:", f"{sev_str} | CVSS {f.cvss_score} ({f.cvss_vector or 'CVSS:3.1'})"),
+                    ("Verification Status:", verification),
                     ("OWASP & CWE:", f"{f.owasp_category or 'OWASP Top 10'} | {f.cwe_id or 'CWE-Unknown'}"),
                     ("Endpoint & Method:", f"{f.method or 'GET'} {f.endpoint or s.target_url}"),
-                    ("Technical Description:", f.description or "Automated probe confirmed exposure."),
+                    ("Technical Description:", f.description or "Automated probe observed the asset."),
                     ("Proof of Concept (cURL):", f.poc_curl or f"curl -i '{f.endpoint or s.target_url}'"),
                     ("Remediation Guidance:", f.remediation_advice or "Review access control rules and sanitize user inputs.")
                 ]
+                f_table = doc.add_table(rows=len(fields), cols=2)
+                f_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+                f_table.columns[0].width = Inches(1.8)
+                f_table.columns[1].width = Inches(5.2)
                 for r_idx, (k, v) in enumerate(fields):
                     c0 = f_table.cell(r_idx, 0)
                     c1 = f_table.cell(r_idx, 1)
