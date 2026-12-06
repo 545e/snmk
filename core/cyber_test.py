@@ -364,9 +364,13 @@ class CyberTestEngine:
             cwe_id="CWE-200"
         )
         rep = ReportGenerator(mock_scan, [fake_403_finding])
-        if len(rep.findings) == 0:
-            return True, "Autonomous Zero False Positive filter successfully stripped 403 Forbidden false alarm.", "", ""
-        return False, "", "Zero False Positive filter permitted 403 Forbidden finding to pass into report.", "Check ReportGenerator filter."
+        # A 403 response is normally access denial, not exposure - but the
+        # finding is never silently deleted from the report (that made reports
+        # claim "zero vulnerabilities" while the dashboard listed findings).
+        # It must be kept and explicitly flagged as a likely false positive.
+        if len(rep.findings) == 1 and "fp_1" in rep.likely_false_positive_ids:
+            return True, "Zero False Positive filter flagged the 403 Forbidden finding as a likely false positive (kept and labelled, never silently dropped).", "", ""
+        return False, "", "Report filter did not flag the 403 Forbidden finding as a likely false positive.", "Check ReportGenerator.likely_false_positive_ids."
 
     def _test_dependency_scanner(self, target_url: str):
         from core.scanner_integrations import ScannerIntegrations

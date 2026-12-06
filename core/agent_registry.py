@@ -29,6 +29,7 @@ import logging
 import os
 import time
 import uuid
+import weakref
 from typing import Any
 from urllib.parse import urlparse
 
@@ -40,6 +41,23 @@ from core import tls_policy
 from core.error_sanitizer import safe_error, safe_log_text
 
 logger = logging.getLogger("swa.agent_registry")
+
+# One semaphore per running event loop (tests use many short-lived loops).
+_AGENT_SEMAPHORES: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore]" = weakref.WeakKeyDictionary()
+
+
+def _agent_execution_semaphore() -> asyncio.Semaphore:
+    """Bounds how many agent tasks execute at once in this process."""
+    loop = asyncio.get_running_loop()
+    semaphore = _AGENT_SEMAPHORES.get(loop)
+    if semaphore is None:
+        try:
+            limit = int(os.environ.get("SNMK_MAX_CONCURRENT_AGENT_TASKS", "8"))
+        except ValueError:
+            limit = 8
+        semaphore = asyncio.Semaphore(max(1, limit))
+        _AGENT_SEMAPHORES[loop] = semaphore
+    return semaphore
 
 
 class ExtendedAgentManifest(BaseModel):
@@ -1024,7 +1042,65 @@ class AgentRegistry:
             logger.error(f"Error synchronizing agents to database: {safe_log_text(e)}")
         return count
 
+    @staticmethod
+    def _persist_task_record(record: dict[str, Any]) -> None:
+        """Persist every dispatch outcome (including refusals) to agent history."""
+        try:
+            from core.database import db
+
+            db.save_agent_task(record)
+        except Exception:
+            logger.debug("Agent task persistence skipped", exc_info=True)
+
+    def _refusal(
+        self,
+        manifest: ExtendedAgentManifest,
+        scan_id: str,
+        title: str | None,
+        inputs: dict[str, Any],
+        target: str,
+        reason: str,
+    ) -> dict[str, Any]:
+        """A refused task is recorded as REFUSED and persisted, never as success."""
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        record = {
+            "id": f"task_{uuid.uuid4().hex[:8]}",
+            "agent_id": manifest.id,
+            "scan_id": scan_id,
+            "title": title or f"Autonomous execution for {manifest.name}",
+            "agent_role": manifest.role or manifest.id,
+            "status": "REFUSED",
+            "inputs": inputs,
+            "outputs": {"scope_verdict": "REFUSED", "reason": reason, "target": target},
+            "evidence": [],
+            "error_message": reason,
+            "started_at": now,
+            "completed_at": now,
+            "duration_seconds": 0.0,
+        }
+        manifest.status = "REFUSED"
+        manifest.last_result = reason
+        self._persist_task_record(record)
+        return record
+
     async def dispatch_agent_by_id(
+        self,
+        agent_id_or_role: str,
+        scan_id: str | None = None,
+        title: str | None = None,
+        inputs: dict[str, Any] | None = None
+    ) -> dict[str, Any] | None:
+        """Dispatches a task under a process-wide concurrency cap.
+
+        The cap (SNMK_MAX_CONCURRENT_AGENT_TASKS, default 8) prevents a burst
+        of agent tasks from flooding threads and subprocesses.
+        """
+        async with _agent_execution_semaphore():
+            return await self._dispatch_agent_by_id_unbounded(
+                agent_id_or_role, scan_id=scan_id, title=title, inputs=inputs
+            )
+
+    async def _dispatch_agent_by_id_unbounded(
         self,
         agent_id_or_role: str,
         scan_id: str | None = None,
@@ -1052,27 +1128,36 @@ class AgentRegistry:
             host = urlparse(target).hostname or target
             scope = validate_tool_target(host, tool_id="agent_dispatch")
             if not scope.is_allowed:
-                return {
-                    "id": f"task_{uuid.uuid4().hex[:8]}",
-                    "agent_id": manifest.id,
-                    "scan_id": scan_id,
-                    "title": title or f"Autonomous execution for {manifest.name}",
-                    "agent_role": manifest.role or manifest.id,
-                    "status": "REFUSED",
-                    "inputs": inputs,
-                    "outputs": {
-                        "scope_verdict": "REFUSED",
-                        "reason": scope.reason,
-                        "target": target,
-                    },
-                    "evidence": {},
-                    "error_message": f"Scope refusal: {scope.reason}",
-                    "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                    "completed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                    "duration_seconds": 0.0,
-                }
+                return self._refusal(manifest, scan_id, title, inputs, target, f"Scope refusal: {scope.reason}")
         except Exception:
             logger.debug("Agent scope pre-check unavailable", exc_info=True)
+
+        # Permission boundaries from the manifest are enforced, not decorative.
+        boundary = getattr(manifest, "permission_boundary", None)
+        if boundary is not None:
+            requested = inputs.get("tools") or inputs.get("tool_id") or inputs.get("tool")
+            if isinstance(requested, str):
+                requested = [requested]
+            requested = [str(t) for t in (requested or [])]
+            allowed = {str(t).lower() for t in (getattr(boundary, "allowed_tools", None) or [])}
+            if requested and allowed:
+                denied = [t for t in requested if t.lower() not in allowed]
+                if denied:
+                    return self._refusal(
+                        manifest, scan_id, title, inputs, target,
+                        f"Tool(s) not permitted by this agent's boundary: {', '.join(denied)}",
+                    )
+            wants_active = bool(inputs.get("active_probe") or inputs.get("exploit") or inputs.get("aggressive"))
+            if wants_active and not getattr(boundary, "can_execute_active_probes", False):
+                return self._refusal(
+                    manifest, scan_id, title, inputs, target,
+                    "This agent's boundary forbids active probes.",
+                )
+            if wants_active and getattr(boundary, "requires_approval_for_exploits", True) and not inputs.get("approval_id"):
+                return self._refusal(
+                    manifest, scan_id, title, inputs, target,
+                    "Exploit-capable action requires an approved approval request (approval_id).",
+                )
 
         title = title or f"Autonomous execution for {manifest.name}"
         start_time = time.time()
@@ -1095,7 +1180,13 @@ class AgentRegistry:
                 res = await agent_workforce.dispatch_task(role_enum, task)
                 manifest.last_executed = now_iso
                 manifest.last_result = res.status
-                return res.model_dump()
+                record = res.model_dump() if hasattr(res, "model_dump") else dict(res)
+                record["agent_role"] = getattr(record.get("agent_role"), "value", record.get("agent_role"))
+                record.setdefault("scan_id", scan_id)
+                record.setdefault("title", title)
+                record.setdefault("duration_seconds", round(time.time() - start_time, 2))
+                self._persist_task_record(record)
+                return record
             except Exception as e:
                 logger.warning(f"Workforce dispatch fallback for {safe_log_text(manifest.role)}: {safe_log_text(e)}")
 
@@ -1115,6 +1206,8 @@ class AgentRegistry:
         # Tracks an engine-level failure so that an agent whose handler
         # raised is not reported as COMPLETED / "executed successfully".
         execution_error = None
+        # An agent with no executable handler must not be reported COMPLETED.
+        not_implemented = False
 
         try:
             if manifest.tier == "owasp_plugins":
@@ -1329,8 +1422,10 @@ class AgentRegistry:
                         cls()
                         outputs["sqli_modes"] = ["error_based", "boolean_blind", "time_blind", "union_query"]
                     elif manifest.id == "multi_injection_suite":
-                        cls()
-                        outputs["injection_classes"] = 27
+                        engine = cls()
+                        checks = sorted(m for m in dir(engine) if m.startswith("audit_"))
+                        outputs["injection_classes"] = len(checks)
+                        outputs["injection_checks"] = checks
                     elif manifest.id == "antivirus_edr_manager":
                         engine = cls() if isinstance(cls, type) else cls
                         outputs["av_edr_inventory"] = engine.get_quick_status() if hasattr(engine, "get_quick_status") else {"status": "ACTIVE"}
@@ -1370,8 +1465,19 @@ class AgentRegistry:
                         cls()
                         outputs["attack_surface_graph"] = {"state": "SYNCHRONIZED", "drift_monitoring": "ACTIVE"}
                     elif manifest.id == "knowledge_graph_engine":
-                        cls()
-                        outputs["knowledge_graph"] = {"nodes": 150, "edges": 320, "status": "ONLINE"}
+                        engine = cls()
+                        graph = None
+                        for getter in ("get_full_graph", "get_graph", "export_graph"):
+                            if hasattr(engine, getter):
+                                graph = getattr(engine, getter)()
+                                break
+                        nodes = getattr(graph, "nodes", None) if graph is not None else None
+                        edges = getattr(graph, "edges", None) if graph is not None else None
+                        outputs["knowledge_graph"] = {
+                            "nodes": len(nodes) if nodes is not None else None,
+                            "edges": len(edges) if edges is not None else None,
+                            "status": "ONLINE" if graph is not None else "NO_GRAPH_API",
+                        }
                     elif manifest.id == "remediation_ticket_engine":
                         cls()
                         outputs["remediation_tickets"] = {"open_tickets": 0, "sla_tiers": ["P0", "P1", "P2", "P3", "P4"]}
@@ -1416,7 +1522,12 @@ class AgentRegistry:
                         cls(scan=dummy_scan, findings=[])
                         outputs["report_templates"] = ["executive", "technical", "developer_remediation"]
                     elif manifest.id == "queue_event_bus":
+                        from core.queue_manager import queue_manager as _queue_manager
+
+                        active_tasks = getattr(_queue_manager, "active_tasks", {}) or {}
                         outputs["queue_bus_status"] = "CONNECTED"
+                        outputs["active_scan_tasks"] = len(active_tasks)
+                        outputs["running_scan_ids"] = list(active_tasks.keys())[:10]
                     elif manifest.id == "llm_inference_client":
                         engine = cls()
                         outputs["llm_gateway"] = engine.get_status()
@@ -1424,7 +1535,9 @@ class AgentRegistry:
                         cls()
                         outputs["notification_channels"] = ["console", "audit_log", "webhook", "sse"]
                     else:
-                        outputs["engine_status"] = "OPERATIONAL"
+                        # No executable handler exists for this engine.
+                        outputs["engine_status"] = "NOT_IMPLEMENTED"
+                        not_implemented = True
                 except Exception as eng_err:
                     outputs["engine_note"] = safe_error("Engine unavailable.", eng_err)
                     execution_error = safe_error("Engine unavailable.", eng_err)
@@ -1524,11 +1637,7 @@ class AgentRegistry:
                     "completed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                     "duration_seconds": duration
                 }
-                try:
-                    from core.database import db
-                    db.save_agent_task(task_record)
-                except Exception:
-                    logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
+                self._persist_task_record(task_record)
                 return task_record
 
             # Any handler that only recorded a *_note did not succeed. Promote
@@ -1550,17 +1659,27 @@ class AgentRegistry:
                 )
                 manifest.status = "FAILED"
                 manifest.last_result = f"ERROR: {execution_error}"
+                final_status = "FAILED"
+            elif not_implemented:
+                outputs["summary"] = (
+                    f"Agent '{manifest.name}' has no executable handler for its engine; "
+                    "nothing was executed."
+                )
+                manifest.status = "NOT_IMPLEMENTED"
+                manifest.last_result = "NOT_IMPLEMENTED"
+                final_status = "NOT_IMPLEMENTED"
             else:
                 outputs["summary"] = f"Agent '{manifest.name}' executed successfully against {target}."
                 manifest.status = "COMPLETED"
                 manifest.last_result = "SUCCESS"
+                final_status = "COMPLETED"
 
             task_record = {
                 "id": task_id,
                 "agent_role": manifest.role or manifest.id,
                 "scan_id": scan_id,
                 "title": title,
-                "status": "FAILED" if execution_error else "COMPLETED",
+                "status": final_status,
                 "inputs": inputs,
                 "outputs": outputs,
                 "evidence": evidence,
@@ -1570,20 +1689,14 @@ class AgentRegistry:
                 "duration_seconds": duration
             }
 
-            try:
-                from core.database import db
-                db.save_agent_task(task_record)
-            except Exception:
-                # Task history persistence is best-effort and non-blocking
-                logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
-
+            self._persist_task_record(task_record)
             return task_record
 
         except Exception as e:
             duration = round(time.time() - start_time, 2)
             manifest.status = "FAILED"
             manifest.last_result = safe_error("ERROR: execution failed.", e)
-            return {
+            failed_record = {
                 "id": task_id,
                 "agent_role": manifest.role or manifest.id,
                 "scan_id": scan_id,
@@ -1597,6 +1710,8 @@ class AgentRegistry:
                 "completed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                 "duration_seconds": duration
             }
+            self._persist_task_record(failed_record)
+            return failed_record
 
     async def execute_all_85_agents(
         self,
@@ -1628,7 +1743,14 @@ class AgentRegistry:
             if _tier not in tier_results:
                 tier_results[_tier] = {"count": 0, "status": "COMPLETED", "agents": []}
 
-        status_counts = {"COMPLETED": 0, "FAILED": 0, "NOT_EXECUTABLE": 0}
+        status_counts = {
+            "COMPLETED": 0,
+            "FAILED": 0,
+            "NOT_EXECUTABLE": 0,
+            "NOT_IMPLEMENTED": 0,
+            "REFUSED": 0,
+            "TIMED_OUT": 0,
+        }
 
         async def _log(msg: str, lvl: str = "INFO"):
             if log_fn:
@@ -1691,6 +1813,8 @@ class AgentRegistry:
                 bucket["status"] = "DEGRADED"
             elif statuses and all(s == "NOT_EXECUTABLE" for s in statuses):
                 bucket["status"] = "REGISTERED_ONLY"
+            elif statuses and any(s == "NOT_IMPLEMENTED" for s in statuses):
+                bucket["status"] = "PARTIAL"
             else:
                 bucket["status"] = "COMPLETED"
 
@@ -1700,7 +1824,9 @@ class AgentRegistry:
         duration = round(time.time() - start_time, 2)
         await _log(
             f"Agent dispatch finished in {duration}s — completed: {status_counts['COMPLETED']}, "
-            f"failed: {status_counts['FAILED']}, registered-only: {status_counts['NOT_EXECUTABLE']}",
+            f"failed: {status_counts['FAILED']}, not-implemented: {status_counts['NOT_IMPLEMENTED']}, "
+            f"refused: {status_counts['REFUSED']}, timed-out: {status_counts['TIMED_OUT']}, "
+            f"registered-only: {status_counts['NOT_EXECUTABLE']}",
             "SUCCESS" if status_counts["FAILED"] == 0 else "WARNING",
         )
 
@@ -1711,6 +1837,9 @@ class AgentRegistry:
             "executed_agents": executed_count,
             "successful_agents": success_count,
             "failed_agents": status_counts["FAILED"],
+            "not_implemented_agents": status_counts["NOT_IMPLEMENTED"],
+            "refused_agents": status_counts["REFUSED"],
+            "timed_out_agents": status_counts["TIMED_OUT"],
             "not_executable_agents": status_counts["NOT_EXECUTABLE"],
             "duration_seconds": duration,
             "status": "COMPLETED" if status_counts["FAILED"] == 0 else "DEGRADED",

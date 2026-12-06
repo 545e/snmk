@@ -27,24 +27,24 @@ def test_dispatch_task_enforces_its_timeout():
 
 
 def test_dispatch_api_preserves_refused_status():
-    """A REFUSED result must not be relabelled COMPLETED by the API layer.
-
-    The modular handler is called directly because the enterprise router
-    currently registers the same path first and shadows it over HTTP.
-    """
-    from web.api import agents as agents_api
-
+    """A REFUSED result must not be relabelled COMPLETED by the API layer."""
     agent_id = agent_registry.list_manifests()[0].id
 
     async def refused(**kwargs):
         return {"status": "REFUSED", "error_message": "Scope refusal", "outputs": {}}
 
-    with patch.object(agent_registry, "dispatch_task", refused):
-        response = asyncio.run(
-            agents_api.dispatch_agent_task(agent_id, agents_api.AgentTaskRequest(title="probe"))
-        )
+    with patch.object(agent_registry, "dispatch_agent_by_id", refused):
+        response = client.post(f"/api/agents/{agent_id}/task", json={"title": "probe"})
 
-    assert response["status"] == "REFUSED"
+    assert response.status_code == 200
+    assert response.json()["status"] == "REFUSED"
+
+
+def test_only_one_agent_router_is_registered():
+    """The duplicate modular agent router was consolidated away."""
+    from pathlib import Path
+
+    assert not (Path(__file__).resolve().parent.parent / "web" / "api" / "agents.py").exists()
 
 
 def test_enterprise_dispatch_reports_timeout_as_504():
