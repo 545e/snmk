@@ -1,0 +1,125 @@
+# Dynamic Application Security Testing (DAST) with OWASP ZAP.
+#
+# SonarQube (static analysis) lives in sonarqube.yml. This workflow is the
+# dynamic counterpart: it boots the SNMK server on the runner and crawls /
+# passively scans it with OWASP ZAP's spider.
+#
+# It intentionally runs the *baseline* (crawler + passive rules), which is
+# safe and non-destructive. An active scan belongs in a nightly job against an
+# isolated instance, not on every pull request.
+name: DAST - OWASP ZAP Baseline
+
+on:
+  push:
+    branches: [ main, generation-2-complete-modernization ]
+  pull_request:
+    branches: [ main, generation-2-complete-modernization ]
+  workflow_dispatch:
+  schedule:
+    - cron: '15 3 * * 3'   # weekly, Wednesday 03:15 UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dast-zap-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zap-baseline:
+    name: ZAP crawler and passive scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y libpcap-dev
+
+      - name: Install SNMK dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Start SNMK on loopback
+        env:
+          HEADLESS: '1'
+          SWA_HOST: 127.0.0.1
+          SWA_PORT: '8000'
+          # Throwaway database: the DAST scan must never touch real data.
+          SWA_DB_PATH: ${{ runner.temp }}/dast-scan.db
+        run: |
+          nohup python run.py > "${RUNNER_TEMP}/snmk-dast-server.log" 2>&1 &
+          echo "SERVER_PID=$!" >> "$GITHUB_ENV"
+          for i in $(seq 1 120); do
+            if curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1; then
+              echo "SNMK is healthy after ${i} attempt(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::SNMK did not become healthy in time"
+          tail -100 "${RUNNER_TEMP}/snmk-dast-server.log"
+          exit 1
+
+      # ZAP's spider is the crawler; the baseline ruleset is passive-only.
+      # --network host lets the ZAP container reach the server on loopback.
+      - name: OWASP ZAP baseline (crawler + passive rules)
+        continue-on-error: true
+        run: |
+          mkdir -p zap-report
+          docker run --rm --network host \
+            -v "${{ github.workspace }}/zap-report:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zap-stable \
+            zap-baseline.py \
+            -t http://127.0.0.1:8000/ \
+            -r zap-report.html \
+            -J zap-report.json \
+            -x zap-report.xml \
+            -w zap-report.md \
+            -I
+
+      - name: Stop SNMK server
+        if: always()
+        run: |
+          if [ -n "${SERVER_PID:-}" ]; then
+            kill "${SERVER_PID}" 2>/dev/null || true
+          fi
+          tail -50 "${RUNNER_TEMP}/snmk-dast-server.log" || true
+
+      - name: Upload SNMK server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dast-server-log
+          path: ${{ runner.temp }}/snmk-dast-server.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload ZAP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-baseline-report
+          path: zap-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Summarise ZAP alerts
+        if: always()
+        run: |
+          if [ -f zap-report/zap-report.md ]; then
+            cat zap-report/zap-report.md
+          else
+            echo "::warning::No ZAP markdown report was produced."
+          fi
