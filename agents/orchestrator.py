@@ -183,13 +183,18 @@ class SWAOrchestrator:
             recon_agent = ReconAgent(self.scan_id, self.job.target_url, timeout=self.config.timeout_sec)
             recon_data = await recon_agent.run()
 
+            # Persist recon immediately: the dashboard reads subdomains from
+            # this record, and the Nmap phase below can take minutes. Holding
+            # the write until after Nmap made a finished subdomain discovery
+            # look like "No Subdomains Discovered" for the whole scan.
+            db.update_scan_recon(self.scan_id, recon_data, 0)
+            self.job.recon_data = recon_data
+
             # Phase 2b: Authoritative Nmap discovery.  The built-in socket
             # prober is a fallback, not the source of truth for port state.
             # Full TCP (-p-) is the default; every observed state is preserved.
             await self._run_authoritative_port_discovery(recon_data)
-
             db.update_scan_recon(self.scan_id, recon_data, 0)
-            self.job.recon_data = recon_data
 
             # Harvest any Subdomain Takeover findings discovered by Amass engine
             takeover_findings = getattr(recon_agent, "takeover_findings", [])

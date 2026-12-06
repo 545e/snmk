@@ -71,6 +71,58 @@ class TestReportDownloadTraversal(unittest.TestCase):
                 self.assertIsNotNone(pattern.fullmatch(good))
 
 
+class TestReconPersistenceOrdering(unittest.TestCase):
+    def test_recon_is_saved_before_the_nmap_phase(self):
+        """The dashboard reads subdomains from the persisted recon record.
+
+        Saving it only after Nmap made a completed subdomain discovery look
+        like "No Subdomains Discovered" for the whole Nmap phase.
+        """
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock, patch
+
+        from agents import orchestrator as orch_mod
+        from core.models import ReconResult, ScanConfig, ScanJob, ScanProfile, ScanStatus
+
+        calls: list[str] = []
+
+        class FakeReconAgent:
+            def __init__(self, *args, **kwargs):
+                self.domain = "example.test"
+                self.base_url = "http://example.test"
+                self.takeover_findings = []
+                self.recon_findings = []
+
+            async def run(self):
+                return ReconResult(target="http://127.0.0.1:9")
+
+        async def fake_nmap(self, recon_data):
+            calls.append("nmap")
+            raise RuntimeError("stop after ordering check")
+
+        fake_db = MagicMock()
+        fake_db.update_scan_recon.side_effect = lambda *a, **k: calls.append("save_recon")
+
+        job = ScanJob(
+            id="scan_unit_recon_order",
+            target_url="http://127.0.0.1:9",
+            status=ScanStatus.INITIALIZED,
+            profile=ScanProfile.LAB_ASSESSMENT,
+            config=ScanConfig(target_url="http://127.0.0.1:9", profile=ScanProfile.LAB_ASSESSMENT),
+        )
+        with patch.object(orch_mod, "db", fake_db), \
+             patch.object(orch_mod, "ReconAgent", FakeReconAgent), \
+             patch.object(orch_mod.SWAOrchestrator, "_run_authoritative_port_discovery", fake_nmap), \
+             patch.object(orch_mod.queue_manager, "broadcast_event", new=AsyncMock()), \
+             patch.object(orch_mod.queue_manager, "emit_progress", new=AsyncMock()), \
+             patch.object(orch_mod.queue_manager, "emit_finding", new=AsyncMock()):
+            asyncio.run(orch_mod.SWAOrchestrator(job).execute())
+
+        self.assertIn("save_recon", calls)
+        self.assertIn("nmap", calls)
+        self.assertLess(calls.index("save_recon"), calls.index("nmap"))
+
+
 class TestRateLimiterOrdering(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app, client=("198.51.100.23", 51000))
