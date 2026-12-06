@@ -424,7 +424,16 @@ async function launchScan() {
             input.style.borderColor = 'var(--crit, #ef4444)';
             setTimeout(() => { input.style.borderColor = ''; }, 2500);
         }
-        alert('Failed to launch assessment: ' + (e.message || 'Unknown error'));
+        const isNetworkError = /failed to fetch|network error|load failed/i.test(e.message || '');
+        if (isNetworkError) {
+            alert(
+                'Cannot reach the SNMK server.\n\n' +
+                'The API at ' + (typeof SNMK !== 'undefined' && SNMK.api ? SNMK.api.getBaseUrl() : location.origin) +
+                ' is not responding. Start the server (run.py) and try again.'
+            );
+        } else {
+            alert('Failed to launch assessment: ' + (e.message || 'Unknown error'));
+        }
     } finally {
         if (btn) {
             btn.disabled = false;
@@ -14647,7 +14656,12 @@ function syncSocTargetScope() {
             return;
         }
         const host = String(target).replace(/^https?:\/\//i, '').split('/')[0].split(':')[0].toLowerCase();
-        const inScope = (scope.allowed_domains || []).some(d => String(d).toLowerCase() === host);
+        // A subdomain of an authorized domain is in scope too
+        // (www.example.com is covered by example.com).
+        const inScope = (scope.allowed_domains || []).some(d => {
+            const allowed = String(d).toLowerCase().replace(/^\.+/, '');
+            return allowed && (host === allowed || host.endsWith('.' + allowed));
+        });
         const state = inScope ? 'Authorized scope'
             : (scope.lab_mode_globally_enabled ? 'Lab mode enabled' : 'Scope not authorized');
         telemetry.textContent = `${state} · UI ${frontendOrigin} · API ${backendOrigin}`;
