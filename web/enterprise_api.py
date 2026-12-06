@@ -658,6 +658,8 @@ class AgentTaskDispatchReq(BaseModel):
 
     inputs: dict[str, Any] = Field(default_factory=dict)
 
+    timeout_sec: int = Field(default=120, ge=5, le=600)
+
 
 
 
@@ -672,12 +674,21 @@ class AgentTaskDispatchReq(BaseModel):
 async def dispatch_agent_task(agent_role: str, req: AgentTaskDispatchReq):
     """Dispatches a standalone task to any of the registered specialist agents across 6 operational tiers."""
     from core.agent_registry import agent_registry
-    result = await agent_registry.dispatch_agent_by_id(
-        agent_id_or_role=agent_role,
-        scan_id=req.scan_id or "adhoc_task",
-        title=req.title,
-        inputs=req.inputs
-    )
+    try:
+        result = await asyncio.wait_for(
+            agent_registry.dispatch_agent_by_id(
+                agent_id_or_role=agent_role,
+                scan_id=req.scan_id or "adhoc_task",
+                title=req.title,
+                inputs=req.inputs,
+            ),
+            timeout=float(req.timeout_sec),
+        )
+    except asyncio.TimeoutError:
+        raise HTTPException(
+            status_code=504,
+            detail=f"Agent '{agent_role}' exceeded its {req.timeout_sec}s execution budget.",
+        )
     if not result:
         raise HTTPException(status_code=404, detail=f"Invalid agent role or ID: {agent_role}. registered agents available.")
     return result

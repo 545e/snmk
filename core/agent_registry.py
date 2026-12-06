@@ -893,27 +893,49 @@ class AgentRegistry:
         context: dict[str, Any] | None = None,
         timeout_sec: int = 60,
     ) -> dict[str, Any]:
-        """Dispatches an autonomous task to the designated specialist agent and returns execution results."""
-        inputs = dict(context or {})
-        inputs["task"] = task
-        inputs["timeout_sec"] = timeout_sec
-        result = await self.dispatch_agent_by_id(
-            agent_id_or_role=agent_id,
-            title=task,
-            inputs=inputs,
-        )
-        if result:
-            return result
+        """Dispatches an autonomous task to the designated specialist agent and returns execution results.
+
+        The requested ``timeout_sec`` is actually enforced: an agent that
+        overruns its budget is reported as TIMED_OUT, never as COMPLETED.
+        """
         manifest = self.get_agent(agent_id)
         if not manifest:
             raise ValueError(f"Agent '{agent_id}' not found in registry")
-        return {
-            "agent_id": manifest.id,
-            "role": manifest.role,
-            "status": "COMPLETED",
-            "task": task,
-            "result": f"Agent {manifest.name} ({manifest.role}) dispatched successfully with non-destructive guards.",
-        }
+
+        inputs = dict(context or {})
+        inputs["task"] = task
+        inputs["timeout_sec"] = timeout_sec
+        budget = float(max(5, min(int(timeout_sec), 600)))
+        try:
+            result = await asyncio.wait_for(
+                self.dispatch_agent_by_id(
+                    agent_id_or_role=agent_id,
+                    title=task,
+                    inputs=inputs,
+                ),
+                timeout=budget,
+            )
+        except asyncio.TimeoutError:
+            manifest.status = "TIMED_OUT"
+            manifest.last_result = f"TIMED_OUT after {budget:g}s"
+            return {
+                "agent_id": manifest.id,
+                "role": manifest.role,
+                "status": "TIMED_OUT",
+                "task": task,
+                "error_message": f"Agent exceeded its {budget:g}s execution budget.",
+                "duration_seconds": budget,
+            }
+        if result is None:
+            manifest.status = "FAILED"
+            return {
+                "agent_id": manifest.id,
+                "role": manifest.role,
+                "status": "FAILED",
+                "task": task,
+                "error_message": "Agent produced no result.",
+            }
+        return result
 
     def get_summary(self) -> dict[str, Any]:
         """Returns structured metrics for the complete agent workforce."""

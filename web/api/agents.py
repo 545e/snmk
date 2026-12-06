@@ -81,9 +81,12 @@ async def dispatch_agent_task(agent_id: str, req: AgentTaskRequest) -> dict[str,
         return {
             "agent_id": agent.id,
             "role": agent.role,
-            "status": "COMPLETED" if (result and result.get("status") != "FAILED") else "FAILED",
+            # Pass the real outcome through: a REFUSED or TIMED_OUT task must
+            # never be relabelled as COMPLETED.
+            "status": (result or {}).get("status") or "FAILED",
             "result": result,
             "outputs": result.get("outputs", {}) if isinstance(result, dict) else {},
+            "error_message": result.get("error_message") if isinstance(result, dict) else None,
             "duration_seconds": result.get("duration_seconds", 0) if isinstance(result, dict) else 0,
         }
     except Exception as e:
