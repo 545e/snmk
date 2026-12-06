@@ -11673,31 +11673,40 @@ async function submitAgentTaskExecution(role) {
         }
 
         const out = task.outputs || {};
+        const status = String(task.status || out.status || 'UNKNOWN').toUpperCase();
+        const succeeded = status === 'COMPLETED' || status === 'SUCCESS';
         const findingsCount = out.findings_count !== undefined ? out.findings_count : (out.findings ? out.findings.length : 0);
-        const aiReasoning = out.ai_reasoning || 'AI reasoning completed.';
+        const aiReasoning = out.ai_reasoning || out.summary || 'No detailed output was returned.';
         const provider = out.ai_provider || 'vault-provider';
         const model = out.ai_model || 'default';
         const standard = out.owasp_standard || 'OWASP 2025 Standard';
+        const reason = task.error_message || out.reason || out.error_message || '';
 
         if (resBox) {
-            resBox.style.background = 'rgba(34, 197, 94, 0.08)';
-            resBox.style.border = '1px solid rgba(34, 197, 94, 0.3)';
+            resBox.style.background = succeeded ? 'rgba(34, 197, 94, 0.08)' : 'rgba(239, 68, 68, 0.12)';
+            resBox.style.border = succeeded ? '1px solid rgba(34, 197, 94, 0.3)' : '1px solid rgba(239, 68, 68, 0.35)';
             resBox.style.color = 'var(--text-title)';
-            resBox.innerHTML = `
+            resBox.innerHTML = succeeded ? `
                 <div style="font-weight: 800; color: #22c55e; margin-bottom: 8px;">
-                    ✅ Task Completed in ${task.duration_seconds}s • ${standard}
+                    ✅ Task Completed in ${escapeHtml(task.duration_seconds)}s • ${escapeHtml(standard)}
                 </div>
                 <div style="font-size: 11.5px; margin-bottom: 8px; color: var(--text-muted);">
-                    <strong>Findings:</strong> ${findingsCount} detected | <strong>AI Provider:</strong> ${provider} (${model})
+                    <strong>Findings:</strong> ${escapeHtml(findingsCount)} detected | <strong>AI Provider:</strong> ${escapeHtml(provider)} (${escapeHtml(model)})
                 </div>
                 <div style="font-size: 12px; line-height: 1.5; background: var(--bg-card); padding: 10px; border-radius: 6px; border: 1px solid var(--border); white-space: pre-wrap; font-family: var(--mono); max-height: 140px; overflow-y: auto;">
-${aiReasoning}
+${escapeHtml(aiReasoning)}
                 </div>
+            ` : `
+                <div style="font-weight: 800; color: #ef4444; margin-bottom: 8px;">
+                    ❌ Task ${escapeHtml(status)} • agent ${escapeHtml(role)}
+                </div>
+                ${reason ? `<div style="font-size: 12px; line-height: 1.5; white-space: pre-wrap; font-family: var(--mono);">${escapeHtml(reason)}</div>` : ''}
+                ${aiReasoning ? `<div style="font-size: 11.5px; color: var(--text-muted); margin-top: 8px;">${escapeHtml(aiReasoning)}</div>` : ''}
             `;
         }
         if (execBtn) {
             execBtn.disabled = false;
-            execBtn.textContent = 'Execute Again';
+            execBtn.textContent = succeeded ? 'Execute Again' : 'Retry Execution';
         }
         loadAgentsGrid();
     } catch(err) {
