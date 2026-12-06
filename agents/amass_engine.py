@@ -62,6 +62,10 @@ from core.queue_manager import queue_manager
 from core import tls_policy
 from core.error_sanitizer import safe_error
 
+# Binaries bundled with the repository (see tools/bin) are preferred alongside
+# anything on PATH.
+TOOLS_BIN_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "bin")
+
 # Comprehensive 350+ Curated Enterprise, Microservices & Cloud Infrastructure Wordlist
 AMASS_EXPANDED_WORDLIST = [
     # Core & Common
@@ -344,6 +348,7 @@ class AmassSubdomainEngine:
             return which_path
 
         candidates = [
+            os.path.join(TOOLS_BIN_DIR, "amass.exe"),
             r"C:\tools\amass.exe",
             r"C:\ProgramData\chocolatey\bin\amass.exe",
             os.path.expanduser("~/go/bin/amass.exe"),
@@ -364,6 +369,7 @@ class AmassSubdomainEngine:
             return which_path
 
         candidates = [
+            os.path.join(TOOLS_BIN_DIR, "subfinder.exe"),
             r"C:\tools\subfinder.exe",
             r"C:\ProgramData\chocolatey\bin\subfinder.exe",
             os.path.expanduser("~/go/bin/subfinder.exe"),
