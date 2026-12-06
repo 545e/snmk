@@ -7389,6 +7389,10 @@ from web.ai_agent_api import router as ai_agent_router
 
 app.include_router(ai_agent_router)
 
+from web.crawler_api import router as crawler_router
+
+app.include_router(crawler_router)
+
 # Include Master Unified API v1 Router
 from web.v1.router import v1_router
 
