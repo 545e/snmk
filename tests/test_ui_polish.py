@@ -84,6 +84,15 @@ def test_workspace_badges_sync_from_live_data():
     assert "syncWorkspaceTabBadges()" in init_fn
 
 
+def test_scope_indicator_accepts_subdomains_of_authorized_domains():
+    assert "host.endsWith('.' + allowed)" in APP_JS
+
+
+def test_network_launch_failure_is_explained():
+    assert "Cannot reach the SNMK server." in APP_JS
+    assert "isNetworkError" in APP_JS
+
+
 def test_dashboard_agent_kpis_are_not_hardcoded():
     assert "elWfReg.textContent = '85'" not in APP_JS
     assert "elWfInit.textContent = '85'" not in APP_JS
