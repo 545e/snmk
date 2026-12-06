@@ -7393,6 +7393,10 @@ from web.crawler_api import router as crawler_router
 
 app.include_router(crawler_router)
 
+from web.autofix_api import router as autofix_router
+
+app.include_router(autofix_router)
+
 # Include Master Unified API v1 Router
 from web.v1.router import v1_router
 
