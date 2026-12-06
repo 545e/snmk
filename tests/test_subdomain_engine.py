@@ -224,5 +224,22 @@ class TestSubdomainEngine(unittest.TestCase):
         self.loop.run_until_complete(run_test())
 
 
+    def test_11_bundled_tools_bin_is_searched(self):
+        """A binary shipped in the repository's tools/bin is discovered."""
+        import os
+        import tempfile
+
+        import agents.amass_engine as amass_mod
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = os.path.join(tmp, "subfinder.exe")
+            with open(fake, "wb") as fh:
+                fh.write(b"stub")
+            engine = AmassSubdomainEngine("scan_test_11", "example.com")
+            with patch.object(amass_mod, "TOOLS_BIN_DIR", tmp), \
+                 patch.object(amass_mod.shutil, "which", return_value=None):
+                self.assertEqual(engine._locate_subfinder_binary(), fake)
+
+
 if __name__ == "__main__":
     unittest.main()
