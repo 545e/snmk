@@ -9481,7 +9481,6 @@ try:
     from web.api import (
         scans_router as _scans_r,
         subdomains_router as _subdomains_r,
-        agents_router as _agents_r,
         findings_router as _findings_r,
         integrations_router as _integ_r,
         plugins_router as _plugins_r,
@@ -9496,7 +9495,7 @@ try:
                 _existing_route_keys.add((_m, _ar.path))
 
     _clean_api_router = _APIRouter(prefix="/api")
-    for _sub_r in (_scans_r, _subdomains_r, _agents_r, _findings_r, _integ_r, _plugins_r, _reports_r):
+    for _sub_r in (_scans_r, _subdomains_r, _findings_r, _integ_r, _plugins_r, _reports_r):
         for _r in _sub_r.routes:
             if not isinstance(_r, _APIRoute):
                 continue
