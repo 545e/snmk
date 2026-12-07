@@ -726,21 +726,16 @@ function initMapLeaflet() {
 
     try {
         mapLeafletInstance = L.map('mapLeafletContainer').setView([20.0, 0.0], 2);
-        const darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-            subdomains: 'abcd',
-            maxZoom: 19
+        // OpenStreetMap tiles are keyless and always available; the
+        // .map-tiles-dark CSS filter renders them in the SOC dark theme.
+        // CARTO's basemaps now return "API KEY REQUIRED" watermarked tiles
+        // unless a key is configured, so they are no longer used.
+        const baseTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19,
+            className: 'map-tiles-dark'
         });
-        let fallbackApplied = false;
-        darkTiles.on('tileerror', () => {
-            if (fallbackApplied || !mapLeafletInstance) return;
-            fallbackApplied = true;
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; OpenStreetMap contributors',
-                maxZoom: 19
-            }).addTo(mapLeafletInstance);
-        });
-        darkTiles.addTo(mapLeafletInstance);
+        baseTiles.addTo(mapLeafletInstance);
         setTimeout(() => { if (mapLeafletInstance) mapLeafletInstance.invalidateSize(); }, 250);
     } catch (err) {
         console.error("[MAP] Leaflet initialization error:", err);
