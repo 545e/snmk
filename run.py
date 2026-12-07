@@ -96,8 +96,18 @@ if __name__ == "__main__":
         existing_url = f"http://127.0.0.1:{running_port}"
         print(f"[i] SNMK is already running at {existing_url}")
         print("[i] Reusing the existing instance instead of starting another one.")
+        print("[i] The server keeps running in the background; this window can be closed.")
         if not os.environ.get("DOCKER_CONTAINER") and not os.environ.get("HEADLESS"):
-            open_browser(existing_url)
+            # Open synchronously: the process exits right after this, which
+            # would kill the daemon thread used by open_browser().
+            print(f"[+] Opening {existing_url} in your browser...")
+            try:
+                if sys.platform.startswith("win"):
+                    os.system(f'start "" "{existing_url}"')
+                else:
+                    webbrowser.open(existing_url)
+            except Exception:
+                logging.getLogger(__name__).debug("Could not open browser", exc_info=True)
         raise SystemExit(0)
 
     # Check if port is occupied
