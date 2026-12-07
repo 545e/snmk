@@ -304,7 +304,8 @@ async function launchScan() {
         let res = await apiFetch('/api/scans', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(payload),
+            timeout: 600000
         });
 
         let scan = null;
@@ -323,7 +324,8 @@ async function launchScan() {
                     const retryRes = await apiFetch('/api/scans', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
+                        body: JSON.stringify(payload),
+                        timeout: 600000
                     });
                     if (retryRes.ok) {
                         scan = await retryRes.json();
@@ -1699,6 +1701,7 @@ async function triggerMultiAgentWorkflow() {
         const ctxTargetEl = document.getElementById("ctxTargetText");
         if (ctxTargetEl) ctxTargetEl.textContent = target;
         const res = await apiFetch("/api/agents/collaborate", {
+            timeout: 900000,
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ target: target })
@@ -4995,6 +4998,7 @@ async function runAllTools() {
         const scanRes = await apiFetch('/api/scans', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            timeout: 600000,
             body: JSON.stringify({ 
                 target_url: target, 
                 profile: 'full_red_team', 
@@ -11205,6 +11209,9 @@ function updateSocAgentFleetKpis(summary, registryLive) {
     const socAgentsEl = document.getElementById('socKpiAgents');
     if (socAgentsEl) socAgentsEl.innerHTML = `${readyAgents} <span class="soc-kpi-unit">Agents Ready</span>`;
 
+    const allToolsBadge = document.getElementById('allToolsAgentsBadge');
+    if (allToolsBadge) allToolsBadge.textContent = `${totalAgents} AGENTS SYNCED`;
+
     const socTiersEl = document.getElementById('socKpiAgentTiers');
     if (socTiersEl) {
         const tierEntries = Object.entries(summary.tiers || {});
@@ -11667,7 +11674,8 @@ async function submitAgentTaskExecution(role) {
         const res = await apiFetch(`/api/agents/${encodeURIComponent(role)}/task`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title: title, inputs: { target: target } })
+            body: JSON.stringify({ title: title, inputs: { target: target } }),
+            timeout: 600000
         });
         const task = await res.json();
         if (!res.ok) {
@@ -13250,7 +13258,8 @@ async function promptRunWorkflow(wfId, wfName) {
         const res = await apiFetch(`/api/automation/workflows/${encodeURIComponent(wfId)}/run`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ target: target.trim(), initiated_by: 'Security_Operator' })
+            body: JSON.stringify({ target: target.trim(), initiated_by: 'Security_Operator' }),
+            timeout: 600000
         });
         const data = await res.json();
         if (!res.ok) {
@@ -13427,7 +13436,8 @@ async function launchAssessmentFromView() {
         const res = await apiFetch('/api/scans', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ target_url: target, profile: profile })
+            body: JSON.stringify({ target_url: target, profile: profile }),
+            timeout: 600000
         });
         const data = await res.json();
         if (!res.ok) {
@@ -14963,7 +14973,8 @@ async function executeAllToolsAudit() {
             res = await swaFetch('/api/tools/run-all', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ target: target, lab_mode: isLab })
+                body: JSON.stringify({ target: target, lab_mode: isLab }),
+                timeout: 600000
             });
         } catch (fetchErr) {
             throw new Error(`Unable to connect to the SNMK backend (Network Error: ${fetchErr.message}). Ensure the server is running on http://127.0.0.1:8000 or http://127.0.0.1:8001.`);
@@ -14986,7 +14997,8 @@ async function executeAllToolsAudit() {
                     const retryRes = await swaFetch('/api/tools/run-all', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ target: target, lab_mode: isLab })
+                        body: JSON.stringify({ target: target, lab_mode: isLab }),
+                        timeout: 600000
                     });
 
                     if (retryRes.ok) {
@@ -18030,7 +18042,8 @@ async function startUniversalScan() {
             const res = await apiFetch('/api/universal-scanner/scan/url', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url: url, scan_mode: mode })
+                body: JSON.stringify({ url: url, scan_mode: mode }),
+                timeout: 600000
             });
             const data = await res.json();
             if (!res.ok) {
@@ -18061,7 +18074,8 @@ async function startUniversalScan() {
         try {
             const res = await apiFetch('/api/universal-scanner/scan/upload', {
                 method: 'POST',
-                body: formData
+                body: formData,
+                timeout: 600000
             });
             const data = await res.json();
             if (!res.ok) {
