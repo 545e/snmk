@@ -215,7 +215,10 @@ def test_remediation_lifecycle_and_retest():
 
         # Execute automated retest probe against healthy /health endpoint
         retest_result = await remediation_engine.run_retest(ticket.id)
-        assert retest_result["status"] in ("VERIFIED_RESOLVED", "FAILED_PERSISTS")
+        assert retest_result["status"] in ("VERIFIED_RESOLVED", "FAILED_PERSISTS", "INCONCLUSIVE")
+        # A 200 without the original payload is NOT proof of remediation.
+        if retest_result["status"] == "INCONCLUSIVE":
+            assert retest_result["lifecycle_status"] == "UNCHANGED"
     asyncio.run(_run())
 
 
