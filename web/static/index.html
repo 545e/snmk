@@ -8184,6 +8184,20 @@ Content-Type: application/json
     </div>
 </div>
 
+<!-- Login overlay: shown automatically when the API answers 401/403. -->
+<div id="authLoginOverlay" style="display: none; position: fixed; inset: 0; background: rgba(3, 7, 18, 0.85); backdrop-filter: blur(6px); z-index: 20000; align-items: center; justify-content: center;">
+    <form id="authLoginForm" onsubmit="submitAuthLogin(event)" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 26px; width: 360px; max-width: 92vw; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 24px 60px rgba(0,0,0,0.6);">
+        <h3 style="margin: 0; color: var(--text-title); font-size: 17px;">Sign in to SNMK</h3>
+        <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Authentication is enabled on this instance.</p>
+        <input id="authLoginIdentity" placeholder="Operator name" autocomplete="username" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
+        <input id="authLoginPassword" type="password" placeholder="Password or API key" autocomplete="current-password" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
+        <input id="authLoginTotp" placeholder="6-digit authenticator code (if MFA enabled)" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
+        <input id="authLoginRecovery" placeholder="Recovery code (instead of TOTP)" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
+        <div id="authLoginError" style="display: none; color: #ef4444; font-size: 12px;"></div>
+        <button type="submit" class="btn btn-primary" style="padding: 9px 14px; font-weight: 700;">Sign In</button>
+    </form>
+</div>
+
 </body>
 
 </html>
