@@ -4279,6 +4279,109 @@ async function analyzeOpenApiSpecFromUi() {
     }
 }
 
+// --- AI Auto-Fix Approval Center -----------------------------------------
+function _autofixStatusColor(status) {
+    const map = {
+        'AWAITING_REVIEW': '#f59e0b', 'APPROVED': '#10b981', 'ROLLED_BACK': '#94a3b8',
+        'FAILED': '#ef4444', 'REFUSED': '#ef4444', 'NO_PATCH_AVAILABLE': '#94a3b8',
+        'PATCH_APPLIED': '#38bdf8', 'PROPOSED': '#38bdf8'
+    };
+    return map[String(status || '').toUpperCase()] || '#94a3b8';
+}
+
+async function loadAutoFixProposals() {
+    const list = document.getElementById('autofixProposalList');
+    if (!list) return;
+    list.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">Loading proposals...</div>';
+    try {
+        const res = await apiFetch('/api/auto-fix/proposals');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const proposals = await res.json();
+        if (!Array.isArray(proposals) || proposals.length === 0) {
+            list.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">No proposals yet.</div>';
+            return;
+        }
+        list.innerHTML = proposals.slice().reverse().map(p => {
+            const status = String(p.status || '').toUpperCase();
+            const color = _autofixStatusColor(status);
+            const canApprove = status === 'AWAITING_REVIEW';
+            const canRollback = ['AWAITING_REVIEW', 'APPROVED', 'PATCH_APPLIED'].includes(status);
+            const test = p.test_result
+                ? `<span style="color: ${p.test_result.passed ? '#10b981' : '#ef4444'}; font-size: 11px; margin-left: 8px;">Tests: ${p.test_result.passed ? 'PASSED' : 'FAILED'}</span>`
+                : '';
+            return `<div style="border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--bg-subtle);">
+                <div style="display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <span style="font-weight: 700; font-size: 13px; color: var(--text-title);">${escapeHtml(p.finding_id)} &middot; ${escapeHtml(p.file_path)}</span>
+                    <span style="font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(148,163,184,0.12); color: ${color};">${escapeHtml(p.status)}</span>
+                </div>
+                <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">Rule: ${escapeHtml(p.rule_id || 'n/a')} &middot; Risk: ${escapeHtml(p.risk_level ?? 'n/a')} &middot; Branch: ${escapeHtml(p.branch || 'n/a')}${test}</div>
+                ${p.error ? `<div style="font-size: 11.5px; color: #ef4444; margin-top: 4px;">${escapeHtml(p.error)}</div>` : ''}
+                ${p.diff ? `<pre style="font-size: 11px; background: var(--bg-dark, #0b0f17); border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-top: 6px; max-height: 160px; overflow: auto; color: var(--text-title);">${escapeHtml(p.diff)}</pre>` : ''}
+                <div style="display: flex; gap: 6px; margin-top: 6px;">
+                    <button class="btn btn-secondary" style="font-size: 11px; padding: 2px 10px;" onclick="approveAutoFixProposal(this.dataset.id)" data-id="${escapeHtml(p.id)}" ${canApprove ? '' : 'disabled'}>Approve</button>
+                    <button class="btn btn-secondary" style="font-size: 11px; padding: 2px 10px; color: #ef4444;" onclick="rollbackAutoFixProposal(this.dataset.id)" data-id="${escapeHtml(p.id)}" ${canRollback ? '' : 'disabled'}>Rollback</button>
+                </div>
+            </div>`;
+        }).join('');
+    } catch (e) {
+        list.innerHTML = `<div style="color: var(--crit); font-size: 12.5px;">Failed to load proposals: ${escapeHtml(e.message)}</div>`;
+    }
+}
+
+async function createAutoFixProposal() {
+    const findingId = (document.getElementById('autofixFindingId')?.value || '').trim();
+    const filePath = (document.getElementById('autofixFilePath')?.value || '').trim();
+    const ruleId = document.getElementById('autofixRuleId')?.value || undefined;
+    const testCommand = (document.getElementById('autofixTestCommand')?.value || '').trim() || undefined;
+    if (!findingId || !filePath) {
+        alert('Finding ID and file path are required.');
+        return;
+    }
+    try {
+        const res = await apiFetch('/api/auto-fix/proposals', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ finding_id: findingId, file_path: filePath, rule_id: ruleId, test_command: testCommand }),
+            timeout: 900000
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        await loadAutoFixProposals();
+        setTimeout(loadAutoFixProposals, 3000);
+    } catch (e) {
+        alert('Failed to create proposal: ' + e.message);
+    }
+}
+
+async function approveAutoFixProposal(id) {
+    try {
+        const res = await apiFetch(`/api/auto-fix/proposals/${encodeURIComponent(id)}/approve`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ approved_by: 'Security_Operator' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        await loadAutoFixProposals();
+    } catch (e) {
+        alert('Approve failed: ' + e.message);
+    }
+}
+
+async function rollbackAutoFixProposal(id) {
+    if (!confirm('Roll back this patch and delete its isolated branch?')) return;
+    try {
+        const res = await apiFetch(`/api/auto-fix/proposals/${encodeURIComponent(id)}/rollback`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        await loadAutoFixProposals();
+    } catch (e) {
+        alert('Rollback failed: ' + e.message);
+    }
+}
+
 // Login overlay: shown when the API rejects a request with 401/403.
 function showAuthLoginOverlay() {
     const overlay = document.getElementById('authLoginOverlay');

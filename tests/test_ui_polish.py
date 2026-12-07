@@ -103,6 +103,19 @@ def test_background_polling_is_leader_elected():
     assert "setInterval(fetchToolHealthSummary, 45000);" not in APP_JS
 
 
+def test_autofix_approval_center_is_wired_and_escaped():
+    assert 'id="autofixProposalList"' in INDEX
+    assert 'onclick="createAutoFixProposal()"' in INDEX
+    for fn in ("loadAutoFixProposals", "createAutoFixProposal", "approveAutoFixProposal", "rollbackAutoFixProposal"):
+        assert f"async function {fn}(" in APP_JS
+    segment = APP_JS[APP_JS.index("async function loadAutoFixProposals()"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "/api/auto-fix/proposals" in segment
+    assert "${escapeHtml(p.finding_id)}" in segment
+    assert "${escapeHtml(p.diff)}" in segment
+    assert "${p.diff}" not in segment
+
+
 def test_login_overlay_is_wired_to_auth_failures():
     assert 'id="authLoginOverlay"' in INDEX
     assert 'id="authLoginTotp"' in INDEX
