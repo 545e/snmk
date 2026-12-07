@@ -88,6 +88,21 @@ def test_scope_indicator_accepts_subdomains_of_authorized_domains():
     assert "host.endsWith('.' + allowed)" in APP_JS
 
 
+def test_long_running_calls_raise_the_client_timeout():
+    for marker in (
+        "body: JSON.stringify(payload),\n            timeout: 600000",
+        "body: JSON.stringify({ target: target, lab_mode: isLab }),\n                timeout: 600000",
+        "timeout: 900000",
+    ):
+        assert marker in APP_JS
+
+
+def test_agent_sync_badge_is_not_hardcoded():
+    assert "85 AGENTS SYNCED" not in INDEX
+    assert 'id="allToolsAgentsBadge"' in INDEX
+    assert "allToolsAgentsBadge" in APP_JS
+
+
 def test_network_launch_failure_is_explained():
     assert "Cannot reach the SNMK server." in APP_JS
     assert "isNetworkError" in APP_JS
