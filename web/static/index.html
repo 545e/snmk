@@ -4985,6 +4985,19 @@ Content-Type: application/json
 
     <!-- TAB 1: API Keys & External Integrations -->
     <div id="settingsTabIntegrations" class="settings-tab-panel">
+        <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <div>
+                    <h3 style="margin: 0; font-size: 15px; color: var(--text-title);">Integration Health Center</h3>
+                    <p style="margin: 4px 0 0; font-size: 12px; color: var(--text-muted);">Five-condition status: configured &rarr; reachable &rarr; authenticated &rarr; executable &rarr; valid output. Unknown conditions are shown as NOT TESTED.</p>
+                </div>
+                <button class="btn btn-secondary" onclick="loadIntegrationHealthCenter()" style="font-size: 12px; padding: 4px 10px;">Refresh Health</button>
+            </div>
+            <div id="integrationHealthSummary" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;"></div>
+            <div id="integrationHealthGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-top: 10px; max-height: 320px; overflow-y: auto;">
+                <div style="color: var(--text-muted); font-size: 12.5px;">Loading health status...</div>
+            </div>
+        </div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                 <span style="font-size: 13px; color: var(--text-muted);">Category:</span>

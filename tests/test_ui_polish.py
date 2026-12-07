@@ -103,6 +103,17 @@ def test_background_polling_is_leader_elected():
     assert "setInterval(fetchToolHealthSummary, 45000);" not in APP_JS
 
 
+def test_health_center_panel_is_wired_and_escaped():
+    assert 'id="integrationHealthGrid"' in INDEX
+    assert 'onclick="loadIntegrationHealthCenter()"' in INDEX
+    segment = APP_JS[APP_JS.index("async function loadIntegrationHealthCenter()"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "/api/integrations/health-center" in segment
+    assert "${escapeHtml(c.name)}" in segment
+    assert "${c.name}" not in segment
+    assert "loadIntegrationHealthCenter();" in APP_JS
+
+
 def test_map_basemap_is_keyless():
     assert "basemaps.cartocdn.com" not in MAP_JS
     assert "https://tile.openstreetmap.org/{z}/{x}/{y}.png" in MAP_JS
