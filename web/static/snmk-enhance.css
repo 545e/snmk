@@ -399,6 +399,11 @@ button:focus-visible, a:focus-visible, .swa-sidebar-link:focus-visible {
 .at-port-other { color: #fbbf24 !important; }
 .at-port-pager { display: flex; justify-content: flex-end; gap: 8px; }
 
+/* Dark-theme rendering for the keyless OpenStreetMap basemap. */
+.map-tiles-dark {
+    filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
+
 /* =====================================================================
    SNMK v3.7 — Data table & responsive toolbar polish
    The asset inventory previously used .custom-table/.table-container with

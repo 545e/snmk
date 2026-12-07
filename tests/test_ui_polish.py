@@ -97,6 +97,13 @@ def test_long_running_calls_raise_the_client_timeout():
         assert marker in APP_JS
 
 
+def test_map_basemap_is_keyless():
+    assert "basemaps.cartocdn.com" not in MAP_JS
+    assert "tile.openstreetmap.org" in MAP_JS
+    assert "map-tiles-dark" in MAP_JS
+    assert ".map-tiles-dark" in ENHANCE_CSS
+
+
 def test_agent_sync_badge_is_not_hardcoded():
     assert "85 AGENTS SYNCED" not in INDEX
     assert 'id="allToolsAgentsBadge"' in INDEX
