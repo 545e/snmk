@@ -7426,6 +7426,10 @@ from web.waf_api import router as waf_router
 
 app.include_router(waf_router)
 
+from web.infrastructure_api import router as infrastructure_router
+
+app.include_router(infrastructure_router)
+
 # Include Master Unified API v1 Router
 from web.v1.router import v1_router
 
