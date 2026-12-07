@@ -144,7 +144,11 @@ def test_out_of_scope_seed_is_refused():
         asyncio.run(crawler.crawl("http://169.254.169.254/latest/meta-data/"))
 
 
-def test_crawler_api_roundtrip(fixture_server):
+def test_crawler_api_roundtrip(fixture_server, monkeypatch):
+    from core.database import db
+
+    recorded = []
+    monkeypatch.setattr(db, "save_http_transaction", lambda txn: recorded.append(txn) or True)
     client = TestClient(app)
     start = client.post("/api/crawler/start", json={"target": fixture_server, "max_depth": 2})
     assert start.status_code == 200
@@ -156,6 +160,8 @@ def test_crawler_api_roundtrip(fixture_server):
     body = results.json()
     assert body["status"] == "COMPLETED"
     assert body["stats"]["pages"] >= 3
+    assert recorded, "the crawler must forward its HTTP observations"
+    assert any(t.get("http_status_code") == 200 for t in recorded)
 
     assert client.get("/api/crawler/results/crawl_missing").status_code == 404
     assert client.post("/api/crawler/crawl_missing/cancel").status_code == 404

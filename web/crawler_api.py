@@ -60,11 +60,15 @@ async def _run_crawl(crawler: WebCrawler, target: str) -> None:
 @router.post("/crawler/start", dependencies=[Depends(require_role(["admin", "operator"]))])
 async def start_crawl(req: CrawlStartRequest, background_tasks: BackgroundTasks) -> dict[str, Any]:
     """Start a bounded crawl of an authorized target."""
+    from core.database import db
+
     crawler = WebCrawler(
         max_urls=req.max_urls,
         max_depth=req.max_depth,
         concurrency=req.concurrency,
         timeout=req.timeout,
+        # Persist every real observation (status code or transport error).
+        transaction_recorder=lambda txn: db.save_http_transaction(txn.model_dump()),
     )
     _CRAWLERS[crawler.crawl_id] = crawler
     _CRAWLS[crawler.crawl_id] = {

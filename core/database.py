@@ -81,6 +81,131 @@ class Database:
         self._local = threading.local()
         self.db_path = db_path
         self.init_db()
+        self._ensure_http_transactions_schema()
+
+    # -- HTTP transaction observations --------------------------------------
+    #
+    # One row per observed request/response (or transport failure). The status
+    # code is nullable by design: a request without an HTTP response must be
+    # stored as NULL plus an error type, never as 0 or a fabricated 200.
+
+    HTTP_TRANSACTION_COLUMNS = (
+        "id", "scan_id", "assessment_id", "finding_id", "evidence_id", "asset",
+        "endpoint_id", "request_url", "endpoint_path", "request_method",
+        "http_status_code", "reason_phrase", "http_version", "response_time_ms",
+        "content_type", "response_size", "redirect_chain", "final_response_url",
+        "request_timestamp", "response_timestamp", "scanner_name",
+        "scanner_version", "auth_context_ref", "request_headers",
+        "response_headers", "error_type", "error_message", "created_at",
+    )
+
+    def _ensure_http_transactions_schema(self):
+        """Additive schema for historical HTTP observations (non-destructive)."""
+        with self.get_connection() as conn:
+            conn.execute("""
+            CREATE TABLE IF NOT EXISTS http_transactions (
+                id TEXT PRIMARY KEY,
+                scan_id TEXT NOT NULL,
+                assessment_id TEXT,
+                finding_id TEXT,
+                evidence_id TEXT,
+                asset TEXT,
+                endpoint_id TEXT,
+                request_url TEXT NOT NULL,
+                endpoint_path TEXT NOT NULL,
+                request_method TEXT NOT NULL,
+                http_status_code INTEGER,
+                reason_phrase TEXT,
+                http_version TEXT,
+                response_time_ms REAL,
+                content_type TEXT,
+                response_size INTEGER,
+                redirect_chain TEXT,
+                final_response_url TEXT,
+                request_timestamp TEXT NOT NULL,
+                response_timestamp TEXT,
+                scanner_name TEXT,
+                scanner_version TEXT,
+                auth_context_ref TEXT,
+                request_headers TEXT,
+                response_headers TEXT,
+                error_type TEXT,
+                error_message TEXT,
+                created_at TEXT NOT NULL
+            )
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_http_txn_scan ON http_transactions (scan_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_http_txn_endpoint ON http_transactions (endpoint_path)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_http_txn_status ON http_transactions (http_status_code)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_http_txn_created ON http_transactions (created_at)")
+            conn.commit()
+
+    def save_http_transaction(self, transaction: dict[str, Any]) -> bool:
+        """Persists one HTTP observation (idempotent on its id)."""
+        payload = dict(transaction)
+        for key in ("redirect_chain", "request_headers", "response_headers"):
+            if key in payload and not isinstance(payload[key], str):
+                default = [] if key == "redirect_chain" else {}
+                payload[key] = json.dumps(payload[key] if payload[key] is not None else default)
+        columns = self.HTTP_TRANSACTION_COLUMNS
+        placeholders = ", ".join("?" for _ in columns)
+        with self.get_connection() as conn:
+            conn.execute(
+                f"INSERT OR REPLACE INTO http_transactions ({', '.join(columns)}) VALUES ({placeholders})",
+                tuple(payload.get(column) for column in columns),
+            )
+            conn.commit()
+        return True
+
+    @staticmethod
+    def _decode_http_transaction(row: dict[str, Any]) -> dict[str, Any]:
+        for key in ("redirect_chain", "request_headers", "response_headers"):
+            if row.get(key):
+                try:
+                    row[key] = json.loads(row[key])
+                except (TypeError, ValueError):
+                    pass
+        return row
+
+    def list_http_transactions(
+        self,
+        scan_id: str | None = None,
+        endpoint: str | None = None,
+        method: str | None = None,
+        status_code: int | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Returns observations newest-first. Every filter is parameterized."""
+        clauses: list[str] = []
+        params: list[Any] = []
+        if scan_id:
+            clauses.append("scan_id = ?")
+            params.append(scan_id)
+        if endpoint:
+            clauses.append("endpoint_path = ?")
+            params.append(endpoint)
+        if method:
+            clauses.append("upper(request_method) = ?")
+            params.append(method.upper())
+        if status_code is not None:
+            clauses.append("http_status_code = ?")
+            params.append(int(status_code))
+        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        params.extend([max(1, min(int(limit), 1000)), max(0, int(offset))])
+        with self.get_connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM http_transactions" + where + " ORDER BY created_at DESC, id LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+            return [self._decode_http_transaction(dict(row)) for row in rows]
+
+    def get_http_transaction(self, transaction_id: str) -> dict[str, Any] | None:
+        with self.get_connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM http_transactions WHERE id = ?", (transaction_id,)
+            ).fetchone()
+            return self._decode_http_transaction(dict(row)) if row else None
 
 
 
