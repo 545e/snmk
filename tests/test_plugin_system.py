@@ -372,17 +372,10 @@ class TestPluginSystem(unittest.TestCase):
             "health_status": "HEALTHY",
         }]
 
-        # Bound to defaults so the post-with assertions can never reference an
-        # unassigned name (CodeQL: potentially uninitialized local variable).
-        page_errors: list[str] = []
-        kpi_total = "0"
-        row_count = 0
-        xss_flag = False
-
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             page = browser.new_page()
-            page_errors = []
+            page_errors: list[str] = []
             page.on("pageerror", lambda err: page_errors.append(str(err)))
             page.set_content("""
                 <html><body>
@@ -410,12 +403,14 @@ class TestPluginSystem(unittest.TestCase):
             kpi_total = page.inner_text("#plugKpiTotal")
             row_count = page.locator("#pluginsInventoryTableBody tr").count()
             xss_flag = page.evaluate("() => Boolean(window.__xss)")
-            browser.close()
 
-        self.assertEqual(page_errors, [])
-        self.assertEqual(int(kpi_total), overview["total"])
-        self.assertEqual(row_count, len(catalog_copy))
-        self.assertFalse(xss_flag)
+            # Assertions run while the browser is still open so every value is
+            # guaranteed to be assigned on the executing path.
+            self.assertEqual(page_errors, [])
+            self.assertEqual(int(kpi_total), overview["total"])
+            self.assertEqual(row_count, len(catalog_copy))
+            self.assertFalse(xss_flag)
+            browser.close()
 
 
 if __name__ == "__main__":

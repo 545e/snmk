@@ -9242,8 +9242,10 @@ class Database:
         if cached is not None:
             try:
                 cached.close()
-            except sqlite3.Error:
-                pass
+            except sqlite3.Error as exc:
+                logging.getLogger(__name__).debug(
+                    "Closing cached connection before restore failed: %s", exc
+                )
             self._local.conn = None
 
         src_conn = sqlite3.connect(os.path.abspath(backup_path))

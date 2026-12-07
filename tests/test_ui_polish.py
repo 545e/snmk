@@ -105,7 +105,7 @@ def test_background_polling_is_leader_elected():
 
 def test_map_basemap_is_keyless():
     assert "basemaps.cartocdn.com" not in MAP_JS
-    assert "tile.openstreetmap.org" in MAP_JS
+    assert "https://tile.openstreetmap.org/{z}/{x}/{y}.png" in MAP_JS
     assert "map-tiles-dark" in MAP_JS
     assert ".map-tiles-dark" in ENHANCE_CSS
 

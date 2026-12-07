@@ -5198,7 +5198,6 @@ function atRenderRecon(recon) {
 // Search / protocol / state / sorting / pagination / export are explicit;
 // truncation only happens through the user-controlled page selector.
 function atNormalizePortRows(ports) {
-    const rows = [];
     const byKey = new Map();
     const stateRank = {
         'open': 7, 'open|filtered': 6, 'unfiltered': 5,

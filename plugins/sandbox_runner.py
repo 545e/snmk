@@ -150,8 +150,9 @@ async def run_sandboxed_plugin(
             try:
                 proc.kill()
                 await proc.wait()
-            except Exception:
-                pass
+            except Exception as exc:  # noqa: BLE001
+                # The process may already have exited; nothing left to clean up.
+                safe_error("Failed to terminate timed-out sandbox process.", exc)
             return PluginExecutionResult(
                 execution_id=execution_id,
                 plugin_id=manifest.resolved_id,
