@@ -67,6 +67,10 @@ reports/kc_rep_*
 # Local migration archive (secrets/databases/backups — never commit)
 archive/
 
+# Runtime session store (token hashes)
+data/auth_sessions.json
+data/auth_sessions.json.tmp
+
 # Coverage & static-analysis artefacts
 coverage.xml
 .coverage

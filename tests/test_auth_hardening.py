@@ -226,7 +226,42 @@ class TestAuthenticationBypass(unittest.TestCase):
             self.assertEqual(allowed.status_code, 200)
 
 
-    def test_16_canonical_env_names_take_precedence(self):
+    def test_16_operator_password_hash_verification(self):
+        stored = security.hash_password("correct horse battery staple")
+        self.assertTrue(security.verify_password("correct horse battery staple", stored))
+        self.assertFalse(security.verify_password("wrong", stored))
+        self.assertFalse(security.verify_password("correct horse battery staple", "garbage"))
+
+    def test_17_hashed_operator_password_grants_login(self):
+        with _config(
+            SWA_OPERATOR_PASSWORD="",
+            SWA_OPERATOR_PASSWORD_HASH=security.hash_password("s3cret-pass"),
+        ):
+            ok, _, role, _ = security.create_login_session(identity="op", password="s3cret-pass")
+            self.assertTrue(ok)
+            self.assertEqual(role, "auditor")
+            bad, _, _, _ = security.create_login_session(identity="op", password="nope")
+            self.assertFalse(bad)
+
+    def test_18_sessions_persist_without_cleartext(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            original = security._SESSION_STORE_PATH
+            security._SESSION_STORE_PATH = str(Path(tmp) / "sessions.json")
+            try:
+                token = security.create_session(identity="persist", role="auditor")
+                saved = Path(security._SESSION_STORE_PATH).read_text(encoding="utf-8")
+                self.assertIn(security._hash_session_token(token), saved)
+                self.assertNotIn(token, saved, "raw session tokens must never hit disk")
+                security.revoke_session(token)
+                saved = Path(security._SESSION_STORE_PATH).read_text(encoding="utf-8")
+                self.assertNotIn(security._hash_session_token(token), saved)
+            finally:
+                security._SESSION_STORE_PATH = original
+
+    def test_19_canonical_env_names_take_precedence(self):
         """SNMK_* auth variables must override legacy SWA_* aliases."""
         import os
         from unittest.mock import patch
