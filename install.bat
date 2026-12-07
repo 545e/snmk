@@ -27,8 +27,8 @@ if %errorlevel% equ 0 (
 
 if "%SYS_PY%"=="" (
     echo [-] Python 3 was not found in your Windows PATH!
-    echo [!] Please install Python 3.10+ from https://www.python.org/downloads/
-    echo [!] IMPORTANT: Check "Add Python to PATH" during installation.
+    echo [WARN] Please install Python 3.10+ from https://www.python.org/downloads/
+    echo [WARN] IMPORTANT: Check "Add Python to PATH" during installation.
     echo.
     pause
     exit /b 1
@@ -43,7 +43,7 @@ if not exist "venv\Scripts\python.exe" (
     echo [+] Creating virtual environment in .\venv ...
     %SYS_PY% -m venv venv
     if %errorlevel% neq 0 (
-        echo [!] Warning: Could not create virtual environment. Installing to current Python environment.
+        echo [WARN] Warning: Could not create virtual environment. Installing to current Python environment.
         set "PY_CMD=%SYS_PY%"
     ) else (
         set "PY_CMD=venv\Scripts\python.exe"
@@ -71,7 +71,7 @@ echo [+] Installing SWA dependencies from requirements.txt...
 if %errorlevel% neq 0 (
     echo.
     echo [-] Dependency installation encountered an issue.
-    echo [!] Try running manually: %PY_CMD% -m pip install -r requirements.txt
+    echo [WARN] Try running manually: %PY_CMD% -m pip install -r requirements.txt
     pause
     exit /b 1
 )
@@ -80,21 +80,26 @@ if %errorlevel% neq 0 (
 echo [+] Registering snmk / swa CLI command in environment...
 %PY_CMD% -m pip install -e .
 
-if %errorlevel% equ 0 (
+set "CLI_STATUS=registered"
+if %errorlevel% neq 0 (
+    set "CLI_STATUS=unavailable"
     echo.
-    echo ===================================================
-    echo  [v] SNMK successfully installed and configured!
-    echo  [v] 'snmk' and 'swa' commands registered for terminal usage.
-    echo  Starting SNMK Dashboard automatically...
-    echo  (Opening http://127.0.0.1:8000 in your browser)
-    echo ===================================================
+    echo [WARN] Editable package registration failed - the application itself is still usable.
+    echo [WARN] This usually happens while a SNMK server is running and holds the package files.
+    echo [WARN] Stop it first, then retry manually: %PY_CMD% -m pip install -e .
     echo.
-    echo Starting server in 2 seconds...
-    timeout /t 2 >nul 2>&1
-    call run.bat
-) else (
-    echo.
-    echo [-] Editable package registration encountered an issue.
-    echo [!] You can still run directly using: %PY_CMD% run.py
-    pause
 )
+echo ===================================================
+echo  [v] SNMK installed and configured!
+if "%CLI_STATUS%"=="registered" (
+    echo  [v] 'snmk' and 'swa' commands registered for terminal usage.
+) else (
+    echo  [v] Launch with run.bat or: %PY_CMD% run.py
+)
+echo  Starting SNMK Dashboard...
+echo  (The dashboard opens at the address run.py selects)
+echo ===================================================
+echo.
+echo Starting server in 2 seconds...
+timeout /t 2 >nul 2>&1
+call run.bat
