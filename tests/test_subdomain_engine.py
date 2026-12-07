@@ -237,7 +237,7 @@ class TestSubdomainEngine(unittest.TestCase):
             with open(fake, "wb") as fh:
                 fh.write(b"stub")
             # On POSIX the locator requires the executable bit; Windows ignores it.
-            os.chmod(fake, 0o755)
+            os.chmod(fake, 0o700)
             engine = AmassSubdomainEngine("scan_test_11", "example.com")
             with patch.object(amass_mod, "TOOLS_BIN_DIR", tmp), \
                  patch.object(amass_mod.shutil, "which", return_value=None):

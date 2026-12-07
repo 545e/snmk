@@ -82,7 +82,7 @@ def analyze_openapi_spec(spec: dict[str, Any]) -> dict[str, Any]:
     for path, methods in paths.items():
         if not isinstance(methods, dict):
             continue
-        has_path_param = bool(re.search(r"\{[^}]+\}", path or ""))
+        has_path_param = "{" in (path or "") and "}" in (path or "")
         for method, operation in methods.items():
             method_lower = str(method).lower()
             if method_lower not in HTTP_METHODS or not isinstance(operation, dict):
@@ -172,11 +172,27 @@ def analyze_openapi_spec(spec: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _strip_path_parameters(path: str) -> str:
+    """Replaces {param} segments with {} in linear time (no backtracking)."""
+    out: list[str] = []
+    depth = 0
+    for char in str(path or ""):
+        if char == "{":
+            depth += 1
+            continue
+        if char == "}" and depth:
+            depth -= 1
+            continue
+        if depth == 0:
+            out.append(char)
+    return "".join(out)
+
+
 def correlate_with_crawl(spec: dict[str, Any], crawl_result: dict[str, Any]) -> dict[str, Any]:
     """Lists crawler-discovered endpoints that are absent from the API spec."""
     documented = set()
     for path in (spec.get("paths") or {}):
-        documented.add(re.sub(r"\{[^}]+\}", "{}", path))
+        documented.add(_strip_path_parameters(path))
 
     undocumented = []
     for page in (crawl_result or {}).get("pages", []):

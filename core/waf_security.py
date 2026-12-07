@@ -125,12 +125,12 @@ def analyze_modsecurity_config(text: str) -> dict[str, Any]:
         add("MEDIUM", "WAF runs in DetectionOnly", "SecRuleEngine DetectionOnly",
             "Switch to On after tuning to actually block attacks.")
 
-    has_crs = bool(re.search(r"(?i)crs-setup\.conf|REQUEST-\d+.*\.conf|owasp.*sample_attacks", source))
+    has_crs = bool(re.search(r"(?i)crs-setup\.conf|REQUEST-\d{3}-[A-Za-z0-9_-]+\.conf|sample_attacks", source))
     if not has_crs:
         add("HIGH", "OWASP CRS not detected", "no crs-setup.conf / REQUEST-*.conf include",
             "Include the OWASP Core Rule Set.")
     else:
-        version = re.search(r"(?i)core rule set[^\n]*?v?(\d+\.\d+\.\d+)", source)
+        version = re.search(r"(?i)core rule set[^\n]{0,80}?v?(\d+\.\d+\.\d+)", source)
         if version:
             major = int(version.group(1).split(".")[0])
             if major < 4:
