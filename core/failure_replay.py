@@ -202,34 +202,29 @@ def validate_replay_target(
     method: str,
     allow_state_change: bool = False,
 ) -> str:
-    """Returns the normalized base URL or raises ReplayRefused."""
-    from urllib.parse import urlparse
+    """Returns the normalized base URL or raises ReplayRefused.
 
-    from core.scope_policy import validate_tool_target
+    Replay is restricted to the loopback interface: it is an isolated
+    debugging environment, not a way to re-send traffic to production.
+    """
+    from urllib.parse import urlparse
 
     if not base_url:
         raise ReplayRefused("A base_url for the isolated replay environment is required.")
     parsed = urlparse(base_url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ReplayRefused("base_url must be an http(s) URL with a host.")
-    verdict = validate_tool_target(parsed.hostname, tool_id="api_replay")
-    if not verdict.is_allowed:
-        raise ReplayRefused(f"Replay target is out of scope: {verdict.reason}")
-    from core.scope_policy import scope_policy
 
-    is_loopback = parsed.hostname in ("127.0.0.1", "localhost", "::1")
-    if not is_loopback and not scope_policy.is_lab_target(base_url):
+    host = parsed.hostname.strip("[]").lower()
+    # Explicit loopback allowlist (the only accepted replay destination).
+    if host != "127.0.0.1" and host != "localhost" and host != "::1":
+        raise ReplayRefused("Replay is restricted to loopback (127.0.0.1, localhost, ::1).")
+
+    if method.upper() not in _IDEMPOTENT_METHODS and not allow_state_change:
         raise ReplayRefused(
-            "Replay is restricted to loopback or an explicitly authorized lab target."
+            f"{method.upper()} replay is disabled by default; pass allow_state_change=true."
         )
-    if method.upper() not in _IDEMPOTENT_METHODS:
-        if not allow_state_change:
-            raise ReplayRefused(
-                f"{method.upper()} replay is disabled by default; pass allow_state_change=true."
-            )
-        if parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
-            raise ReplayRefused("State-changing replay is only allowed against loopback.")
-    return base_url.rstrip("/")
+    return f"{parsed.scheme}://{parsed.netloc}"
 
 
 def replay_failure(
@@ -245,9 +240,21 @@ def replay_failure(
     """Replays a captured request against an isolated environment."""
     import httpx
 
+    from urllib.parse import urlparse
+
     method = str(failure.get("method") or "GET").upper()
     target = validate_replay_target(base_url, method, allow_state_change)
-    url = target + str(failure.get("path") or "/")
+
+    path = str(failure.get("path") or "/")
+    if not path.startswith("/") or "://" in path or "@" in path:
+        raise ReplayRefused("Stored failure path is not a relative API path.")
+    url = target + path
+
+    # Re-validate the final URL (path could smuggle a different authority).
+    final = urlparse(url)
+    final_host = (final.hostname or "").strip("[]").lower()
+    if final_host != "127.0.0.1" and final_host != "localhost" and final_host != "::1":
+        raise ReplayRefused("Replay URL resolved to a non-loopback host.")
 
     started = time.monotonic()
     try:

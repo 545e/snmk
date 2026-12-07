@@ -8,6 +8,7 @@ methods unless explicitly enabled against loopback.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,6 +18,7 @@ from core.app_security import require_role
 from core.failure_replay import ReplayRefused, failure_store, replay_failure
 
 router = APIRouter(prefix="/api/api-monitoring", tags=["API Monitoring"])
+logger = logging.getLogger("snmk.api_monitoring")
 
 
 class ReplayRequest(BaseModel):
@@ -58,4 +60,9 @@ async def replay_api_failure(failure_id: str, req: ReplayRequest) -> dict[str, A
             allow_state_change=req.allow_state_change,
         )
     except ReplayRefused as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        # Log the reason; never echo exception text to the client.
+        logger.warning("API replay refused: %s", exc)
+        raise HTTPException(
+            status_code=400,
+            detail="Replay refused: the target or method is not allowed for isolated replay.",
+        ) from None

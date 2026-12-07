@@ -304,7 +304,13 @@ ACTIVE_SESSIONS: dict[str, dict[str, Any]] = {}
 
 
 def _hash_session_token(token: str) -> str:
-    return hashlib.sha256((token or "").encode("utf-8")).hexdigest()
+    # A slow KDF instead of a bare fast hash: session tokens are stored on
+    # disk, so an offline attacker who reads the file should not be able to
+    # brute-force them cheaply. Iterations stay modest because this runs on
+    # every authenticated request.
+    return hashlib.pbkdf2_hmac(
+        "sha256", (token or "").encode("utf-8"), b"snmk-session-v2", 12000
+    ).hex()
 
 
 def _persist_sessions() -> None:
