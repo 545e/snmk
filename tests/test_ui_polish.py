@@ -109,7 +109,7 @@ def test_login_overlay_is_wired_to_auth_failures():
     assert 'id="authLoginRecovery"' in INDEX
     assert "async function submitAuthLogin(event)" in APP_JS
     assert "document.addEventListener('snmk:auth-failure', showAuthLoginOverlay);" in APP_JS
-    assert "localStorage.setItem('snmk_token', data.token)" in APP_JS
+    assert "if (crossOrigin) localStorage.setItem('snmk_token', data.token)" in APP_JS
     segment = APP_JS[APP_JS.index("async function submitAuthLogin(event)"):]
     segment = segment[: segment.index("\n}\n") + 3]
     assert "errEl.textContent" in segment

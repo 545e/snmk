@@ -15,7 +15,7 @@ import os
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 
 from core.app_security import (
@@ -183,8 +183,10 @@ class V1ReportGeneratePayload(BaseModel):
 # =====================================================================
 
 @v1_router.post("/auth/login")
-async def v1_auth_login(payload: V1LoginPayload):
+async def v1_auth_login(payload: V1LoginPayload, request: Request, response: Response):
     """Authenticate via API key or credentials to obtain a secure session token."""
+    from core.app_security import SESSION_COOKIE_NAME
+
     ok, token, role, identity = create_login_session(
         identity=payload.username or "security_operator",
         api_key=payload.api_key,
@@ -197,20 +199,30 @@ async def v1_auth_login(payload: V1LoginPayload):
             status_code=401,
             detail="Invalid credentials. Provide the master API key or the operator password.",
         )
+    response.set_cookie(
+        SESSION_COOKIE_NAME,
+        token,
+        httponly=True,
+        samesite="strict",
+        secure=request.url.scheme == "https",
+        max_age=86400,
+        path="/",
+    )
     return v1_envelope(
         data={"token": token, "identity": identity, "role": role},
         message="Authentication successful",
     )
 
 @v1_router.post("/auth/logout")
-async def v1_auth_logout(request: Request):
+async def v1_auth_logout(request: Request, response: Response):
     """Invalidate current operator session."""
-    from core.app_security import revoke_session
+    from core.app_security import SESSION_COOKIE_NAME, revoke_session
 
     auth_header = request.headers.get("Authorization", "")
     token = auth_header.split(" ", 1)[1].strip() if auth_header.lower().startswith("bearer ") else None
-    token = token or request.headers.get("X-API-Key")
+    token = token or request.headers.get("X-API-Key") or request.cookies.get(SESSION_COOKIE_NAME)
     revoked = revoke_session(token)
+    response.delete_cookie(SESSION_COOKIE_NAME, path="/")
     return v1_envelope(
         data={"logged_out": True, "session_revoked": revoked},
         message="Session invalidated successfully" if revoked else "No active session token was presented",

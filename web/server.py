@@ -513,6 +513,26 @@ async def auth_enforcement_middleware(request: Request, call_next):
     path = request.url.path
     if path in _PUBLIC or not _is_protected_api_path(path):
         return await call_next(request)
+
+    # CSRF defense: a cookie-authenticated state change must carry the
+    # X-Requested-With header (the JavaScript client always sends it), because
+    # cookies are attached automatically by the browser.
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        from core.app_security import SESSION_COOKIE_NAME, verify_session_token
+
+        cookie_token = request.cookies.get(SESSION_COOKIE_NAME)
+        header_credential = request.headers.get("Authorization") or request.headers.get("X-API-Key")
+        if (
+            cookie_token
+            and verify_session_token(cookie_token)
+            and not header_credential
+            and request.headers.get("X-Requested-With") != "SNMK"
+        ):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "CSRF protection: cookie-authenticated state changes require the X-Requested-With: SNMK header."},
+            )
+
     try:
         authenticate_request(request)
     except HTTPException as exc:
@@ -716,11 +736,11 @@ class LoginPayload(BaseModel):
 
 @app.post("/api/auth/login")
 
-async def auth_login(req: LoginPayload):
+async def auth_login(req: LoginPayload, request: Request, response: Response):
 
     """Authenticate user or API key to obtain a secure session token."""
 
-    from core.app_security import create_login_session
+    from core.app_security import SESSION_COOKIE_NAME, create_login_session
 
     ok, token, role, identity = create_login_session(
         identity=req.username or "operator",
@@ -736,6 +756,16 @@ async def auth_login(req: LoginPayload):
             detail="Invalid credentials. Provide the master API key or the operator password.",
         )
 
+    # httpOnly cookie so JavaScript (and therefore XSS) cannot read the token.
+    response.set_cookie(
+        SESSION_COOKIE_NAME,
+        token,
+        httponly=True,
+        samesite="strict",
+        secure=request.url.scheme == "https",
+        max_age=86400,
+        path="/",
+    )
     return {"token": token, "role": role, "identity": identity, "status": "authenticated"}
 
 

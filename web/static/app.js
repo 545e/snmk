@@ -4310,7 +4310,14 @@ async function submitAuthLogin(event) {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-        try { localStorage.setItem('snmk_token', data.token); } catch (e) { /* storage unavailable */ }
+        try {
+            // Same-origin clients authenticate with the httpOnly cookie, which
+            // JavaScript (and therefore XSS) cannot read. Only a cross-origin
+            // API client still needs the bearer token in storage.
+            const configuredBase = (typeof SNMK !== 'undefined' && SNMK.api) ? (SNMK.api.getBaseUrl() || '') : '';
+            const crossOrigin = configuredBase && new URL(configuredBase, location.origin).origin !== location.origin;
+            if (crossOrigin) localStorage.setItem('snmk_token', data.token);
+        } catch (e) { /* storage unavailable */ }
         hideAuthLoginOverlay();
         if (typeof showToast === 'function') showToast(`Signed in as ${data.identity || payload.username}`, 'info');
         if (typeof initSwaDashboard === 'function') initSwaDashboard();
