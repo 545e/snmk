@@ -103,6 +103,19 @@ def test_background_polling_is_leader_elected():
     assert "setInterval(fetchToolHealthSummary, 45000);" not in APP_JS
 
 
+def test_api_failure_monitor_is_wired_and_escaped():
+    assert 'id="apiFailureList"' in INDEX
+    assert 'onclick="loadApiFailures()"' in INDEX
+    assert "async function loadApiFailures()" in APP_JS
+    assert "async function replayApiFailure(" in APP_JS
+    assert "/api/api-monitoring/failures" in APP_JS
+    segment = APP_JS[APP_JS.index("async function loadApiFailures()"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "${escapeHtml(f.method)}" in segment
+    assert "${escapeHtml(f.id)}" in segment
+    assert "${f.method}" not in segment
+
+
 def test_api_security_analyzer_panel_is_wired_and_escaped():
     assert 'id="apiSpecInput"' in INDEX
     assert 'id="apiSpecResults"' in INDEX

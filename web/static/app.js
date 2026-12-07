@@ -4279,6 +4279,64 @@ async function analyzeOpenApiSpecFromUi() {
     }
 }
 
+// API failure monitor: lists sanitized failures and replays them safely.
+async function loadApiFailures() {
+    const list = document.getElementById('apiFailureList');
+    if (!list) return;
+    list.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">Loading captured failures...</div>';
+    try {
+        const res = await apiFetch('/api/api-monitoring/failures?limit=20');
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const failures = Array.isArray(data.failures) ? data.failures : [];
+        if (!failures.length) {
+            list.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">No API failures captured in this session.</div>';
+            return;
+        }
+        list.innerHTML = failures.map(f => `
+            <div style="border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; background: var(--bg-subtle); display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <div style="min-width: 0;">
+                    <div style="font-family: var(--mono); font-size: 12px; color: var(--text-title);">${escapeHtml(f.method)} ${escapeHtml(f.path)} &rarr; ${escapeHtml(f.status_code)} <span style="color: #ef4444;">${escapeHtml(f.category)}</span></div>
+                    <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(f.captured_at)} &middot; ${escapeHtml(f.id)}</div>
+                </div>
+                <button class="btn btn-secondary" data-failure-id="${escapeHtml(f.id)}" onclick="replayApiFailure(this.dataset.failureId)" style="font-size: 11px; padding: 3px 10px;">Replay</button>
+            </div>`).join('');
+    } catch (e) {
+        list.innerHTML = `<div style="color: var(--crit); font-size: 12.5px;">Failed to load failures: ${escapeHtml(e.message)}</div>`;
+    }
+}
+
+async function replayApiFailure(failureId) {
+    const baseUrl = prompt('Isolated replay base URL (loopback or authorized lab):', 'http://127.0.0.1:8000');
+    if (!baseUrl) return;
+    const expectedRaw = prompt('Expected HTTP status (optional):', '');
+    const parsed = expectedRaw ? parseInt(expectedRaw, 10) : null;
+    const expected = Number.isNaN(parsed) ? null : parsed;
+    const list = document.getElementById('apiFailureList');
+    try {
+        const res = await apiFetch(`/api/api-monitoring/failures/${encodeURIComponent(failureId)}/replay`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ base_url: baseUrl, expected_status: expected }),
+            timeout: 120000
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const color = data.matched ? '#10b981' : '#f59e0b';
+        if (list) {
+            const box = document.createElement('div');
+            box.style.cssText = `border: 1px solid ${color}; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-size: 12px; color: var(--text-title);`;
+            box.textContent = `Replay ${data.matched ? 'MATCHED' : 'DIFFERS'} · ${data.method} ${data.replayed_url} · expected ${data.expected_status ?? 'n/a'} · actual ${data.actual_status ?? 'no response'} · ${data.duration_ms}ms`;
+            list.prepend(box);
+        }
+    } catch (e) {
+        alert('Replay failed: ' + e.message);
+    }
+}
+
 // Blue Team Defenses (WAF, IDS, SIEM, Hardening)
 async function loadDefenses() {
     if (!currentScanId) return;
