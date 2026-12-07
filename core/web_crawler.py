@@ -15,11 +15,12 @@ API-ish endpoints for an authorized target.  It is deliberately conservative:
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 import time
 import uuid
 from collections import deque
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import parse_qs, urldefrag, urljoin, urlparse
 
 import httpx
@@ -40,6 +41,8 @@ _RESOURCE_EXTENSIONS = {
     ".woff", ".woff2", ".ttf", ".map", ".pdf", ".zip", ".xml", ".json",
 }
 _API_HINTS = ("/api", "/v1", "/v2", "/graphql", "/rest", "/swagger", "/openapi", "/docs")
+
+logger = logging.getLogger(__name__)
 
 
 class CrawlRefused(Exception):
@@ -68,6 +71,7 @@ class WebCrawler:
         concurrency: int = DEFAULT_CONCURRENCY,
         timeout: float = DEFAULT_TIMEOUT,
         rate_limit: float = DEFAULT_RATE_LIMIT,
+        transaction_recorder: Callable[[Any], None] | None = None,
     ):
         self.crawl_id = crawl_id or f"crawl_{uuid.uuid4().hex[:10]}"
         self.max_urls = max(1, int(max_urls))
@@ -75,6 +79,8 @@ class WebCrawler:
         self.concurrency = max(1, int(concurrency))
         self.timeout = float(timeout)
         self.rate_limit = max(0.1, float(rate_limit))
+        # Optional sink for every observed request/response (HTTP transaction).
+        self.transaction_recorder = transaction_recorder
 
         self.cancel_event = asyncio.Event()
         self.visited: set[str] = set()
@@ -111,6 +117,43 @@ class WebCrawler:
             if wait > 0:
                 await asyncio.sleep(wait)
             self._last_request = time.monotonic()
+
+    def _record_transaction(
+        self,
+        url: str,
+        method: str,
+        response: Any,
+        started_monotonic: float,
+        exc: BaseException | None = None,
+    ) -> None:
+        """Forwards one real observation to the transaction sink, if any."""
+        if self.transaction_recorder is None:
+            return
+        try:
+            from core.http_transactions import from_http_response, from_transport_error
+
+            duration_ms = round((time.monotonic() - started_monotonic) * 1000, 2)
+            if response is not None:
+                transaction = from_http_response(
+                    scan_id=self.crawl_id,
+                    url=url,
+                    method=method,
+                    response=response,
+                    duration_ms=duration_ms,
+                    scanner_name="SNMK-WebCrawler",
+                )
+            else:
+                transaction = from_transport_error(
+                    scan_id=self.crawl_id,
+                    url=url,
+                    method=method,
+                    exc=exc or RuntimeError("unknown transport error"),
+                    duration_ms=duration_ms,
+                    scanner_name="SNMK-WebCrawler",
+                )
+            self.transaction_recorder(transaction)
+        except Exception:  # noqa: BLE001
+            logger.debug("HTTP transaction recording failed", exc_info=True)
 
     def _robots_allows(self, path: str) -> bool:
         for disallowed in self.disallowed_paths:
@@ -171,13 +214,16 @@ class WebCrawler:
             return []
 
         await self._throttle()
+        started = time.monotonic()
         try:
             # Redirects are not followed: a 3xx Location is recorded and only
             # enqueued when it stays on the seed host.
             resp = await client.get(url, timeout=self.timeout, follow_redirects=False)
         except Exception as exc:  # noqa: BLE001
+            self._record_transaction(url, "GET", None, started, exc)
             self.errors.append({"url": url, "error": type(exc).__name__})
             return []
+        self._record_transaction(url, "GET", resp, started)
 
         content_type = resp.headers.get("content-type", "")
         page = {

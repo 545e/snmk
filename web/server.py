@@ -7484,6 +7484,10 @@ from web.crawler_api import router as crawler_router
 
 app.include_router(crawler_router)
 
+from web.http_transactions_api import router as http_transactions_router
+
+app.include_router(http_transactions_router)
+
 from web.autofix_api import router as autofix_router
 
 app.include_router(autofix_router)
