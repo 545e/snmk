@@ -17370,10 +17370,37 @@ window.toolHealthState = {
     isChecking: false
 };
 
+// --- Cross-tab coordination ------------------------------------------------
+// Every open SNMK tab used to run its own background pollers, multiplying
+// periodic API calls (and tool-health subprocesses) by the number of tabs.
+// A localStorage lease elects one leader tab; followers stay idle until the
+// leader disappears.
+const SNMK_TAB_ID = `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+const SNMK_TAB_LOCK_KEY = 'snmk_bg_poller_leader';
+const SNMK_TAB_LOCK_TTL_MS = 15000;
+
+function snmkTabIsLeader() {
+    try {
+        const now = Date.now();
+        const raw = localStorage.getItem(SNMK_TAB_LOCK_KEY);
+        const lock = raw ? JSON.parse(raw) : null;
+        if (!lock || lock.id === SNMK_TAB_ID || now - lock.at > SNMK_TAB_LOCK_TTL_MS) {
+            localStorage.setItem(SNMK_TAB_LOCK_KEY, JSON.stringify({ id: SNMK_TAB_ID, at: now }));
+            return true;
+        }
+        return false;
+    } catch (e) {
+        // localStorage unavailable (privacy mode): behave like a single tab.
+        return true;
+    }
+}
+
 async function initToolHealthMonitoring() {
     await fetchToolHealthSummary();
-    // Periodic refresh every 45 seconds
-    setInterval(fetchToolHealthSummary, 45000);
+    // Periodic refresh every 45 seconds - only from the leader tab.
+    setInterval(() => {
+        if (snmkTabIsLeader()) fetchToolHealthSummary();
+    }, 45000);
 }
 
 async function fetchToolHealthSummary() {

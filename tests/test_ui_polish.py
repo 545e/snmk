@@ -97,6 +97,12 @@ def test_long_running_calls_raise_the_client_timeout():
         assert marker in APP_JS
 
 
+def test_background_polling_is_leader_elected():
+    assert "function snmkTabIsLeader()" in APP_JS
+    assert "if (snmkTabIsLeader()) fetchToolHealthSummary();" in APP_JS
+    assert "setInterval(fetchToolHealthSummary, 45000);" not in APP_JS
+
+
 def test_map_basemap_is_keyless():
     assert "basemaps.cartocdn.com" not in MAP_JS
     assert "tile.openstreetmap.org" in MAP_JS
