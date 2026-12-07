@@ -103,6 +103,19 @@ def test_background_polling_is_leader_elected():
     assert "setInterval(fetchToolHealthSummary, 45000);" not in APP_JS
 
 
+def test_api_security_analyzer_panel_is_wired_and_escaped():
+    assert 'id="apiSpecInput"' in INDEX
+    assert 'id="apiSpecResults"' in INDEX
+    assert 'onclick="analyzeOpenApiSpecFromUi()"' in INDEX
+    segment = APP_JS[APP_JS.index("async function analyzeOpenApiSpecFromUi()"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "/api/api-security/openapi/analyze" in segment
+    assert "${escapeHtml(f.title)}" in segment
+    assert "${escapeHtml(f.evidence)}" in segment
+    assert "${f.title}" not in segment
+    assert "Invalid JSON" in segment
+
+
 def test_health_center_panel_is_wired_and_escaped():
     assert 'id="integrationHealthGrid"' in INDEX
     assert 'onclick="loadIntegrationHealthCenter()"' in INDEX
