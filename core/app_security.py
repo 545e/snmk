@@ -296,6 +296,10 @@ class SecurityContext:
 # Tokens are never kept in cleartext: the store is keyed by the SHA-256 hash
 # of the token, and it is persisted to disk so that a server restart neither
 # forgets live sessions nor resurrects revoked ones.
+# httpOnly session cookie: the browser stores the token where JavaScript
+# cannot read it, which removes the main XSS credential-theft path.
+SESSION_COOKIE_NAME = "snmk_session"
+
 _SESSION_STORE_PATH = os.environ.get(
     "SNMK_SESSION_STORE",
     os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "auth_sessions.json"),
@@ -476,6 +480,16 @@ def authenticate_request(request: Request) -> SecurityContext:
         if is_real_master_key() and hmac.compare_digest(query_key, SWA_MASTER_API_KEY):
             return SecurityContext(authenticated=True, role="admin", identity="master_api_key")
         session = verify_session_token(query_key)
+        if session:
+            return SecurityContext(authenticated=True, role=session["role"], identity=session["identity"])
+
+    # 4. httpOnly session cookie (browser clients; unreadable by JavaScript).
+    try:
+        cookie_token = request.cookies.get(SESSION_COOKIE_NAME)
+    except Exception:  # noqa: BLE001
+        cookie_token = None
+    if cookie_token:
+        session = verify_session_token(cookie_token)
         if session:
             return SecurityContext(authenticated=True, role=session["role"], identity=session["identity"])
 
