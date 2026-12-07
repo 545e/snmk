@@ -64,6 +64,34 @@ class RemediationEngine:
         ticket = RemediationTicket(**ticket_dict)
         prev_status = ticket.lifecycle_status
 
+        # Invariants: a resolved state needs real retest evidence, a closure
+        # needs a resolved/accepted state, and suppressions need a rationale.
+        if new_status != prev_status:
+            if new_status in (
+                FindingLifecycleStatus.VERIFIED,
+                FindingLifecycleStatus.RESOLVED_VERIFIED,
+            ) and (ticket.retest_status or "") != "VERIFIED_RESOLVED":
+                raise ValueError(
+                    "Cannot mark a finding resolved without a successful retest (retest_status=VERIFIED_RESOLVED)."
+                )
+            if new_status == FindingLifecycleStatus.CLOSED and prev_status not in (
+                FindingLifecycleStatus.VERIFIED,
+                FindingLifecycleStatus.RESOLVED_VERIFIED,
+                FindingLifecycleStatus.ACCEPTED_RISK,
+                FindingLifecycleStatus.FALSE_POSITIVE,
+            ):
+                raise ValueError(
+                    f"Cannot close a ticket from {prev_status.value}; resolve or accept it first."
+                )
+            if new_status in (
+                FindingLifecycleStatus.ACCEPTED_RISK,
+                FindingLifecycleStatus.FALSE_POSITIVE,
+                FindingLifecycleStatus.DUPLICATE,
+            ) and not (suppression_reason or reason):
+                raise ValueError(
+                    f"{new_status.value} requires a documented reason or suppression_reason."
+                )
+
         # Update fields
         ticket.lifecycle_status = new_status
         if owner:
@@ -120,13 +148,17 @@ class RemediationEngine:
                         f"Endpoint is reachable (HTTP {res.status_code}) and reflection "
                         "persists in response body."
                     )
-                return "VERIFIED_RESOLVED", (
-                    f"Endpoint responded with HTTP {res.status_code}; test payload "
-                    "reflection no longer present."
+                # A 200 without reflection does NOT prove the vulnerability is
+                # gone (blind/boolean/time-based classes leave no reflection).
+                return "INCONCLUSIVE", (
+                    f"Endpoint responded with HTTP {res.status_code} and the test payload "
+                    "is no longer reflected; manual verification is required."
                 )
         except Exception as e:
-            return "VERIFIED_RESOLVED", safe_error(
-                "Endpoint is no longer reachable or connection refused.", e
+            # An unreachable endpoint is not proof of remediation: the host
+            # could be down, filtered or renamed.
+            return "INCONCLUSIVE", safe_error(
+                "Retest could not reach the endpoint; remediation is NOT verified.", e
             )
 
     @staticmethod
@@ -150,24 +182,30 @@ class RemediationEngine:
         test_url = endpoint if "://" in endpoint else f"http://{endpoint}"
         status_result, retest_evidence = await RemediationEngine._probe_retest(method, test_url, finding_dict)
 
-        # Determine target lifecycle status based on retest result
-        target_status = FindingLifecycleStatus.VERIFIED if status_result == "VERIFIED_RESOLVED" else FindingLifecycleStatus.IN_PROGRESS
-        
         ticket_dict["retest_status"] = status_result
         ticket_dict["retest_evidence"] = retest_evidence
         db.save_remediation_ticket(ticket_dict)
 
-        await RemediationEngine.transition_ticket(
-            ticket_id=ticket_id,
-            new_status=target_status,
-            actor=actor,
-            reason=f"Automated retest outcome: {status_result}. Evidence: {retest_evidence}"
-        )
+        if status_result == "VERIFIED_RESOLVED":
+            target_status = FindingLifecycleStatus.VERIFIED
+        elif status_result == "FAILED_PERSISTS":
+            target_status = FindingLifecycleStatus.IN_PROGRESS
+        else:
+            # Inconclusive: record the evidence but do not change the verdict.
+            target_status = None
+
+        if target_status is not None:
+            await RemediationEngine.transition_ticket(
+                ticket_id=ticket_id,
+                new_status=target_status,
+                actor=actor,
+                reason=f"Automated retest outcome: {status_result}. Evidence: {retest_evidence}"
+            )
 
         return {
             "ticket_id": ticket_id,
             "status": status_result,
-            "lifecycle_status": target_status.value,
+            "lifecycle_status": target_status.value if target_status else "UNCHANGED",
             "evidence": retest_evidence
         }
 
