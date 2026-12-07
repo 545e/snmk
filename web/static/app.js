@@ -4279,6 +4279,51 @@ async function analyzeOpenApiSpecFromUi() {
     }
 }
 
+// Login overlay: shown when the API rejects a request with 401/403.
+function showAuthLoginOverlay() {
+    const overlay = document.getElementById('authLoginOverlay');
+    if (overlay) overlay.style.display = 'flex';
+}
+
+function hideAuthLoginOverlay() {
+    const overlay = document.getElementById('authLoginOverlay');
+    if (overlay) overlay.style.display = 'none';
+}
+
+async function submitAuthLogin(event) {
+    if (event) event.preventDefault();
+    const errEl = document.getElementById('authLoginError');
+    const payload = {
+        username: (document.getElementById('authLoginIdentity')?.value || 'operator').trim() || 'operator',
+        password: document.getElementById('authLoginPassword')?.value || '',
+        totp: document.getElementById('authLoginTotp')?.value || undefined,
+        recovery_code: document.getElementById('authLoginRecovery')?.value || undefined
+    };
+    if (errEl) errEl.style.display = 'none';
+    try {
+        const res = await apiFetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            timeout: 60000,
+            retries: 0
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        try { localStorage.setItem('snmk_token', data.token); } catch (e) { /* storage unavailable */ }
+        hideAuthLoginOverlay();
+        if (typeof showToast === 'function') showToast(`Signed in as ${data.identity || payload.username}`, 'info');
+        if (typeof initSwaDashboard === 'function') initSwaDashboard();
+    } catch (e) {
+        if (errEl) {
+            errEl.style.display = 'block';
+            errEl.textContent = `Sign-in failed: ${e.message || 'unknown error'}`;
+        }
+    }
+}
+
+document.addEventListener('snmk:auth-failure', showAuthLoginOverlay);
+
 // API failure monitor: lists sanitized failures and replays them safely.
 async function loadApiFailures() {
     const list = document.getElementById('apiFailureList');

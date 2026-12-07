@@ -103,6 +103,19 @@ def test_background_polling_is_leader_elected():
     assert "setInterval(fetchToolHealthSummary, 45000);" not in APP_JS
 
 
+def test_login_overlay_is_wired_to_auth_failures():
+    assert 'id="authLoginOverlay"' in INDEX
+    assert 'id="authLoginTotp"' in INDEX
+    assert 'id="authLoginRecovery"' in INDEX
+    assert "async function submitAuthLogin(event)" in APP_JS
+    assert "document.addEventListener('snmk:auth-failure', showAuthLoginOverlay);" in APP_JS
+    assert "localStorage.setItem('snmk_token', data.token)" in APP_JS
+    segment = APP_JS[APP_JS.index("async function submitAuthLogin(event)"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "errEl.textContent" in segment
+    assert "innerHTML" not in segment
+
+
 def test_api_failure_monitor_is_wired_and_escaped():
     assert 'id="apiFailureList"' in INDEX
     assert 'onclick="loadApiFailures()"' in INDEX
