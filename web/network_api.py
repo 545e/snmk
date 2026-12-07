@@ -99,6 +99,23 @@ async def get_public_ip_address(request: Request):
     return result
 
 
+@router.get("/overview")
+async def get_network_overview(request: Request):
+    """Aggregates local posture, public IP and capture state for the MAP cards."""
+    authenticate_request(request)
+    posture = get_local_network_info()
+    public = await infra_engine.get_public_ip()
+    capture_ok, driver_type = check_capture_drivers()
+    return {
+        "success": True,
+        "posture": posture.dict(),
+        "public_ip": public,
+        "capture": live_capture.get_status(),
+        "capture_driver_installed": capture_ok,
+        "capture_driver_type": driver_type,
+    }
+
+
 # --- IP, ISP, ASN, Geolocation & Infrastructure ---
 
 @router.get("/ip-intelligence")
