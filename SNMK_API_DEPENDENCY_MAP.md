@@ -6,11 +6,11 @@ _Generated from the live FastAPI route table and the shipped JavaScript bundles.
 
 | Metric | Value |
 |---|---|
-| Backend routes | 506 |
+| Backend routes | 509 |
 | Frontend API calls | 254 |
 | Matched calls | 254 |
 | **Broken calls** | **0** |
-| Routes without a frontend caller | 306 |
+| Routes without a frontend caller | 309 |
 
 ## Broken frontend calls
 
@@ -373,4 +373,4 @@ None - every frontend call resolves to a registered route.
 - `GET /api/v1/pcap/jobs/{job_id}/packets`
 - `GET /api/v1/pcap/jobs/{job_id}/report`
 - `GET /api/v1/projects`
-- ... and 156 more (API/CLI/agent consumers)
+- ... and 159 more (API/CLI/agent consumers)

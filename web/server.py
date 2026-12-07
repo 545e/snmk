@@ -7422,6 +7422,10 @@ from web.api_monitoring import router as api_monitoring_router
 
 app.include_router(api_monitoring_router)
 
+from web.waf_api import router as waf_router
+
+app.include_router(waf_router)
+
 # Include Master Unified API v1 Router
 from web.v1.router import v1_router
 
