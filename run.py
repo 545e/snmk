@@ -40,6 +40,28 @@ def find_available_port(start_port: int = 8000, max_attempts: int = 10, host: st
             return p
     return start_port
 
+def find_running_instance(start_port: int = 8000, max_attempts: int = 10, host: str = "127.0.0.1") -> int | None:
+    """Returns the port of an already-running SNMK server, if any.
+
+    Launching a second copy used to open a second dashboard on the next free
+    port, which looked like "multiple screens" of the same application.
+    """
+    import json
+    import urllib.request
+
+    for p in range(start_port, start_port + max_attempts):
+        if not is_port_in_use(p, host):
+            continue
+        try:
+            with urllib.request.urlopen(f"http://{host}:{p}/api/health", timeout=0.8) as resp:
+                if resp.status == 200:
+                    payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+                    if str(payload.get("app", "")).upper() == "SNMK":
+                        return p
+        except Exception:
+            continue
+    return None
+
 def open_browser(url: str, delay: float = 1.2):
     def _open():
         time.sleep(delay)
@@ -66,7 +88,18 @@ if __name__ == "__main__":
 
     host = os.environ.get("SWA_HOST", "127.0.0.1")
     target_port = int(os.environ.get("SWA_PORT", "8000"))
-    
+
+    # Single-instance guard: reuse the running server instead of starting a
+    # second copy on the next free port and opening another dashboard window.
+    running_port = find_running_instance(target_port, host="127.0.0.1")
+    if running_port is not None:
+        existing_url = f"http://127.0.0.1:{running_port}"
+        print(f"[i] SNMK is already running at {existing_url}")
+        print("[i] Reusing the existing instance instead of starting another one.")
+        if not os.environ.get("DOCKER_CONTAINER") and not os.environ.get("HEADLESS"):
+            open_browser(existing_url)
+        raise SystemExit(0)
+
     # Check if port is occupied
     actual_port = find_available_port(target_port, host="127.0.0.1")
     if actual_port != target_port:
