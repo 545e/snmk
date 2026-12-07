@@ -4222,6 +4222,63 @@ function closePluginsModal() {
     document.getElementById("pluginsModal").classList.remove("open");
 }
 
+// OWASP API Top 10 static analyzer for pasted OpenAPI/Swagger documents.
+async function analyzeOpenApiSpecFromUi() {
+    const input = document.getElementById('apiSpecInput');
+    const results = document.getElementById('apiSpecResults');
+    const btn = document.getElementById('apiSpecAnalyzeBtn');
+    if (!input || !results) return;
+
+    let spec;
+    try {
+        spec = JSON.parse(input.value || '');
+    } catch (e) {
+        results.innerHTML = `<div style="color: var(--crit); font-size: 12.5px;">Invalid JSON: ${escapeHtml(e.message)}</div>`;
+        return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Analyzing...'; }
+    results.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">Analyzing specification...</div>';
+    try {
+        const res = await apiFetch('/api/api-security/openapi/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ spec }),
+            timeout: 120000
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+        const summary = data.summary || {};
+        const severityColors = { HIGH: '#ef4444', MEDIUM: '#f59e0b', LOW: '#38bdf8' };
+        const counts = Object.entries(summary.by_severity || {}).map(([sev, count]) => {
+            const color = severityColors[sev] || '#94a3b8';
+            return `<span style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(148,163,184,0.12); color: ${color};">${escapeHtml(sev)}: ${escapeHtml(count)}</span>`;
+        }).join('');
+        const rows = (data.findings || []).map(f => `
+            <div style="border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: var(--bg-subtle);">
+                <div style="display: flex; justify-content: space-between; gap: 10px; align-items: center;">
+                    <span style="font-weight: 700; font-size: 13px; color: var(--text-title);">${escapeHtml(f.title)}</span>
+                    <span style="font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: rgba(239,68,68,0.15); color: ${severityColors[f.severity] || '#ef4444'};">${escapeHtml(f.owasp)} ${escapeHtml(f.severity)}</span>
+                </div>
+                <div style="font-family: var(--mono); font-size: 11.5px; color: var(--text-muted); margin-top: 4px; word-break: break-all;">${escapeHtml(f.evidence)}</div>
+                <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">${escapeHtml(f.recommendation)}</div>
+            </div>`).join('');
+
+        results.innerHTML = `
+            <div style="font-size: 12.5px; color: var(--text-title); font-weight: 700; margin-bottom: 8px;">
+                ${escapeHtml(summary.operations || 0)} operations &middot; ${escapeHtml(summary.unauthenticated_operations || 0)} unauthenticated &middot; ${escapeHtml(summary.findings || 0)} findings
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">${counts}</div>
+            ${rows || '<div style="color: #10b981; font-size: 12.5px;">No findings mapped to the OWASP API Top 10.</div>'}
+        `;
+    } catch (e) {
+        results.innerHTML = `<div style="color: var(--crit); font-size: 12.5px;">Analysis failed: ${escapeHtml(e.message)}</div>`;
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Analyze Specification'; }
+    }
+}
+
 // Blue Team Defenses (WAF, IDS, SIEM, Hardening)
 async function loadDefenses() {
     if (!currentScanId) return;

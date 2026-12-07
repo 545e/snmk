@@ -3394,6 +3394,19 @@ Content-Type: application/json
             
         </div>
     </div>
+    <!-- Static OWASP API Top 10 analyzer -->
+    <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h3 style="font-size: 16px; font-weight: 700; color: var(--text-title); margin: 0;">API Specification Security Analyzer</h3>
+                <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Paste an OpenAPI/Swagger JSON document to map it against the OWASP API Top 10. Static review only &mdash; no request is sent to the API.</p>
+            </div>
+            <button id="apiSpecAnalyzeBtn" class="btn btn-primary" onclick="analyzeOpenApiSpecFromUi()" style="padding: 6px 14px; font-size: 12.5px;">Analyze Specification</button>
+        </div>
+        <textarea id="apiSpecInput" rows="7" spellcheck="false" aria-label="OpenAPI specification JSON" placeholder='{"openapi": "3.0.3", "info": {"title": "Example"}, "paths": {"/users/{id}": {"get": {"responses": {"200": {"description": "ok"}}}}}}' style="width: 100%; margin-top: 12px; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 10px; font-family: var(--mono); font-size: 12px; box-sizing: border-box;"></textarea>
+        <div id="apiSpecResults" style="margin-top: 12px;"></div>
+    </div>
+
     <!-- Tab: Blue Team Defenses (WAF, IDS, SIEM, Hardening) -->
 
                     <div id="viewApiSecTabDefenses" class="tab-content" style="display: block;">
