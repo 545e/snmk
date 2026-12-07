@@ -36,8 +36,8 @@ if %errorlevel% equ 0 (
 :py_ready
 if "%PY_CMD%"=="" (
     echo [-] Python 3 is not found in your Windows PATH!
-    echo [!] Please install Python 3.10+ from https://www.python.org/downloads/
-    echo [!] IMPORTANT: Make sure to check "Add Python to PATH" during installation.
+    echo [WARN] Please install Python 3.10+ from https://www.python.org/downloads/
+    echo [WARN] IMPORTANT: Make sure to check "Add Python to PATH" during installation.
     echo.
     pause
     exit /b 1
@@ -50,11 +50,11 @@ echo.
 :: Auto check essential dependencies
 %PY_CMD% -c "import fastapi, uvicorn, httpx, pydantic, bs4" >nul 2>&1
 if %errorlevel% neq 0 (
-    echo [!] Python dependencies missing. Installing now from requirements.txt...
+    echo [WARN] Python dependencies missing. Installing now from requirements.txt...
     %PY_CMD% -m pip install -r requirements.txt
     if %errorlevel% neq 0 (
         echo [-] Failed to install dependencies automatically.
-        echo [!] Please run manually: %PY_CMD% -m pip install -r requirements.txt
+        echo [WARN] Please run manually: %PY_CMD% -m pip install -r requirements.txt
         pause
         exit /b 1
     )
