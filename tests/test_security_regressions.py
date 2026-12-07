@@ -248,13 +248,15 @@ class TestCredentialHandling:
         from web.server import app
 
         token = security.create_session(identity="operator", role="admin")
-        assert token in security.ACTIVE_SESSIONS
+        token_hash = security._hash_session_token(token)
+        assert token_hash in security.ACTIVE_SESSIONS
+        assert token not in security.ACTIVE_SESSIONS, "raw tokens must never be stored"
         response = TestClient(app).post(
             "/api/v1/auth/logout", headers={"Authorization": f"Bearer {token}"}
         )
         assert response.status_code == 200
         assert response.json()["data"]["session_revoked"] is True
-        assert token not in security.ACTIVE_SESSIONS
+        assert token_hash not in security.ACTIVE_SESSIONS
 
 
 class TestUploadLimits:

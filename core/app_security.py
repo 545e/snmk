@@ -9,7 +9,10 @@ Comprehensive security controls for SWA AI:
 - Command & SQL Injection Prevention
 """
 
+import hashlib
 import hmac
+import json
+import logging
 import os
 import re
 import secrets
@@ -69,6 +72,34 @@ SWA_DEFAULT_ROLE = _env("SNMK_DEFAULT_ROLE", "SWA_DEFAULT_ROLE", default="audito
 # Optional password for the interactive login form.  When it is set, a
 # matching password grants SWA_DEFAULT_ROLE.
 SWA_OPERATOR_PASSWORD = _env("SNMK_OPERATOR_PASSWORD", "SWA_OPERATOR_PASSWORD")
+# Preferred over the plaintext value: pbkdf2_sha256$<iterations>$<salt_hex>$<hash_hex>
+SWA_OPERATOR_PASSWORD_HASH = _env("SNMK_OPERATOR_PASSWORD_HASH", "SWA_OPERATOR_PASSWORD_HASH")
+
+_PASSWORD_HASH_ALGO = "pbkdf2_sha256"
+_PASSWORD_HASH_ITERATIONS = 260000
+
+
+def hash_password(password: str, salt: bytes | None = None, iterations: int = _PASSWORD_HASH_ITERATIONS) -> str:
+    """Returns a salted PBKDF2-SHA256 hash usable as SNMK_OPERATOR_PASSWORD_HASH."""
+    if not password:
+        raise ValueError("Password must not be empty.")
+    salt = salt or os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return f"{_PASSWORD_HASH_ALGO}${iterations}${salt.hex()}${digest.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    """Constant-time verification of a password against hash_password output."""
+    try:
+        algo, iterations, salt_hex, digest_hex = (stored_hash or "").split("$")
+        if algo != _PASSWORD_HASH_ALGO:
+            return False
+        digest = hashlib.pbkdf2_hmac(
+            "sha256", (password or "").encode("utf-8"), bytes.fromhex(salt_hex), int(iterations)
+        )
+        return hmac.compare_digest(digest.hex(), digest_hex)
+    except (ValueError, TypeError):
+        return False
 # Known public paths that bypass authentication
 PUBLIC_PATHS = {
     "/",
@@ -258,25 +289,69 @@ class SecurityContext:
         self.role = role  # "admin", "auditor", "viewer"
         self.identity = identity
 
-# In-memory session store for web UI sessions
+# Session store for web UI sessions.
+#
+# Tokens are never kept in cleartext: the store is keyed by the SHA-256 hash
+# of the token, and it is persisted to disk so that a server restart neither
+# forgets live sessions nor resurrects revoked ones.
+_SESSION_STORE_PATH = os.environ.get(
+    "SNMK_SESSION_STORE",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "auth_sessions.json"),
+)
 ACTIVE_SESSIONS: dict[str, dict[str, Any]] = {}
+
+
+def _hash_session_token(token: str) -> str:
+    return hashlib.sha256((token or "").encode("utf-8")).hexdigest()
+
+
+def _persist_sessions() -> None:
+    try:
+        os.makedirs(os.path.dirname(_SESSION_STORE_PATH), exist_ok=True)
+        tmp = _SESSION_STORE_PATH + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(ACTIVE_SESSIONS, fh)
+        os.replace(tmp, _SESSION_STORE_PATH)
+    except OSError:
+        logging.getLogger(__name__).debug("Session persistence failed", exc_info=True)
+
+
+def _load_sessions() -> None:
+    try:
+        with open(_SESSION_STORE_PATH, encoding="utf-8") as fh:
+            stored = json.load(fh)
+    except (OSError, ValueError):
+        return
+    now = time.time()
+    for token_hash, session in (stored or {}).items():
+        if isinstance(session, dict) and float(session.get("expires_at", 0) or 0) > now:
+            ACTIVE_SESSIONS[token_hash] = session
+
+
+_load_sessions()
+
 
 def create_session(identity: str, role: str = "auditor", ttl_seconds: int = 86400) -> str:
     """Creates a secure cryptographic session token."""
     token = secrets.token_urlsafe(32)
-    ACTIVE_SESSIONS[token] = {
+    ACTIVE_SESSIONS[_hash_session_token(token)] = {
         "identity": identity,
         "role": role,
         "expires_at": time.time() + ttl_seconds,
         "created_at": time.time()
     }
+    _persist_sessions()
     return token
 
 def revoke_session(token: str | None) -> bool:
     """Removes a session token so it can no longer authenticate."""
     if not token:
         return False
-    return ACTIVE_SESSIONS.pop(token, None) is not None
+    removed = ACTIVE_SESSIONS.pop(_hash_session_token(token), None) is not None
+    if removed:
+        _persist_sessions()
+    return removed
 
 
 def create_login_session(
@@ -310,8 +385,12 @@ def create_login_session(
             return True, token, "admin", identity
         return False, "", "", identity
 
-    if SWA_OPERATOR_PASSWORD and password:
-        if hmac.compare_digest(password, SWA_OPERATOR_PASSWORD):
+    if (SWA_OPERATOR_PASSWORD_HASH or SWA_OPERATOR_PASSWORD) and password:
+        if SWA_OPERATOR_PASSWORD_HASH:
+            password_ok = verify_password(password, SWA_OPERATOR_PASSWORD_HASH)
+        else:
+            password_ok = hmac.compare_digest(password, SWA_OPERATOR_PASSWORD)
+        if password_ok:
             token = create_session(identity=identity, role=SWA_DEFAULT_ROLE)
             return True, token, SWA_DEFAULT_ROLE, identity
         return False, "", "", identity
@@ -327,11 +406,13 @@ def create_login_session(
     return True, token, SWA_DEFAULT_ROLE, identity
 
 def verify_session_token(token: str) -> Optional[Dict[str, Any]]:
-    session = ACTIVE_SESSIONS.get(token)
+    token_hash = _hash_session_token(token)
+    session = ACTIVE_SESSIONS.get(token_hash)
     if not session:
         return None
     if time.time() > session["expires_at"]:
-        ACTIVE_SESSIONS.pop(token, None)
+        ACTIVE_SESSIONS.pop(token_hash, None)
+        _persist_sessions()
         return None
     return session
 
