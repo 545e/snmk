@@ -7492,6 +7492,10 @@ from web.risk_api import router as risk_router
 
 app.include_router(risk_router)
 
+from web.evidence_api import router as evidence_router
+
+app.include_router(evidence_router)
+
 from web.autofix_api import router as autofix_router
 
 app.include_router(autofix_router)

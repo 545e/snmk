@@ -82,6 +82,7 @@ class Database:
         self.db_path = db_path
         self.init_db()
         self._ensure_http_transactions_schema()
+        self._ensure_evidence_schema()
 
     # -- HTTP transaction observations --------------------------------------
     #
@@ -139,6 +140,102 @@ class Database:
             conn.execute("CREATE INDEX IF NOT EXISTS idx_http_txn_status ON http_transactions (http_status_code)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_http_txn_created ON http_transactions (created_at)")
             conn.commit()
+
+    # -- Evidence records ---------------------------------------------------
+    #
+    # Evidence is redacted before storage and carries the SHA-256 of the
+    # stored content for integrity verification.
+
+    EVIDENCE_COLUMNS = (
+        "id", "finding_id", "scan_id", "asset", "endpoint", "http_method",
+        "http_status_code", "response_time_ms", "evidence_type", "source",
+        "source_version", "collected_at", "content", "content_sha256",
+        "collection_status", "integrity_verified",
+    )
+
+    def _ensure_evidence_schema(self):
+        with self.get_connection() as conn:
+            conn.execute("""
+            CREATE TABLE IF NOT EXISTS evidence (
+                id TEXT PRIMARY KEY,
+                finding_id TEXT NOT NULL,
+                scan_id TEXT,
+                asset TEXT,
+                endpoint TEXT,
+                http_method TEXT,
+                http_status_code INTEGER,
+                response_time_ms REAL,
+                evidence_type TEXT NOT NULL,
+                source TEXT,
+                source_version TEXT,
+                collected_at TEXT NOT NULL,
+                content TEXT,
+                content_sha256 TEXT NOT NULL,
+                collection_status TEXT,
+                integrity_verified INTEGER
+            )
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_evidence_finding ON evidence (finding_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_evidence_scan ON evidence (scan_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_evidence_endpoint ON evidence (endpoint)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_evidence_type ON evidence (evidence_type)")
+            conn.commit()
+
+    def save_evidence(self, record: dict[str, Any]) -> bool:
+        """Persists one evidence record (idempotent on its id)."""
+        payload = dict(record)
+        if "integrity_verified" in payload and payload["integrity_verified"] is not None:
+            payload["integrity_verified"] = 1 if payload["integrity_verified"] else 0
+        columns = self.EVIDENCE_COLUMNS
+        placeholders = ", ".join("?" for _ in columns)
+        with self.get_connection() as conn:
+            conn.execute(
+                f"INSERT OR REPLACE INTO evidence ({', '.join(columns)}) VALUES ({placeholders})",
+                tuple(payload.get(column) for column in columns),
+            )
+            conn.commit()
+        return True
+
+    def list_evidence(
+        self,
+        finding_id: str | None = None,
+        scan_id: str | None = None,
+        endpoint: str | None = None,
+        http_status_code: int | None = None,
+        evidence_type: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if finding_id:
+            clauses.append("finding_id = ?")
+            params.append(finding_id)
+        if scan_id:
+            clauses.append("scan_id = ?")
+            params.append(scan_id)
+        if endpoint:
+            clauses.append("endpoint = ?")
+            params.append(endpoint)
+        if http_status_code is not None:
+            clauses.append("http_status_code = ?")
+            params.append(int(http_status_code))
+        if evidence_type:
+            clauses.append("upper(evidence_type) = ?")
+            params.append(evidence_type.upper())
+        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        params.extend([max(1, min(int(limit), 1000)), max(0, int(offset))])
+        with self.get_connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM evidence" + where + " ORDER BY collected_at DESC, id LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def get_evidence(self, evidence_id: str) -> dict[str, Any] | None:
+        with self.get_connection() as conn:
+            row = conn.execute("SELECT * FROM evidence WHERE id = ?", (evidence_id,)).fetchone()
+            return dict(row) if row else None
 
     def save_http_transaction(self, transaction: dict[str, Any]) -> bool:
         """Persists one HTTP observation (idempotent on its id)."""

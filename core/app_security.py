@@ -150,8 +150,9 @@ SENSITIVE_PATTERNS = [
     (re.compile(r"(?i)(passwd[\"'\s:=]+)[^\"'\s&]{3,}"), r"\1[REDACTED_PASSWORD]"),
     # Private Key blocks
     (re.compile(r"-----BEGIN [A-Z ]+ PRIVATE KEY-----[^-]+-----END [A-Z ]+ PRIVATE KEY-----", re.DOTALL), "[REDACTED_PRIVATE_KEY]"),
-    # Session Cookies / Set-Cookie headers
-    (re.compile(r"(?i)(Set-Cookie:\s*[^=]+=)[^;\r\n]{16,}"), r"\1[REDACTED_COOKIE]"),
+    # Session Cookies / Set-Cookie headers (any non-empty value)
+    (re.compile(r"(?i)(Set-Cookie:\s*[^=;\r\n]+=)[^;\r\n]+"), r"\1[REDACTED_COOKIE]"),
+    (re.compile(r"(?i)(Cookie:\s*)[^\r\n]+"), r"\1[REDACTED_COOKIE]"),
 ]
 
 def redact_sensitive_evidence(data: str | None) -> str | None:
