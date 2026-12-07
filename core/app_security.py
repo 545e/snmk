@@ -361,6 +361,7 @@ def create_login_session(
     api_key: Optional[str] = None,
     password: Optional[str] = None,
     totp: Optional[str] = None,
+    recovery_code: Optional[str] = None,
 ) -> Tuple[bool, str, str, str]:
     """
     Authenticates a login attempt and creates a session for it.
@@ -395,9 +396,12 @@ def create_login_session(
             password_ok = hmac.compare_digest(password, SWA_OPERATOR_PASSWORD)
         if password_ok:
             if SWA_OPERATOR_TOTP_SECRET:
-                from core.mfa import verify_totp
+                from core.mfa import redeem_recovery_code, verify_totp
 
-                if not verify_totp(SWA_OPERATOR_TOTP_SECRET, totp or ""):
+                second_factor_ok = verify_totp(SWA_OPERATOR_TOTP_SECRET, totp or "")
+                if not second_factor_ok and recovery_code:
+                    second_factor_ok = redeem_recovery_code(recovery_code)
+                if not second_factor_ok:
                     return False, "", "", identity
             token = create_session(identity=identity, role=SWA_DEFAULT_ROLE)
             return True, token, SWA_DEFAULT_ROLE, identity
