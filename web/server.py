@@ -8411,6 +8411,14 @@ async def get_integrations_summary():
     return integration_registry.get_integrations_summary()
 
 
+@app.get("/api/integrations/health-center", dependencies=[Depends(require_role(["admin", "operator"]))])
+async def get_integration_health_center():
+    """Unified, truthful health of tools, integrations, AI providers, DB and agents."""
+    from core.health_center import collect_integration_health
+
+    return await collect_integration_health()
+
+
 @app.get("/api/integrations/{integration_id}")
 
 async def get_integration_detail(integration_id: str):
