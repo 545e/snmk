@@ -6,11 +6,11 @@ _Generated from the live FastAPI route table and the shipped JavaScript bundles.
 
 | Metric | Value |
 |---|---|
-| Backend routes | 520 |
+| Backend routes | 523 |
 | Frontend API calls | 262 |
 | Matched calls | 262 |
 | **Broken calls** | **0** |
-| Routes without a frontend caller | 313 |
+| Routes without a frontend caller | 316 |
 
 ## Broken frontend calls
 
@@ -267,6 +267,9 @@ None - every frontend call resolves to a registered route.
 - `GET /api/enterprise/approval-gates`
 - `GET /api/enterprise/drift`
 - `GET /api/enterprise/remediation/tickets`
+- `GET /api/evidence`
+- `GET /api/evidence/{evidence_id}`
+- `GET /api/findings/{finding_id}/evidence`
 - `GET /api/findings/{finding_id}/history`
 - `GET /api/forensics/autopsy/modules`
 - `GET /api/forensics/photorec/browse`
@@ -370,7 +373,4 @@ None - every frontend call resolves to a registered route.
 - `GET /api/v1/integrations`
 - `GET /api/v1/integrations/providers`
 - `GET /api/v1/integrations/summary`
-- `GET /api/v1/integrations/{integration_id}`
-- `GET /api/v1/investigations`
-- `GET /api/v1/organizations`
-- ... and 163 more (API/CLI/agent consumers)
+- ... and 166 more (API/CLI/agent consumers)
