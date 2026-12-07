@@ -58,12 +58,19 @@ jobs:
           set -o pipefail
           pytest tests/ -v --ignore=tests/e2e_map_browser_test.py 2>&1 | tee pytest-report.txt
 
+      - name: API dependency map (frontend to backend)
+        env:
+          PYTHONPATH: .
+        run: python -m core.api_dependency_map --out api-dependency-map.md
+
       - name: Upload pytest report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pytest-report-${{ matrix.os }}-py${{ matrix.python-version }}
-          path: pytest-report.txt
+          path: |
+            pytest-report.txt
+            api-dependency-map.md
           retention-days: 14
           if-no-files-found: ignore
 

@@ -18639,15 +18639,23 @@ async function uploadAndAnalyzePcap() {
     }
 }
 
-async function pollPcapAnalysis(analysisId) {
+async function pollPcapAnalysis(analysisId, attempts = 0) {
     const deck = document.getElementById('pcapResultsDeck');
     const threatsList = document.getElementById('pcapThreatsList');
     const btn = document.getElementById('pcapAnalyzeBtn');
 
     try {
-        const res = await apiFetch(`/api/v1/pcap/analysis/${analysisId}`);
+        const res = await apiFetch(`/api/v1/pcap/jobs/${encodeURIComponent(analysisId)}`);
         if (!res.ok) return;
         const result = await res.json();
+
+        // The upload endpoint returns while the capture is still PROCESSING;
+        // keep polling (bounded) until the analysis is final.
+        const status = String(result.status || '').toUpperCase();
+        if (['PROCESSING', 'QUEUED', 'RUNNING', 'PENDING'].includes(status) && attempts < 30) {
+            setTimeout(() => pollPcapAnalysis(analysisId, attempts + 1), 2000);
+            return;
+        }
 
         if (deck) deck.style.display = 'block';
         if (btn) { btn.disabled = false; btn.innerText = 'ANALYZE PACKET CAPTURE'; }
