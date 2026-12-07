@@ -74,7 +74,46 @@ def test_password_login_requires_totp_when_configured():
         assert token
 
 
-def test_mffa_status_and_setup_api():
+def test_recovery_codes_are_stored_hashed_and_single_use(tmp_path, monkeypatch):
+    monkeypatch.setattr(mfa, "RECOVERY_STORE_PATH", str(tmp_path / "recovery.json"))
+    codes = mfa.generate_recovery_codes(3)
+    assert mfa.store_recovery_codes(codes) == 3
+    assert mfa.recovery_codes_remaining() == 3
+
+    stored = (tmp_path / "recovery.json").read_text(encoding="utf-8")
+    assert codes[0] not in stored, "recovery codes must never be stored in cleartext"
+
+    assert mfa.redeem_recovery_code(codes[0]) is True
+    assert mfa.redeem_recovery_code(codes[0]) is False, "each code works exactly once"
+    assert mfa.recovery_codes_remaining() == 2
+
+
+def test_login_accepts_a_recovery_code_when_totp_is_configured(tmp_path, monkeypatch):
+    monkeypatch.setattr(mfa, "RECOVERY_STORE_PATH", str(tmp_path / "recovery.json"))
+    codes = mfa.generate_recovery_codes(2)
+    mfa.store_recovery_codes(codes)
+    secret = _fresh_secret()
+    with patch.multiple(
+        security,
+        SWA_AUTH_ENABLED=True,
+        SWA_MASTER_API_KEY="",
+        SWA_OPERATOR_PASSWORD="pw",
+        SWA_OPERATOR_PASSWORD_HASH="",
+        SWA_OPERATOR_TOTP_SECRET=secret,
+        SWA_DEFAULT_ROLE="auditor",
+    ):
+        ok, _, _, _ = security.create_login_session(
+            identity="op", password="pw", recovery_code=codes[0]
+        )
+        assert ok is True
+        reused, _, _, _ = security.create_login_session(
+            identity="op", password="pw", recovery_code=codes[0]
+        )
+        assert reused is False
+
+
+def test_mfa_status_and_setup_api(tmp_path, monkeypatch):
+    monkeypatch.setattr(mfa, "RECOVERY_STORE_PATH", str(tmp_path / "recovery.json"))
     client = TestClient(app)
     status = client.get("/api/auth/mfa/status")
     assert status.status_code == 200
@@ -86,3 +125,6 @@ def test_mffa_status_and_setup_api():
     assert body["otpauth_uri"].startswith("otpauth://totp/")
     assert len(body["recovery_codes"]) == 8
     assert body["env_variable"] == "SNMK_OPERATOR_TOTP_SECRET"
+    # The generated codes are immediately redeemable.
+    assert mfa.recovery_codes_remaining() == 8
+    assert mfa.redeem_recovery_code(body["recovery_codes"][0]) is True

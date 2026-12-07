@@ -71,6 +71,10 @@ archive/
 data/auth_sessions.json
 data/auth_sessions.json.tmp
 
+# MFA recovery-code hashes
+data/mfa_recovery_codes.json
+data/mfa_recovery_codes.tmp
+
 # Coverage & static-analysis artefacts
 coverage.xml
 .coverage

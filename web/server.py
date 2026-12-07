@@ -710,6 +710,8 @@ class LoginPayload(BaseModel):
 
     totp: str | None = None
 
+    recovery_code: str | None = None
+
 
 
 @app.post("/api/auth/login")
@@ -725,6 +727,7 @@ async def auth_login(req: LoginPayload):
         api_key=req.api_key,
         password=req.password,
         totp=req.totp,
+        recovery_code=req.recovery_code,
     )
 
     if not ok:
@@ -751,14 +754,21 @@ async def auth_mfa_setup(ctx=Depends(require_role(["admin"]))):
     Nothing is written automatically: store the secret in .env as
     SNMK_OPERATOR_TOTP_SECRET and restart the server.
     """
-    from core.mfa import generate_recovery_codes, generate_totp_secret, provisioning_uri
+    from core.mfa import (
+        generate_recovery_codes,
+        generate_totp_secret,
+        provisioning_uri,
+        store_recovery_codes,
+    )
 
     secret = generate_totp_secret()
+    recovery_codes = generate_recovery_codes()
+    store_recovery_codes(recovery_codes)
     return {
         "method": "TOTP",
         "secret": secret,
         "otpauth_uri": provisioning_uri(secret, account=getattr(ctx, "identity", "operator") or "operator"),
-        "recovery_codes": generate_recovery_codes(),
+        "recovery_codes": recovery_codes,
         "env_variable": "SNMK_OPERATOR_TOTP_SECRET",
         "note": "Store the secret in .env; it is shown only once and never written automatically.",
     }

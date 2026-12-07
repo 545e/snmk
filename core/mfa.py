@@ -13,9 +13,12 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
+import os
 import secrets
 import struct
 import time
+from pathlib import Path
 from urllib.parse import quote
 
 DIGITS = 6
@@ -96,3 +99,53 @@ def generate_recovery_codes(count: int = 8) -> list[str]:
 
 def hash_recovery_code(code: str) -> str:
     return hashlib.sha256((code or "").strip().lower().encode("utf-8")).hexdigest()
+
+
+# Only hashes of unused recovery codes are stored; a used code is deleted.
+RECOVERY_STORE_PATH = os.environ.get(
+    "SNMK_MFA_RECOVERY_STORE",
+    str(Path(__file__).resolve().parent.parent / "data" / "mfa_recovery_codes.json"),
+)
+
+
+def _load_recovery_hashes() -> list[str]:
+    try:
+        with open(RECOVERY_STORE_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return [str(item) for item in data if isinstance(item, str)]
+    except (OSError, ValueError):
+        return []
+
+
+def _save_recovery_hashes(hashes: list[str]) -> None:
+    path = Path(RECOVERY_STORE_PATH)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(hashes, fh)
+    os.replace(tmp, path)
+
+
+def store_recovery_codes(codes: list[str]) -> int:
+    """Persists hashes of freshly generated recovery codes."""
+    hashes = [hash_recovery_code(code) for code in codes]
+    _save_recovery_hashes(hashes)
+    return len(hashes)
+
+
+def recovery_codes_remaining() -> int:
+    return len(_load_recovery_hashes())
+
+
+def redeem_recovery_code(code: str) -> bool:
+    """Consumes a recovery code. Each code works exactly once."""
+    if not (code or "").strip():
+        return False
+    hashes = _load_recovery_hashes()
+    candidate = hash_recovery_code(code)
+    if candidate not in hashes:
+        return False
+    hashes.remove(candidate)
+    _save_recovery_hashes(hashes)
+    return True

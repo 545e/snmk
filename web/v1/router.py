@@ -81,6 +81,7 @@ class V1LoginPayload(BaseModel):
     password: str | None = None
     api_key: str | None = None
     totp: str | None = None
+    recovery_code: str | None = None
 
 class V1UserCreatePayload(BaseModel):
     username: str
@@ -189,6 +190,7 @@ async def v1_auth_login(payload: V1LoginPayload):
         api_key=payload.api_key,
         password=payload.password,
         totp=payload.totp,
+        recovery_code=payload.recovery_code,
     )
     if not ok:
         raise HTTPException(
