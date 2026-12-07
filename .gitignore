@@ -75,6 +75,11 @@ data/auth_sessions.json.tmp
 data/mfa_recovery_codes.json
 data/mfa_recovery_codes.tmp
 
+# Runtime scanner evidence and console logs
+data/scan_evidence/
+data/server-console.log
+data/server-console.err.log
+
 # Coverage & static-analysis artefacts
 coverage.xml
 .coverage
