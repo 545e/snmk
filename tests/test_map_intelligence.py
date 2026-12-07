@@ -228,3 +228,20 @@ class TestMapSubsystem:
         r6 = client.post("/api/network/origin/investigate", json={"target": "127.0.0.1", "authorized_confirmation": True})
         assert r6.status_code == 200
         assert "Local Host" in r6.json()["origin"]["origin_classification"]
+
+    def test_overview_aggregates_map_cards(self, monkeypatch):
+        """GET /api/network/overview feeds the dashboard cards with real data."""
+        from core.network import infrastructure
+
+        async def fake_public_ip():
+            return {"success": True, "ip": "203.0.113.10", "source": "test"}
+
+        monkeypatch.setattr(infrastructure.infra_engine, "get_public_ip", fake_public_ip)
+        res = client.get("/api/network/overview")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["success"] is True
+        assert body["posture"]["hostname"]
+        assert body["posture"]["local_ipv4"]
+        assert body["public_ip"]["ip"] == "203.0.113.10"
+        assert "packet_count" in body["capture"]
