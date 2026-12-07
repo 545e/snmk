@@ -366,7 +366,13 @@ class ReportGenerator:
 
         return "\n".join(lines)
 
-    def generate_html(self, auto_print: bool = False) -> str:
+    def generate_html(self, auto_print: bool = False, mode: str = "technical") -> str:
+        mode = (mode or "technical").lower()
+        if mode not in ("executive", "technical", "combined"):
+            mode = "technical"
+        show_details = mode in ("technical", "combined")
+        show_executive = mode in ("executive", "combined")
+
         s = self.scan
         posture = self._compute_posture()
         crit = sum(1 for f in self.findings if f.severity == Severity.CRITICAL)
@@ -437,9 +443,67 @@ class ReportGenerator:
                     """
                 fuzzer_html += "</tbody></table></div>"
 
-        # Build Findings HTML
+        # Executive summary + business risk heatmap (same snapshot as technical).
+        exec_html = ""
+        if show_executive:
+            from core.risk_heatmap import build_heatmap
+
+            heatmap = build_heatmap(self.findings)
+            risk_counts = heatmap["risk_counts"]
+            heat_rows = ""
+            for impact in ("High", "Medium", "Low"):
+                cells = ""
+                for likelihood in ("Low", "Medium", "High"):
+                    cell = next(
+                        c for c in heatmap["cells"]
+                        if c["likelihood"] == likelihood and c["impact"] == impact
+                    )
+                    cells += (
+                        f"<td style='text-align:center;'><strong>{len(cell['findings'])}</strong>"
+                        f"<br><span style='font-size:10px;color:#64748b;'>{cell['risk']}</span></td>"
+                    )
+                heat_rows += f"<tr><th>{impact}</th>{cells}</tr>"
+
+            top_findings = sorted(
+                self.findings, key=lambda f: float(getattr(f, "cvss_score", 0) or 0), reverse=True
+            )[:5]
+            top_rows = "".join(
+                "<tr>"
+                f"<td>{i}</td><td>{_html.escape(str(f.title))}</td>"
+                f"<td>{f.severity.value}</td><td>{float(getattr(f, 'cvss_score', 0) or 0):.1f}</td>"
+                f"<td><code>{_html.escape(str(f.endpoint or ''))}</code></td>"
+                "</tr>"
+                for i, f in enumerate(top_findings, 1)
+            )
+            exec_html = f"""
+            <div class="report-section" id="executive-summary">
+                <h2>Executive Summary</h2>
+                <p>This assessment of <strong>{_html.escape(str(s.target_url))}</strong> identified
+                   <strong>{len(self.findings)}</strong> findings. The overall security posture is
+                   <strong>Grade {posture['grade']} ({posture['score']}/100)</strong>.</p>
+                <div class="meta-grid">
+                    <div><strong>Business risk:</strong> Critical {risk_counts['Critical']} · High {risk_counts['High']} · Medium {risk_counts['Medium']} · Low {risk_counts['Low']}</div>
+                    <div><strong>Technical severity:</strong> Critical {crit} · High {high} · Medium {med} · Low {low} · Info {info}</div>
+                    <div><strong>Unclassified (insufficient data):</strong> {heatmap['unclassified_count']}</div>
+                </div>
+                <h4>Business Risk Heatmap (likelihood x impact)</h4>
+                <table class="report-table">
+                    <thead><tr><th>Impact \\ Likelihood</th><th>Low</th><th>Medium</th><th>High</th></tr></thead>
+                    <tbody>{heat_rows}</tbody>
+                </table>
+                <p style="font-size:12px; color: var(--text-muted);">Technical CVSS severity and business risk are separate measurements; the heatmap uses documented likelihood and impact rules.</p>
+                <h4>Highest-scoring findings</h4>
+                <table class="report-table">
+                    <thead><tr><th>#</th><th>Finding</th><th>Severity</th><th>CVSS</th><th>Endpoint</th></tr></thead>
+                    <tbody>{top_rows}</tbody>
+                </table>
+            </div>
+            """
+
+        # Build Findings HTML (technical/combined only; the executive report
+        # intentionally excludes raw evidence).
         findings_html = ""
-        for i, f in enumerate(self.findings, 1):
+        for i, f in enumerate(self.findings if show_details else [], 1):
             badge_color = {
                 Severity.CRITICAL: "#ef4444",
                 Severity.HIGH: "#f97316",
@@ -474,6 +538,17 @@ class ReportGenerator:
                 {f'<pre class="code-box patch"><code>{f.remediation_patch}</code></pre>' if f.remediation_patch else ''}
             </div>
             """
+
+        if show_details:
+            empty_note = '<p style="color: #10b981; padding: 20px 0;">No active vulnerabilities detected during this assessment session.</p>'
+            findings_section = (
+                '<div class="report-section">'
+                f"<h2>Detailed Penetration Test Findings ({len(self.findings)})</h2>"
+                f"{findings_html if self.findings else empty_note}"
+                "</div>"
+            )
+        else:
+            findings_section = ""
 
         # Auto print script if requested
         print_script = "<script>window.onload = function() { window.print(); };</script>" if auto_print else ""
@@ -807,14 +882,13 @@ class ReportGenerator:
             <div class="stat-card"><div class="num" style="color: #94a3b8;">{info}</div><div class="label">Info</div></div>
         </div>
 
+        {exec_html}
+
         {recon_html}
 
-        {fuzzer_html}
+        {fuzzer_html if show_details else ''}
 
-        <div class="report-section">
-            <h2>3. Detailed Penetration Test Findings ({len(self.findings)})</h2>
-            {findings_html if self.findings else '<p style="color: #10b981; padding: 20px 0;">No active vulnerabilities detected during this assessment session.</p>'}
-        </div>
+        {findings_section}
 
     </div>
     {print_script}
