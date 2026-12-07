@@ -6,11 +6,11 @@ _Generated from the live FastAPI route table and the shipped JavaScript bundles.
 
 | Metric | Value |
 |---|---|
-| Backend routes | 523 |
+| Backend routes | 525 |
 | Frontend API calls | 262 |
 | Matched calls | 262 |
 | **Broken calls** | **0** |
-| Routes without a frontend caller | 316 |
+| Routes without a frontend caller | 318 |
 
 ## Broken frontend calls
 
@@ -244,6 +244,7 @@ None - every frontend call resolves to a registered route.
 - `GET /api/alerts`
 - `GET /api/api-monitoring/failures/{failure_id}`
 - `GET /api/api-security/owasp-top10`
+- `GET /api/assessments/{assessment_id}/comparisons`
 - `GET /api/assets/export`
 - `GET /api/auth/mfa/status`
 - `GET /api/auth/status`
@@ -372,5 +373,4 @@ None - every frontend call resolves to a registered route.
 - `GET /api/v1/incidents`
 - `GET /api/v1/integrations`
 - `GET /api/v1/integrations/providers`
-- `GET /api/v1/integrations/summary`
-- ... and 166 more (API/CLI/agent consumers)
+- ... and 168 more (API/CLI/agent consumers)
