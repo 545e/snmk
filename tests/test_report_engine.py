@@ -14,6 +14,35 @@ from web.server import app
 client = TestClient(app)
 
 
+def test_report_modes_share_one_snapshot(setup_test_assessment_data):
+    """Executive and technical modes must agree on every underlying fact."""
+    from reports.generator import ReportGenerator
+
+    scan = db.get_scan(setup_test_assessment_data["scan_id"])
+    findings = db.list_findings(setup_test_assessment_data["scan_id"])
+    generator = ReportGenerator(scan, findings)
+
+    executive = generator.generate_html(mode="executive")
+    technical = generator.generate_html(mode="technical")
+    combined = generator.generate_html(mode="combined")
+
+    assert "Executive Summary" in executive
+    assert "Business Risk Heatmap" in executive
+    assert "Proof of Concept (cURL)" not in executive, "executive report must not include raw evidence"
+
+    assert "Proof of Concept (cURL)" in technical
+    assert "Executive Summary" not in technical
+
+    assert "Executive Summary" in combined and "Proof of Concept (cURL)" in combined
+
+    expected_total = f"Total Findings: <strong>{len(findings)}</strong>"
+    for html in (executive, technical, combined):
+        assert expected_total in html, "every mode must report the same finding count"
+
+    # Invalid mode falls back to technical rather than failing.
+    assert "Proof of Concept (cURL)" in generator.generate_html(mode="nonsense")
+
+
 def test_unverified_findings_are_included_in_docx_report():
     """A scanner-detected (not PoC verified) finding must still be reported."""
     import io

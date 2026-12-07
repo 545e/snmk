@@ -2510,7 +2510,9 @@ async def export_report(
 
     format: Literal["html", "json", "sarif", "markdown", "csv", "pdf", "docx", "xml"] = "html",
 
-    download: bool | None = False
+    download: bool | None = False,
+
+    mode: Literal["executive", "technical", "combined"] = "technical"
 
 ):
 
@@ -2624,11 +2626,11 @@ async def export_report(
 
         else:
 
-            return HTMLResponse(content=generator.generate_html(auto_print=True))
+            return HTMLResponse(content=generator.generate_html(auto_print=True, mode=mode))
 
     else:
 
-        return HTMLResponse(content=generator.generate_html(auto_print=False))
+        return HTMLResponse(content=generator.generate_html(auto_print=False, mode=mode))
 
 
 
@@ -2996,7 +2998,11 @@ async def get_persisted_scan_reports(scan_id: str):
 
 
 @app.get("/api/reports/export")
-async def export_latest_report(format: str = "json", scan_id: str | None = None):
+async def export_latest_report(
+    format: str = "json",
+    scan_id: str | None = None,
+    mode: Literal["executive", "technical", "combined"] = "technical",
+):
     """Export an authoritative report across JSON, CSV, XML, HTML, PDF, Markdown, or SARIF 2.1.0."""
     from fastapi.responses import PlainTextResponse
     from core.persistent_store import persistent_store
@@ -3025,7 +3031,7 @@ async def export_latest_report(format: str = "json", scan_id: str | None = None)
         if fmt == "xml":
             return Response(content=gen.generate_xml(), media_type="application/xml", headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.xml"})
         if fmt == "html":
-            return HTMLResponse(content=gen.generate_html(), headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.html"})
+            return HTMLResponse(content=gen.generate_html(mode=mode), headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.html"})
         if fmt in ("markdown", "md"):
             return PlainTextResponse(content=gen.generate_markdown(), media_type="text/markdown", headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.md"})
         if fmt == "docx":
