@@ -112,9 +112,11 @@ def test_forms_are_recorded_but_never_submitted(fixture_server):
 
 def test_external_links_are_recorded_not_fetched(fixture_server):
     _, result = _crawl(fixture_server, max_depth=2, max_urls=50)
+    from urllib.parse import urlparse
+
     external = [e for e in result["endpoints"] if e["source"] == "external_link"]
-    assert external and external[0]["url"].startswith("http://example.invalid")
-    assert all(not p["url"].startswith("http://example.invalid") for p in result["pages"])
+    assert external and urlparse(external[0]["url"]).hostname == "example.invalid"
+    assert all(urlparse(p["url"]).hostname != "example.invalid" for p in result["pages"])
     assert all(path.startswith("/") for _, path in REQUEST_LOG)
 
 

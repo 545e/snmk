@@ -226,10 +226,11 @@ class TestSubdomainEngine(unittest.TestCase):
 
     def test_11_bundled_tools_bin_is_searched(self):
         """A binary shipped in the repository's tools/bin is discovered."""
+        import importlib
         import os
         import tempfile
 
-        import agents.amass_engine as amass_mod
+        amass_mod = importlib.import_module("agents.amass_engine")
 
         with tempfile.TemporaryDirectory() as tmp:
             fake = os.path.join(tmp, "subfinder.exe")
