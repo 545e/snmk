@@ -12482,6 +12482,7 @@ function switchSettingsTab(tab) {
         const p = document.getElementById('settingsTabIntegrations');
         if (p) p.style.display = 'block';
         loadIntegrationsUI();
+        loadIntegrationHealthCenter();
     } else if (tab === 'ai_models') {
         const btn = document.getElementById('tabBtnAiModels');
         if (btn) btn.classList.add('active');
@@ -12519,6 +12520,61 @@ async function loadIntegrationsUI() {
     } catch (e) {
         console.error('Error loading integrations:', e);
         grid.innerHTML = '<div style="color:var(--crit); font-size:13px;">Failed to load integrations.</div>';
+    }
+}
+
+// Colors for the Integration Health Center statuses.
+const INTEGRATION_HEALTH_STYLES = {
+    'HEALTHY': ['rgba(16,185,129,0.15)', '#10b981'],
+    'DEGRADED': ['rgba(245,158,11,0.15)', '#f59e0b'],
+    'FAILED': ['rgba(239,68,68,0.15)', '#ef4444'],
+    'AUTHENTICATION FAILED': ['rgba(239,68,68,0.15)', '#ef4444'],
+    'BLOCKED': ['rgba(239,68,68,0.15)', '#ef4444'],
+    'NOT CONFIGURED': ['rgba(148,163,184,0.12)', '#94a3b8'],
+    'NOT INSTALLED': ['rgba(148,163,184,0.12)', '#94a3b8'],
+    'NOT TESTED': ['rgba(148,163,184,0.12)', '#94a3b8']
+};
+
+async function loadIntegrationHealthCenter() {
+    const grid = document.getElementById('integrationHealthGrid');
+    const summaryEl = document.getElementById('integrationHealthSummary');
+    if (!grid) return;
+    grid.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">Loading health status...</div>';
+    try {
+        const res = await apiFetch('/api/integrations/health-center', { timeout: 120000 });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const summary = data.summary || {};
+        if (summaryEl) {
+            summaryEl.innerHTML = Object.entries(summary.by_status || {}).map(([status, count]) => {
+                const style = INTEGRATION_HEALTH_STYLES[status] || INTEGRATION_HEALTH_STYLES['NOT TESTED'];
+                return `<span style="font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: ${style[0]}; color: ${style[1]};">${escapeHtml(status)}: ${escapeHtml(count)}</span>`;
+            }).join('');
+        }
+        const components = Array.isArray(data.components) ? data.components : [];
+        if (!components.length) {
+            grid.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">No integration components reported.</div>';
+            return;
+        }
+        grid.innerHTML = components.map(c => {
+            const style = INTEGRATION_HEALTH_STYLES[c.status] || INTEGRATION_HEALTH_STYLES['NOT TESTED'];
+            const detail = c.detail
+                ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 3px; word-break: break-word;">${escapeHtml(c.detail)}</div>`
+                : '';
+            return `<div style="border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--bg-subtle);">
+                <div style="display: flex; justify-content: space-between; gap: 8px; align-items: center;">
+                    <span style="font-size: 12px; font-weight: 700; color: var(--text-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.name)}</span>
+                    <span style="font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px; white-space: nowrap; background: ${style[0]}; color: ${style[1]};">${escapeHtml(c.status)}</span>
+                </div>
+                <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(c.category || '')}</div>
+                ${detail}
+            </div>`;
+        }).join('');
+    } catch (e) {
+        grid.innerHTML = `<div style="color: var(--crit); font-size: 12.5px;">Failed to load health center: ${escapeHtml(e.message || 'network error')}</div>`;
     }
 }
 
