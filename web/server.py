@@ -321,6 +321,23 @@ async def prometheus_metrics_middleware(request: Request, call_next):
             HTTP_ERRORS_TOTAL.labels(endpoint=norm_path[:40], status_code=str(status_code)).inc()
 
 
+def _capture_api_failure(request: Request, status_code: int, detail: str = "") -> None:
+    """Best-effort, sanitized failure capture. It can never affect the response."""
+    try:
+        from core.failure_replay import build_failure_record, failure_store
+
+        failure_store.record(build_failure_record(
+            request.method,
+            request.url.path,
+            status_code,
+            headers=dict(request.headers),
+            detail=detail,
+            correlation_id=getattr(request.state, "request_id", ""),
+        ))
+    except Exception:
+        logger.debug("API failure capture skipped", exc_info=True)
+
+
 @app.exception_handler(SNMKError)
 async def snmk_error_handler(request: Request, exc: SNMKError):
     """Centralized enterprise exception handler mapping typed SNMK errors to standard envelopes."""
@@ -345,6 +362,7 @@ async def snmk_error_handler(request: Request, exc: SNMKError):
         request_id=req_id,
         details=exc.details,
     )
+    _capture_api_failure(request, status_code, exc.message)
     return JSONResponse(status_code=status_code, content=payload)
 
 
@@ -362,6 +380,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         safe_log_text(request.url.path),
         exc_info=exc,
     )
+    _capture_api_failure(request, 500, f"{type(exc).__name__}: {exc}")
     return JSONResponse(
         status_code=500,
         content=StandardErrorEnvelope.create(
@@ -7398,6 +7417,10 @@ app.include_router(crawler_router)
 from web.autofix_api import router as autofix_router
 
 app.include_router(autofix_router)
+
+from web.api_monitoring import router as api_monitoring_router
+
+app.include_router(api_monitoring_router)
 
 # Include Master Unified API v1 Router
 from web.v1.router import v1_router
