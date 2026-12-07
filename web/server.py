@@ -7430,6 +7430,10 @@ from web.infrastructure_api import router as infrastructure_router
 
 app.include_router(infrastructure_router)
 
+from web.api_security_api import router as api_security_router
+
+app.include_router(api_security_router)
+
 # Include Master Unified API v1 Router
 from web.v1.router import v1_router
 
