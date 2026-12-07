@@ -80,6 +80,7 @@ class V1LoginPayload(BaseModel):
     username: str | None = None
     password: str | None = None
     api_key: str | None = None
+    totp: str | None = None
 
 class V1UserCreatePayload(BaseModel):
     username: str
@@ -187,6 +188,7 @@ async def v1_auth_login(payload: V1LoginPayload):
         identity=payload.username or "security_operator",
         api_key=payload.api_key,
         password=payload.password,
+        totp=payload.totp,
     )
     if not ok:
         raise HTTPException(

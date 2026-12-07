@@ -74,6 +74,8 @@ SWA_DEFAULT_ROLE = _env("SNMK_DEFAULT_ROLE", "SWA_DEFAULT_ROLE", default="audito
 SWA_OPERATOR_PASSWORD = _env("SNMK_OPERATOR_PASSWORD", "SWA_OPERATOR_PASSWORD")
 # Preferred over the plaintext value: pbkdf2_sha256$<iterations>$<salt_hex>$<hash_hex>
 SWA_OPERATOR_PASSWORD_HASH = _env("SNMK_OPERATOR_PASSWORD_HASH", "SWA_OPERATOR_PASSWORD_HASH")
+# When set, password logins must also present a valid TOTP code.
+SWA_OPERATOR_TOTP_SECRET = _env("SNMK_OPERATOR_TOTP_SECRET", "SWA_OPERATOR_TOTP_SECRET")
 
 _PASSWORD_HASH_ALGO = "pbkdf2_sha256"
 _PASSWORD_HASH_ITERATIONS = 260000
@@ -358,6 +360,7 @@ def create_login_session(
     identity: str,
     api_key: Optional[str] = None,
     password: Optional[str] = None,
+    totp: Optional[str] = None,
 ) -> Tuple[bool, str, str, str]:
     """
     Authenticates a login attempt and creates a session for it.
@@ -391,6 +394,11 @@ def create_login_session(
         else:
             password_ok = hmac.compare_digest(password, SWA_OPERATOR_PASSWORD)
         if password_ok:
+            if SWA_OPERATOR_TOTP_SECRET:
+                from core.mfa import verify_totp
+
+                if not verify_totp(SWA_OPERATOR_TOTP_SECRET, totp or ""):
+                    return False, "", "", identity
             token = create_session(identity=identity, role=SWA_DEFAULT_ROLE)
             return True, token, SWA_DEFAULT_ROLE, identity
         return False, "", "", identity

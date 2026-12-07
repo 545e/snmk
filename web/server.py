@@ -708,6 +708,8 @@ class LoginPayload(BaseModel):
 
     api_key: str | None = None
 
+    totp: str | None = None
+
 
 
 @app.post("/api/auth/login")
@@ -722,6 +724,7 @@ async def auth_login(req: LoginPayload):
         identity=req.username or "operator",
         api_key=req.api_key,
         password=req.password,
+        totp=req.totp,
     )
 
     if not ok:
@@ -732,6 +735,33 @@ async def auth_login(req: LoginPayload):
 
     return {"token": token, "role": role, "identity": identity, "status": "authenticated"}
 
+
+@app.get("/api/auth/mfa/status")
+async def auth_mfa_status():
+    """Reports whether TOTP MFA is configured. Never returns the secret."""
+    from core.app_security import SWA_OPERATOR_TOTP_SECRET
+
+    return {"configured": bool(SWA_OPERATOR_TOTP_SECRET), "method": "TOTP (RFC 6238)"}
+
+
+@app.post("/api/auth/mfa/setup")
+async def auth_mfa_setup(ctx=Depends(require_role(["admin"]))):
+    """Generates a TOTP secret, provisioning URI and recovery codes (shown once).
+
+    Nothing is written automatically: store the secret in .env as
+    SNMK_OPERATOR_TOTP_SECRET and restart the server.
+    """
+    from core.mfa import generate_recovery_codes, generate_totp_secret, provisioning_uri
+
+    secret = generate_totp_secret()
+    return {
+        "method": "TOTP",
+        "secret": secret,
+        "otpauth_uri": provisioning_uri(secret, account=getattr(ctx, "identity", "operator") or "operator"),
+        "recovery_codes": generate_recovery_codes(),
+        "env_variable": "SNMK_OPERATOR_TOTP_SECRET",
+        "note": "Store the secret in .env; it is shown only once and never written automatically.",
+    }
 
 
 @app.get("/api/auth/status")
