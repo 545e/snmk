@@ -190,6 +190,28 @@ def test_full_api_workflow():
     assert client.get(f"/api/metadata/{analysis_id}").status_code == 404
 
 
+def test_analysis_survives_a_server_restart():
+    """An analysis id stays usable after the in-memory registry is lost."""
+    import web.metadata_api as metadata_api
+
+    upload = client.post("/api/metadata/upload", files={"file": ("photo.jpg", make_jpeg(), "image/jpeg")})
+    analysis_id = upload.json()["analysis_id"]
+    try:
+        metadata_api._ANALYSES.clear()  # simulate a process restart
+        restored = client.get(f"/api/metadata/{analysis_id}")
+        assert restored.status_code == 200
+        assert restored.json()["analysis_id"] == analysis_id
+        analyze = client.post(f"/api/metadata/analyze/{analysis_id}")
+        assert analyze.status_code == 200
+        assert analyze.json()["gps"]["valid"] is True
+    finally:
+        client.delete(f"/api/metadata/{analysis_id}")
+
+
+def test_unknown_analysis_is_404():
+    assert client.get("/api/metadata/meta_000000000000").status_code == 404
+
+
 def test_remove_before_analyze_is_rejected():
     upload = client.post(
         "/api/metadata/upload",
