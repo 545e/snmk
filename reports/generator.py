@@ -600,32 +600,77 @@ class ReportGenerator:
                 Severity.INFO: "#94a3b8"
             }.get(f.severity, "#94a3b8")
 
+            # Finding fields come from scanned targets, so they are untrusted:
+            # everything is escaped before it enters the report HTML.
+            search_blob = _html.escape(
+                f"{f.title} {f.endpoint} {f.severity.value} {f.cwe_id or ''} {f.owasp_category or ''}".lower(),
+                quote=True,
+            )
+            poc_html = _html.escape(str(f.poc_curl or f"curl -i '{f.endpoint}'"))
+            patch_html = (
+                f'<pre class="code-box patch"><code>{_html.escape(str(f.remediation_patch))}</code></pre>'
+                if f.remediation_patch else ""
+            )
             findings_html += f"""
-            <div class="finding-card">
+            <div class="finding-card" data-search="{search_blob}">
                 <div class="finding-header">
-                    <span class="badge" style="background: {badge_color}; color: #fff;">{f.severity.value}</span>
-                    <span class="cvss">CVSS {f.cvss_score}</span>
-                    <h3 style="margin: 0; display: inline-block;">{i}. {f.title}</h3>
+                    <span class="badge" style="background: {badge_color}; color: #fff;">{_html.escape(f.severity.value)}</span>
+                    <span class="cvss">CVSS {_html.escape(str(f.cvss_score))}</span>
+                    <h3 style="margin: 0; display: inline-block;">{i}. {_html.escape(str(f.title))}</h3>
                 </div>
                 <div class="finding-meta">
-                    <strong>Endpoint:</strong> <code>{f.method} {f.endpoint}</code> | 
-                    <strong>OWASP:</strong> {f.owasp_category or 'N/A'} | 
-                    <strong>CWE:</strong> {f.cwe_id or 'N/A'} | 
-                    <strong>Detected:</strong> {f.created_at or format_dual_timestamp()['utc']}
+                    <strong>Endpoint:</strong> <code>{_html.escape(str(f.method))} {_html.escape(str(f.endpoint))}</code> | 
+                    <strong>OWASP:</strong> {_html.escape(str(f.owasp_category or 'N/A'))} | 
+                    <strong>CWE:</strong> {_html.escape(str(f.cwe_id or 'N/A'))} | 
+                    <strong>Detected:</strong> {_html.escape(str(f.created_at or format_dual_timestamp()['utc']))}
                 </div>
-                <p>{f.description}</p>
+                <p>{_html.escape(str(f.description or ''))}</p>
                 
                 <h4>Proof of Concept (cURL)</h4>
-                <pre class="code-box"><code>{f.poc_curl or f"curl -i '{f.endpoint}'"}</code></pre>
+                <pre class="code-box"><code>{poc_html}</code></pre>
 
                 <h4>Technical Verification</h4>
-                <p>{f.poc_explanation or 'Verified via dynamic probe.'}</p>
+                <p>{_html.escape(str(f.poc_explanation or 'Verified via dynamic probe.'))}</p>
 
                 <h4>Remediation Guidance</h4>
-                <p>{f.remediation_advice}</p>
-                {f'<pre class="code-box patch"><code>{f.remediation_patch}</code></pre>' if f.remediation_patch else ''}
+                <p>{_html.escape(str(f.remediation_advice or ''))}</p>
+                {patch_html}
             </div>
             """
+
+        # Client-side search over the rendered findings (technical/combined).
+        search_toolbar = ""
+        search_script = ""
+        if show_details and self.findings:
+            search_toolbar = """
+            <div class="report-section" style="padding: 12px 0;">
+                <input id="findingSearch" type="search" placeholder="Search findings by title, endpoint, severity, CWE..."
+                       aria-label="Search findings"
+                       style="width: 100%; padding: 10px 12px; background: #f8fafc; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px;">
+                <div id="findingSearchCount" style="margin-top: 6px; font-size: 12px; color: #64748b;"></div>
+            </div>"""
+            search_script = """
+<script>
+(function () {
+    var input = document.getElementById('findingSearch');
+    if (!input) { return; }
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.finding-card[data-search]'));
+    var count = document.getElementById('findingSearchCount');
+    function applyFilter() {
+        var query = input.value.toLowerCase().trim();
+        var visible = 0;
+        cards.forEach(function (card) {
+            var match = !query || card.getAttribute('data-search').indexOf(query) !== -1;
+            card.style.display = match ? '' : 'none';
+            if (match) { visible += 1; }
+        });
+        if (count) { count.textContent = visible + ' of ' + cards.length + ' findings shown'; }
+    }
+    input.addEventListener('input', applyFilter);
+    applyFilter();
+})();
+</script>
+"""
 
         if show_details:
             empty_note = '<p style="color: #10b981; padding: 20px 0;">No active vulnerabilities detected during this assessment session.</p>'
@@ -978,7 +1023,11 @@ class ReportGenerator:
 
         {fuzzer_html if show_details else ''}
 
+        {search_toolbar}
+
         {findings_section}
+
+        {search_script}
 
     </div>
     {print_script}
