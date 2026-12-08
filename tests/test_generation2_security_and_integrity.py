@@ -40,7 +40,12 @@ def test_security_headers_present():
     # controlled has been removed, and CSP is the actual mitigation.
     assert headers.get("X-XSS-Protection") is None
     assert headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
-    assert "default-src" in headers.get("Content-Security-Policy", "")
+    csp = headers.get("Content-Security-Policy", "")
+    assert "default-src" in csp
+    # The MAP basemap is requested from the bare host; a wildcard subdomain
+    # entry alone does not cover it and silently blanked the map.
+    assert "https://tile.openstreetmap.org" in csp
+    assert "object-src 'none'" in csp
 
 
 def test_auth_status_endpoint():
