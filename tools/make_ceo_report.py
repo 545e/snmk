@@ -8,7 +8,10 @@ from reportlab.platypus import (BaseDocTemplate, PageTemplate, Frame, Paragraph,
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
 from pathlib import Path as _Path
-OUT = str(_Path(__file__).resolve().parent / "SNMK_CEO_Report.pdf")
+# Generated reports live with the other report artifacts, not in tools/.
+OUT_DIR = _Path(__file__).resolve().parent.parent / "docs" / "reports" / "root-archive"
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+OUT = str(OUT_DIR / "SNMK_CEO_Report.pdf")
 
 # ---- palette ----
 INK   = colors.HexColor("#0f172a")
