@@ -31,7 +31,7 @@ This document explains where things live. The repository is organized by **Pytho
 | `js/modules/` | ES6 helper modules (currently not loaded by `index.html`; classic scripts are authoritative). |
 | `favicon.svg` | Canonical SNMK shield icon. |
 
-`ui-concepts.html` at the repository root is a design concept, **not** part of the running app.
+`docs/design/ui-concepts.html` is a design concept, **not** part of the running app.
 
 ---
 
@@ -91,8 +91,12 @@ This document explains where things live. The repository is organized by **Pytho
 
 - `venv/` — Python 3.12 virtualenv, recreated at `E:\SNMK` after the move.
 - `__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `*.egg-info/` — generated caches.
-- `package-lock.json` — stray 83-byte artifact from a failed `npm install`; this project has no Node build step.
-- Root `SNMK_*.md` files — historical audit reports; several are stale and should be treated as snapshots, not current truth.
+- `coverage.xml` — generated coverage artifact (ignored, not committed).
+- `docs/reports/root-archive/` — historical audit reports moved out of the repository root. They are snapshots, not current truth.
+- `docs/design/` — UI design concepts (not part of the running app).
+- `data/exports/samples/` — sample scanner output JSON.
+- `tools/make_ceo_report.py` — generates the CEO PDF into `docs/reports/root-archive/`.
+- The only report kept at the root is `SNMK_API_DEPENDENCY_MAP.md`, which is regenerated from code.
 
 ---
 
