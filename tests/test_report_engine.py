@@ -14,6 +14,28 @@ from web.server import app
 client = TestClient(app)
 
 
+def test_export_adds_integrity_hash_and_history(setup_test_assessment_data):
+    import hashlib
+
+    scan_id = setup_test_assessment_data["scan_id"]
+
+    json_export = client.get(f"/api/scans/{scan_id}/report?format=json")
+    assert json_export.status_code == 200
+    digest = hashlib.sha256(json_export.content).hexdigest()
+    assert json_export.headers["X-Report-SHA256"] == digest
+    assert json_export.headers["X-Report-Format"] == "json"
+
+    pdf_export = client.get(f"/api/scans/{scan_id}/report?format=pdf")
+    assert pdf_export.status_code == 200
+    assert pdf_export.headers["X-Report-SHA256"] == hashlib.sha256(pdf_export.content).hexdigest()
+
+    records = db.get_report_records(limit=200)
+    assert any(
+        record.get("scan_id") == scan_id and digest in (record.get("summary") or "")
+        for record in records
+    ), "the export must be recorded with its SHA-256"
+
+
 def test_html_report_escapes_findings_and_adds_search(setup_test_assessment_data):
     from reports.generator import ReportGenerator
 
