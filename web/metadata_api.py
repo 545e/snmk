@@ -103,8 +103,11 @@ def _restore_from_disk(analysis_id: str) -> dict[str, Any] | None:
     if not re.fullmatch(r"meta_[0-9a-f]{12}", analysis_id or ""):
         return None
     root = os.path.normpath(os.path.realpath(str(TEMP_ROOT)))
-    directory = Path(os.path.normpath(os.path.realpath(str(TEMP_ROOT / analysis_id))))
-    if not str(directory).startswith(root + os.sep) or not directory.is_dir():
+    directory_str = os.path.normpath(os.path.realpath(str(TEMP_ROOT / analysis_id)))
+    if not directory_str.startswith(root + os.sep):
+        return None
+    directory = Path(directory_str)
+    if not directory.is_dir():
         return None
     originals = sorted(directory.glob("original.*"))
     if not originals:
@@ -394,8 +397,14 @@ async def metadata_remove(analysis_id: str, req: RemoveRequest) -> dict[str, Any
     except MetadataError as exc:
         raise _metadata_error(exc) from exc
 
-    analysis["removal"] = {**removal, "strategy": req.strategy, "cleaned_file": str(cleaned_path),
-                           "cleaned_size": os.path.getsize(cleaned_path)}
+    root = os.path.normpath(os.path.realpath(str(TEMP_ROOT)))
+    cleaned_str = os.path.normpath(os.path.realpath(str(cleaned_path)))
+    if not cleaned_str.startswith(root + os.sep):
+        raise HTTPException(status_code=400, detail="Invalid cleaned file reference.")
+    cleaned_path = Path(cleaned_str)
+
+    analysis["removal"] = {**removal, "strategy": req.strategy, "cleaned_file": cleaned_str,
+                           "cleaned_size": os.path.getsize(cleaned_str)}
     analysis["verification"] = verification
     analysis["comparison"] = comparison
     analysis["status"] = "CLEANED" if verification["verification_status"] == "REMOVAL VERIFIED" else "PARTIALLY_CLEANED"

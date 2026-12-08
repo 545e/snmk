@@ -30,7 +30,8 @@ import os
 import re
 import shutil
 import struct
-import subprocess  # nosec B404 - used only with fixed argv lists
+import subprocess
+import tempfile  # nosec B404 - used only with fixed argv lists
 from datetime import datetime, timezone
 from typing import Any
 
@@ -293,7 +294,7 @@ def extract_metadata(path: str, mask_serials: bool = True, allowed_root: str | N
     path = _contained_path(path, allowed_root)
     if info["engine"] == "exiftool":
         return _extract_with_exiftool(path, info, mask_serials)
-    return _extract_with_pillow(path, info, mask_serials)
+    return _extract_with_pillow(path, info, mask_serials, allowed_root)
 
 
 def _extract_with_exiftool(path: str, info: dict[str, Any], mask_serials: bool) -> dict[str, Any]:
@@ -381,8 +382,16 @@ def _gps_from_exiftool(exiftool: str, path: str) -> dict[str, Any]:
     }
 
 
-def _extract_with_pillow(path: str, info: dict[str, Any], mask_serials: bool) -> dict[str, Any]:
+def _extract_with_pillow(
+    path: str, info: dict[str, Any], mask_serials: bool, allowed_root: str | None = None
+) -> dict[str, Any]:
     from PIL import ExifTags, Image
+
+    # Inline, unconditional containment guard before any filesystem access.
+    root = os.path.normpath(os.path.realpath(str(allowed_root or tempfile.gettempdir())))
+    path = os.path.normpath(os.path.realpath(str(path)))
+    if not path.startswith(root + os.sep):
+        raise MetadataError("METADATA_UNAUTHORIZED", "Path is outside the allowed directory.")
 
     entries: list[dict[str, Any]] = []
     gps: dict[str, Any] = {"found": False, "valid": False}
@@ -533,8 +542,15 @@ def remove_metadata(
     """Writes a cleaned copy. The source file is never touched."""
     from PIL import Image
 
-    source = _contained_path(source, allowed_root)
-    destination = _contained_path(destination, allowed_root)
+    # Inline, unconditional containment guards: both paths must stay inside
+    # the allowed root before any file is opened.
+    root = os.path.normpath(os.path.realpath(str(allowed_root or tempfile.gettempdir())))
+    source = os.path.normpath(os.path.realpath(str(source)))
+    if not source.startswith(root + os.sep):
+        raise MetadataError("METADATA_UNAUTHORIZED", "Source is outside the allowed directory.")
+    destination = os.path.normpath(os.path.realpath(str(destination)))
+    if not destination.startswith(root + os.sep):
+        raise MetadataError("METADATA_UNAUTHORIZED", "Destination is outside the allowed directory.")
     strategy = (strategy or "all").lower()
     if strategy not in REMOVAL_STRATEGIES:
         raise MetadataError("METADATA_INVALID_FILE", f"Unknown removal strategy: {strategy}")
