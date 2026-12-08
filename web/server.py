@@ -570,7 +570,7 @@ async def add_security_headers(request: Request, call_next):
 
     response.headers["Content-Security-Policy"] = (
 
-        "default-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://*.tile.openstreetmap.org data: blob: ws: wss:; "
+        "default-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org data: blob: ws: wss:; "
 
         "frame-ancestors 'self'; "
 
