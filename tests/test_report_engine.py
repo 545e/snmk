@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from core.database import db
 from core.models import VulnerabilityFinding, Severity, ScanJob, ScanProfile, ScanStatus, ScanConfig
+from reports.generator import ReportGenerator
 from reports.nessus_report_engine import NessusVulnerabilityReportEngine, redact_secrets
 from web.server import app
 
@@ -15,8 +16,6 @@ client = TestClient(app)
 
 
 def test_report_finding_ids_are_stable_and_unique(setup_test_assessment_data):
-    from reports.generator import ReportGenerator
-
     scan = db.get_scan(setup_test_assessment_data["scan_id"])
     findings = db.list_findings(setup_test_assessment_data["scan_id"])
 
@@ -29,10 +28,6 @@ def test_report_finding_ids_are_stable_and_unique(setup_test_assessment_data):
 
 
 def test_json_export_is_versioned_and_uses_finding_ids(setup_test_assessment_data):
-    import json
-
-    from reports.generator import ReportGenerator
-
     scan = db.get_scan(setup_test_assessment_data["scan_id"])
     findings = db.list_findings(setup_test_assessment_data["scan_id"])
     data = json.loads(ReportGenerator(scan, findings).generate_json())
@@ -66,8 +61,6 @@ def test_export_adds_integrity_hash_and_history(setup_test_assessment_data):
 
 
 def test_html_report_escapes_findings_and_adds_search(setup_test_assessment_data):
-    from reports.generator import ReportGenerator
-
     scan = db.get_scan(setup_test_assessment_data["scan_id"])
     findings = db.list_findings(setup_test_assessment_data["scan_id"])
 
@@ -96,8 +89,6 @@ def test_html_report_escapes_findings_and_adds_search(setup_test_assessment_data
 
 
 def test_pdf_has_table_of_contents_and_bookmarks(setup_test_assessment_data):
-    from reports.generator import ReportGenerator
-
     scan = db.get_scan(setup_test_assessment_data["scan_id"])
     findings = db.list_findings(setup_test_assessment_data["scan_id"])
 
@@ -110,8 +101,6 @@ def test_pdf_has_table_of_contents_and_bookmarks(setup_test_assessment_data):
 def test_csv_export_includes_triage_columns(setup_test_assessment_data):
     import csv
     import io
-
-    from reports.generator import ReportGenerator
 
     scan = db.get_scan(setup_test_assessment_data["scan_id"])
     findings = db.list_findings(setup_test_assessment_data["scan_id"])
@@ -130,8 +119,6 @@ def test_http_response_analysis_uses_real_status_codes(setup_test_assessment_dat
     import zipfile
 
     from core.http_transactions import from_http_response, from_transport_error
-    from reports.generator import ReportGenerator
-
     scan = db.get_scan(setup_test_assessment_data["scan_id"])
     findings = db.list_findings(setup_test_assessment_data["scan_id"])
 
@@ -176,8 +163,6 @@ def test_http_response_analysis_uses_real_status_codes(setup_test_assessment_dat
 
 def test_report_modes_share_one_snapshot(setup_test_assessment_data):
     """Executive and technical modes must agree on every underlying fact."""
-    from reports.generator import ReportGenerator
-
     scan = db.get_scan(setup_test_assessment_data["scan_id"])
     findings = db.list_findings(setup_test_assessment_data["scan_id"])
     generator = ReportGenerator(scan, findings)
@@ -206,8 +191,6 @@ def test_report_modes_share_one_snapshot(setup_test_assessment_data):
 def test_pdf_and_docx_modes_respect_executive_detail(setup_test_assessment_data):
     import io
     import zipfile
-
-    from reports.generator import ReportGenerator
 
     scan = db.get_scan(setup_test_assessment_data["scan_id"])
     findings = db.list_findings(setup_test_assessment_data["scan_id"])
@@ -239,8 +222,6 @@ def test_unverified_findings_are_included_in_docx_report():
     import io
     import re
     import zipfile
-
-    from reports.generator import ReportGenerator
 
     target = "http://127.0.0.1:8000"
     scan = ScanJob(
