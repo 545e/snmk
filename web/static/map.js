@@ -47,13 +47,26 @@ async function initMapView() {
     await loadTrafficFlows();
 }
 
+// Bounded retry for the MAP cards: a single transient failure used to leave
+// ISP/ASN/location blank until the page was reloaded.
+async function _mapFetchJson(url, attempts = 3) {
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+        try {
+            const res = await apiFetch(url);
+            if (res.ok) return await res.json();
+        } catch (e) { /* retry below */ }
+        await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
+    }
+    return {};
+}
+
 // 1. Load Header & 12 Metrics Cards
 async function loadMapHeaderAndCards() {
     try {
         const [localRes, publicRes, captureRes] = await Promise.all([
-            apiFetch('/api/network/local-info').then(r => r.json()).catch(() => ({})),
-            apiFetch('/api/network/public-ip').then(r => r.json()).catch(() => ({})),
-            apiFetch('/api/network/capture/status').then(r => r.json()).catch(() => ({}))
+            _mapFetchJson('/api/network/local-info'),
+            _mapFetchJson('/api/network/public-ip'),
+            _mapFetchJson('/api/network/capture/status')
         ]);
 
         const posture = localRes.posture || {};
@@ -93,7 +106,7 @@ async function loadMapHeaderAndCards() {
 
         // Fetch IP Intelligence for Public IP to populate ISP, ASN, Location
         if (publicIp && publicIp !== "Unreachable") {
-            const intelRes = await apiFetch(`/api/network/ip-intelligence?ip=${encodeURIComponent(publicIp)}`).then(r => r.json()).catch(() => ({}));
+            const intelRes = await _mapFetchJson(`/api/network/ip-intelligence?ip=${encodeURIComponent(publicIp)}`);
             if (intelRes.success) {
                 const isp = intelRes.isp || {};
                 const geo = intelRes.geolocation || {};
