@@ -53,9 +53,9 @@ async def _save_upload(upload: UploadFile, destination: Path) -> int:
     resolved = os.path.normpath(os.path.realpath(str(destination)))
     if not resolved.startswith(root + os.sep):
         raise HTTPException(status_code=400, detail="Invalid upload destination.")
-    destination = Path(resolved)
     total = 0
-    with open(destination, "wb") as fh:
+    # Use the guarded string itself for every filesystem operation.
+    with open(resolved, "wb") as fh:
         while True:
             chunk = await upload.read(1024 * 1024)
             if not chunk:
@@ -63,7 +63,7 @@ async def _save_upload(upload: UploadFile, destination: Path) -> int:
             total += len(chunk)
             if total > MAX_IMPORT_BYTES:
                 fh.close()
-                destination.unlink(missing_ok=True)
+                os.unlink(resolved)
                 raise HTTPException(status_code=413, detail="Imported file exceeds the 200 MB limit.")
             fh.write(chunk)
     return total
@@ -130,21 +130,21 @@ async def import_autopsy_results(
         raise HTTPException(status_code=422, detail=f"Invalid manifest: {exc}") from exc
 
     import_root = os.path.normpath(os.path.realpath(str(IMPORT_ROOT)))
-    upload_dir = Path(os.path.normpath(os.path.realpath(
+    upload_dir_str = os.path.normpath(os.path.realpath(
         os.path.join(import_root, case_id, uuid.uuid4().hex[:10])
-    )))
-    if not str(upload_dir).startswith(import_root + os.sep):
+    ))
+    if not upload_dir_str.startswith(import_root + os.sep):
         raise HTTPException(status_code=400, detail="Invalid import directory.")
-    upload_dir.mkdir(parents=True, exist_ok=True)
+    os.makedirs(upload_dir_str, exist_ok=True)
     try:
         for upload in files:
             safe_name = os.path.basename(upload.filename or "")
             if not safe_name:
                 continue
-            await _save_upload(upload, upload_dir / safe_name)
-        return import_recovered_files(case_id, upload_dir, entries)
+            await _save_upload(upload, Path(os.path.join(upload_dir_str, safe_name)))
+        return import_recovered_files(case_id, Path(upload_dir_str), entries)
     finally:
-        shutil.rmtree(upload_dir, ignore_errors=True)
+        shutil.rmtree(upload_dir_str, ignore_errors=True)
 
 
 @router.get("/cases/{case_id}/recovered-files", dependencies=[Depends(require_role(["admin", "operator"]))])
