@@ -2502,6 +2502,47 @@ async def get_scan_logs(scan_id: str, limit: int = 500):
 
 
 
+def _export_response(
+    scan,
+    scan_id: str,
+    fmt: str,
+    content,
+    media_type: str,
+    filename: str,
+    disposition: str = "attachment",
+):
+    """Wraps an exported artifact with a SHA-256 integrity header and history."""
+    import hashlib
+    import uuid as _uuid
+
+    raw = content.encode("utf-8") if isinstance(content, str) else bytes(content)
+    digest = hashlib.sha256(raw).hexdigest()
+    headers = {
+        "Content-Disposition": f"{disposition}; filename={filename}",
+        "X-Report-SHA256": digest,
+        "X-Report-Format": fmt,
+    }
+    try:
+        db.save_report_record({
+            "id": f"rep_{_uuid.uuid4().hex[:10]}",
+            "template_type": f"scan_export_{fmt}",
+            "title": f"SNMK {fmt.upper()} export",
+            "target": str(getattr(scan, "target_url", "") or ""),
+            "scan_id": scan_id,
+            "format": fmt,
+            "summary": json.dumps({"sha256": digest, "bytes": len(raw)}),
+            "findings_count": 0,
+            "risk_score": 0.0,
+            "generated_by": "report_export_api",
+            # The artifact itself is not stored in the database; only its hash.
+            "content": f"sha256:{digest}",
+            "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        })
+    except Exception as _rec_err:  # noqa: BLE001
+        logger.debug("Report export record could not be persisted: %s", _rec_err)
+    return Response(content=content, media_type=media_type, headers=headers)
+
+
 @app.get("/api/scans/{scan_id}/report")
 
 async def export_report(
@@ -2530,112 +2571,36 @@ async def export_report(
 
 
 
-    if format == "json":
 
-        return Response(
-
-            content=generator.generate_json(), 
-
-            media_type="application/json", 
-
-            headers={"Content-Disposition": f"attachment; filename=swa_{scan_id}.json"}
-
-        )
-
-    elif format == "sarif":
-
-        return Response(
-
-            content=generator.generate_sarif(), 
-
-            media_type="application/sarif+json", 
-
-            headers={"Content-Disposition": f"attachment; filename=snmk_{scan_id}.sarif"}
-
-        )
-
-    elif format == "xml":
-
-        return Response(
-
-            content=generator.generate_xml(),
-
-            media_type="application/xml",
-
-            headers={"Content-Disposition": f"attachment; filename=snmk_{scan_id}.xml"}
-
-        )
-
-    elif format == "markdown":
-
-        return PlainTextResponse(
-
-            content=generator.generate_markdown(), 
-
-            headers={"Content-Disposition": f"attachment; filename=swa_{scan_id}.md"}
-
-        )
-
-    elif format == "csv":
-
-        return Response(
-
-            content=generator.generate_csv(), 
-
-            media_type="text/csv", 
-
-            headers={"Content-Disposition": f"attachment; filename=swa_{scan_id}.csv"}
-
-        )
-
-    elif format == "docx":
-
+    exports = {
+        "json": (lambda: generator.generate_json(), "application/json", f"swa_{scan_id}.json"),
+        "sarif": (lambda: generator.generate_sarif(), "application/sarif+json", f"snmk_{scan_id}.sarif"),
+        "xml": (lambda: generator.generate_xml(), "application/xml", f"snmk_{scan_id}.xml"),
+        "markdown": (lambda: generator.generate_markdown(), "text/markdown", f"swa_{scan_id}.md"),
+        "csv": (lambda: generator.generate_csv(), "text/csv", f"swa_{scan_id}.csv"),
+    }
+    if format in exports:
+        build, media_type, filename = exports[format]
+        return _export_response(scan, scan_id, format, build(), media_type, filename)
+    if format == "docx":
         docx_bytes = generator.generate_docx(mode=mode)
-
         if not docx_bytes:
-
             raise HTTPException(status_code=500, detail="Word DOCX document generator unavailable")
-
-        return Response(
-
-            content=docx_bytes,
-
-            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-
-            headers={"Content-Disposition": f"attachment; filename=swa_{scan_id}_audit_report.docx"}
-
+        return _export_response(
+            scan, scan_id, "docx", docx_bytes,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            f"swa_{scan_id}_audit_report.docx",
         )
-
-    elif format == "pdf":
-
+    if format == "pdf":
         pdf_bytes = generator.generate_pdf(mode=mode)
-
         if pdf_bytes:
-
             disposition = "attachment" if download else "inline"
-
-            return Response(
-
-                content=pdf_bytes,
-
-                media_type="application/pdf",
-
-                headers={"Content-Disposition": f"{disposition}; filename=swa_{scan_id}_audit_report.pdf"}
-
+            return _export_response(
+                scan, scan_id, "pdf", pdf_bytes, "application/pdf",
+                f"swa_{scan_id}_audit_report.pdf", disposition,
             )
-
-        else:
-
-            return HTMLResponse(content=generator.generate_html(auto_print=True, mode=mode))
-
-    else:
-
-        return HTMLResponse(content=generator.generate_html(auto_print=False, mode=mode))
-
-
-
-
-
+        return HTMLResponse(content=generator.generate_html(auto_print=True, mode=mode))
+    return HTMLResponse(content=generator.generate_html(auto_print=False, mode=mode))
 
 
 class AmassPayload(BaseModel):
