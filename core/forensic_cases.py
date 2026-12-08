@@ -158,8 +158,12 @@ def import_recovered_files(
         raise ValueError(f"Forensic case {case_id} not found.")
 
     root = Path(upload_dir).resolve()
-    case_dir = (FORENSIC_ROOT / case_id / "recovered")
-    case_dir.mkdir(parents=True, exist_ok=True)
+    forensic_root_str = os.path.normpath(os.path.realpath(str(FORENSIC_ROOT)))
+    case_dir_str = os.path.normpath(os.path.realpath(str(FORENSIC_ROOT / case_id / "recovered")))
+    if not case_dir_str.startswith(forensic_root_str + os.sep):
+        raise ValueError("Case directory escapes the forensic root.")
+    case_dir = Path(case_dir_str)
+    os.makedirs(case_dir_str, exist_ok=True)
 
     imported: list[dict[str, Any]] = []
     errors: list[dict[str, str]] = []

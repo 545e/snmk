@@ -401,7 +401,6 @@ async def metadata_remove(analysis_id: str, req: RemoveRequest) -> dict[str, Any
     cleaned_str = os.path.normpath(os.path.realpath(str(cleaned_path)))
     if not cleaned_str.startswith(root + os.sep):
         raise HTTPException(status_code=400, detail="Invalid cleaned file reference.")
-    cleaned_path = Path(cleaned_str)
 
     analysis["removal"] = {**removal, "strategy": req.strategy, "cleaned_file": cleaned_str,
                            "cleaned_size": os.path.getsize(cleaned_str)}
