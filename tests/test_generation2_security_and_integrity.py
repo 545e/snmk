@@ -44,8 +44,8 @@ def test_security_headers_present():
     assert "default-src" in csp
     # The MAP basemap is requested from the bare host; a wildcard subdomain
     # entry alone does not cover it and silently blanked the map.
-    csp_sources = {token for token in csp.replace(";", " ").split() if token}
-    assert "https://tile.openstreetmap.org" in csp_sources
+    csp_sources = [token for token in csp.replace(";", " ").split() if token]
+    assert any(source == "https://tile.openstreetmap.org" for source in csp_sources)
     assert "object-src 'none'" in csp
 
 

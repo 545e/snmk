@@ -263,10 +263,12 @@ def replay_failure(
 
     started = time.monotonic()
     try:
-        with httpx.Client(timeout=timeout, follow_redirects=False, verify=True) as client:
+        # The base URL (validated loopback) is fixed on the client; only the
+        # percent-encoded path is passed per request.
+        with httpx.Client(base_url=target, timeout=timeout, follow_redirects=False, verify=True) as client:
             response = client.request(
                 method,
-                url,
+                encoded_path,
                 headers=headers or {},
                 content=json.dumps(body) if body is not None else None,
             )
