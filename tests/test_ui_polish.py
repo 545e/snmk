@@ -165,6 +165,40 @@ def test_scan_comparison_uses_the_comparison_api_and_escapes():
     assert 'id="diffUnconfirmedCount"' in INDEX
 
 
+def test_metadata_tab_is_in_the_map_navigation():
+    assert 'id="tabBtn_metadata"' in INDEX
+    assert 'onclick="switchMapTab(\'metadata\')"' in INDEX
+    assert 'id="tabPane_metadata"' in INDEX
+    assert "Metadata" in INDEX
+    for element in ("metadataFileInput", "metadataUrlInput", "metadataTableBody",
+                    "metadataGpsPanel", "metadataVerificationPanel", "metadataComparisonPanel"):
+        assert f'id="{element}"' in INDEX, element
+    # Existing MAP tabs are preserved.
+    for existing in ("tabBtn_overview", "tabBtn_packets", "tabBtn_flows", "tabBtn_origin",
+                     "tabBtn_geolocation", "tabBtn_devices", "tabBtn_topology", "tabBtn_dns"):
+        assert f'id="{existing}"' in INDEX
+    assert "} else if (tabName === 'metadata') {" in MAP_JS
+
+
+def test_metadata_ui_escapes_api_values_and_isolates_gps_layer():
+    assert "async function analyzeMetadata()" in MAP_JS
+    assert "async function removeMetadataFromImage()" in MAP_JS
+    assert "function viewImageGpsOnMap()" in MAP_JS
+    assert "function clearImageGpsOverlay()" in MAP_JS
+    segment = MAP_JS[MAP_JS.index("function renderMetadataTable("):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "${escapeHtml(e.tag)}" in segment
+    assert "${escapeHtml(e.formatted_value)}" in segment
+    assert "${e.tag}" not in segment
+
+    gps_fn = MAP_JS[MAP_JS.index("function viewImageGpsOnMap()"):]
+    gps_fn = gps_fn[: gps_fn.index("\n}\n") + 3]
+    # The image GPS marker lives in its own layer and never reuses the
+    # vantage-point/network marker.
+    assert "imageGpsLayer = L.layerGroup().addTo(mapLeafletInstance)" in gps_fn
+    assert "updateMapVantagePoint" not in gps_fn
+
+
 def test_evidence_explorer_is_wired_and_escaped():
     assert 'id="evidenceExplorerList"' in INDEX
     assert 'id="evidenceFindingFilter"' in INDEX

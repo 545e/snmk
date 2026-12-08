@@ -314,6 +314,8 @@ function switchMapTab(tabName) {
         loadWifiIntelligence();
     } else if (tabName === 'geolocation') {
         setTimeout(() => { if (mapLeafletInstance) mapLeafletInstance.invalidateSize(); }, 150);
+    } else if (tabName === 'metadata') {
+        loadMetadataEngineHealth();
     }
 }
 
@@ -952,3 +954,275 @@ window.copyGeoCoordinates = copyGeoCoordinates;
 window.openCurrentCoordsOsm = openCurrentCoordsOsm;
 window.forwardGeocodeAction = forwardGeocodeAction;
 window.requestDeviceGpsAction = requestDeviceGpsAction;
+
+// =========================================================================
+// Metadata Intelligence (EXIF / GPS / removal) - isolated from network data
+// =========================================================================
+let metadataCurrentId = null;
+let metadataCurrentData = null;
+let imageGpsLayer = null;
+let imageGpsMarker = null;
+
+function _metadataStatus(message, isError) {
+    const el = document.getElementById('metadataUploadStatus');
+    if (!el) return;
+    el.style.color = isError ? 'var(--crit, #ef4444)' : 'var(--text-muted)';
+    el.textContent = message;
+}
+
+function _metadataErrorText(data, res) {
+    const detail = data && data.detail;
+    if (detail && typeof detail === 'object') return detail.message || detail.error || JSON.stringify(detail);
+    return detail || (data && data.message) || `HTTP ${res.status}`;
+}
+
+async function _metadataUpload(file) {
+    const form = new FormData();
+    form.append('file', file);
+    _metadataStatus(`Uploading ${file.name}...`);
+    try {
+        const res = await apiFetch('/api/metadata/upload', { method: 'POST', body: form, timeout: 300000 });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { _metadataStatus(`Upload failed: ${_metadataErrorText(data, res)}`, true); return; }
+        await _metadataLoaded(data);
+    } catch (e) { _metadataStatus(`Upload failed: ${e.message}`, true); }
+}
+
+function handleMetadataFileSelect(input) {
+    const file = input && input.files && input.files[0];
+    if (file) _metadataUpload(file);
+}
+
+function handleMetadataDrop(event) {
+    event.preventDefault();
+    const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+    if (file) _metadataUpload(file);
+}
+
+async function importMetadataUrl() {
+    const input = document.getElementById('metadataUrlInput');
+    const url = ((input && input.value) || '').trim();
+    if (!url) { _metadataStatus('Enter a public image URL.', true); return; }
+    _metadataStatus('Downloading image from URL...');
+    try {
+        const res = await apiFetch('/api/metadata/import-url', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url }), timeout: 300000
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { _metadataStatus(`URL import failed: ${_metadataErrorText(data, res)}`, true); return; }
+        await _metadataLoaded(data);
+    } catch (e) { _metadataStatus(`URL import failed: ${e.message}`, true); }
+}
+
+async function _metadataLoaded(data) {
+    metadataCurrentId = data.analysis_id;
+    const info = data.file_info || {};
+    _metadataStatus('Image ready. Analyzing metadata...');
+    const preview = document.getElementById('metadataPreviewImg');
+    if (preview) {
+        preview.src = `/api/metadata/${encodeURIComponent(metadataCurrentId)}/image?t=${Date.now()}`;
+        preview.style.display = 'block';
+    }
+    const infoEl = document.getElementById('metadataFileInfo');
+    if (infoEl) {
+        infoEl.innerHTML = `<strong>${escapeHtml(info.original_filename || 'image')}</strong><br>` +
+            `${escapeHtml(info.format || '?')} · ${escapeHtml(info.width)}x${escapeHtml(info.height)} · ${(Number(info.file_size || 0) / 1024).toFixed(1)} KB · ${escapeHtml(info.mime_type || '')}`;
+    }
+    const analyzeBtn = document.getElementById('metadataAnalyzeBtn');
+    if (analyzeBtn) analyzeBtn.disabled = false;
+    const deleteBtn = document.getElementById('metadataDeleteBtn');
+    if (deleteBtn) deleteBtn.disabled = false;
+    await analyzeMetadata();
+}
+
+async function analyzeMetadata() {
+    if (!metadataCurrentId) return;
+    _metadataStatus('Extracting metadata...');
+    try {
+        const res = await apiFetch(`/api/metadata/analyze/${encodeURIComponent(metadataCurrentId)}`, { method: 'POST', timeout: 300000 });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { _metadataStatus(`Analysis failed: ${_metadataErrorText(data, res)}`, true); return; }
+        metadataCurrentData = data;
+        renderMetadataTable(data.metadata || {});
+        renderMetadataGps(data.gps || {});
+        const removeBtn = document.getElementById('metadataRemoveBtn');
+        if (removeBtn) removeBtn.disabled = false;
+        const base = `/api/metadata/${encodeURIComponent(metadataCurrentId)}/export`;
+        const jsonLink = document.getElementById('metadataExportJson');
+        if (jsonLink) jsonLink.href = `${base}/json`;
+        const csvLink = document.getElementById('metadataExportCsv');
+        if (csvLink) csvLink.href = `${base}/csv`;
+        const htmlLink = document.getElementById('metadataExportHtml');
+        if (htmlLink) htmlLink.href = `${base}/html`;
+        _metadataStatus('Metadata extracted.');
+    } catch (e) { _metadataStatus(`Analysis failed: ${e.message}`, true); }
+}
+
+function renderMetadataTable(metadata) {
+    const tbody = document.getElementById('metadataTableBody');
+    const countEl = document.getElementById('metadataEntryCount');
+    const entries = Array.isArray(metadata.entries) ? metadata.entries : [];
+    if (countEl) countEl.textContent = entries.length;
+    if (!tbody) return;
+    if (!entries.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:18px;">No metadata found in this image.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = entries.map(e => `
+        <tr data-metadata-row="1">
+            <td style="padding:6px 8px; border-bottom:1px solid var(--border);">${escapeHtml(e.category)}</td>
+            <td style="padding:6px 8px; border-bottom:1px solid var(--border); font-family:var(--mono);">${escapeHtml(e.tag)}</td>
+            <td style="padding:6px 8px; border-bottom:1px solid var(--border); color:var(--text-muted);">${escapeHtml(e.group)}</td>
+            <td style="padding:6px 8px; border-bottom:1px solid var(--border); word-break:break-word;">${escapeHtml(e.formatted_value)}</td>
+        </tr>`).join('');
+}
+
+function filterMetadataTable() {
+    const query = (document.getElementById('metadataSearchInput')?.value || '').toLowerCase();
+    document.querySelectorAll('#metadataTableBody tr[data-metadata-row]').forEach(row => {
+        row.style.display = row.textContent.toLowerCase().includes(query) ? '' : 'none';
+    });
+}
+
+function copyAllMetadata() {
+    const rows = Array.from(document.querySelectorAll('#metadataTableBody tr[data-metadata-row]'))
+        .map(row => Array.from(row.children).map(cell => cell.textContent).join(' | '));
+    const text = rows.join('\n');
+    if (!text) return;
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => _metadataStatus('Metadata copied to clipboard.'));
+}
+
+function renderMetadataGps(gps) {
+    const panel = document.getElementById('metadataGpsPanel');
+    const mapBtn = document.getElementById('metadataGpsMapBtn');
+    if (!gps || !gps.valid) {
+        if (panel) panel.textContent = gps && gps.found
+            ? 'GPS data is present but invalid or incomplete.'
+            : 'GPS Not Found.';
+        if (mapBtn) mapBtn.disabled = true;
+        return;
+    }
+    if (panel) {
+        panel.innerHTML = `
+            <div><strong>Latitude:</strong> ${escapeHtml(gps.latitude)} (${escapeHtml(gps.latitude_dms || '')})</div>
+            <div><strong>Longitude:</strong> ${escapeHtml(gps.longitude)} (${escapeHtml(gps.longitude_dms || '')})</div>
+            <div><strong>Altitude:</strong> ${escapeHtml(gps.altitude ?? 'Not Available')}</div>
+            <div><strong>Capture Timestamp:</strong> ${escapeHtml(gps.timestamp || 'Not Available')}</div>`;
+    }
+    if (mapBtn) mapBtn.disabled = false;
+}
+
+function viewImageGpsOnMap() {
+    const gps = metadataCurrentData && metadataCurrentData.gps;
+    if (!gps || !gps.valid || !mapLeafletInstance || typeof L === 'undefined') return;
+    // Dedicated Image GPS layer: it never touches the vantage-point marker or
+    // any network-origin / device-discovery marker.
+    if (imageGpsLayer) mapLeafletInstance.removeLayer(imageGpsLayer);
+    imageGpsLayer = L.layerGroup().addTo(mapLeafletInstance);
+    imageGpsMarker = L.marker([gps.latitude, gps.longitude], { title: 'Image GPS location' })
+        .bindPopup(`<b>Image GPS Location</b><br>${escapeHtml(metadataCurrentData.file_info?.original_filename || 'image')}<br>${escapeHtml(gps.latitude)}, ${escapeHtml(gps.longitude)}`)
+        .addTo(imageGpsLayer);
+    mapLeafletInstance.setView([gps.latitude, gps.longitude], 10);
+    const clearBtn = document.getElementById('metadataGpsClearBtn');
+    if (clearBtn) clearBtn.disabled = false;
+}
+
+function clearImageGpsOverlay() {
+    if (imageGpsLayer && mapLeafletInstance) mapLeafletInstance.removeLayer(imageGpsLayer);
+    imageGpsLayer = null;
+    imageGpsMarker = null;
+    const clearBtn = document.getElementById('metadataGpsClearBtn');
+    if (clearBtn) clearBtn.disabled = true;
+}
+
+async function removeMetadataFromImage() {
+    if (!metadataCurrentId) return;
+    const strategy = document.getElementById('metadataRemovalStrategy')?.value || 'all';
+    _metadataStatus('Removing metadata and verifying...');
+    try {
+        const res = await apiFetch(`/api/metadata/${encodeURIComponent(metadataCurrentId)}/remove`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ strategy }), timeout: 300000
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { _metadataStatus(`Removal failed: ${_metadataErrorText(data, res)}`, true); return; }
+        renderMetadataVerification(data.verification || {});
+        renderMetadataComparison(data.comparison || {});
+        const downloadBtn = document.getElementById('metadataDownloadBtn');
+        if (downloadBtn) downloadBtn.disabled = false;
+        _metadataStatus(`Removal result: ${data.verification?.verification_status || 'unknown'}`);
+    } catch (e) { _metadataStatus(`Removal failed: ${e.message}`, true); }
+}
+
+function renderMetadataVerification(verification) {
+    const panel = document.getElementById('metadataVerificationPanel');
+    const body = document.getElementById('metadataVerificationBody');
+    if (!panel || !body) return;
+    panel.style.display = 'block';
+    const ok = verification.verification_status === 'REMOVAL VERIFIED';
+    const remaining = (verification.sensitive_remaining || []).map(s => escapeHtml(s.group + ':' + s.tag)).join(', ');
+    body.innerHTML = `
+        <div style="font-weight:700; color:${ok ? '#10b981' : '#f59e0b'};">${escapeHtml(verification.verification_status || 'UNKNOWN')}</div>
+        <div>Original fields: ${escapeHtml(verification.original_count)} · Cleaned fields: ${escapeHtml(verification.cleaned_count)} · Removed: ${escapeHtml(verification.removed_count)}</div>
+        <div>Sensitive fields remaining: ${escapeHtml((verification.sensitive_remaining || []).length)} · GPS remaining: ${escapeHtml(verification.gps_remaining)}</div>
+        ${remaining ? `<div style="color:#ef4444; margin-top:4px;">Remaining: ${remaining}</div>` : ''}`;
+}
+
+function renderMetadataComparison(comparison) {
+    const panel = document.getElementById('metadataComparisonPanel');
+    const body = document.getElementById('metadataComparisonBody');
+    if (!panel || !body) return;
+    panel.style.display = 'block';
+    const rows = (comparison.rows || []).slice(0, 200).map(r => `
+        <tr>
+            <td style="padding:4px 6px; border-bottom:1px solid var(--border);">${escapeHtml(r.tag)}</td>
+            <td style="padding:4px 6px; border-bottom:1px solid var(--border); color:var(--text-muted);">${escapeHtml(r.original_value ?? '')}</td>
+            <td style="padding:4px 6px; border-bottom:1px solid var(--border); color:var(--text-muted);">${escapeHtml(r.cleaned_value ?? '')}</td>
+            <td style="padding:4px 6px; border-bottom:1px solid var(--border); color:${r.result === 'Removed' ? '#10b981' : '#38bdf8'};">${escapeHtml(r.result)}</td>
+        </tr>`).join('');
+    body.innerHTML = `
+        <div style="margin-bottom:6px;">Fields: ${escapeHtml(comparison.original_count)} ? ${escapeHtml(comparison.cleaned_count)}</div>
+        <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+            <thead><tr><th style="text-align:left; padding:4px 6px;">Field</th><th style="text-align:left; padding:4px 6px;">Original</th><th style="text-align:left; padding:4px 6px;">Cleaned</th><th style="text-align:left; padding:4px 6px;">Result</th></tr></thead>
+            <tbody>${rows}</tbody>
+        </table>`;
+}
+
+function downloadCleanedImage() {
+    if (!metadataCurrentId) return;
+    window.location = `/api/metadata/${encodeURIComponent(metadataCurrentId)}/download`;
+}
+
+async function deleteMetadataAnalysis() {
+    if (!metadataCurrentId) return;
+    try {
+        await apiFetch(`/api/metadata/${encodeURIComponent(metadataCurrentId)}`, { method: 'DELETE' });
+    } catch (e) { /* best effort */ }
+    metadataCurrentId = null;
+    metadataCurrentData = null;
+    clearImageGpsOverlay();
+    const preview = document.getElementById('metadataPreviewImg');
+    if (preview) { preview.style.display = 'none'; preview.removeAttribute('src'); }
+    const tbody = document.getElementById('metadataTableBody');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:18px;">Upload an image to inspect its metadata.</td></tr>';
+    const gpsPanel = document.getElementById('metadataGpsPanel');
+    if (gpsPanel) gpsPanel.textContent = 'GPS Not Found.';
+    ['metadataAnalyzeBtn', 'metadataRemoveBtn', 'metadataDownloadBtn', 'metadataDeleteBtn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = true;
+    });
+    const verification = document.getElementById('metadataVerificationPanel');
+    if (verification) verification.style.display = 'none';
+    const comparison = document.getElementById('metadataComparisonPanel');
+    if (comparison) comparison.style.display = 'none';
+    _metadataStatus('Analysis deleted.');
+}
+
+function loadMetadataEngineHealth() {
+    apiFetch('/api/metadata/health').then(r => r.ok ? r.json() : null).then(data => {
+        if (!data) return;
+        const engine = data.engine || {};
+        _metadataStatus(`Metadata engine: ${engine.engine || 'unavailable'} ${engine.version || ''} (${data.status})`);
+    }).catch(() => {});
+}
