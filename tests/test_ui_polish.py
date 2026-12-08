@@ -178,6 +178,18 @@ def test_scan_comparison_uses_the_comparison_api_and_escapes():
     assert 'id="diffUnconfirmedCount"' in INDEX
 
 
+def test_metadata_internal_navigation():
+    assert INDEX.count("metadata-subtab-btn") == 5
+    for name in ("viewer", "gps", "removal", "forensic", "evidence"):
+        assert f'data-metadata-subtab="{name}"' in INDEX
+        assert f"switchMetadataSubtab('{name}', this)" in INDEX
+    for pane in ("metadataSubViewer", "metadataSubGps", "metadataSubRemoval",
+                 "metadataSubForensic", "metadataSubEvidence"):
+        assert f'id="{pane}"' in INDEX
+    assert "function switchMetadataSubtab(name, btn)" in MAP_JS
+    assert "const METADATA_SUBPANES = {" in MAP_JS
+
+
 def test_forensic_autopsy_panel_is_wired_and_escaped():
     for element in ("forensicHealthPanel", "forensicCaseList", "forensicCaseDetail"):
         assert f'id="{element}"' in INDEX, element
