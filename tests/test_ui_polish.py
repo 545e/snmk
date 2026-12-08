@@ -142,6 +142,18 @@ def test_api_failure_monitor_is_wired_and_escaped():
     assert "${f.method}" not in segment
 
 
+def test_risk_heatmap_panel_is_wired_and_escaped():
+    assert 'id="riskHeatmapGrid"' in INDEX
+    assert 'onclick="loadRiskHeatmap()"' in INDEX
+    assert "async function loadRiskHeatmap()" in APP_JS
+    assert "/api/reports/risk-heatmap" in APP_JS
+    segment = APP_JS[APP_JS.index("async function loadRiskHeatmap()"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "${escapeHtml(cell.risk)}" in segment
+    assert "${escapeHtml(f.title)}" in APP_JS
+    assert "${cell.risk}" not in segment
+
+
 def test_api_security_analyzer_panel_is_wired_and_escaped():
     assert 'id="apiSpecInput"' in INDEX
     assert 'id="apiSpecResults"' in INDEX

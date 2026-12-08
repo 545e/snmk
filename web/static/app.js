@@ -1981,6 +1981,7 @@ function navToView(view, updateHash = true) {
         if (typeof loadDashboardFindings === 'function') loadDashboardFindings();
     } else if (targetContainerId === 'viewVulnerabilities') {
         loadFindings();
+        if (typeof loadRiskHeatmap === 'function') loadRiskHeatmap();
     } else if (targetContainerId === 'viewAssessments') {
         loadScans();
     } else if (targetContainerId === 'viewAssets') {
@@ -4433,6 +4434,69 @@ async function submitAuthLogin(event) {
 }
 
 document.addEventListener('snmk:auth-failure', showAuthLoginOverlay);
+
+// Business risk heatmap (likelihood x impact), fed by /api/reports/risk-heatmap.
+const RISK_CELL_COLORS = {
+    Critical: 'rgba(239, 68, 68, 0.35)',
+    High: 'rgba(249, 115, 22, 0.30)',
+    Medium: 'rgba(234, 179, 8, 0.25)',
+    Low: 'rgba(59, 130, 246, 0.20)'
+};
+
+async function loadRiskHeatmap() {
+    const grid = document.getElementById('riskHeatmapGrid');
+    const summaryEl = document.getElementById('riskHeatmapSummary');
+    const detailEl = document.getElementById('riskHeatmapDetail');
+    if (!grid) return;
+    grid.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">Loading heatmap...</div>';
+    try {
+        const scanParam = currentScanId ? `&scan_id=${encodeURIComponent(currentScanId)}` : '';
+        const res = await apiFetch(`/api/reports/risk-heatmap?limit=5000${scanParam}`, { timeout: 120000 });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        window._riskHeatmapData = data;
+
+        const counts = data.risk_counts || {};
+        if (summaryEl) {
+            summaryEl.innerHTML = ['Critical', 'High', 'Medium', 'Low'].map(level =>
+                `<span style="font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: ${RISK_CELL_COLORS[level]}; color: var(--text-title);">${level}: ${escapeHtml(counts[level] || 0)}</span>`
+            ).join('') + `<span style="font-size: 11.5px; color: var(--text-muted); padding: 2px 8px;">Unclassified: ${escapeHtml(data.unclassified_count || 0)} of ${escapeHtml(data.total_findings || 0)}</span>`;
+        }
+
+        const cells = Array.isArray(data.cells) ? data.cells : [];
+        const cellFor = (likelihood, impact) => cells.find(c => c.likelihood === likelihood && c.impact === impact) || { findings: [], risk: 'Low' };
+        let html = '<div></div><div style="text-align:center; font-size:11px; color:var(--text-muted); font-weight:700;">LOW LIKELIHOOD</div><div style="text-align:center; font-size:11px; color:var(--text-muted); font-weight:700;">MEDIUM</div><div style="text-align:center; font-size:11px; color:var(--text-muted); font-weight:700;">HIGH</div>';
+        [['HIGH IMPACT', 'High'], ['MEDIUM IMPACT', 'Medium'], ['LOW IMPACT', 'Low']].forEach(([label, impact]) => {
+            html += `<div style="font-size:11px; color:var(--text-muted); font-weight:700; display:flex; align-items:center;">${label}</div>`;
+            ['Low', 'Medium', 'High'].forEach(likelihood => {
+                const cell = cellFor(likelihood, impact);
+                html += `<button type="button" data-risk-cell="${escapeHtml(likelihood + '/' + impact)}" onclick="showRiskCell(this.dataset.riskCell)" style="border:1px solid var(--border); border-radius:8px; padding:10px 6px; cursor:pointer; background:${RISK_CELL_COLORS[cell.risk] || 'rgba(148,163,184,0.12)'}; color:var(--text-title); text-align:center;">
+                    <div style="font-size:18px; font-weight:800;">${cell.findings.length}</div>
+                    <div style="font-size:10px; font-weight:700; text-transform:uppercase; opacity:.8;">${escapeHtml(cell.risk)}</div>
+                </button>`;
+            });
+        });
+        grid.innerHTML = html;
+        if (detailEl) detailEl.textContent = 'Select a cell to list its findings.';
+    } catch (e) {
+        grid.innerHTML = `<div style="color: var(--crit); font-size: 12.5px;">Failed to load heatmap: ${escapeHtml(e.message)}</div>`;
+    }
+}
+
+function showRiskCell(key) {
+    const detail = document.getElementById('riskHeatmapDetail');
+    const data = window._riskHeatmapData || {};
+    const cell = (data.cells || []).find(c => `${c.likelihood}/${c.impact}` === key);
+    if (!detail) return;
+    if (!cell || !cell.findings.length) {
+        detail.textContent = `No findings in ${key}.`;
+        return;
+    }
+    detail.innerHTML = `<strong>${escapeHtml(key)} (${escapeHtml(cell.risk)})</strong>` +
+        cell.findings.slice(0, 25).map(f =>
+            `<div style="margin-top: 4px;">&bull; ${escapeHtml(f.title)} <span style="color: var(--text-muted);">(${escapeHtml(f.severity)})</span></div>`
+        ).join('');
+}
 
 // API failure monitor: lists sanitized failures and replays them safely.
 async function loadApiFailures() {
