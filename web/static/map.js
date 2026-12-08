@@ -316,6 +316,7 @@ function switchMapTab(tabName) {
         setTimeout(() => { if (mapLeafletInstance) mapLeafletInstance.invalidateSize(); }, 150);
     } else if (tabName === 'metadata') {
         loadMetadataEngineHealth();
+        if (typeof loadForensicHealth === 'function') loadForensicHealth();
     }
 }
 
@@ -1301,9 +1302,11 @@ async function deleteMetadataAnalysis() {
 }
 
 // Forensic Recovery (Autopsy): health, cases, recovered files and audit.
-async function loadForensicHealth() {
+async function loadForensicHealth(force = false) {
     const el = document.getElementById('forensicHealthPanel');
     if (!el) return;
+    // Probing binaries is not free: run it once per page load unless forced.
+    if (!force && el.dataset.loaded === '1') return;
     el.textContent = 'Checking Autopsy and metadata engine...';
     try {
         const res = await apiFetch('/api/forensics/health', { timeout: 120000 });
@@ -1315,6 +1318,7 @@ async function loadForensicHealth() {
             <div><strong>Autopsy:</strong> <span style="color: ${installed ? '#10b981' : '#f59e0b'};">${installed ? 'Available' : 'Not installed (manual import workflow available)'}</span></div>
             <div><strong>Metadata engine:</strong> ${escapeHtml(engine.engine || 'unavailable')} ${escapeHtml(engine.version || '')}</div>
             <div style="margin-top: 4px; color: var(--text-muted);">${escapeHtml(data.workflow || '')}</div>`;
+        el.dataset.loaded = '1';
         loadForensicCases();
     } catch (e) {
         el.textContent = 'Engine check failed: ' + e.message;
