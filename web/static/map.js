@@ -974,6 +974,28 @@ window.requestDeviceGpsAction = requestDeviceGpsAction;
 // =========================================================================
 let metadataCurrentId = null;
 let metadataCurrentData = null;
+
+// Internal Metadata sections (they do not replace the MAP top-level tabs).
+const METADATA_SUBPANES = {
+    viewer: 'metadataSubViewer',
+    gps: 'metadataSubGps',
+    removal: 'metadataSubRemoval',
+    forensic: 'metadataSubForensic',
+    evidence: 'metadataSubEvidence'
+};
+
+function switchMetadataSubtab(name, btn) {
+    Object.entries(METADATA_SUBPANES).forEach(([key, id]) => {
+        const pane = document.getElementById(id);
+        if (!pane) return;
+        pane.style.display = key === name ? (pane.dataset.display || 'block') : 'none';
+    });
+    document.querySelectorAll('.metadata-subtab-btn').forEach(button => {
+        const active = button.dataset.metadataSubtab === name;
+        button.classList.toggle('btn-primary', active);
+        button.classList.toggle('btn-secondary', !active);
+    });
+}
 let imageGpsLayer = null;
 let imageGpsMarker = null;
 

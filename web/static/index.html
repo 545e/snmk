@@ -2076,7 +2076,16 @@
 
                 <!-- TAB: Metadata Intelligence -->
                 <div class="map-tab-pane" id="tabPane_metadata">
-                    <div style="display: grid; grid-template-columns: minmax(320px, 1fr) 2fr; gap: 16px;">
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;" role="tablist" aria-label="Metadata sections">
+                        <button class="btn btn-primary metadata-subtab-btn" data-metadata-subtab="viewer" onclick="switchMetadataSubtab('viewer', this)">Metadata Viewer</button>
+                        <button class="btn btn-secondary metadata-subtab-btn" data-metadata-subtab="gps" onclick="switchMetadataSubtab('gps', this)">GPS Intelligence</button>
+                        <button class="btn btn-secondary metadata-subtab-btn" data-metadata-subtab="removal" onclick="switchMetadataSubtab('removal', this)">Metadata Removal</button>
+                        <button class="btn btn-secondary metadata-subtab-btn" data-metadata-subtab="forensic" onclick="switchMetadataSubtab('forensic', this)">Forensic Recovery &mdash; Autopsy</button>
+                        <button class="btn btn-secondary metadata-subtab-btn" data-metadata-subtab="evidence" onclick="switchMetadataSubtab('evidence', this)">Evidence &amp; Reports</button>
+                    </div>
+
+                    <!-- Section: Metadata Viewer -->
+                    <div class="metadata-subpane" id="metadataSubViewer" data-display="grid" style="display: grid; grid-template-columns: minmax(320px, 1fr) 2fr; gap: 16px;">
                         <div style="display: flex; flex-direction: column; gap: 12px;">
                             <div class="map-input-panel">
                                 <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #818cf8;">Image Source</h4>
@@ -2098,29 +2107,6 @@
                                 <img id="metadataPreviewImg" alt="Selected image preview" style="display: none; max-width: 100%; border-radius: 8px; border: 1px solid var(--border);">
                                 <div id="metadataFileInfo" style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">No image selected.</div>
                             </div>
-                            <div class="map-input-panel">
-                                <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #818cf8;">Actions</h4>
-                                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                                    <button class="btn btn-primary" id="metadataAnalyzeBtn" onclick="analyzeMetadata()" disabled style="font-size: 12px;">Analyze Metadata</button>
-                                    <button class="btn btn-secondary" id="metadataRemoveBtn" onclick="removeMetadataFromImage()" disabled style="font-size: 12px;">Remove Metadata</button>
-                                    <button class="btn btn-secondary" id="metadataDownloadBtn" onclick="downloadCleanedImage()" disabled style="font-size: 12px;">Download Clean Image</button>
-                                    <button class="btn btn-secondary" id="metadataDeleteBtn" onclick="deleteMetadataAnalysis()" disabled style="font-size: 12px;">Delete Analysis</button>
-                                    <button class="btn btn-secondary" id="metadataSaveBtn" onclick="saveMetadataAnalysis()" disabled style="font-size: 12px;">Save to Assessment</button>
-                                </div>
-                                <div style="margin-top: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                                    <label for="metadataRemovalStrategy" style="font-size: 11.5px; color: var(--text-muted);">Removal scope:</label>
-                                    <select id="metadataRemovalStrategy" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 6px; padding: 5px 8px; font-size: 12px;">
-                                        <option value="all">All supported metadata</option>
-                                        <option value="gps">GPS only</option>
-                                        <option value="exif">EXIF</option>
-                                        <option value="camera">Camera information</option>
-                                        <option value="copyright">Copyright information</option>
-                                        <option value="xmp">XMP</option>
-                                        <option value="iptc">IPTC</option>
-                                    </select>
-                                </div>
-                                <div style="margin-top: 8px; font-size: 11px; color: #f59e0b;">Image GPS metadata may reveal where a photograph was taken. Only view or share this information when authorized.</div>
-                            </div>
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 12px;">
                             <div class="map-input-panel">
@@ -2129,13 +2115,10 @@
                                     <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                                         <input id="metadataSearchInput" placeholder="Search metadata..." aria-label="Search metadata" oninput="filterMetadataTable()" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 6px; padding: 5px 8px; font-size: 11.5px;">
                                         <button class="btn btn-secondary" onclick="copyAllMetadata()" style="font-size: 11px;">Copy All</button>
-                                        <a id="metadataExportJson" href="#" class="btn btn-secondary" style="font-size: 11px; text-decoration: none;">JSON</a>
-                                        <a id="metadataExportCsv" href="#" class="btn btn-secondary" style="font-size: 11px; text-decoration: none;">CSV</a>
-                                        <a id="metadataExportHtml" href="#" class="btn btn-secondary" style="font-size: 11px; text-decoration: none;">HTML</a>
                                     </div>
                                 </div>
                                 <div id="metadataCategoryFilters" style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px;"></div>
-                                <div style="max-height: 320px; overflow: auto; margin-top: 10px;">
+                                <div style="max-height: 420px; overflow: auto; margin-top: 10px;">
                                     <table style="width: 100%; border-collapse: collapse; font-size: 11.5px;">
                                         <thead>
                                             <tr style="position: sticky; top: 0; background: var(--bg-subtle);">
@@ -2151,35 +2134,83 @@
                                     </table>
                                 </div>
                             </div>
-                            <div class="map-input-panel">
-                                <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #34d399;">Image GPS Location</h4>
-                                <div id="metadataGpsPanel" style="font-size: 12.5px; line-height: 1.7; color: #cbd5e1;">GPS Not Found.</div>
-                                <div style="display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap;">
-                                    <button class="btn btn-secondary" onclick="viewImageGpsOnMap()" id="metadataGpsMapBtn" disabled style="font-size: 12px;">View Location in Maps</button>
-                                    <button class="btn btn-secondary" onclick="clearImageGpsOverlay()" id="metadataGpsClearBtn" disabled style="font-size: 12px;">Clear GPS Overlay</button>
-                                    <button class="btn btn-secondary" onclick="copyMetadataCoordinates()" id="metadataGpsCopyBtn" disabled style="font-size: 12px;">Copy Coordinates</button>
-                                    <a id="metadataGpsOsmLink" href="#" target="_blank" rel="noopener" class="btn btn-secondary" style="font-size: 12px; text-decoration: none; pointer-events: none; opacity: 0.45;">Open in OSM</a>
+                        </div>
+                    </div>
+
+                    <!-- Section: GPS Intelligence -->
+                    <div class="metadata-subpane" id="metadataSubGps" data-display="block" style="display: none;">
+                        <div class="map-input-panel">
+                            <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #34d399;">Image GPS Location</h4>
+                            <div id="metadataGpsPanel" style="font-size: 12.5px; line-height: 1.7; color: #cbd5e1;">GPS Not Found.</div>
+                            <div style="display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap;">
+                                <button class="btn btn-secondary" onclick="viewImageGpsOnMap()" id="metadataGpsMapBtn" disabled style="font-size: 12px;">View Location in Maps</button>
+                                <button class="btn btn-secondary" onclick="clearImageGpsOverlay()" id="metadataGpsClearBtn" disabled style="font-size: 12px;">Clear GPS Overlay</button>
+                                <button class="btn btn-secondary" onclick="copyMetadataCoordinates()" id="metadataGpsCopyBtn" disabled style="font-size: 12px;">Copy Coordinates</button>
+                                <a id="metadataGpsOsmLink" href="#" target="_blank" rel="noopener" class="btn btn-secondary" style="font-size: 12px; text-decoration: none; pointer-events: none; opacity: 0.45;">Open in OSM</a>
+                            </div>
+                            <div style="margin-top: 8px; font-size: 11px; color: #f59e0b;">Image GPS metadata may reveal where a photograph was taken. Only view or share this information when authorized.</div>
+                        </div>
+                    </div>
+
+                    <!-- Section: Metadata Removal -->
+                    <div class="metadata-subpane" id="metadataSubRemoval" data-display="flex" style="display: none; flex-direction: column; gap: 12px;">
+                        <div class="map-input-panel">
+                            <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #818cf8;">Actions</h4>
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <button class="btn btn-primary" id="metadataAnalyzeBtn" onclick="analyzeMetadata()" disabled style="font-size: 12px;">Analyze Metadata</button>
+                                <button class="btn btn-secondary" id="metadataRemoveBtn" onclick="removeMetadataFromImage()" disabled style="font-size: 12px;">Remove Metadata</button>
+                                <button class="btn btn-secondary" id="metadataDownloadBtn" onclick="downloadCleanedImage()" disabled style="font-size: 12px;">Download Clean Image</button>
+                            </div>
+                            <div style="margin-top: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                                <label for="metadataRemovalStrategy" style="font-size: 11.5px; color: var(--text-muted);">Removal scope:</label>
+                                <select id="metadataRemovalStrategy" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 6px; padding: 5px 8px; font-size: 12px;">
+                                    <option value="all">All supported metadata</option>
+                                    <option value="gps">GPS only</option>
+                                    <option value="exif">EXIF</option>
+                                    <option value="camera">Camera information</option>
+                                    <option value="copyright">Copyright information</option>
+                                    <option value="xmp">XMP</option>
+                                    <option value="iptc">IPTC</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="map-input-panel" id="metadataVerificationPanel" style="display: none;">
+                            <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #f59e0b;">Removal Verification</h4>
+                            <div id="metadataVerificationBody" style="font-size: 12.5px; color: #cbd5e1;"></div>
+                        </div>
+                        <div class="map-input-panel" id="metadataComparisonPanel" style="display: none;">
+                            <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #818cf8;">Before / After Comparison</h4>
+                            <div id="metadataComparisonBody" style="max-height: 260px; overflow: auto; font-size: 12px;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Section: Forensic Recovery -->
+                    <div class="metadata-subpane" id="metadataSubForensic" data-display="block" style="display: none;">
+                        <div class="map-input-panel">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <h4 style="margin: 0; font-size: 13px; color: #f59e0b;">Forensic Recovery &mdash; Autopsy</h4>
+                                <div style="display: flex; gap: 6px;">
+                                    <button class="btn btn-secondary" onclick="loadForensicHealth(true)" style="font-size: 12px; padding: 3px 10px;">Check Engines</button>
+                                    <button class="btn btn-secondary" onclick="createForensicCaseFromUi()" style="font-size: 12px; padding: 3px 10px;">New Case</button>
                                 </div>
                             </div>
-                            <div class="map-input-panel" id="metadataVerificationPanel" style="display: none;">
-                                <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #f59e0b;">Removal Verification</h4>
-                                <div id="metadataVerificationBody" style="font-size: 12.5px; color: #cbd5e1;"></div>
-                            </div>
-                            <div class="map-input-panel" id="metadataComparisonPanel" style="display: none;">
-                                <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #818cf8;">Before / After Comparison</h4>
-                                <div id="metadataComparisonBody" style="max-height: 260px; overflow: auto; font-size: 12px;"></div>
-                            </div>
-                            <div class="map-input-panel">
-                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                    <h4 style="margin: 0; font-size: 13px; color: #f59e0b;">Forensic Recovery &mdash; Autopsy</h4>
-                                    <div style="display: flex; gap: 6px;">
-                                        <button class="btn btn-secondary" onclick="loadForensicHealth(true)" style="font-size: 12px; padding: 3px 10px;">Check Engines</button>
-                                        <button class="btn btn-secondary" onclick="createForensicCaseFromUi()" style="font-size: 12px; padding: 3px 10px;">New Case</button>
-                                    </div>
-                                </div>
-                                <div id="forensicHealthPanel" style="margin-top: 8px; font-size: 12px; color: var(--text-muted);">Autopsy status not checked yet.</div>
-                                <div id="forensicCaseList" style="margin-top: 10px; max-height: 200px; overflow: auto; font-size: 12px;"></div>
-                                <div id="forensicCaseDetail" style="margin-top: 10px;"></div>
+                            <div id="forensicHealthPanel" style="margin-top: 8px; font-size: 12px; color: var(--text-muted);">Autopsy status not checked yet.</div>
+                            <div id="forensicCaseList" style="margin-top: 10px; max-height: 220px; overflow: auto; font-size: 12px;"></div>
+                            <div id="forensicCaseDetail" style="margin-top: 10px;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Section: Evidence & Reports -->
+                    <div class="metadata-subpane" id="metadataSubEvidence" data-display="block" style="display: none;">
+                        <div class="map-input-panel">
+                            <h4 style="margin: 0 0 8px 0; font-size: 13px; color: #818cf8;">Evidence &amp; Reports</h4>
+                            <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 10px 0;">Export the analysis or save it as assessment evidence. GPS is excluded unless explicitly included.</p>
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                                <a id="metadataExportJson" href="#" class="btn btn-secondary" style="font-size: 11px; text-decoration: none;">JSON</a>
+                                <a id="metadataExportCsv" href="#" class="btn btn-secondary" style="font-size: 11px; text-decoration: none;">CSV</a>
+                                <a id="metadataExportHtml" href="#" class="btn btn-secondary" style="font-size: 11px; text-decoration: none;">HTML</a>
+                                <button class="btn btn-secondary" id="metadataSaveBtn" onclick="saveMetadataAnalysis()" disabled style="font-size: 11px;">Save to Assessment</button>
+                                <button class="btn btn-secondary" id="metadataDeleteBtn" onclick="deleteMetadataAnalysis()" disabled style="font-size: 11px;">Delete Analysis</button>
                             </div>
                         </div>
                     </div>
