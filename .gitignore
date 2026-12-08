@@ -67,6 +67,10 @@ reports/kc_rep_*
 # Local migration archive (secrets/databases/backups — never commit)
 archive/
 
+# Explorer-only frontend/backend view (Windows junctions, not real files)
+frontend/
+backend/
+
 # Runtime session store (token hashes)
 data/auth_sessions.json
 data/auth_sessions.json.tmp
