@@ -224,6 +224,16 @@ def test_evidence_explorer_is_wired_and_escaped():
     assert "${escapeHtml(data.content || '(empty)')}" in detail
 
 
+def test_remediation_summary_strip_is_wired_and_escaped():
+    assert 'id="remediationSummary"' in INDEX
+    assert "async function loadRemediationSummary()" in APP_JS
+    assert "/api/remediation/summary" in APP_JS
+    segment = APP_JS[APP_JS.index("async function loadRemediationSummary()"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "${escapeHtml(label)}: ${escapeHtml(value)}" in segment
+    assert "${label}: ${value}" not in segment
+
+
 def test_risk_heatmap_panel_is_wired_and_escaped():
     assert 'id="riskHeatmapGrid"' in INDEX
     assert 'onclick="loadRiskHeatmap()"' in INDEX
