@@ -178,6 +178,14 @@ def test_scan_comparison_uses_the_comparison_api_and_escapes():
     assert 'id="diffUnconfirmedCount"' in INDEX
 
 
+def test_empty_assessment_feed_is_honest():
+    assert "No Vulnerabilities Detected" not in APP_JS
+    assert "Target verified clean & secured" not in APP_JS
+    assert "No findings for this assessment" in APP_JS
+    assert "globalMetrics" in APP_JS
+    assert "/api/findings/metrics" in APP_JS
+
+
 def test_metadata_table_is_sortable_and_copyable():
     assert 'data-sort-key="category"' in INDEX
     assert 'onclick="sortMetadataTable(this.dataset.sortKey)"' in INDEX
