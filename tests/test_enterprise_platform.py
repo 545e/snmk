@@ -274,3 +274,31 @@ def test_api_enterprise_endpoints():
     diag = res.json()
     assert diag["status"] == "HEALTHY"
     assert diag["subsystems"]["agents"]["active_count"] == 17
+
+
+def test_remediation_api_summary_and_transition_invariants():
+    """The SLA summary is real and refused transitions return 409, not 500."""
+    summary = client.get("/api/remediation/summary")
+    assert summary.status_code == 200
+    body = summary.json()
+    for key in ("total", "open", "overdue", "unassigned", "retest_pending", "by_status"):
+        assert key in body
+
+    finding = VulnerabilityFinding(
+        id="find_remediation_api_invariant",
+        scan_id="scan_remediation_api",
+        title="Transition invariant check",
+        severity=Severity.HIGH,
+        cvss_score=8.0,
+        endpoint="http://127.0.0.1:8000/health",
+        description="Synthetic finding for the remediation invariant test.",
+    )
+    db.save_finding(finding)
+    ticket = remediation_engine.create_ticket_from_finding(finding, "127.0.0.1:8000")
+
+    refused = client.post(
+        f"/api/remediation/tickets/{ticket.id}/transition",
+        json={"new_status": "VERIFIED", "actor": "tester", "reason": "no retest evidence"},
+    )
+    assert refused.status_code == 409
+    assert "retest" in refused.json()["detail"].lower()

@@ -1092,6 +1092,50 @@ async def list_remediation_tickets(status: str | None = None, scan_id: str | Non
     return db.get_remediation_tickets(status=status, scan_id=scan_id)
 
 
+@router.get("/remediation/summary")
+async def remediation_summary():
+    """SLA and workload summary derived from the stored tickets."""
+    tickets = db.get_remediation_tickets()
+    now = datetime.datetime.now(datetime.timezone.utc)
+    open_states = {
+        "DISCOVERED", "TRIAGED", "ASSIGNED", "IN_PROGRESS",
+        "FIX_SUBMITTED", "RETEST", "REOPENED", "NEW", "NEEDS_VALIDATION",
+        "CONFIRMED", "FIX_IN_PROGRESS", "FIXED_PENDING_RETEST", "INCONCLUSIVE",
+    }
+    by_status: dict[str, int] = {}
+    overdue = 0
+    unassigned = 0
+    retest_pending = 0
+    for ticket in tickets:
+        status = str(ticket.get("lifecycle_status") or "").upper()
+        by_status[status] = by_status.get(status, 0) + 1
+        if status not in open_states:
+            continue
+        if not ticket.get("owner") or str(ticket.get("owner")).lower() in ("unassigned", "none"):
+            unassigned += 1
+        due = ticket.get("due_date")
+        if due:
+            try:
+                due_at = datetime.datetime.fromisoformat(str(due).replace("Z", "+00:00"))
+                if due_at.tzinfo is None:
+                    due_at = due_at.replace(tzinfo=datetime.timezone.utc)
+                if due_at < now:
+                    overdue += 1
+            except ValueError:
+                pass
+        if status in ("FIX_SUBMITTED", "RETEST", "FIXED_PENDING_RETEST"):
+            retest_pending += 1
+    return {
+        "total": len(tickets),
+        "open": sum(by_status.get(state, 0) for state in open_states),
+        "by_status": by_status,
+        "overdue": overdue,
+        "unassigned": unassigned,
+        "retest_pending": retest_pending,
+        "generated_at": now.isoformat(),
+    }
+
+
 
 
 
@@ -1177,35 +1221,27 @@ async def transition_ticket(ticket_id: str, req: TicketTransitionReq):
 
 
 
-    ticket = await remediation_engine.transition_ticket(
+    try:
 
+        ticket = await remediation_engine.transition_ticket(
 
+            ticket_id=ticket_id,
 
-        ticket_id=ticket_id,
+            new_status=req.new_status,
 
+            actor=req.actor,
 
+            reason=req.reason,
 
-        new_status=req.new_status,
+            owner=req.owner,
 
+            suppression_reason=req.suppression_reason
 
+        )
 
-        actor=req.actor,
+    except ValueError as exc:
 
-
-
-        reason=req.reason,
-
-
-
-        owner=req.owner,
-
-
-
-        suppression_reason=req.suppression_reason
-
-
-
-    )
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 

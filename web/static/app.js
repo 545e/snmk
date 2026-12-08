@@ -12315,9 +12315,31 @@ async function loadKnowledgeGraph() {
     }
 }
 
+async function loadRemediationSummary() {
+    const el = document.getElementById('remediationSummary');
+    if (!el) return;
+    try {
+        const res = await apiFetch('/api/remediation/summary');
+        if (!res.ok) return;
+        const s = await res.json();
+        const chip = (label, value, color) =>
+            `<span style="font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: rgba(148,163,184,0.10); color: ${color}; border: 1px solid ${color}55;">${escapeHtml(label)}: ${escapeHtml(value)}</span>`;
+        el.innerHTML = [
+            chip('Open', s.open ?? 0, '#38bdf8'),
+            chip('Overdue', s.overdue ?? 0, '#ef4444'),
+            chip('Unassigned', s.unassigned ?? 0, '#f59e0b'),
+            chip('Retest pending', s.retest_pending ?? 0, '#a78bfa'),
+            chip('Total', s.total ?? 0, '#94a3b8')
+        ].join('');
+    } catch (e) {
+        /* the summary is advisory; the board still loads */
+    }
+}
+
 async function loadRemediationBoard() {
     const container = document.getElementById('remediationKanbanContainer');
     if (!container) return;
+    loadRemediationSummary();
     
     const loadingDiv = document.createElement('div');
     loadingDiv.style.cssText = 'color: var(--text-muted); text-align: center; padding: 20px;';
