@@ -4052,6 +4052,43 @@ Content-Type: application/json
         </button>
     </div>
 
+    <!-- HTTP Transactions -->
+    <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: var(--text-title);">HTTP Transactions</h3>
+                <p style="margin: 4px 0 0; font-size: 12px; color: var(--text-muted);">Every observed request/response with its actual status code. Transport failures are shown as NO RESPONSE, never as 200.</p>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <input id="httpTxnEndpointFilter" placeholder="Endpoint path" aria-label="Filter by endpoint" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 6px; padding: 5px 8px; font-size: 11.5px;">
+                <select id="httpTxnMethodFilter" aria-label="Filter by method" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 6px; padding: 5px 8px; font-size: 11.5px;">
+                    <option value="">Any method</option>
+                    <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option>
+                </select>
+                <input id="httpTxnStatusFilter" placeholder="Status" aria-label="Filter by status code" inputmode="numeric" style="width: 80px; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 6px; padding: 5px 8px; font-size: 11.5px;">
+                <button class="btn btn-secondary" onclick="loadHttpTransactions()" style="font-size: 12px; padding: 4px 10px;">Refresh</button>
+            </div>
+        </div>
+        <div style="max-height: 300px; overflow: auto; margin-top: 12px;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 11.5px;">
+                <thead>
+                    <tr style="position: sticky; top: 0; background: var(--bg-subtle);">
+                        <th style="text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border);">Status</th>
+                        <th style="text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border);">Method</th>
+                        <th style="text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border);">Endpoint</th>
+                        <th style="text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border);">Time</th>
+                        <th style="text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border);">Content Type</th>
+                        <th style="text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border);">Observed</th>
+                    </tr>
+                </thead>
+                <tbody id="httpTransactionsTableBody">
+                    <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 18px;">Select Refresh to load HTTP observations.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div id="httpTransactionDetail" style="margin-top: 10px;"></div>
+    </div>
+
     <!-- Evidence Explorer -->
     <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 18px;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
