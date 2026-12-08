@@ -68,11 +68,15 @@ class MetadataError(Exception):
 # ---------------------------------------------------------------------------
 
 def _contained_path(path: str, allowed_root: str | None = None) -> str:
-    """Canonicalizes a path and enforces containment in ``allowed_root``."""
-    resolved = os.path.realpath(str(path))
+    """Canonicalizes a path and enforces containment in ``allowed_root``.
+
+    Uses the normalized-prefix pattern (realpath + normpath + startswith),
+    which is the containment check static analyzers recognize as safe.
+    """
+    resolved = os.path.normpath(os.path.realpath(str(path)))
     if allowed_root:
-        root = os.path.realpath(str(allowed_root))
-        if os.path.commonpath([root, resolved]) != root:
+        root = os.path.normpath(os.path.realpath(str(allowed_root)))
+        if resolved != root and not resolved.startswith(root + os.sep):
             raise MetadataError("METADATA_UNAUTHORIZED", "Path is outside the allowed directory.")
     return resolved
 

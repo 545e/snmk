@@ -102,8 +102,9 @@ def _restore_from_disk(analysis_id: str) -> dict[str, Any] | None:
     """Rebuilds an analysis after a server restart from its temp directory."""
     if not re.fullmatch(r"meta_[0-9a-f]{12}", analysis_id or ""):
         return None
-    directory = TEMP_ROOT / analysis_id
-    if not directory.is_dir():
+    root = os.path.normpath(os.path.realpath(str(TEMP_ROOT)))
+    directory = Path(os.path.normpath(os.path.realpath(str(TEMP_ROOT / analysis_id))))
+    if not str(directory).startswith(root + os.sep) or not directory.is_dir():
         return None
     originals = sorted(directory.glob("original.*"))
     if not originals:
@@ -221,6 +222,15 @@ def _assert_public_url(url: str) -> None:
                 status_code=400,
                 detail={"error": "METADATA_URL_BLOCKED", "message": f"Host resolves to a restricted address ({ip})."},
             )
+
+
+def _guarded_path(path: str) -> str:
+    """Resolves a stored path and enforces containment in the metadata temp root."""
+    root = os.path.normpath(os.path.realpath(str(TEMP_ROOT)))
+    resolved = os.path.normpath(os.path.realpath(str(path)))
+    if not resolved.startswith(root + os.sep):
+        raise HTTPException(status_code=400, detail="Invalid file reference.")
+    return resolved
 
 
 def _metadata_error(exc: MetadataError) -> HTTPException:
@@ -361,7 +371,7 @@ async def metadata_gps(analysis_id: str) -> dict[str, Any]:
 async def metadata_image(analysis_id: str) -> FileResponse:
     """Serves the original image for preview (no filesystem path is exposed)."""
     analysis = _get(analysis_id)
-    return FileResponse(analysis["original_file"], media_type=analysis["file_info"]["mime_type"])
+    return FileResponse(_guarded_path(analysis["original_file"]), media_type=analysis["file_info"]["mime_type"])
 
 
 @router.post("/{analysis_id}/remove", dependencies=[Depends(require_role(["admin", "operator"]))])
@@ -428,8 +438,7 @@ async def metadata_download(analysis_id: str) -> FileResponse:
     cleaned = removal.get("cleaned_file")
     if not cleaned or not os.path.isfile(cleaned):
         raise HTTPException(status_code=409, detail="No cleaned image is available.")
-    if not Path(cleaned).resolve().is_relative_to(TEMP_ROOT.resolve()):
-        raise HTTPException(status_code=400, detail="Invalid cleaned file reference.")
+    cleaned = _guarded_path(cleaned)
     extension = Path(cleaned).suffix or ".img"
     safe_name = f"image_metadata_removed{extension}"
     return FileResponse(
