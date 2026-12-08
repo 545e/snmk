@@ -80,6 +80,10 @@ data/scan_evidence/
 data/server-console.log
 data/server-console.err.log
 
+# Metadata processing temp files and backups
+data/metadata_tmp/
+data/autofix_backups/
+
 # Coverage & static-analysis artefacts
 coverage.xml
 .coverage

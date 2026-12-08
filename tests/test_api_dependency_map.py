@@ -12,6 +12,9 @@ def test_normalize_call_turns_templates_into_placeholders():
     assert normalize_call("/api/scans/${id}/ports?limit=5") == "/api/scans/{}/ports"
     assert normalize_call("api/agents/") == "/api/agents"
     assert normalize_call("/") == "/"
+    # A glued template expression is a query suffix, not a path segment.
+    assert normalize_call("/api/evidence${query}") == "/api/evidence"
+    assert normalize_call("/api/scans/${id}") == "/api/scans/{}"
 
 
 def test_path_matches_route_templates():

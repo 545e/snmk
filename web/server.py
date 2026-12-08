@@ -7506,6 +7506,10 @@ from web.comparison_api import router as comparison_router
 
 app.include_router(comparison_router)
 
+from web.metadata_api import router as metadata_router
+
+app.include_router(metadata_router)
+
 from web.autofix_api import router as autofix_router
 
 app.include_router(autofix_router)

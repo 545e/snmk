@@ -28,8 +28,15 @@ _TEMPLATE_EXPR = re.compile(r"\$\{[^}]*\}")
 
 
 def normalize_call(path: str) -> str:
-    """Turns '/api/scans/${id}/ports?x=1' into '/api/scans/{}/ports'."""
-    clean = path.split("?")[0].split("#")[0]
+    """Turns '/api/scans/${id}/ports?x=1' into '/api/scans/{}/ports'.
+
+    A template expression glued to a literal (``/api/evidence${query}``) is a
+    query-string suffix, not a path segment, so it is dropped.
+    """
+    clean = str(path or "").split("#")[0].split("?")[0]
+    glued = re.search(r"[^/]\$\{", clean)
+    if glued:
+        clean = clean[: glued.start() + 1]
     clean = _TEMPLATE_EXPR.sub("{}", clean)
     if not clean.startswith("/"):
         clean = "/" + clean
