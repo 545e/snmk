@@ -2590,7 +2590,7 @@ async def export_report(
 
     elif format == "docx":
 
-        docx_bytes = generator.generate_docx()
+        docx_bytes = generator.generate_docx(mode=mode)
 
         if not docx_bytes:
 
@@ -2608,7 +2608,7 @@ async def export_report(
 
     elif format == "pdf":
 
-        pdf_bytes = generator.generate_pdf()
+        pdf_bytes = generator.generate_pdf(mode=mode)
 
         if pdf_bytes:
 

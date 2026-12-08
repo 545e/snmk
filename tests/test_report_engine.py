@@ -43,6 +43,37 @@ def test_report_modes_share_one_snapshot(setup_test_assessment_data):
     assert "Proof of Concept (cURL)" in generator.generate_html(mode="nonsense")
 
 
+def test_pdf_and_docx_modes_respect_executive_detail(setup_test_assessment_data):
+    import io
+    import zipfile
+
+    from reports.generator import ReportGenerator
+
+    scan = db.get_scan(setup_test_assessment_data["scan_id"])
+    findings = db.list_findings(setup_test_assessment_data["scan_id"])
+    generator = ReportGenerator(scan, findings)
+
+    pdf_executive = generator.generate_pdf(mode="executive")
+    pdf_technical = generator.generate_pdf(mode="technical")
+    assert pdf_executive and pdf_technical
+    assert len(pdf_executive) < len(pdf_technical), "executive PDF must omit detailed findings"
+
+    def docx_text(blob):
+        with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+            return archive.read("word/document.xml").decode("utf-8", "ignore")
+
+    executive_text = docx_text(generator.generate_docx(mode="executive"))
+    technical_text = docx_text(generator.generate_docx(mode="technical"))
+
+    assert "Executive Summary" in executive_text
+    assert "Detailed Technical Findings" not in executive_text
+    assert "Detailed Technical Findings" in technical_text
+
+    title = findings[0].title
+    assert title not in executive_text
+    assert title in technical_text
+
+
 def test_unverified_findings_are_included_in_docx_report():
     """A scanner-detected (not PoC verified) finding must still be reported."""
     import io

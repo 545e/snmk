@@ -366,12 +366,16 @@ class ReportGenerator:
 
         return "\n".join(lines)
 
-    def generate_html(self, auto_print: bool = False, mode: str = "technical") -> str:
+    @staticmethod
+    def _normalize_mode(mode: str) -> tuple[bool, bool]:
+        """Returns (show_details, show_executive) for a report mode."""
         mode = (mode or "technical").lower()
         if mode not in ("executive", "technical", "combined"):
             mode = "technical"
-        show_details = mode in ("technical", "combined")
-        show_executive = mode in ("executive", "combined")
+        return mode in ("technical", "combined"), mode in ("executive", "combined")
+
+    def generate_html(self, auto_print: bool = False, mode: str = "technical") -> str:
+        show_details, show_executive = self._normalize_mode(mode)
 
         s = self.scan
         posture = self._compute_posture()
@@ -896,8 +900,9 @@ class ReportGenerator:
 </html>
 """
 
-    def generate_docx(self) -> bytes:
+    def generate_docx(self, mode: str = "technical") -> bytes:
         """Generates a professional executive penetration testing report in Microsoft Word (.docx) format."""
+        show_details, show_executive = self._normalize_mode(mode)
         import io
         try:
             import docx
@@ -1011,12 +1016,40 @@ class ReportGenerator:
 
         doc.add_paragraph().paragraph_format.space_after = Pt(12)
 
-        # 4. Detailed Vulnerabilities
-        doc.add_heading(f"3. Detailed Technical Findings ({len(self.findings)})", level=1)
-        if not self.findings:
+        # 3b. Executive summary + business risk heatmap
+        if show_executive:
+            from core.risk_heatmap import build_heatmap
+
+            heatmap = build_heatmap(self.findings)
+            rc = heatmap["risk_counts"]
+            doc.add_heading("Executive Summary", level=1)
+            doc.add_paragraph(
+                f"This assessment identified {len(self.findings)} findings. "
+                f"Business risk: Critical {rc['Critical']}, High {rc['High']}, "
+                f"Medium {rc['Medium']}, Low {rc['Low']}; "
+                f"{heatmap['unclassified_count']} unclassified (insufficient data). "
+                "Technical CVSS severity and business risk are separate measurements."
+            )
+            heat_table = doc.add_table(rows=4, cols=4)
+            heat_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+            heat_table.cell(0, 0).text = "Impact \\ Likelihood"
+            for col, likelihood in enumerate(("Low", "Medium", "High"), 1):
+                heat_table.cell(0, col).text = likelihood
+            for row, impact in enumerate(("High", "Medium", "Low"), 1):
+                heat_table.cell(row, 0).text = impact
+                for col, likelihood in enumerate(("Low", "Medium", "High"), 1):
+                    cell = next(c for c in heatmap["cells"]
+                                if c["likelihood"] == likelihood and c["impact"] == impact)
+                    heat_table.cell(row, col).text = f"{len(cell['findings'])} ({cell['risk']})"
+            doc.add_paragraph().paragraph_format.space_after = Pt(12)
+
+        # 4. Detailed Vulnerabilities (technical/combined only)
+        if show_details:
+            doc.add_heading(f"3. Detailed Technical Findings ({len(self.findings)})", level=1)
+        if not self.findings and show_details:
             p = doc.add_paragraph("Zero active vulnerabilities detected. The target demonstrated robust perimeter hardening.")
             p.runs[0].font.color.rgb = RGBColor(16, 185, 129)
-        else:
+        elif show_details:
             for idx, f in enumerate(self.findings, 1):
                 sev_str = f.severity.value
                 doc.add_heading(f"#{idx} [{sev_str}] {f.title}", level=2)
@@ -1066,8 +1099,9 @@ class ReportGenerator:
         doc.save(buf)
         return buf.getvalue()
 
-    def generate_pdf(self) -> bytes:
+    def generate_pdf(self, mode: str = "technical") -> bytes:
         """Generates a high-resolution, enterprise penetration testing report in true binary PDF format."""
+        show_details, show_executive = self._normalize_mode(mode)
         import io
         try:
             from reportlab.lib.pagesizes import letter
@@ -1208,11 +1242,47 @@ class ReportGenerator:
         story.append(stats_table)
         story.append(Spacer(1, 14))
 
-        # 4. Detailed Findings
-        story.append(Paragraph(f"3. Detailed Technical Findings ({len(self.findings)})", h1_style))
-        if not self.findings:
+        # 3b. Executive summary + business risk heatmap
+        if show_executive:
+            from core.risk_heatmap import build_heatmap
+
+            heatmap = build_heatmap(self.findings)
+            rc = heatmap["risk_counts"]
+            story.append(Paragraph("Executive Summary", h1_style))
+            story.append(Paragraph(
+                f"This assessment identified <b>{len(self.findings)}</b> findings. "
+                f"Business risk: Critical {rc['Critical']}, High {rc['High']}, "
+                f"Medium {rc['Medium']}, Low {rc['Low']}; "
+                f"{heatmap['unclassified_count']} unclassified (insufficient data). "
+                "Technical CVSS severity and business risk are separate measurements.",
+                body_style,
+            ))
+            heat_data = [["Impact \\ Likelihood", "Low", "Medium", "High"]]
+            for impact in ("High", "Medium", "Low"):
+                row = [impact]
+                for likelihood in ("Low", "Medium", "High"):
+                    cell = next(c for c in heatmap["cells"]
+                                if c["likelihood"] == likelihood and c["impact"] == impact)
+                    row.append(f"{len(cell['findings'])} ({cell['risk']})")
+                heat_data.append(row)
+            heat_table = Table(heat_data, colWidths=[150, 110, 110, 110])
+            heat_table.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1e293b')),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
+                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                ('FONTSIZE', (0, 0), (-1, -1), 8.5),
+            ]))
+            story.append(heat_table)
+            story.append(Spacer(1, 14))
+
+        # 4. Detailed Findings (technical/combined only)
+        if show_details:
+            story.append(Paragraph(f"3. Detailed Technical Findings ({len(self.findings)})", h1_style))
+        if not self.findings and show_details:
             story.append(Paragraph("Zero active vulnerabilities detected during this assessment session.", body_style))
-        else:
+        elif show_details:
             sev_colors = {
                 "CRITICAL": "#ef4444",
                 "HIGH": "#f97316",
