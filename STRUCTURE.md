@@ -94,6 +94,7 @@ This document explains where things live. The repository is organized by **Pytho
 - `coverage.xml` — generated coverage artifact (ignored, not committed).
 - `docs/reports/root-archive/` — historical audit reports moved out of the repository root. They are snapshots, not current truth.
 - `docs/design/` — UI design concepts (not part of the running app).
+- `docs/ARCHITECTURE_FRONTEND_BACKEND.md` and `docs/SECURITY_MODULES.md` — the frontend/backend map and the security/reporting module reference.
 - `data/exports/samples/` — sample scanner output JSON.
 - `tools/make_ceo_report.py` — generates the CEO PDF into `docs/reports/root-archive/`.
 - The only report kept at the root is `SNMK_API_DEPENDENCY_MAP.md`, which is regenerated from code.
