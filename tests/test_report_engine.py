@@ -14,6 +14,18 @@ from web.server import app
 client = TestClient(app)
 
 
+def test_pdf_has_table_of_contents_and_bookmarks(setup_test_assessment_data):
+    from reports.generator import ReportGenerator
+
+    scan = db.get_scan(setup_test_assessment_data["scan_id"])
+    findings = db.list_findings(setup_test_assessment_data["scan_id"])
+
+    pdf = ReportGenerator(scan, findings).generate_pdf()
+    assert pdf.startswith(b"%PDF")
+    assert b"/Outlines" in pdf, "PDF must contain bookmark outlines"
+    assert b"/Dest" in pdf or b"/Dests" in pdf, "outline entries must have destinations"
+
+
 def test_csv_export_includes_triage_columns(setup_test_assessment_data):
     import csv
     import io

@@ -1217,15 +1217,44 @@ class ReportGenerator:
         import io
         try:
             from reportlab.lib.pagesizes import letter
-            from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether, HRFlowable
+            from reportlab.platypus import (
+                HRFlowable,
+                KeepTogether,
+                PageBreak,
+                Paragraph,
+                SimpleDocTemplate,
+                Spacer,
+                Table,
+                TableStyle,
+            )
+            from reportlab.platypus.tableofcontents import TableOfContents
             from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
             from reportlab.lib import colors
         except ImportError:
             # Fallback if reportlab unavailable: return empty bytes
             return b""
 
+        class _TocDocTemplate(SimpleDocTemplate):
+            """Registers PDF outline bookmarks and TOC entries for H1/H2."""
+
+            def beforeDocument(self):
+                self._toc_key = 0
+
+            def afterFlowable(self, flowable):
+                if not isinstance(flowable, Paragraph):
+                    return
+                level = {"H1": 0, "H2": 1}.get(getattr(flowable.style, "name", ""))
+                if level is None:
+                    return
+                text = flowable.getPlainText()
+                self._toc_key += 1
+                key = f"toc-{self._toc_key}"
+                self.canv.bookmarkPage(key)
+                self.canv.addOutlineEntry(text, key, level=level, closed=False)
+                self.notify("TOCEntry", (level, text, self.page, key))
+
         buf = io.BytesIO()
-        doc = SimpleDocTemplate(
+        doc = _TocDocTemplate(
             buf,
             pagesize=letter,
             rightMargin=36,
@@ -1297,6 +1326,17 @@ class ReportGenerator:
         story.append(Paragraph("SNMK — EXECUTIVE PENETRATION TEST REPORT", title_style))
         story.append(Paragraph(f"Autonomous Security Operations & Vulnerability Intelligence | Generated: {now_str}", sub_style))
         story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#e2e8f0'), spaceAfter=12))
+
+        # Automatic table of contents: multiBuild fills the page numbers,
+        # and _TocDocTemplate adds the matching PDF bookmarks.
+        toc = TableOfContents()
+        toc.levelStyles = [
+            ParagraphStyle('TOC1', parent=body_style, fontSize=10, leading=14, leftIndent=0),
+            ParagraphStyle('TOC2', parent=body_style, fontSize=8.5, leading=12, leftIndent=14),
+        ]
+        story.append(Paragraph("Table of Contents", h1_style))
+        story.append(toc)
+        story.append(PageBreak())
 
         # 2. Executive Overview Table
         story.append(Paragraph("1. Executive Assessment Overview", h1_style))
@@ -1465,5 +1505,6 @@ class ReportGenerator:
                 story.append(KeepTogether([f_tbl, Spacer(1, 8)]))
 
         # Build document
-        doc.build(story)
+        # multiBuild is required for the TOC page numbers (it re-runs until stable).
+        doc.multiBuild(story)
         return buf.getvalue()
