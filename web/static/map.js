@@ -1300,6 +1300,121 @@ async function deleteMetadataAnalysis() {
     _metadataStatus('Analysis deleted.');
 }
 
+// Forensic Recovery (Autopsy): health, cases, recovered files and audit.
+async function loadForensicHealth() {
+    const el = document.getElementById('forensicHealthPanel');
+    if (!el) return;
+    el.textContent = 'Checking Autopsy and metadata engine...';
+    try {
+        const res = await apiFetch('/api/forensics/health', { timeout: 120000 });
+        const data = await res.json();
+        const autopsy = data.autopsy || {};
+        const installed = Boolean(autopsy.installed);
+        const engine = data.metadata_engine || {};
+        el.innerHTML = `
+            <div><strong>Autopsy:</strong> <span style="color: ${installed ? '#10b981' : '#f59e0b'};">${installed ? 'Available' : 'Not installed (manual import workflow available)'}</span></div>
+            <div><strong>Metadata engine:</strong> ${escapeHtml(engine.engine || 'unavailable')} ${escapeHtml(engine.version || '')}</div>
+            <div style="margin-top: 4px; color: var(--text-muted);">${escapeHtml(data.workflow || '')}</div>`;
+        loadForensicCases();
+    } catch (e) {
+        el.textContent = 'Engine check failed: ' + e.message;
+    }
+}
+
+async function loadForensicCases() {
+    const list = document.getElementById('forensicCaseList');
+    if (!list) return;
+    try {
+        const res = await apiFetch('/api/forensics/cases?limit=20');
+        if (!res.ok) return;
+        const data = await res.json();
+        const cases = Array.isArray(data.cases) ? data.cases : [];
+        if (!cases.length) {
+            list.innerHTML = '<div style="color: var(--text-muted);">No forensic cases yet.</div>';
+            return;
+        }
+        list.innerHTML = cases.map(c => `
+            <div style="display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding: 5px 0;">
+                <span style="color: var(--text-title);">${escapeHtml(c.case_name)} <span style="color: var(--text-muted);">(${escapeHtml(c.id)})</span></span>
+                <span style="color: var(--text-muted);">${escapeHtml(c.ingest_status)}
+                    <button class="btn btn-secondary" data-case-id="${escapeHtml(c.id)}" onclick="openForensicCase(this.dataset.caseId)" style="font-size: 10.5px; padding: 1px 8px;">Open</button>
+                </span>
+            </div>`).join('');
+    } catch (e) {
+        list.innerHTML = `<span style="color: var(--crit);">${escapeHtml(e.message)}</span>`;
+    }
+}
+
+async function createForensicCaseFromUi() {
+    const name = prompt('Forensic case name:', `Case ${new Date().toISOString().slice(0, 10)}`);
+    if (!name) return;
+    const examiner = prompt('Examiner name:', 'Security_Operator') || 'Unassigned';
+    try {
+        const res = await apiFetch('/api/forensics/cases', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ case_name: name, examiner })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        await loadForensicCases();
+        await openForensicCase(data.id);
+    } catch (e) {
+        alert('Case creation failed: ' + e.message);
+    }
+}
+
+async function openForensicCase(caseId) {
+    const detail = document.getElementById('forensicCaseDetail');
+    if (!detail) return;
+    detail.innerHTML = 'Loading case...';
+    try {
+        const [caseRes, filesRes, auditRes] = await Promise.all([
+            apiFetch(`/api/forensics/cases/${encodeURIComponent(caseId)}`),
+            apiFetch(`/api/forensics/cases/${encodeURIComponent(caseId)}/recovered-files`),
+            apiFetch(`/api/forensics/cases/${encodeURIComponent(caseId)}/audit`)
+        ]);
+        const caseData = caseRes.ok ? await caseRes.json() : {};
+        const filesData = filesRes.ok ? await filesRes.json() : {};
+        const auditData = auditRes.ok ? await auditRes.json() : {};
+        const files = Array.isArray(filesData.files) ? filesData.files : [];
+        const entries = Array.isArray(auditData.entries) ? auditData.entries : [];
+        detail.innerHTML = `
+            <div style="font-size: 12px; color: var(--text-title); font-weight: 700;">${escapeHtml(caseData.case_name || caseId)}</div>
+            <div style="font-size: 11.5px; color: var(--text-muted);">Examiner: ${escapeHtml(caseData.examiner || '')} &middot; Ingest: ${escapeHtml(caseData.ingest_status || '')} &middot; Recovered: ${escapeHtml(filesData.total || 0)}</div>
+            <div style="margin-top: 6px; max-height: 160px; overflow: auto;">
+                ${files.map(f => `<div style="font-size: 11.5px; padding: 3px 0; border-bottom: 1px solid var(--border);">
+                    <span style="color: var(--text-title);">${escapeHtml(f.filename)}</span>
+                    <span style="color: var(--text-muted);"> &middot; ${escapeHtml(f.recovery_type)} &middot; EXIF ${escapeHtml(f.exif_status)} &middot; GPS ${escapeHtml(f.gps_status)}</span>
+                    <button class="btn btn-secondary" data-file-id="${escapeHtml(f.id)}" onclick="analyzeForensicFile(this.dataset.fileId)" style="font-size: 10px; padding: 0 8px; margin-left: 6px;">Analyze</button>
+                </div>`).join('') || '<div style="color: var(--text-muted); font-size: 11.5px;">No recovered files imported yet.</div>'}
+            </div>
+            <div style="margin-top: 6px; font-size: 11px; color: var(--text-muted);">Audit entries: ${escapeHtml(entries.length)}</div>
+            <div style="margin-top: 6px; display: flex; gap: 6px;">
+                <a href="/api/forensics/cases/${encodeURIComponent(caseId)}/report" target="_blank" rel="noopener" class="btn btn-secondary" style="font-size: 11px; text-decoration: none;">JSON Report</a>
+                <a href="/api/forensics/cases/${encodeURIComponent(caseId)}/report?format=html" target="_blank" rel="noopener" class="btn btn-secondary" style="font-size: 11px; text-decoration: none;">HTML Report</a>
+            </div>`;
+    } catch (e) {
+        detail.innerHTML = `<span style="color: var(--crit);">${escapeHtml(e.message)}</span>`;
+    }
+}
+
+async function analyzeForensicFile(fileId) {
+    const detail = document.getElementById('forensicCaseDetail');
+    try {
+        const res = await apiFetch(`/api/forensics/recovered-files/${encodeURIComponent(fileId)}/analyze`, { method: 'POST', timeout: 120000 });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const gps = data.gps || {};
+        const entries = (data.metadata && data.metadata.entries) ? data.metadata.entries.length : 0;
+        if (detail) {
+            detail.innerHTML += `<div style="margin-top: 8px; font-size: 11.5px; color: var(--text-title);">Metadata re-analysis: ${escapeHtml(entries)} entries &middot; GPS ${gps.valid ? 'FOUND (' + escapeHtml(gps.latitude) + ', ' + escapeHtml(gps.longitude) + ')' : 'Not Found'}</div>`;
+        }
+    } catch (e) {
+        alert('Analysis failed: ' + e.message);
+    }
+}
+
 function loadMetadataEngineHealth() {
     apiFetch('/api/metadata/health').then(r => r.ok ? r.json() : null).then(data => {
         if (!data) return;

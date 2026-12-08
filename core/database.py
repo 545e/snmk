@@ -83,6 +83,7 @@ class Database:
         self.init_db()
         self._ensure_http_transactions_schema()
         self._ensure_evidence_schema()
+        self._ensure_forensic_schema()
 
     # -- HTTP transaction observations --------------------------------------
     #
@@ -236,6 +237,182 @@ class Database:
         with self.get_connection() as conn:
             row = conn.execute("SELECT * FROM evidence WHERE id = ?", (evidence_id,)).fetchone()
             return dict(row) if row else None
+
+    # -- Forensic cases & recovered evidence --------------------------------
+    #
+    # Autopsy performs the ingest; these tables hold its imported results,
+    # the recomputed hashes and the evidence audit trail.  Evidence files
+    # themselves live on disk, never as database blobs.
+
+    FORENSIC_CASE_COLUMNS = (
+        "id", "case_name", "examiner", "assessment_id", "description",
+        "source_reference", "source_sha256", "status", "ingest_status",
+        "created_at", "updated_at",
+    )
+    RECOVERED_FILE_COLUMNS = (
+        "id", "case_id", "filename", "original_path", "recovery_type",
+        "file_format", "file_size", "sha256", "provided_sha256", "hash_match",
+        "exif_status", "gps_status", "metadata_summary", "stored_path",
+        "source_reference", "recovery_status", "imported_at",
+    )
+
+    def _ensure_forensic_schema(self):
+        with self.get_connection() as conn:
+            conn.execute("""
+            CREATE TABLE IF NOT EXISTS forensic_cases (
+                id TEXT PRIMARY KEY,
+                case_name TEXT NOT NULL,
+                examiner TEXT,
+                assessment_id TEXT,
+                description TEXT,
+                source_reference TEXT,
+                source_sha256 TEXT,
+                status TEXT DEFAULT 'OPEN',
+                ingest_status TEXT DEFAULT 'NOT_STARTED',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """)
+            conn.execute("""
+            CREATE TABLE IF NOT EXISTS forensic_recovered_files (
+                id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL,
+                filename TEXT NOT NULL,
+                original_path TEXT,
+                recovery_type TEXT,
+                file_format TEXT,
+                file_size INTEGER,
+                sha256 TEXT NOT NULL,
+                provided_sha256 TEXT,
+                hash_match INTEGER,
+                exif_status TEXT,
+                gps_status TEXT,
+                metadata_summary TEXT,
+                stored_path TEXT,
+                source_reference TEXT,
+                recovery_status TEXT,
+                imported_at TEXT NOT NULL,
+                FOREIGN KEY (case_id) REFERENCES forensic_cases (id)
+            )
+            """)
+            conn.execute("""
+            CREATE TABLE IF NOT EXISTS forensic_audit_logs (
+                id TEXT PRIMARY KEY,
+                case_id TEXT,
+                action TEXT NOT NULL,
+                actor TEXT,
+                details TEXT,
+                created_at TEXT NOT NULL
+            )
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_forensic_files_case ON forensic_recovered_files (case_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_forensic_files_hash ON forensic_recovered_files (sha256)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_forensic_audit_case ON forensic_audit_logs (case_id)")
+            conn.commit()
+
+    def save_forensic_case(self, case: dict[str, Any]) -> bool:
+        columns = self.FORENSIC_CASE_COLUMNS
+        placeholders = ", ".join("?" for _ in columns)
+        with self.get_connection() as conn:
+            conn.execute(
+                f"INSERT OR REPLACE INTO forensic_cases ({', '.join(columns)}) VALUES ({placeholders})",
+                tuple(case.get(column) for column in columns),
+            )
+            conn.commit()
+        return True
+
+    def get_forensic_case(self, case_id: str) -> dict[str, Any] | None:
+        with self.get_connection() as conn:
+            row = conn.execute("SELECT * FROM forensic_cases WHERE id = ?", (case_id,)).fetchone()
+            return dict(row) if row else None
+
+    def list_forensic_cases(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self.get_connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM forensic_cases ORDER BY created_at DESC LIMIT ?",
+                (max(1, min(int(limit), 500)),),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def update_forensic_case(self, case_id: str, updates: dict[str, Any]) -> bool:
+        allowed = {"status", "ingest_status", "updated_at", "examiner", "description"}
+        fields = {key: value for key, value in (updates or {}).items() if key in allowed}
+        if not fields:
+            return False
+        assignments = ", ".join(f"{key} = ?" for key in fields)
+        with self.get_connection() as conn:
+            conn.execute(
+                f"UPDATE forensic_cases SET {assignments} WHERE id = ?",
+                tuple(fields.values()) + (case_id,),
+            )
+            conn.commit()
+        return True
+
+    def save_recovered_file(self, record: dict[str, Any]) -> bool:
+        columns = self.RECOVERED_FILE_COLUMNS
+        placeholders = ", ".join("?" for _ in columns)
+        with self.get_connection() as conn:
+            conn.execute(
+                f"INSERT OR REPLACE INTO forensic_recovered_files ({', '.join(columns)}) VALUES ({placeholders})",
+                tuple(record.get(column) for column in columns),
+            )
+            conn.commit()
+        return True
+
+    def get_recovered_file(self, file_id: str) -> dict[str, Any] | None:
+        with self.get_connection() as conn:
+            row = conn.execute("SELECT * FROM forensic_recovered_files WHERE id = ?", (file_id,)).fetchone()
+            return dict(row) if row else None
+
+    def list_recovered_files(
+        self,
+        case_id: str | None = None,
+        gps_status: str | None = None,
+        exif_status: str | None = None,
+        recovery_type: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if case_id:
+            clauses.append("case_id = ?")
+            params.append(case_id)
+        if gps_status:
+            clauses.append("gps_status = ?")
+            params.append(gps_status)
+        if exif_status:
+            clauses.append("exif_status = ?")
+            params.append(exif_status)
+        if recovery_type:
+            clauses.append("recovery_type = ?")
+            params.append(recovery_type)
+        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        params.extend([max(1, min(int(limit), 1000)), max(0, int(offset))])
+        with self.get_connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM forensic_recovered_files" + where + " ORDER BY imported_at DESC, id LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def add_forensic_audit(self, entry: dict[str, Any]) -> bool:
+        with self.get_connection() as conn:
+            conn.execute(
+                "INSERT INTO forensic_audit_logs (id, case_id, action, actor, details, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (entry.get("id"), entry.get("case_id"), entry.get("action"), entry.get("actor"),
+                 entry.get("details"), entry.get("created_at")),
+            )
+            conn.commit()
+        return True
+
+    def list_forensic_audit(self, case_id: str, limit: int = 200) -> list[dict[str, Any]]:
+        with self.get_connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM forensic_audit_logs WHERE case_id = ? ORDER BY created_at DESC LIMIT ?",
+                (case_id, max(1, min(int(limit), 1000))),
+            ).fetchall()
+            return [dict(row) for row in rows]
 
     def save_http_transaction(self, transaction: dict[str, Any]) -> bool:
         """Persists one HTTP observation (idempotent on its id)."""
