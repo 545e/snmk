@@ -8348,60 +8348,76 @@ async function executeScanComparison() {
         alert('Please select both a base scan and comparison scan.');
         return;
     }
+    if (baseId === compId) {
+        alert('Select two different assessments.');
+        return;
+    }
+
+    const details = document.getElementById('diffDetailsContainer');
+    if (details) details.innerHTML = '<div style="color: var(--text-muted); padding: 12px;">Comparing assessments...</div>';
 
     try {
-        const res = await apiFetch('/api/scans/compare', {
+        const res = await apiFetch('/api/assessments/compare', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({base_scan_id: baseId, compare_scan_id: compId})
+            body: JSON.stringify({base_scan_id: baseId, compare_scan_id: compId}),
+            timeout: 600000
         });
         const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
 
         document.getElementById('compareResultsContainer').style.display = 'block';
-        const deltaEl = document.getElementById('diffScoreDelta');
-        deltaEl.textContent = (data.score_delta >= 0 ? '+' : '') + data.score_delta;
-        deltaEl.style.color = data.score_delta >= 0 ? '#10b981' : '#ef4444';
+        document.getElementById('diffNewCount').textContent = data.summary.new;
+        document.getElementById('diffResolvedCount').textContent = data.summary.resolved;
+        document.getElementById('diffPersistentCount').textContent = data.summary.recurring;
+        const unconfirmedEl = document.getElementById('diffUnconfirmedCount');
+        if (unconfirmedEl) unconfirmedEl.textContent = data.summary.unconfirmed;
 
-        document.getElementById('diffNewCount').textContent = data.new_findings_count;
-        document.getElementById('diffResolvedCount').textContent = data.resolved_findings_count;
-        document.getElementById('diffPersistentCount').textContent = data.persistent_findings_count;
+        const notes = (data.compatibility_notes || []).map(note =>
+            `<div style="border: 1px solid rgba(245,158,11,0.4); background: rgba(245,158,11,0.08); color: var(--text-title); border-radius: 8px; padding: 8px 12px; font-size: 12px; margin-bottom: 8px;">${escapeHtml(note)}</div>`
+        ).join('');
 
-        const details = document.getElementById('diffDetailsContainer');
-        let html = '';
+        const findingList = (items, color, label) => {
+            const list = Array.isArray(items) ? items : [];
+            if (!list.length) return '';
+            return `<h4 style="color: ${color}; font-size: 13.5px; margin: 16px 0 8px;">${label} (${list.length})</h4>` +
+                list.map(f => `
+                    <div class="diff-new" style="margin-bottom: 6px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: 700; color: var(--text-title);">${escapeHtml(f.title || 'Untitled')}</span>
+                            <span class="sev-tag tag-${escapeHtml(String(f.severity || '').toUpperCase())}">${escapeHtml(f.severity || 'N/A')}</span>
+                        </div>
+                        <div style="font-family: var(--mono); font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">${escapeHtml(f.endpoint || '')} ${f.id ? '&middot; ' + escapeHtml(f.id) : ''}</div>
+                    </div>`).join('');
+        };
 
-        if (data.new_findings.length > 0) {
-            html += `<h4 style="color: #ef4444; font-size: 13.5px; margin: 16px 0 8px;">⚠️ New Vulnerabilities Introduced (${data.new_findings.length})</h4>`;
-            html += data.new_findings.map(f => `
-                <div class="diff-new">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-weight: 700; color: var(--text-title);">${f.title}</span>
-                        <span class="sev-tag tag-${f.severity}">${f.severity}</span>
-                    </div>
-                    <div style="font-family: var(--mono); font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">${f.endpoint}</div>
-                </div>
-            `).join('');
+        let html = notes;
+        html += findingList(data.new_findings, '#ef4444', '⚠️ New Findings');
+        html += findingList(data.resolved_findings, '#10b981', '✓ Resolved Findings');
+        html += findingList(data.unconfirmed_findings, '#f59e0b', '? Unconfirmed (scan incomplete)');
+
+        const severityChanges = data.severity_changes || [];
+        if (severityChanges.length) {
+            html += `<h4 style="color: #f97316; font-size: 13.5px; margin: 16px 0 8px;">Severity Changes (${severityChanges.length})</h4>`;
+            html += severityChanges.map(c =>
+                `<div style="font-size: 12px; color: var(--text-muted);">${escapeHtml(c.title || c.fingerprint)}: ${escapeHtml(c.from)} &rarr; ${escapeHtml(c.to)}</div>`
+            ).join('');
         }
 
-        if (data.resolved_findings.length > 0) {
-            html += `<h4 style="color: #10b981; font-size: 13.5px; margin: 16px 0 8px;">✓ Vulnerabilities Successfully Remediated (${data.resolved_findings.length})</h4>`;
-            html += data.resolved_findings.map(f => `
-                <div class="diff-resolved">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-weight: 700; color: var(--text-title);">${f.title}</span>
-                        <span class="sev-tag tag-${f.severity}">${f.severity}</span>
-                    </div>
-                    <div style="font-family: var(--mono); font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">${f.endpoint}</div>
-                </div>
-            `).join('');
+        const httpChanges = data.http_status_changes || [];
+        if (httpChanges.length) {
+            html += `<h4 style="color: #38bdf8; font-size: 13.5px; margin: 16px 0 8px;">HTTP Response Changes (${httpChanges.length})</h4>`;
+            html += httpChanges.map(c =>
+                `<div style="font-size: 12px; color: var(--text-muted);"><code>${escapeHtml(c.endpoint)}</code>: ${escapeHtml(c.from ?? 'none')} &rarr; ${escapeHtml(c.to ?? 'none')}</div>`
+            ).join('');
         }
 
-        if (data.new_findings.length === 0 && data.resolved_findings.length === 0) {
-            html += '<div style="color: var(--text-muted); text-align: center; padding: 20px;">No findings delta between these two scans. Surface posture is identical.</div>';
+        if (!html) {
+            html = '<div style="color: var(--text-muted); text-align: center; padding: 20px;">No differences between these assessments.</div>';
         }
-
-        details.innerHTML = html;
+        if (details) details.innerHTML = html;
     } catch (e) {
-        alert('Comparison failed: ' + e.message);
+        if (details) details.innerHTML = `<div style="color: var(--crit); padding: 12px;">Comparison failed: ${escapeHtml(e.message)}</div>`;
     }
 }
 

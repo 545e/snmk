@@ -142,6 +142,16 @@ def test_api_failure_monitor_is_wired_and_escaped():
     assert "${f.method}" not in segment
 
 
+def test_scan_comparison_uses_the_comparison_api_and_escapes():
+    segment = APP_JS[APP_JS.index("async function executeScanComparison()"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "/api/assessments/compare" in segment
+    assert "${escapeHtml(f.title || 'Untitled')}" in segment
+    assert "${escapeHtml(note)}" in segment
+    assert "${f.title}" not in segment
+    assert 'id="diffUnconfirmedCount"' in INDEX
+
+
 def test_evidence_explorer_is_wired_and_escaped():
     assert 'id="evidenceExplorerList"' in INDEX
     assert 'id="evidenceFindingFilter"' in INDEX
