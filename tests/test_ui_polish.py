@@ -165,6 +165,20 @@ def test_scan_comparison_uses_the_comparison_api_and_escapes():
     assert 'id="diffUnconfirmedCount"' in INDEX
 
 
+def test_forensic_autopsy_panel_is_wired_and_escaped():
+    for element in ("forensicHealthPanel", "forensicCaseList", "forensicCaseDetail"):
+        assert f'id="{element}"' in INDEX, element
+    for fn in ("loadForensicHealth", "loadForensicCases", "createForensicCaseFromUi",
+               "openForensicCase", "analyzeForensicFile"):
+        assert f"async function {fn}(" in MAP_JS, fn
+    assert "/api/forensics/health" in MAP_JS
+    assert "/api/forensics/cases" in MAP_JS
+    segment = MAP_JS[MAP_JS.index("async function openForensicCase("):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "${escapeHtml(f.filename)}" in segment
+    assert "${f.filename}" not in segment
+
+
 def test_metadata_tab_is_in_the_map_navigation():
     assert 'id="tabBtn_metadata"' in INDEX
     assert 'onclick="switchMapTab(\'metadata\')"' in INDEX
