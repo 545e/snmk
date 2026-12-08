@@ -15143,9 +15143,11 @@ function syncSocMetrics(targetScanId) {
     Promise.all([
         apiFetch(findingsUrl).then(r => r.json()).catch(() => null),
         // Canonical posture score lives in the backend (core/scoring.py).
-        apiFetch(postureUrl).then(r => r.json()).catch(() => null)
+        apiFetch(postureUrl).then(r => r.json()).catch(() => null),
+        // Global totals, so an empty assessment never looks like a clean database.
+        apiFetch('/api/findings/metrics').then(r => r.json()).catch(() => null)
     ])
-        .then(([payload, postureData]) => {
+        .then(([payload, postureData, globalMetrics]) => {
             const findings = Array.isArray(payload) ? payload : ((payload && payload.items) || []);
             if (!Array.isArray(findings)) return;
             allFindingsCache = findings;
@@ -15189,8 +15191,11 @@ function syncSocMetrics(targetScanId) {
             if (sevEl) {
                 const totalUnique = uniqueFindings.length || 1;
                 if (uniqueFindings.length === 0) {
+                    const globalTotal = Number((globalMetrics && globalMetrics.total_findings) || 0);
                     sevEl.className = 'sev-tag sev-low';
-                    sevEl.textContent = 'No findings';
+                    sevEl.textContent = globalTotal > 0
+                        ? `0 in this scan · ${globalTotal} total`
+                        : 'No findings';
                 } else if (crit > 0) {
                     sevEl.className = 'sev-tag sev-crit';
                     sevEl.textContent = `${crit} CRITICAL · ${high} HIGH`;
@@ -15274,11 +15279,17 @@ function syncSocMetrics(targetScanId) {
             const feedList = document.getElementById('socFindingsFeedList');
             if (feedList) {
                 if (uniqueFindings.length === 0) {
+                    // An empty page for ONE assessment is not proof the target is
+                    // clean - and it must not hide findings stored elsewhere.
+                    const globalTotal = Number((globalMetrics && globalMetrics.total_findings) || 0);
                     feedList.innerHTML = `
                         <div style="text-align:center; padding:36px 16px; color:var(--text-muted);">
-                            <div style="width:48px; height:48px; border-radius:50%; background:rgba(16, 185, 129, 0.15); border:1px solid rgba(16, 185, 129, 0.35); display:inline-flex; align-items:center; justify-content:center; margin-bottom:12px; color:#10B981; font-size:22px; box-shadow:0 0 15px rgba(16,185,129,0.2);">✓</div>
-                            <div style="color:var(--text-title); font-weight:700; font-size:14px; margin-bottom:4px;">No Vulnerabilities Detected</div>
-                            <div style="font-size:12px; color:var(--text-muted); max-width:320px; margin:0 auto; line-height:1.5;">Target verified clean & secured. All automated tests, OWASP heuristics, and payload validations completed with 0 exploitable defects.</div>
+                            <div style="width:48px; height:48px; border-radius:50%; background:rgba(148, 163, 184, 0.15); border:1px solid rgba(148, 163, 184, 0.35); display:inline-flex; align-items:center; justify-content:center; margin-bottom:12px; color:#94a3b8; font-size:22px;">&empty;</div>
+                            <div style="color:var(--text-title); font-weight:700; font-size:14px; margin-bottom:4px;">No findings for this assessment</div>
+                            <div style="font-size:12px; color:var(--text-muted); max-width:360px; margin:0 auto; line-height:1.5;">${globalTotal > 0
+                                ? `The database holds <strong>${escapeHtml(globalTotal)}</strong> findings across all assessments.`
+                                : 'No findings have been recorded yet. Run an assessment to populate this feed.'}</div>
+                            ${globalTotal > 0 ? '<button class="btn btn-xs btn-outline" style="margin-top:10px;" onclick="navToView(\'vulnerabilities\')">View All Findings &rarr;</button>' : ''}
                         </div>
                     `;
                 } else {
