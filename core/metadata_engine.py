@@ -400,10 +400,19 @@ def _extract_with_pillow(path: str, info: dict[str, Any], mask_serials: bool) ->
             })
 
         exif = image.getexif()
+
+        def _safe_ifd(ifd_id: int) -> dict:
+            # Pillow raises KeyError for an absent sub-IFD on some versions
+            # (observed on the CI Python 3.10 runners).
+            try:
+                return exif.get_ifd(ifd_id) or {}
+            except (KeyError, ValueError):
+                return {}
+
         for ifd_name, ifd in (
             ("IFD0", dict(exif)),
-            ("Exif", exif.get_ifd(ExifTags.IFD.Exif) if hasattr(ExifTags, "IFD") else {}),
-            ("Interop", exif.get_ifd(ExifTags.IFD.Interop) if hasattr(ExifTags, "IFD") else {}),
+            ("Exif", _safe_ifd(ExifTags.IFD.Exif) if hasattr(ExifTags, "IFD") else {}),
+            ("Interop", _safe_ifd(ExifTags.IFD.Interop) if hasattr(ExifTags, "IFD") else {}),
         ):
             for tag_id, value in (ifd or {}).items():
                 name = ExifTags.TAGS.get(tag_id, str(tag_id))
@@ -420,7 +429,7 @@ def _extract_with_pillow(path: str, info: dict[str, Any], mask_serials: bool) ->
                 })
 
         if hasattr(ExifTags, "IFD"):
-            gps_ifd = exif.get_ifd(ExifTags.IFD.GPSInfo)
+            gps_ifd = _safe_ifd(ExifTags.IFD.GPSInfo)
             if gps_ifd:
                 gps = _gps_block(gps_ifd)
                 for name, value in sorted(gps["raw"].items()):
