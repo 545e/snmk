@@ -179,6 +179,14 @@ def test_metadata_tab_is_in_the_map_navigation():
         assert f'id="{existing}"' in INDEX
     assert "} else if (tabName === 'metadata') {" in MAP_JS
 
+    # The Metadata button must sit right after DNS Intelligence in the top row.
+    positions = [
+        INDEX.index('id="tabBtn_dns"'),
+        INDEX.index('id="tabBtn_metadata"'),
+        INDEX.index('id="tabBtn_routing"'),
+    ]
+    assert positions == sorted(positions), "Metadata must be immediately after DNS Intelligence"
+
 
 def test_metadata_ui_escapes_api_values_and_isolates_gps_layer():
     assert "async function analyzeMetadata()" in MAP_JS
