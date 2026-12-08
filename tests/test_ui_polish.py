@@ -178,6 +178,15 @@ def test_scan_comparison_uses_the_comparison_api_and_escapes():
     assert 'id="diffUnconfirmedCount"' in INDEX
 
 
+def test_metadata_table_is_sortable_and_copyable():
+    assert 'data-sort-key="category"' in INDEX
+    assert 'onclick="sortMetadataTable(this.dataset.sortKey)"' in INDEX
+    assert "function sortMetadataTable(key)" in MAP_JS
+    assert "function copyMetadataValue(cell)" in MAP_JS
+    assert "onclick=\"copyMetadataValue(this)\"" in MAP_JS
+    assert "aria-sort" in MAP_JS
+
+
 def test_accessible_interactions():
     assert 'role="dialog" aria-modal="true"' in INDEX
     assert 'role="tab" aria-selected="true" data-metadata-subtab="viewer"' in INDEX

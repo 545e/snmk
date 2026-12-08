@@ -1140,7 +1140,7 @@ function renderMetadataTable(metadata) {
             <td style="padding:6px 8px; border-bottom:1px solid var(--border);">${escapeHtml(e.category)}</td>
             <td style="padding:6px 8px; border-bottom:1px solid var(--border); font-family:var(--mono);">${escapeHtml(e.tag)}</td>
             <td style="padding:6px 8px; border-bottom:1px solid var(--border); color:var(--text-muted);">${escapeHtml(e.group)}</td>
-            <td style="padding:6px 8px; border-bottom:1px solid var(--border); word-break:break-word;">${escapeHtml(e.formatted_value)}</td>
+            <td onclick="copyMetadataValue(this)" title="Click to copy this value" style="padding:6px 8px; border-bottom:1px solid var(--border); word-break:break-word; cursor:copy;">${escapeHtml(e.formatted_value)}</td>
         </tr>`).join('');
     renderMetadataCategoryFilters(metadata.counts || {});
 }
@@ -1170,6 +1170,47 @@ function filterMetadataByCategory(category) {
         counts[row.dataset.category] = (counts[row.dataset.category] || 0) + 1;
     });
     renderMetadataCategoryFilters(counts);
+}
+
+let metadataSortState = { key: null, direction: 1 };
+const METADATA_SORT_COLUMNS = { category: 0, tag: 1, group: 2, value: 3 };
+
+function sortMetadataTable(key) {
+    const tbody = document.getElementById('metadataTableBody');
+    const column = METADATA_SORT_COLUMNS[key];
+    if (!tbody || column === undefined) return;
+
+    if (metadataSortState.key === key) {
+        metadataSortState.direction *= -1;
+    } else {
+        metadataSortState = { key, direction: 1 };
+    }
+    const direction = metadataSortState.direction;
+
+    const rows = Array.from(tbody.querySelectorAll('tr[data-metadata-row]'));
+    rows.sort((a, b) => {
+        const left = (a.children[column]?.textContent || '').trim().toLowerCase();
+        const right = (b.children[column]?.textContent || '').trim().toLowerCase();
+        const leftNum = Number(left);
+        const rightNum = Number(right);
+        const bothNumeric = left !== '' && right !== '' && !Number.isNaN(leftNum) && !Number.isNaN(rightNum);
+        if (bothNumeric) return (leftNum - rightNum) * direction;
+        return left.localeCompare(right) * direction;
+    });
+    rows.forEach(row => tbody.appendChild(row));
+
+    document.querySelectorAll('#tabPane_metadata th[data-sort-key]').forEach(header => {
+        header.setAttribute('aria-sort', header.dataset.sortKey === key
+            ? (direction === 1 ? 'ascending' : 'descending')
+            : 'none');
+    });
+}
+
+function copyMetadataValue(cell) {
+    const value = (cell.textContent || '').trim();
+    if (!value || !navigator.clipboard) return;
+    navigator.clipboard.writeText(value)
+        .then(() => _metadataStatus(`Copied: ${value.slice(0, 80)}`));
 }
 
 function filterMetadataTable() {
