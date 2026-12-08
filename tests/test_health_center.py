@@ -96,7 +96,9 @@ def test_summary_counts():
 
 
 def test_health_center_endpoint(monkeypatch):
-    import core.health_center as health_center
+    import importlib
+
+    health_center = importlib.import_module("core.health_center")
 
     async def fake_collect(**kwargs):
         return {"success": True, "summary": {"total": 1}, "components": []}

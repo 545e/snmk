@@ -372,45 +372,50 @@ class TestPluginSystem(unittest.TestCase):
             "health_status": "HEALTHY",
         }]
 
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
-            page = browser.new_page()
-            page_errors: list[str] = []
-            page.on("pageerror", lambda err: page_errors.append(str(err)))
-            page.set_content("""
-                <html><body>
-                    <span id="sidebarPluginsCountBadge">0</span>
-                    <div id="plugKpiTotal">0</div><div id="plugKpiInstalled">0</div>
-                    <div id="plugKpiEnabled">0</div><div id="plugKpiDisabled">0</div>
-                    <div id="plugKpiFailed">0</div><div id="plugKpiRunning">0</div>
-                    <div id="pluginsCategoryPills"></div>
-                    <table><tbody id="pluginsInventoryTableBody"></tbody></table>
-                </body></html>
-            """)
-            page.evaluate(
-                """({ov, cat}) => {
-                    window.apiFetch = async (url) => {
-                        if (url.includes('/overview')) return { ok: true, json: async () => ov };
-                        return { ok: true, json: async () => cat };
-                    };
-                }""",
-                {"ov": overview, "cat": catalog_copy},
-            )
-            page.add_script_tag(content=plugins_js)
-            page.evaluate("() => loadPlatformPluginsView()")
-            page.wait_for_selector("#pluginsInventoryTableBody tr")
+        def _measure_in_browser() -> dict:
+            """Runs the real plugins.js in Chromium and returns its measurements."""
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                try:
+                    page = browser.new_page()
+                    page_errors: list[str] = []
+                    page.on("pageerror", lambda err: page_errors.append(str(err)))
+                    page.set_content("""
+                        <html><body>
+                            <span id="sidebarPluginsCountBadge">0</span>
+                            <div id="plugKpiTotal">0</div><div id="plugKpiInstalled">0</div>
+                            <div id="plugKpiEnabled">0</div><div id="plugKpiDisabled">0</div>
+                            <div id="plugKpiFailed">0</div><div id="plugKpiRunning">0</div>
+                            <div id="pluginsCategoryPills"></div>
+                            <table><tbody id="pluginsInventoryTableBody"></tbody></table>
+                        </body></html>
+                    """)
+                    page.evaluate(
+                        """({ov, cat}) => {
+                            window.apiFetch = async (url) => {
+                                if (url.includes('/overview')) return { ok: true, json: async () => ov };
+                                return { ok: true, json: async () => cat };
+                            };
+                        }""",
+                        {"ov": overview, "cat": catalog_copy},
+                    )
+                    page.add_script_tag(content=plugins_js)
+                    page.evaluate("() => loadPlatformPluginsView()")
+                    page.wait_for_selector("#pluginsInventoryTableBody tr")
+                    return {
+                        "page_errors": page_errors,
+                        "kpi_total": page.inner_text("#plugKpiTotal"),
+                        "row_count": page.locator("#pluginsInventoryTableBody tr").count(),
+                        "xss_flag": page.evaluate("() => Boolean(window.__xss)"),
+                    }
+                finally:
+                    browser.close()
 
-            kpi_total = page.inner_text("#plugKpiTotal")
-            row_count = page.locator("#pluginsInventoryTableBody tr").count()
-            xss_flag = page.evaluate("() => Boolean(window.__xss)")
-
-            # Assertions run while the browser is still open so every value is
-            # guaranteed to be assigned on the executing path.
-            self.assertEqual(page_errors, [])
-            self.assertEqual(int(kpi_total), overview["total"])
-            self.assertEqual(row_count, len(catalog_copy))
-            self.assertFalse(xss_flag)
-            browser.close()
+        measured = _measure_in_browser()
+        self.assertEqual(measured["page_errors"], [])
+        self.assertEqual(int(measured["kpi_total"]), overview["total"])
+        self.assertEqual(measured["row_count"], len(catalog_copy))
+        self.assertFalse(measured["xss_flag"])
 
 
 if __name__ == "__main__":

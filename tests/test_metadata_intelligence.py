@@ -2,13 +2,11 @@
 
 import hashlib
 import io
-import os
 
 import pytest
 from PIL import Image
 from fastapi.testclient import TestClient
 
-from core import metadata_engine
 from core.metadata_engine import (
     MetadataError,
     engine_info,
@@ -98,7 +96,8 @@ def test_missing_gps_is_reported_not_invented(tmp_path):
 
 
 def test_removal_is_verified_and_original_preserved(jpeg_file, tmp_path):
-    original_hash = hashlib.sha256(open(jpeg_file, "rb").read()).hexdigest()
+    original_bytes = open(jpeg_file, "rb").read()
+    original_hash = hashlib.sha256(original_bytes).hexdigest()
     cleaned = tmp_path / "cleaned.jpg"
 
     remove_metadata(jpeg_file, str(cleaned), strategy="all")
@@ -110,7 +109,9 @@ def test_removal_is_verified_and_original_preserved(jpeg_file, tmp_path):
     assert verification["removed_count"] > 0
 
     # The source is untouched.
-    assert hashlib.sha256(open(jpeg_file, "rb").read()).hexdigest() == original_hash
+    with open(jpeg_file, "rb") as fh:
+        current_hash = hashlib.sha256(fh.read()).hexdigest()
+    assert current_hash == original_hash
     with Image.open(cleaned) as image:
         image.verify()
 
@@ -183,7 +184,8 @@ def test_full_api_workflow():
         client.post(f"/api/metadata/{analysis_id}/save", json={"include_gps": False})
         assert len(db.list_scans(limit=500)) == scans_before
     finally:
-        assert client.delete(f"/api/metadata/{analysis_id}").status_code == 200
+        deleted = client.delete(f"/api/metadata/{analysis_id}")
+        assert deleted.status_code == 200
 
     assert client.get(f"/api/metadata/{analysis_id}").status_code == 404
 

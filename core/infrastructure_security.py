@@ -193,8 +193,8 @@ async def collect_infrastructure_inventory(
                 "evidence": f"memory_percent={info.get('memory_percent')}",
                 "recommendation": "Reduce concurrent workloads or add memory.",
             })
-    except (TypeError, ValueError):
-        pass
+    except (TypeError, ValueError) as exc:
+        errors.append(f"capacity check skipped: {type(exc).__name__}")
 
     # One finding per issue: dual-stack sockets are reported twice by the OS.
     severity_rank = {"LOW": 0, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}

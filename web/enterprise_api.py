@@ -1122,7 +1122,8 @@ async def remediation_summary():
                 if due_at < now:
                     overdue += 1
             except ValueError:
-                pass
+                # An unparseable due date is ignored for SLA counting.
+                due_at = None
         if status in ("FIX_SUBMITTED", "RETEST", "FIXED_PENDING_RETEST"):
             retest_pending += 1
     return {
