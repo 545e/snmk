@@ -14,6 +14,24 @@ from web.server import app
 client = TestClient(app)
 
 
+def test_csv_export_includes_triage_columns(setup_test_assessment_data):
+    import csv
+    import io
+
+    from reports.generator import ReportGenerator
+
+    scan = db.get_scan(setup_test_assessment_data["scan_id"])
+    findings = db.list_findings(setup_test_assessment_data["scan_id"])
+    rows = list(csv.DictReader(io.StringIO(ReportGenerator(scan, findings).generate_csv())))
+
+    assert rows, "CSV must contain the seeded findings"
+    header = set(rows[0].keys())
+    for column in ("HTTP Status", "Verification Status", "Remediation Status", "Last Observed"):
+        assert column in header, column
+    # A finding without an HTTP status is marked, never assumed 200.
+    assert all(row["HTTP Status"] for row in rows)
+
+
 def test_http_response_analysis_uses_real_status_codes(setup_test_assessment_data):
     import io
     import zipfile

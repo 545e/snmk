@@ -98,10 +98,20 @@ class ReportGenerator:
             "Description",
             "Proof of Concept (cURL)",
             "Technical Verification",
-            "Remediation Guidance"
+            "Remediation Guidance",
+            "HTTP Status",
+            "Verification Status",
+            "Remediation Status",
+            "Last Observed",
         ])
 
         for f in self.findings:
+            http_status = getattr(f, "http_status", None)
+            if http_status is None:
+                http_status = getattr(f, "status_code", None)
+            verification = getattr(f, "poc_verification_state", None) or (
+                "PoC Verified" if getattr(f, "verified", False) else "Scanner Detected - Not Verified"
+            )
             writer.writerow([
                 f.id,
                 f.created_at or format_dual_timestamp()["utc"],
@@ -115,7 +125,11 @@ class ReportGenerator:
                 f.description,
                 f.poc_curl or "",
                 f.poc_explanation or "",
-                f.remediation_advice or ""
+                f.remediation_advice or "",
+                "Not Captured" if http_status is None else http_status,
+                verification,
+                getattr(f, "remediation_status", None) or "Open",
+                getattr(f, "updated_at", None) or f.created_at or "",
             ])
 
         return output.getvalue()
