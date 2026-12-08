@@ -309,7 +309,11 @@ function switchMapTab(tabName) {
     document.querySelectorAll('.map-tab-pane').forEach(pane => pane.classList.remove('active'));
 
     const btn = document.getElementById(`tabBtn_${tabName}`);
-    if (btn) btn.classList.add('active');
+    if (btn) {
+        btn.classList.add('active');
+        // The MAP tab strip scrolls horizontally: keep the active tab visible.
+        try { btn.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { /* older browsers */ }
+    }
 
     const pane = document.getElementById(`tabPane_${tabName}`);
     if (pane) pane.classList.add('active');
@@ -994,6 +998,8 @@ function switchMetadataSubtab(name, btn) {
         const active = button.dataset.metadataSubtab === name;
         button.classList.toggle('btn-primary', active);
         button.classList.toggle('btn-secondary', !active);
+        button.setAttribute('aria-selected', active ? 'true' : 'false');
+        button.setAttribute('role', 'tab');
     });
 }
 let imageGpsLayer = null;
