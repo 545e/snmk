@@ -30,7 +30,7 @@ import os
 import re
 import shutil
 import struct
-import subprocess
+import subprocess  # nosec B404 - used only with fixed argv lists
 from datetime import datetime, timezone
 from typing import Any
 
@@ -110,7 +110,7 @@ def engine_info() -> dict[str, Any]:
     if exiftool:
         version = "unknown"
         try:
-            proc = subprocess.run(
+            proc = subprocess.run(  # nosec B603 - fixed argv list, shell is never used
                 [exiftool, "-ver"], capture_output=True, text=True, timeout=EXIFTOOL_TIMEOUT
             )
             version = (proc.stdout or "").strip() or "unknown"
@@ -298,7 +298,7 @@ def extract_metadata(path: str, mask_serials: bool = True, allowed_root: str | N
 
 def _extract_with_exiftool(path: str, info: dict[str, Any], mask_serials: bool) -> dict[str, Any]:
     exiftool = info["path"]
-    proc = subprocess.run(
+    proc = subprocess.run(  # nosec B603 - fixed argv list, shell is never used
         [exiftool, "-json", "-G1", "-a", "-u", "--", path],
         capture_output=True, text=True, timeout=EXIFTOOL_TIMEOUT,
     )
@@ -340,7 +340,7 @@ def _extract_with_exiftool(path: str, info: dict[str, Any], mask_serials: bool) 
 def _gps_from_exiftool(exiftool: str, path: str) -> dict[str, Any]:
     """Reads GPS tags numerically so decimal degrees are real, not guessed."""
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 - fixed argv list, shell is never used
             [exiftool, "-json", "-n", "-a", "-G1", "-GPS:all", "--", path],
             capture_output=True, text=True, timeout=EXIFTOOL_TIMEOUT,
         )

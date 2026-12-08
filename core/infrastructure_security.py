@@ -18,7 +18,7 @@ from __future__ import annotations
 import os
 import platform
 import socket
-import subprocess
+import subprocess  # nosec B404 - read-only firewall state query
 import sys
 from typing import Any, Callable
 
@@ -40,7 +40,7 @@ RISKY_PORTS: dict[int, tuple[str, str]] = {
     27017: ("MongoDB", "HIGH"),
 }
 
-_WILDCARD_BINDINGS = {"0.0.0.0", "::", ""}
+_WILDCARD_BINDINGS = {"0.0.0.0", "::", ""}  # nosec B104 - comparison constant, not a bind address
 
 
 def _default_system_info() -> dict[str, Any]:
@@ -106,7 +106,7 @@ def _default_firewall_state() -> str:
         commands = [["ufw", "status"], ["firewall-cmd", "--state"], ["iptables", "-S"]]
     for command in commands:
         try:
-            proc = subprocess.run(command, capture_output=True, text=True, timeout=10)
+            proc = subprocess.run(command, capture_output=True, text=True, timeout=10)  # nosec B603 - fixed argv, no shell
         except (OSError, subprocess.SubprocessError):
             continue
         text = ((proc.stdout or "") + (proc.stderr or "")).lower()
