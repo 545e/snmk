@@ -14,5 +14,5 @@
 # committed .env or source file.
 
 SQLAlchemy>=2.0
-PyMySQL>=1.1
+PyMySQL>=1.1.1
 alembic>=1.13
