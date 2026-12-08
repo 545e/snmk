@@ -3091,6 +3091,7 @@ async function loadReportsCenter() {
 
     wireReportDownloadLinks();
     loadReportArchive();
+    loadReportPreview();
 }
 
 // Point each deliverable button at the real report endpoint for the selected
@@ -3276,6 +3277,7 @@ function selectExportFormat(formatKey) {
 
 function onReportAssessmentChange() {
     wireReportDownloadLinks();
+    if (typeof loadReportPreview === 'function') loadReportPreview();
     const select = document.getElementById('reportScanSelect');
     const scanId = select ? select.value : '';
     const scan = (typeof reportScanCache !== 'undefined' && reportScanCache) ? reportScanCache.find(s => String(s.id) === String(scanId)) : null;
@@ -4434,6 +4436,59 @@ async function submitAuthLogin(event) {
 }
 
 document.addEventListener('snmk:auth-failure', showAuthLoginOverlay);
+
+// Report preview: renders the selected assessment's report plus live metadata.
+async function loadReportPreview() {
+    const select = document.getElementById('reportScanSelect');
+    const frame = document.getElementById('reportPreviewFrame');
+    const metaEl = document.getElementById('reportPreviewMeta');
+    const openLink = document.getElementById('reportPreviewOpenLink');
+    const mode = document.getElementById('reportPreviewMode')?.value || 'technical';
+    const scanId = select ? select.value : '';
+
+    if (!scanId) {
+        if (metaEl) metaEl.innerHTML = '<span>Select an assessment in Step 1 to preview its report.</span>';
+        if (frame) frame.removeAttribute('src');
+        if (openLink) openLink.removeAttribute('href');
+        return;
+    }
+
+    const url = `/api/scans/${encodeURIComponent(scanId)}/report?format=html&mode=${encodeURIComponent(mode)}`;
+    if (frame) frame.src = url;
+    if (openLink) openLink.href = url;
+
+    if (metaEl) metaEl.innerHTML = '<span>Loading assessment metadata...</span>';
+    try {
+        const [scanRes, heatRes, txnRes, evidenceRes] = await Promise.all([
+            apiFetch(`/api/scans/${encodeURIComponent(scanId)}`),
+            apiFetch(`/api/reports/risk-heatmap?scan_id=${encodeURIComponent(scanId)}&limit=5000`, { timeout: 120000 }),
+            apiFetch(`/api/http-transactions?scan_id=${encodeURIComponent(scanId)}&limit=1`),
+            apiFetch(`/api/evidence?scan_id=${encodeURIComponent(scanId)}&limit=1`)
+        ]);
+        const scan = scanRes.ok ? await scanRes.json() : {};
+        const heat = heatRes.ok ? await heatRes.json() : {};
+        const txn = txnRes.ok ? await txnRes.json() : {};
+        const ev = evidenceRes.ok ? await evidenceRes.json() : {};
+        const rc = heat.risk_counts || {};
+        const cards = [
+            ['Assessment', scan.id || scanId],
+            ['Target', scan.target_url || 'n/a'],
+            ['Status', String(scan.status || 'n/a').toUpperCase()],
+            ['Profile', String(scan.profile || 'n/a').toUpperCase()],
+            ['Mode', String(mode).toUpperCase()],
+            ['Business risk', `Critical ${rc.Critical ?? 0} · High ${rc.High ?? 0} · Medium ${rc.Medium ?? 0} · Low ${rc.Low ?? 0}`],
+            ['HTTP observations', txn.total ?? 0],
+            ['Evidence records', ev.total ?? 0]
+        ];
+        metaEl.innerHTML = cards.map(([label, value]) => `
+            <div style="border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--bg-subtle);">
+                <div style="font-size: 10.5px; text-transform: uppercase; font-weight: 700;">${escapeHtml(label)}</div>
+                <div style="color: var(--text-title); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(value)}</div>
+            </div>`).join('');
+    } catch (e) {
+        if (metaEl) metaEl.innerHTML = `<span style="color: var(--crit);">Metadata unavailable: ${escapeHtml(e.message)}</span>`;
+    }
+}
 
 // Evidence Explorer: redacted, integrity-checked evidence for findings.
 async function loadEvidenceExplorer() {

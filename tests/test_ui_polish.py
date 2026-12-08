@@ -142,6 +142,19 @@ def test_api_failure_monitor_is_wired_and_escaped():
     assert "${f.method}" not in segment
 
 
+def test_report_preview_is_wired_and_escaped():
+    assert 'id="reportPreviewFrame"' in INDEX
+    assert 'id="reportPreviewMode"' in INDEX
+    assert "async function loadReportPreview()" in APP_JS
+    segment = APP_JS[APP_JS.index("async function loadReportPreview()"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "format=html&mode=" in segment
+    assert "/api/reports/risk-heatmap" in segment
+    assert "${escapeHtml(value)}" in segment
+    assert "${escapeHtml(label)}" in segment
+    assert "${value}" not in segment
+
+
 def test_scan_comparison_uses_the_comparison_api_and_escapes():
     segment = APP_JS[APP_JS.index("async function executeScanComparison()"):]
     segment = segment[: segment.index("\n}\n") + 3]
