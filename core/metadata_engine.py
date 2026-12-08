@@ -74,6 +74,7 @@ def _find_exiftool() -> str | None:
     candidates = [
         os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "bin", "exiftool.exe"),
         r"C:\Program Files\ExifTool\exiftool.exe",
+        os.path.expanduser(r"~\AppData\Local\Programs\ExifTool\ExifTool.exe"),
     ]
     for candidate in candidates:
         if os.path.isfile(candidate):
@@ -293,7 +294,6 @@ def _extract_with_exiftool(path: str, info: dict[str, Any], mask_serials: bool) 
         raise MetadataError("METADATA_PARSE_FAILED", "ExifTool returned unreadable output.") from exc
 
     entries = []
-    gps_raw: dict[str, Any] = {}
     for key, value in raw.items():
         if key in ("SourceFile", "ExifToolVersion"):
             continue
@@ -309,10 +309,10 @@ def _extract_with_exiftool(path: str, info: dict[str, Any], mask_serials: bool) 
             "raw_value": _normalize_value(value), "formatted_value": display,
             "sensitive": bool(_SENSITIVE_TAG.search(name)),
         })
-        if group == "GPS":
-            gps_raw[name] = value
 
-    gps = _gps_from_exiftool(gps_raw) if gps_raw else {"found": False, "valid": False}
+    # GPS values must be read numerically (-n): ExifTool's default output is
+    # a formatted string like `12 deg 30' 30.00" N`, which cannot be converted.
+    gps = _gps_from_exiftool(exiftool, path)
     return {
         "engine": info, "entries": entries, "gps": gps,
         "categories": sorted({e["category"] for e in entries}),
@@ -321,31 +321,48 @@ def _extract_with_exiftool(path: str, info: dict[str, Any], mask_serials: bool) 
     }
 
 
-def _gps_from_exiftool(raw: dict[str, Any]) -> dict[str, Any]:
+def _gps_from_exiftool(exiftool: str, path: str) -> dict[str, Any]:
+    """Reads GPS tags numerically so decimal degrees are real, not guessed."""
     try:
-        latitude = float(raw.get("GPSLatitude") or 0)
-        longitude = float(raw.get("GPSLongitude") or 0)
-        if str(raw.get("GPSLatitudeRef", "N")).upper().startswith("S"):
-            latitude = -latitude
-        if str(raw.get("GPSLongitudeRef", "E")).upper().startswith("W"):
-            longitude = -longitude
-        valid = (
-            -90 <= latitude <= 90 and -180 <= longitude <= 180
-            and not (latitude == 0 and longitude == 0)
+        proc = subprocess.run(
+            [exiftool, "-json", "-n", "-a", "-G1", "-GPS:all", "--", path],
+            capture_output=True, text=True, timeout=EXIFTOOL_TIMEOUT,
         )
-        return {
-            "found": True,
-            "valid": valid,
-            "latitude": round(latitude, 7) if valid else None,
-            "longitude": round(longitude, 7) if valid else None,
-            "latitude_dms": _decimal_to_dms(latitude, "N", "S") if valid else None,
-            "longitude_dms": _decimal_to_dms(longitude, "E", "W") if valid else None,
-            "altitude": raw.get("GPSAltitude"),
-            "timestamp": raw.get("GPSDateTime"),
-            "raw": {k: _normalize_value(v) for k, v in raw.items()},
-        }
+        raw = json.loads(proc.stdout or "[]")[0]
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return {"found": False, "valid": False}
+
+    raw.pop("SourceFile", None)
+    if not raw:
+        return {"found": False, "valid": False}
+
+    # Normalise "GPS:GPSLatitude" -> "GPSLatitude" (group names vary).
+    values = {key.split(":", 1)[-1]: value for key, value in raw.items()}
+    try:
+        latitude = float(values.get("GPSLatitude") or 0)
+        longitude = float(values.get("GPSLongitude") or 0)
     except (TypeError, ValueError):
-        return {"found": True, "valid": False, "raw": {k: _normalize_value(v) for k, v in raw.items()}}
+        return {"found": True, "valid": False, "raw": {k: _normalize_value(v) for k, v in values.items()}}
+
+    if str(values.get("GPSLatitudeRef", "N")).upper().startswith("S"):
+        latitude = -latitude
+    if str(values.get("GPSLongitudeRef", "E")).upper().startswith("W"):
+        longitude = -longitude
+    valid = (
+        -90 <= latitude <= 90 and -180 <= longitude <= 180
+        and not (latitude == 0 and longitude == 0)
+    )
+    return {
+        "found": True,
+        "valid": valid,
+        "latitude": round(latitude, 7) if valid else None,
+        "longitude": round(longitude, 7) if valid else None,
+        "latitude_dms": _decimal_to_dms(latitude, "N", "S") if valid else None,
+        "longitude_dms": _decimal_to_dms(longitude, "E", "W") if valid else None,
+        "altitude": values.get("GPSAltitude"),
+        "timestamp": values.get("GPSDateTime"),
+        "raw": {k: _normalize_value(v) for k, v in values.items()},
+    }
 
 
 def _extract_with_pillow(path: str, info: dict[str, Any], mask_serials: bool) -> dict[str, Any]:
