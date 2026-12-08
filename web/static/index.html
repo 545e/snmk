@@ -3937,6 +3937,24 @@ Content-Type: application/json
         </button>
     </div>
 
+    <!-- Evidence Explorer -->
+    <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: var(--text-title);">Evidence Explorer</h3>
+                <p style="margin: 4px 0 0; font-size: 12px; color: var(--text-muted);">Redacted, integrity-checked evidence records linked to findings.</p>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <input id="evidenceFindingFilter" placeholder="Finding ID (optional)" aria-label="Filter evidence by finding ID" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 6px; padding: 6px 10px; font-size: 12px;">
+                <button class="btn btn-secondary" onclick="loadEvidenceExplorer()" style="font-size: 12px; padding: 4px 10px;">Search Evidence</button>
+            </div>
+        </div>
+        <div id="evidenceExplorerList" style="margin-top: 12px; max-height: 280px; overflow-y: auto;">
+            <div style="color: var(--text-muted); font-size: 12.5px;">Search to load evidence records.</div>
+        </div>
+        <div id="evidenceExplorerDetail" style="margin-top: 10px;"></div>
+    </div>
+
     <!-- SUB-TAB 1: Report Generator -->
     <div id="reportsSubViewGenerator">
         <!-- Step 1: Scope & Assessment -->

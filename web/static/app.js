@@ -4435,6 +4435,61 @@ async function submitAuthLogin(event) {
 
 document.addEventListener('snmk:auth-failure', showAuthLoginOverlay);
 
+// Evidence Explorer: redacted, integrity-checked evidence for findings.
+async function loadEvidenceExplorer() {
+    const list = document.getElementById('evidenceExplorerList');
+    const detail = document.getElementById('evidenceExplorerDetail');
+    if (!list) return;
+    if (detail) detail.innerHTML = '';
+    const findingId = (document.getElementById('evidenceFindingFilter')?.value || '').trim();
+    const query = findingId
+        ? `?finding_id=${encodeURIComponent(findingId)}&limit=50`
+        : '?limit=50';
+    list.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">Loading evidence...</div>';
+    try {
+        const res = await apiFetch(`/api/evidence${query}`, { timeout: 120000 });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const rows = Array.isArray(data.evidence) ? data.evidence : [];
+        if (!rows.length) {
+            list.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">No evidence records found.</div>';
+            return;
+        }
+        list.innerHTML = rows.map(r => `
+            <div style="border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; background: var(--bg-subtle); display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <div style="min-width: 0;">
+                    <div style="font-family: var(--mono); font-size: 12px; color: var(--text-title);">${escapeHtml(r.evidence_type)} &middot; ${escapeHtml(r.endpoint || 'n/a')} &middot; HTTP ${escapeHtml(r.http_status_code ?? 'n/a')}</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(r.id)} &middot; finding ${escapeHtml(r.finding_id)} &middot; ${escapeHtml(r.collected_at)}</div>
+                </div>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <span style="font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: ${r.integrity_verified ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)'}; color: ${r.integrity_verified ? '#10b981' : '#ef4444'};">${r.integrity_verified ? 'INTEGRITY OK' : 'HASH MISMATCH'}</span>
+                    <button class="btn btn-secondary" data-evidence-id="${escapeHtml(r.id)}" onclick="showEvidenceDetail(this.dataset.evidenceId)" style="font-size: 11px; padding: 2px 10px;">Preview</button>
+                </div>
+            </div>`).join('');
+    } catch (e) {
+        list.innerHTML = `<div style="color: var(--crit); font-size: 12.5px;">Failed to load evidence: ${escapeHtml(e.message)}</div>`;
+    }
+}
+
+async function showEvidenceDetail(id) {
+    const detail = document.getElementById('evidenceExplorerDetail');
+    if (!detail) return;
+    detail.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">Loading evidence...</div>';
+    try {
+        const res = await apiFetch(`/api/evidence/${encodeURIComponent(id)}`, { timeout: 60000 });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        detail.innerHTML = `
+            <div style="font-size: 12px; color: var(--text-title); font-weight: 700; margin-bottom: 6px;">
+                ${escapeHtml(data.evidence_type)} &middot; ${escapeHtml(data.endpoint || 'n/a')}
+                <span style="font-weight: 600; color: ${data.integrity_verified ? '#10b981' : '#ef4444'};">${data.integrity_verified ? '&middot; integrity verified' : '&middot; HASH MISMATCH'}</span>
+            </div>
+            <pre style="font-size: 11.5px; background: var(--bg-dark, #0b0f17); border: 1px solid var(--border); border-radius: 8px; padding: 10px; max-height: 220px; overflow: auto; color: var(--text-title); white-space: pre-wrap; word-break: break-word;">${escapeHtml(data.content || '(empty)')}</pre>`;
+    } catch (e) {
+        detail.innerHTML = `<div style="color: var(--crit); font-size: 12.5px;">Failed to load evidence: ${escapeHtml(e.message)}</div>`;
+    }
+}
+
 // Business risk heatmap (likelihood x impact), fed by /api/reports/risk-heatmap.
 const RISK_CELL_COLORS = {
     Critical: 'rgba(239, 68, 68, 0.35)',

@@ -142,6 +142,23 @@ def test_api_failure_monitor_is_wired_and_escaped():
     assert "${f.method}" not in segment
 
 
+def test_evidence_explorer_is_wired_and_escaped():
+    assert 'id="evidenceExplorerList"' in INDEX
+    assert 'id="evidenceFindingFilter"' in INDEX
+    assert 'onclick="loadEvidenceExplorer()"' in INDEX
+    for fn in ("loadEvidenceExplorer", "showEvidenceDetail"):
+        assert f"async function {fn}(" in APP_JS
+    segment = APP_JS[APP_JS.index("async function loadEvidenceExplorer()"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "/api/evidence" in segment
+    assert "${escapeHtml(r.evidence_type)}" in segment
+    assert "${escapeHtml(r.id)}" in segment
+    assert "${r.id}" not in segment
+    detail = APP_JS[APP_JS.index("async function showEvidenceDetail("):]
+    detail = detail[: detail.index("\n}\n") + 3]
+    assert "${escapeHtml(data.content || '(empty)')}" in detail
+
+
 def test_risk_heatmap_panel_is_wired_and_escaped():
     assert 'id="riskHeatmapGrid"' in INDEX
     assert 'onclick="loadRiskHeatmap()"' in INDEX
