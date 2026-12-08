@@ -14,6 +14,35 @@ from web.server import app
 client = TestClient(app)
 
 
+def test_report_finding_ids_are_stable_and_unique(setup_test_assessment_data):
+    from reports.generator import ReportGenerator
+
+    scan = db.get_scan(setup_test_assessment_data["scan_id"])
+    findings = db.list_findings(setup_test_assessment_data["scan_id"])
+
+    ids = ReportGenerator(scan, findings)._report_finding_ids()
+    reversed_ids = ReportGenerator(scan, list(reversed(findings)))._report_finding_ids()
+
+    assert ids == reversed_ids, "identifiers must not depend on input order"
+    assert len(set(ids.values())) == len(findings)
+    assert sorted(ids.values()) == [f"SNMK-VULN-{i:04d}" for i in range(1, len(findings) + 1)]
+
+
+def test_json_export_is_versioned_and_uses_finding_ids(setup_test_assessment_data):
+    import json
+
+    from reports.generator import ReportGenerator
+
+    scan = db.get_scan(setup_test_assessment_data["scan_id"])
+    findings = db.list_findings(setup_test_assessment_data["scan_id"])
+    data = json.loads(ReportGenerator(scan, findings).generate_json())
+
+    assert data["report_meta"]["schema_version"] == ReportGenerator.REPORT_SCHEMA_VERSION
+    assert data["report_meta"]["report_id"] == f"SNMK-RPT-{scan.id}"
+    assert data["report_meta"]["generated_at"]
+    assert all(item.get("report_id") for item in data["findings"])
+
+
 def test_export_adds_integrity_hash_and_history(setup_test_assessment_data):
     import hashlib
 

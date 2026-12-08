@@ -81,12 +81,31 @@ class ReportGenerator:
             "risk": risk
         }
 
+    REPORT_SCHEMA_VERSION = "1.1"
+    REPORT_VERSION = "1.1.0"
+
+    def _report_finding_ids(self) -> dict[str, str]:
+        """Stable SNMK-VULN-000N identifiers ordered by finding fingerprint.
+
+        The order does not depend on input order, so regenerating a report from
+        the same snapshot yields the same identifiers.
+        """
+        from core.assessment_comparison import finding_fingerprint
+
+        ordered = sorted(
+            self.findings,
+            key=lambda f: (finding_fingerprint(f), str(getattr(f, "id", ""))),
+        )
+        return {str(f.id): f"SNMK-VULN-{index:04d}" for index, f in enumerate(ordered, 1)}
+
     def generate_csv(self) -> str:
         """RFC 4180 compliant CSV export for spreadsheet triage / Jira imports."""
+        finding_ids = self._report_finding_ids()
         output = io.StringIO()
         writer = csv.writer(output, quoting=csv.QUOTE_ALL)
         writer.writerow([
             "Finding ID",
+            "Report ID",
             "Date Detected",
             "Severity",
             "CVSS Score",
@@ -114,6 +133,7 @@ class ReportGenerator:
             )
             writer.writerow([
                 f.id,
+                finding_ids.get(str(f.id), ""),
                 f.created_at or format_dual_timestamp()["utc"],
                 f.severity.value,
                 f.cvss_score,
@@ -137,9 +157,21 @@ class ReportGenerator:
     def generate_json(self) -> str:
         posture = self._compute_posture()
         ts_info = format_dual_timestamp()
+        finding_ids = self._report_finding_ids()
+        exported_findings = []
+        for finding in self.findings:
+            item = finding.model_dump()
+            item["report_id"] = finding_ids.get(str(finding.id))
+            exported_findings.append(item)
         data = {
             "snmk_version": "2.4.0",
             "swa_version": "2.4.0-autonomous",
+            "report_meta": {
+                "schema_version": self.REPORT_SCHEMA_VERSION,
+                "report_version": self.REPORT_VERSION,
+                "report_id": f"SNMK-RPT-{self.scan.id}",
+                "generated_at": ts_info["combined"],
+            },
             "generated_at": ts_info,
             "scan_id": self.scan.id,
             "target": self.scan.target_url,
@@ -156,7 +188,7 @@ class ReportGenerator:
                 "low": sum(1 for f in self.findings if f.severity == Severity.LOW),
                 "info": sum(1 for f in self.findings if f.severity == Severity.INFO),
             },
-            "findings": [f.model_dump() for f in self.findings],
+            "findings": exported_findings,
             "reconnaissance": self.scan.recon_data.model_dump() if self.scan.recon_data else {}
         }
         return json.dumps(data, indent=2)
@@ -591,7 +623,9 @@ class ReportGenerator:
         # Build Findings HTML (technical/combined only; the executive report
         # intentionally excludes raw evidence).
         findings_html = ""
+        finding_ids = self._report_finding_ids()
         for i, f in enumerate(self.findings if show_details else [], 1):
+            report_id = finding_ids.get(str(f.id), "")
             badge_color = {
                 Severity.CRITICAL: "#ef4444",
                 Severity.HIGH: "#f97316",
@@ -619,6 +653,7 @@ class ReportGenerator:
                     <h3 style="margin: 0; display: inline-block;">{i}. {_html.escape(str(f.title))}</h3>
                 </div>
                 <div class="finding-meta">
+                    <strong>Finding ID:</strong> <code>{_html.escape(report_id)}</code> (internal ref <code>{_html.escape(str(f.id))}</code>) |
                     <strong>Endpoint:</strong> <code>{_html.escape(str(f.method))} {_html.escape(str(f.endpoint))}</code> | 
                     <strong>OWASP:</strong> {_html.escape(str(f.owasp_category or 'N/A'))} | 
                     <strong>CWE:</strong> {_html.escape(str(f.cwe_id or 'N/A'))} | 
@@ -1211,9 +1246,11 @@ class ReportGenerator:
             p = doc.add_paragraph("Zero active vulnerabilities detected. The target demonstrated robust perimeter hardening.")
             p.runs[0].font.color.rgb = RGBColor(16, 185, 129)
         elif show_details:
+            finding_ids = self._report_finding_ids()
             for idx, f in enumerate(self.findings, 1):
                 sev_str = f.severity.value
-                doc.add_heading(f"#{idx} [{sev_str}] {f.title}", level=2)
+                report_id = finding_ids.get(str(f.id), "")
+                doc.add_heading(f"#{idx} [{sev_str}] {report_id} {f.title}", level=2)
 
                 if getattr(f, "verified", False):
                     verification = "PoC VERIFIED"
@@ -1525,11 +1562,13 @@ class ReportGenerator:
                 "LOW": "#3b82f6",
                 "INFO": "#64748b"
             }
+            finding_ids = self._report_finding_ids()
             for idx, f in enumerate(self.findings[:40], 1): # Cap at 40 in PDF to maintain reasonable document size
                 sev_str = f.severity.value
                 sev_col = sev_colors.get(sev_str, "#64748b")
-                
-                heading_html = f"<b>#{idx} <font color='{sev_col}'>[{sev_str}]</font> {f.title}</b> (CVSS {f.cvss_score})"
+                report_id = finding_ids.get(str(f.id), "")
+
+                heading_html = f"<b>#{idx} <font color='{sev_col}'>[{sev_str}]</font> {report_id} {f.title}</b> (CVSS {f.cvss_score})"
                 
                 f_table_data = [
                     [Paragraph(heading_html, h2_style), ""],
