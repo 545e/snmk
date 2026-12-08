@@ -2681,6 +2681,22 @@
         </div>
     </div>
 
+    <!-- Business Risk Heatmap (likelihood x impact) -->
+    <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: var(--text-title);">Business Risk Heatmap</h3>
+                <p style="margin: 4px 0 0; font-size: 12px; color: var(--text-muted);">Likelihood &times; impact from evidence. Technical CVSS severity is a separate measurement.</p>
+            </div>
+            <button class="btn btn-secondary" onclick="loadRiskHeatmap()" style="font-size: 12px; padding: 4px 10px;">Refresh Heatmap</button>
+        </div>
+        <div id="riskHeatmapSummary" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;"></div>
+        <div id="riskHeatmapGrid" style="display: grid; grid-template-columns: 110px repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px;">
+            <div style="color: var(--text-muted); font-size: 12.5px;">Awaiting data.</div>
+        </div>
+        <div id="riskHeatmapDetail" style="margin-top: 10px; font-size: 12px; color: var(--text-muted);"></div>
+    </div>
+
     <!-- Search & Advanced Filter Toolbar (§8.3) -->
     <div class="vuln-toolbar vf-toolbar">
         <div class="vuln-toolbar-row">
