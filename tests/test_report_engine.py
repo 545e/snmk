@@ -14,6 +14,55 @@ from web.server import app
 client = TestClient(app)
 
 
+def test_http_response_analysis_uses_real_status_codes(setup_test_assessment_data):
+    import io
+    import zipfile
+
+    from core.http_transactions import from_http_response, from_transport_error
+    from reports.generator import ReportGenerator
+
+    scan = db.get_scan(setup_test_assessment_data["scan_id"])
+    findings = db.list_findings(setup_test_assessment_data["scan_id"])
+
+    class _Redirect:
+        status_code = 302
+        reason_phrase = "Found"
+        http_version = "HTTP/1.1"
+        headers = {"content-type": "text/html"}
+        content = b"redirect"
+        url = "http://127.0.0.1:8000/login"
+
+    db.save_http_transaction(from_http_response(
+        scan_id=scan.id, url="http://127.0.0.1:8000/login", method="GET",
+        response=_Redirect(), duration_ms=12.0,
+    ).model_dump())
+    db.save_http_transaction(from_transport_error(
+        scan_id=scan.id, url="http://127.0.0.1:8000/dead", method="GET",
+        exc=ConnectionRefusedError("refused"), duration_ms=3.0,
+    ).model_dump())
+
+    generator = ReportGenerator(scan, findings)
+
+    html = generator.generate_html()
+    assert "HTTP Response Analysis" in html
+    assert "302" in html
+    assert "NO RESPONSE" in html
+    assert "3xx" in html
+
+    def docx_text(blob):
+        with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+            return archive.read("word/document.xml").decode("utf-8", "ignore")
+
+    docx_text_value = docx_text(generator.generate_docx())
+    assert "HTTP Response Analysis" in docx_text_value
+    assert "302" in docx_text_value
+    assert "NO RESPONSE" in docx_text_value
+
+    pdf = generator.generate_pdf()
+    assert pdf.startswith(b"%PDF")
+    assert len(pdf) > 1000
+
+
 def test_report_modes_share_one_snapshot(setup_test_assessment_data):
     """Executive and technical modes must agree on every underlying fact."""
     from reports.generator import ReportGenerator

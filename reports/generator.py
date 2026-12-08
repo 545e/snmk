@@ -366,6 +366,76 @@ class ReportGenerator:
 
         return "\n".join(lines)
 
+    def _http_observations(self) -> list[dict[str, Any]]:
+        """HTTP transactions persisted for this assessment (newest first)."""
+        try:
+            from core.database import db as _db
+
+            return _db.list_http_transactions(scan_id=self.scan.id, limit=1000)
+        except Exception:  # noqa: BLE001
+            return []
+
+    @staticmethod
+    def _http_distribution(observations: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
+        families: dict[str, int] = {}
+        codes: dict[str, int] = {}
+        for item in observations:
+            raw = item.get("http_status_code")
+            if raw is None:
+                label = "NO RESPONSE"
+                families[label] = families.get(label, 0) + 1
+            else:
+                code = int(raw)
+                label = str(code)
+                family = f"{code // 100}xx"
+                families[family] = families.get(family, 0) + 1
+            codes[label] = codes.get(label, 0) + 1
+        return {"families": families, "codes": codes}
+
+    @staticmethod
+    def _http_status_label(item: dict[str, Any]) -> str:
+        return "NO RESPONSE" if item.get("http_status_code") is None else str(item.get("http_status_code"))
+
+    @staticmethod
+    def _http_time_label(item: dict[str, Any]) -> str:
+        value = item.get("response_time_ms")
+        return "" if value is None else f"{float(value):.0f} ms"
+
+    def _http_analysis_html(self) -> str:
+        observations = self._http_observations()
+        if not observations:
+            return """
+            <div class="report-section">
+                <h2>HTTP Response Analysis</h2>
+                <p>No HTTP observations were recorded for this assessment.</p>
+            </div>"""
+        dist = self._http_distribution(observations)
+        family_text = " · ".join(f"{name}: {count}" for name, count in sorted(dist["families"].items()))
+        code_text = " · ".join(f"{name}: {count}" for name, count in sorted(dist["codes"].items()))
+        rows = "".join(
+            "<tr>"
+            f"<td><code>{_html.escape(str(o.get('endpoint_path') or ''))}</code></td>"
+            f"<td>{_html.escape(str(o.get('request_method') or ''))}</td>"
+            f"<td>{_html.escape(self._http_status_label(o))}</td>"
+            f"<td>{_html.escape(self._http_time_label(o))}</td>"
+            f"<td>{_html.escape(str(o.get('content_type') or ''))}</td>"
+            "</tr>"
+            for o in observations[:50]
+        )
+        more = f"<p>Showing 50 of {len(observations)} observations.</p>" if len(observations) > 50 else ""
+        return f"""
+        <div class="report-section">
+            <h2>HTTP Response Analysis</h2>
+            <p><strong>Status families:</strong> {_html.escape(family_text)}</p>
+            <p><strong>Observed codes:</strong> {_html.escape(code_text)}</p>
+            <table class="report-table">
+                <thead><tr><th>Endpoint</th><th>Method</th><th>Status</th><th>Response Time</th><th>Content Type</th></tr></thead>
+                <tbody>{rows}</tbody>
+            </table>
+            {more}
+            <p style="font-size: 12px; color: var(--text-muted);">A status code alone is not proof of a vulnerability; redirect responses and final responses are listed as separate observations.</p>
+        </div>"""
+
     @staticmethod
     def _normalize_mode(mode: str) -> tuple[bool, bool]:
         """Returns (show_details, show_executive) for a report mode."""
@@ -888,6 +958,8 @@ class ReportGenerator:
 
         {exec_html}
 
+        {self._http_analysis_html()}
+
         {recon_html}
 
         {fuzzer_html if show_details else ''}
@@ -1042,6 +1114,32 @@ class ReportGenerator:
                                 if c["likelihood"] == likelihood and c["impact"] == impact)
                     heat_table.cell(row, col).text = f"{len(cell['findings'])} ({cell['risk']})"
             doc.add_paragraph().paragraph_format.space_after = Pt(12)
+
+        # HTTP Response Analysis: actual observed status codes.
+        observations = self._http_observations()
+        doc.add_heading("HTTP Response Analysis", level=1)
+        if not observations:
+            doc.add_paragraph("No HTTP observations were recorded for this assessment.")
+        else:
+            dist = self._http_distribution(observations)
+            doc.add_paragraph(
+                "Status families: " + " · ".join(f"{k}: {v}" for k, v in sorted(dist["families"].items()))
+            )
+            http_table = doc.add_table(rows=1, cols=5)
+            http_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+            for idx, header in enumerate(("Endpoint", "Method", "Status", "Response Time", "Content Type")):
+                cell = http_table.cell(0, idx)
+                cell.text = header
+                cell.paragraphs[0].runs[0].font.bold = True
+                cell.paragraphs[0].runs[0].font.size = Pt(8.5)
+            for observation in observations[:50]:
+                cells = http_table.add_row().cells
+                cells[0].text = str(observation.get("endpoint_path") or "")
+                cells[1].text = str(observation.get("request_method") or "")
+                cells[2].text = self._http_status_label(observation)
+                cells[3].text = self._http_time_label(observation)
+                cells[4].text = str(observation.get("content_type") or "")
+        doc.add_paragraph().paragraph_format.space_after = Pt(8)
 
         # 4. Detailed Vulnerabilities (technical/combined only)
         if show_details:
@@ -1240,6 +1338,40 @@ class ReportGenerator:
             ('BOTTOMPADDING', (0,0), (-1,-1), 5),
         ]))
         story.append(stats_table)
+        story.append(Spacer(1, 14))
+
+        # 2b. HTTP Response Analysis: actual observed status codes.
+        story.append(Paragraph("HTTP Response Analysis", h1_style))
+        observations = self._http_observations()
+        if not observations:
+            story.append(Paragraph("No HTTP observations were recorded for this assessment.", body_style))
+        else:
+            from xml.sax.saxutils import escape as _xml_escape
+
+            dist = self._http_distribution(observations)
+            story.append(Paragraph(
+                "Status families: " + " &middot; ".join(
+                    f"{_xml_escape(k)}: {v}" for k, v in sorted(dist["families"].items())
+                ),
+                body_style,
+            ))
+            http_rows = [["Endpoint", "Method", "Status", "Time"]]
+            for observation in observations[:30]:
+                http_rows.append([
+                    _xml_escape(str(observation.get("endpoint_path") or ""))[:60],
+                    _xml_escape(str(observation.get("request_method") or "")),
+                    self._http_status_label(observation),
+                    self._http_time_label(observation),
+                ])
+            http_table = Table(http_rows, colWidths=[230, 60, 80, 70], repeatRows=1)
+            http_table.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1e293b')),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('FONTSIZE', (0, 0), (-1, -1), 7.5),
+                ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cbd5e1')),
+            ]))
+            story.append(http_table)
         story.append(Spacer(1, 14))
 
         # 3b. Executive summary + business risk heatmap
