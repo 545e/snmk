@@ -2105,6 +2105,7 @@
                                     <button class="btn btn-secondary" id="metadataRemoveBtn" onclick="removeMetadataFromImage()" disabled style="font-size: 12px;">Remove Metadata</button>
                                     <button class="btn btn-secondary" id="metadataDownloadBtn" onclick="downloadCleanedImage()" disabled style="font-size: 12px;">Download Clean Image</button>
                                     <button class="btn btn-secondary" id="metadataDeleteBtn" onclick="deleteMetadataAnalysis()" disabled style="font-size: 12px;">Delete Analysis</button>
+                                    <button class="btn btn-secondary" id="metadataSaveBtn" onclick="saveMetadataAnalysis()" disabled style="font-size: 12px;">Save to Assessment</button>
                                 </div>
                                 <div style="margin-top: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                                     <label for="metadataRemovalStrategy" style="font-size: 11.5px; color: var(--text-muted);">Removal scope:</label>
@@ -2133,6 +2134,7 @@
                                         <a id="metadataExportHtml" href="#" class="btn btn-secondary" style="font-size: 11px; text-decoration: none;">HTML</a>
                                     </div>
                                 </div>
+                                <div id="metadataCategoryFilters" style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px;"></div>
                                 <div style="max-height: 320px; overflow: auto; margin-top: 10px;">
                                     <table style="width: 100%; border-collapse: collapse; font-size: 11.5px;">
                                         <thead>
@@ -2155,6 +2157,8 @@
                                 <div style="display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap;">
                                     <button class="btn btn-secondary" onclick="viewImageGpsOnMap()" id="metadataGpsMapBtn" disabled style="font-size: 12px;">View Location in Maps</button>
                                     <button class="btn btn-secondary" onclick="clearImageGpsOverlay()" id="metadataGpsClearBtn" disabled style="font-size: 12px;">Clear GPS Overlay</button>
+                                    <button class="btn btn-secondary" onclick="copyMetadataCoordinates()" id="metadataGpsCopyBtn" disabled style="font-size: 12px;">Copy Coordinates</button>
+                                    <a id="metadataGpsOsmLink" href="#" target="_blank" rel="noopener" class="btn btn-secondary" style="font-size: 12px; text-decoration: none; pointer-events: none; opacity: 0.45;">Open in OSM</a>
                                 </div>
                             </div>
                             <div class="map-input-panel" id="metadataVerificationPanel" style="display: none;">

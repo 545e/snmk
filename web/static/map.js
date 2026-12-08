@@ -1033,6 +1033,8 @@ async function _metadataLoaded(data) {
     if (analyzeBtn) analyzeBtn.disabled = false;
     const deleteBtn = document.getElementById('metadataDeleteBtn');
     if (deleteBtn) deleteBtn.disabled = false;
+    const saveBtn = document.getElementById('metadataSaveBtn');
+    if (saveBtn) saveBtn.disabled = false;
     await analyzeMetadata();
 }
 
@@ -1070,12 +1072,40 @@ function renderMetadataTable(metadata) {
         return;
     }
     tbody.innerHTML = entries.map(e => `
-        <tr data-metadata-row="1">
+        <tr data-metadata-row="1" data-category="${escapeHtml(e.category)}">
             <td style="padding:6px 8px; border-bottom:1px solid var(--border);">${escapeHtml(e.category)}</td>
             <td style="padding:6px 8px; border-bottom:1px solid var(--border); font-family:var(--mono);">${escapeHtml(e.tag)}</td>
             <td style="padding:6px 8px; border-bottom:1px solid var(--border); color:var(--text-muted);">${escapeHtml(e.group)}</td>
             <td style="padding:6px 8px; border-bottom:1px solid var(--border); word-break:break-word;">${escapeHtml(e.formatted_value)}</td>
         </tr>`).join('');
+    renderMetadataCategoryFilters(metadata.counts || {});
+}
+
+let metadataCategoryFilter = 'ALL';
+
+function renderMetadataCategoryFilters(counts) {
+    const container = document.getElementById('metadataCategoryFilters');
+    if (!container) return;
+    const categories = ['ALL', ...Object.keys(counts || {}).sort()];
+    container.innerHTML = categories.map(category => {
+        const label = category === 'ALL' ? `All (${Object.values(counts || {}).reduce((a, b) => a + b, 0)})` : `${category} (${counts[category]})`;
+        const active = metadataCategoryFilter === category;
+        return `<button type="button" class="btn ${active ? 'btn-primary' : 'btn-secondary'}" style="font-size: 11px; padding: 2px 10px;" onclick="filterMetadataByCategory(this.dataset.category)" data-category="${escapeHtml(category)}">${escapeHtml(label)}</button>`;
+    }).join('');
+}
+
+function filterMetadataByCategory(category) {
+    metadataCategoryFilter = category || 'ALL';
+    document.querySelectorAll('#metadataTableBody tr[data-metadata-row]').forEach(row => {
+        const visible = metadataCategoryFilter === 'ALL' || row.dataset.category === metadataCategoryFilter;
+        row.dataset.categoryHidden = visible ? '' : '1';
+        row.style.display = visible ? '' : 'none';
+    });
+    const counts = {};
+    document.querySelectorAll('#metadataTableBody tr[data-metadata-row]').forEach(row => {
+        counts[row.dataset.category] = (counts[row.dataset.category] || 0) + 1;
+    });
+    renderMetadataCategoryFilters(counts);
 }
 
 function filterMetadataTable() {
@@ -1096,12 +1126,22 @@ function copyAllMetadata() {
 function renderMetadataGps(gps) {
     const panel = document.getElementById('metadataGpsPanel');
     const mapBtn = document.getElementById('metadataGpsMapBtn');
+    const copyBtn = document.getElementById('metadataGpsCopyBtn');
+    const osmLink = document.getElementById('metadataGpsOsmLink');
     if (!gps || !gps.valid) {
         if (panel) panel.textContent = gps && gps.found
             ? 'GPS data is present but invalid or incomplete.'
             : 'GPS Not Found.';
         if (mapBtn) mapBtn.disabled = true;
+        if (copyBtn) copyBtn.disabled = true;
+        if (osmLink) { osmLink.removeAttribute('href'); osmLink.style.pointerEvents = 'none'; osmLink.style.opacity = '0.45'; }
         return;
+    }
+    if (copyBtn) copyBtn.disabled = false;
+    if (osmLink) {
+        osmLink.href = `https://www.openstreetmap.org/?mlat=${encodeURIComponent(gps.latitude)}&mlon=${encodeURIComponent(gps.longitude)}#map=12/${encodeURIComponent(gps.latitude)}/${encodeURIComponent(gps.longitude)}`;
+        osmLink.style.pointerEvents = 'auto';
+        osmLink.style.opacity = '1';
     }
     if (panel) {
         panel.innerHTML = `
@@ -1115,17 +1155,58 @@ function renderMetadataGps(gps) {
 
 function viewImageGpsOnMap() {
     const gps = metadataCurrentData && metadataCurrentData.gps;
-    if (!gps || !gps.valid || !mapLeafletInstance || typeof L === 'undefined') return;
-    // Dedicated Image GPS layer: it never touches the vantage-point marker or
-    // any network-origin / device-discovery marker.
-    if (imageGpsLayer) mapLeafletInstance.removeLayer(imageGpsLayer);
-    imageGpsLayer = L.layerGroup().addTo(mapLeafletInstance);
-    imageGpsMarker = L.marker([gps.latitude, gps.longitude], { title: 'Image GPS location' })
-        .bindPopup(`<b>Image GPS Location</b><br>${escapeHtml(metadataCurrentData.file_info?.original_filename || 'image')}<br>${escapeHtml(gps.latitude)}, ${escapeHtml(gps.longitude)}`)
-        .addTo(imageGpsLayer);
-    mapLeafletInstance.setView([gps.latitude, gps.longitude], 10);
-    const clearBtn = document.getElementById('metadataGpsClearBtn');
-    if (clearBtn) clearBtn.disabled = false;
+    if (!gps || !gps.valid) {
+        _metadataStatus('No valid GPS coordinates to display on the map.', true);
+        return;
+    }
+    // The Leaflet map lives in the Network Overview pane. Adding a marker to a
+    // hidden map looked like a dead button, so switch to that pane first.
+    switchMapTab('overview');
+    if (!mapLeafletInstance) {
+        try { initMapView(); } catch (e) { /* map init is best effort */ }
+    }
+    if (!mapLeafletInstance || typeof L === 'undefined') {
+        _metadataStatus('The map could not be initialized. Coordinates are still shown above.', true);
+        return;
+    }
+    setTimeout(() => {
+        if (!mapLeafletInstance) return;
+        mapLeafletInstance.invalidateSize();
+        // Dedicated Image GPS layer: it never touches the vantage-point marker
+        // or any network-origin / device-discovery marker.
+        if (imageGpsLayer) mapLeafletInstance.removeLayer(imageGpsLayer);
+        imageGpsLayer = L.layerGroup().addTo(mapLeafletInstance);
+        imageGpsMarker = L.marker([gps.latitude, gps.longitude], { title: 'Image GPS location' })
+            .bindPopup(`<b>Image GPS Location</b><br>${escapeHtml(metadataCurrentData.file_info?.original_filename || 'image')}<br>${escapeHtml(gps.latitude)}, ${escapeHtml(gps.longitude)}`)
+            .addTo(imageGpsLayer)
+            .openPopup();
+        mapLeafletInstance.setView([gps.latitude, gps.longitude], 12);
+        const clearBtn = document.getElementById('metadataGpsClearBtn');
+        if (clearBtn) clearBtn.disabled = false;
+        _metadataStatus(`Showing image GPS at ${gps.latitude}, ${gps.longitude} on the Network Overview map.`);
+    }, 250);
+}
+
+function copyMetadataCoordinates() {
+    const gps = metadataCurrentData && metadataCurrentData.gps;
+    if (!gps || !gps.valid || !navigator.clipboard) return;
+    navigator.clipboard.writeText(`${gps.latitude}, ${gps.longitude}`)
+        .then(() => _metadataStatus('GPS coordinates copied to clipboard.'));
+}
+
+async function saveMetadataAnalysis() {
+    if (!metadataCurrentId) return;
+    // GPS is deliberately not persisted unless the operator asks for it.
+    try {
+        const res = await apiFetch(`/api/metadata/${encodeURIComponent(metadataCurrentId)}/save`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ include_gps: false }), timeout: 120000
+        });
+        const data = await res.json().catch(() => ({}));
+        _metadataStatus(res.ok && data.persisted
+            ? 'Analysis saved to the assessment store (GPS excluded).'
+            : 'Analysis could not be saved.', !res.ok);
+    } catch (e) { _metadataStatus(`Save failed: ${e.message}`, true); }
 }
 
 function clearImageGpsOverlay() {
@@ -1208,7 +1289,7 @@ async function deleteMetadataAnalysis() {
     if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:18px;">Upload an image to inspect its metadata.</td></tr>';
     const gpsPanel = document.getElementById('metadataGpsPanel');
     if (gpsPanel) gpsPanel.textContent = 'GPS Not Found.';
-    ['metadataAnalyzeBtn', 'metadataRemoveBtn', 'metadataDownloadBtn', 'metadataDeleteBtn'].forEach(id => {
+    ['metadataAnalyzeBtn', 'metadataRemoveBtn', 'metadataDownloadBtn', 'metadataDeleteBtn', 'metadataSaveBtn'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.disabled = true;
     });

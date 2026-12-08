@@ -205,6 +205,16 @@ def test_metadata_ui_escapes_api_values_and_isolates_gps_layer():
     # vantage-point/network marker.
     assert "imageGpsLayer = L.layerGroup().addTo(mapLeafletInstance)" in gps_fn
     assert "updateMapVantagePoint" not in gps_fn
+    # The map lives in the Overview pane; the action must make it visible.
+    assert "switchMapTab('overview')" in gps_fn
+    assert "invalidateSize()" in gps_fn
+
+    for fn in ("renderMetadataCategoryFilters", "filterMetadataByCategory",
+               "copyMetadataCoordinates", "saveMetadataAnalysis"):
+        assert f"function {fn}(" in MAP_JS
+    assert 'id="metadataCategoryFilters"' in INDEX
+    assert 'id="metadataSaveBtn"' in INDEX
+    assert 'id="metadataGpsOsmLink"' in INDEX
 
 
 def test_evidence_explorer_is_wired_and_escaped():
