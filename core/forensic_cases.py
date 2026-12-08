@@ -169,17 +169,17 @@ def import_recovered_files(
         if not filename:
             errors.append({"filename": "", "error": "missing filename"})
             continue
-        root_str = os.path.realpath(str(root))
-        source_str = os.path.realpath(str(root / filename))
-        if os.path.commonpath([root_str, source_str]) != root_str or not os.path.isfile(source_str):
+        root_str = os.path.normpath(os.path.realpath(str(root)))
+        source_str = os.path.normpath(os.path.realpath(str(root / filename)))
+        if not source_str.startswith(root_str + os.sep) or not os.path.isfile(source_str):
             errors.append({"filename": filename, "error": "file not found in the import directory"})
             continue
         source = Path(source_str)
 
         stored_name = f"{uuid.uuid4().hex[:10]}_{filename}"
-        forensic_root_str = os.path.realpath(str(FORENSIC_ROOT))
-        stored_str = os.path.realpath(str(case_dir / stored_name))
-        if os.path.commonpath([forensic_root_str, stored_str]) != forensic_root_str:
+        forensic_root_str = os.path.normpath(os.path.realpath(str(FORENSIC_ROOT)))
+        stored_str = os.path.normpath(os.path.realpath(str(case_dir / stored_name)))
+        if not stored_str.startswith(forensic_root_str + os.sep):
             errors.append({"filename": filename, "error": "destination escapes the forensic root"})
             continue
         stored_path = Path(stored_str)
@@ -288,9 +288,9 @@ def analyze_recovered_file(file_id: str) -> dict[str, Any]:
     path = record.get("stored_path")
     if not path or not os.path.isfile(path):
         raise ValueError("Stored recovered file is missing from disk.")
-    real_path = os.path.realpath(path)
-    root = os.path.realpath(str(FORENSIC_ROOT))
-    if os.path.commonpath([root, real_path]) != root:
+    real_path = os.path.normpath(os.path.realpath(path))
+    root = os.path.normpath(os.path.realpath(str(FORENSIC_ROOT)))
+    if not real_path.startswith(root + os.sep):
         raise ValueError("Stored recovered file is outside the forensic root.")
     metadata = extract_metadata(real_path, allowed_root=str(FORENSIC_ROOT))
     record_audit(record["case_id"], "FILE_ANALYZED", "Forensic Examiner", {"file_id": file_id})

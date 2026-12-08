@@ -49,9 +49,9 @@ class CaseCreateRequest(BaseModel):
 
 
 async def _save_upload(upload: UploadFile, destination: Path) -> int:
-    root = os.path.realpath(str(IMPORT_ROOT))
-    resolved = os.path.realpath(str(destination))
-    if os.path.commonpath([root, resolved]) != root:
+    root = os.path.normpath(os.path.realpath(str(IMPORT_ROOT)))
+    resolved = os.path.normpath(os.path.realpath(str(destination)))
+    if not resolved.startswith(root + os.sep):
         raise HTTPException(status_code=400, detail="Invalid upload destination.")
     destination = Path(resolved)
     total = 0
@@ -129,9 +129,11 @@ async def import_autopsy_results(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=f"Invalid manifest: {exc}") from exc
 
-    upload_dir = (IMPORT_ROOT / case_id / uuid.uuid4().hex[:10]).resolve()
-    import_root = IMPORT_ROOT.resolve()
-    if not upload_dir.is_relative_to(import_root):
+    import_root = os.path.normpath(os.path.realpath(str(IMPORT_ROOT)))
+    upload_dir = Path(os.path.normpath(os.path.realpath(
+        os.path.join(import_root, case_id, uuid.uuid4().hex[:10])
+    )))
+    if not str(upload_dir).startswith(import_root + os.sep):
         raise HTTPException(status_code=400, detail="Invalid import directory.")
     upload_dir.mkdir(parents=True, exist_ok=True)
     try:

@@ -96,7 +96,8 @@ def test_missing_gps_is_reported_not_invented(tmp_path):
 
 
 def test_removal_is_verified_and_original_preserved(jpeg_file, tmp_path):
-    original_bytes = open(jpeg_file, "rb").read()
+    with open(jpeg_file, "rb") as fh:
+        original_bytes = fh.read()
     original_hash = hashlib.sha256(original_bytes).hexdigest()
     cleaned = tmp_path / "cleaned.jpg"
 
