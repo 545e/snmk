@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 import shutil
 import socket
 import time
@@ -97,9 +98,42 @@ def _remove_analysis(analysis_id: str) -> None:
         pass  # cleanup failure must not break the request
 
 
+def _restore_from_disk(analysis_id: str) -> dict[str, Any] | None:
+    """Rebuilds an analysis after a server restart from its temp directory."""
+    if not re.fullmatch(r"meta_[0-9a-f]{12}", analysis_id or ""):
+        return None
+    directory = TEMP_ROOT / analysis_id
+    if not directory.is_dir():
+        return None
+    originals = sorted(directory.glob("original.*"))
+    if not originals:
+        return None
+    original = originals[0]
+    try:
+        info = validate_image(str(original), allowed_root=str(TEMP_ROOT))
+    except MetadataError:
+        return None
+    analysis = {
+        "analysis_id": analysis_id,
+        "directory": str(directory),
+        "created_ts": original.stat().st_mtime,
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(original.stat().st_mtime)),
+        "status": "UPLOADED",
+        "original_file": str(original),
+        "file_info": {**info, "file_size": original.stat().st_size, "original_filename": original.name},
+        "metadata": None,
+        "gps": None,
+        "removal": None,
+        "verification": None,
+        "comparison": None,
+    }
+    _ANALYSES[analysis_id] = analysis
+    return analysis
+
+
 def _get(analysis_id: str) -> dict[str, Any]:
     _cleanup_expired()
-    analysis = _ANALYSES.get(analysis_id)
+    analysis = _ANALYSES.get(analysis_id) or _restore_from_disk(analysis_id)
     if not analysis:
         raise HTTPException(status_code=404, detail=f"Metadata analysis {analysis_id} not found or expired.")
     return analysis

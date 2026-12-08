@@ -1039,11 +1039,33 @@ async function _metadataLoaded(data) {
     await analyzeMetadata();
 }
 
+function _metadataExpired() {
+    // Analyses are temporary (TTL) and in-memory: after a server restart or
+    // expiry the id is gone. Reset the panel instead of showing a stale result.
+    _metadataStatus('This analysis expired (server restart or temporary-file TTL). Please upload the image again.', true);
+    metadataCurrentId = null;
+    metadataCurrentData = null;
+    clearImageGpsOverlay();
+    const tbody = document.getElementById('metadataTableBody');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:18px;">Upload an image to inspect its metadata.</td></tr>';
+    const gpsPanel = document.getElementById('metadataGpsPanel');
+    if (gpsPanel) gpsPanel.textContent = 'GPS Not Found.';
+    ['metadataRemoveBtn', 'metadataDownloadBtn', 'metadataDeleteBtn', 'metadataSaveBtn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = true;
+    });
+    const verification = document.getElementById('metadataVerificationPanel');
+    if (verification) verification.style.display = 'none';
+    const comparison = document.getElementById('metadataComparisonPanel');
+    if (comparison) comparison.style.display = 'none';
+}
+
 async function analyzeMetadata() {
     if (!metadataCurrentId) return;
     _metadataStatus('Extracting metadata...');
     try {
         const res = await apiFetch(`/api/metadata/analyze/${encodeURIComponent(metadataCurrentId)}`, { method: 'POST', timeout: 300000 });
+        if (res.status === 404) { _metadataExpired(); return; }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) { _metadataStatus(`Analysis failed: ${_metadataErrorText(data, res)}`, true); return; }
         metadataCurrentData = data;
@@ -1228,6 +1250,7 @@ async function removeMetadataFromImage() {
             body: JSON.stringify({ strategy }), timeout: 300000
         });
         const data = await res.json().catch(() => ({}));
+        if (res.status === 404) { _metadataExpired(); return; }
         if (!res.ok) { _metadataStatus(`Removal failed: ${_metadataErrorText(data, res)}`, true); return; }
         renderMetadataVerification(data.verification || {});
         renderMetadataComparison(data.comparison || {});
