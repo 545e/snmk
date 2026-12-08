@@ -67,6 +67,16 @@ class MetadataError(Exception):
 # Engine discovery
 # ---------------------------------------------------------------------------
 
+def _contained_path(path: str, allowed_root: str | None = None) -> str:
+    """Canonicalizes a path and enforces containment in ``allowed_root``."""
+    resolved = os.path.realpath(str(path))
+    if allowed_root:
+        root = os.path.realpath(str(allowed_root))
+        if os.path.commonpath([root, resolved]) != root:
+            raise MetadataError("METADATA_UNAUTHORIZED", "Path is outside the allowed directory.")
+    return resolved
+
+
 def _find_exiftool() -> str | None:
     path = shutil.which("exiftool")
     if path:
@@ -100,8 +110,8 @@ def engine_info() -> dict[str, Any]:
                 [exiftool, "-ver"], capture_output=True, text=True, timeout=EXIFTOOL_TIMEOUT
             )
             version = (proc.stdout or "").strip() or "unknown"
-        except (OSError, subprocess.SubprocessError):
-            pass
+        except (OSError, subprocess.SubprocessError) as exc:
+            version = f"unknown ({type(exc).__name__})"
         return {
             "available": True,
             "engine": "exiftool",
@@ -145,13 +155,14 @@ def engine_info() -> dict[str, Any]:
 # Validation
 # ---------------------------------------------------------------------------
 
-def validate_image(path: str) -> dict[str, Any]:
+def validate_image(path: str, allowed_root: str | None = None) -> dict[str, Any]:
     """Validates size, integrity, format and dimensions from the actual bytes."""
     try:
         from PIL import Image
     except ImportError as exc:  # pragma: no cover
         raise MetadataError("METADATA_ENGINE_UNAVAILABLE", "Pillow is not installed.") from exc
 
+    path = _contained_path(path, allowed_root)
     size = os.path.getsize(path)
     if size > MAX_FILE_SIZE_MB * 1024 * 1024:
         raise MetadataError("METADATA_RESOURCE_LIMIT", f"File exceeds {MAX_FILE_SIZE_MB} MB.")
@@ -270,11 +281,12 @@ def _gps_block(gps_ifd: dict[int, Any]) -> dict[str, Any]:
     }
 
 
-def extract_metadata(path: str, mask_serials: bool = True) -> dict[str, Any]:
+def extract_metadata(path: str, mask_serials: bool = True, allowed_root: str | None = None) -> dict[str, Any]:
     """Extracts and classifies metadata using the active engine."""
     info = engine_info()
     if not info["available"]:
         raise MetadataError("METADATA_ENGINE_UNAVAILABLE", "No metadata engine is available.")
+    path = _contained_path(path, allowed_root)
     if info["engine"] == "exiftool":
         return _extract_with_exiftool(path, info, mask_serials)
     return _extract_with_pillow(path, info, mask_serials)
@@ -499,10 +511,17 @@ def _strip_png_chunks(data: bytes, drop_all_text: bool) -> bytes:
     return bytes(out)
 
 
-def remove_metadata(source: str, destination: str, strategy: str = "all") -> dict[str, Any]:
+def remove_metadata(
+    source: str,
+    destination: str,
+    strategy: str = "all",
+    allowed_root: str | None = None,
+) -> dict[str, Any]:
     """Writes a cleaned copy. The source file is never touched."""
     from PIL import Image
 
+    source = _contained_path(source, allowed_root)
+    destination = _contained_path(destination, allowed_root)
     strategy = (strategy or "all").lower()
     if strategy not in REMOVAL_STRATEGIES:
         raise MetadataError("METADATA_INVALID_FILE", f"Unknown removal strategy: {strategy}")
@@ -533,7 +552,6 @@ def remove_metadata(source: str, destination: str, strategy: str = "all") -> dic
         from PIL import ExifTags
 
         gps_ifd_id = ExifTags.IFD.GPSInfo if hasattr(ExifTags, "IFD") else 0x8825
-        exif_ifd_id = ExifTags.IFD.Exif if hasattr(ExifTags, "IFD") else 0x8769
 
         if strategy == "all":
             save_kwargs: dict[str, Any] = {}
@@ -575,9 +593,13 @@ def remove_metadata(source: str, destination: str, strategy: str = "all") -> dic
 # Verification & comparison
 # ---------------------------------------------------------------------------
 
-def verify_removal(original_metadata: dict[str, Any], cleaned_path: str) -> dict[str, Any]:
+def verify_removal(
+    original_metadata: dict[str, Any],
+    cleaned_path: str,
+    allowed_root: str | None = None,
+) -> dict[str, Any]:
     """Re-reads the cleaned file and classifies what was actually removed."""
-    cleaned = extract_metadata(cleaned_path, mask_serials=False)
+    cleaned = extract_metadata(cleaned_path, mask_serials=False, allowed_root=allowed_root)
     original_keys = {(e["group"], e["tag"]) for e in original_metadata.get("entries", [])}
     cleaned_entries = cleaned.get("entries", [])
     cleaned_keys = {(e["group"], e["tag"]) for e in cleaned_entries}
@@ -593,10 +615,8 @@ def verify_removal(original_metadata: dict[str, Any], cleaned_path: str) -> dict
 
     if not sensitive_remaining and not gps_remaining:
         status = "REMOVAL VERIFIED"
-    elif sensitive_remaining or gps_remaining:
-        status = "SOME METADATA REMAINS"
     else:
-        status = "PARTIALLY REMOVED"
+        status = "SOME METADATA REMAINS"
 
     return {
         "verification_status": status,
@@ -613,9 +633,9 @@ def verify_removal(original_metadata: dict[str, Any], cleaned_path: str) -> dict
     }
 
 
-def compare_metadata(original: dict[str, Any], cleaned_path: str) -> dict[str, Any]:
+def compare_metadata(original: dict[str, Any], cleaned_path: str, allowed_root: str | None = None) -> dict[str, Any]:
     """Field-by-field before/after table for the comparison view."""
-    cleaned = extract_metadata(cleaned_path, mask_serials=False)
+    cleaned = extract_metadata(cleaned_path, mask_serials=False, allowed_root=allowed_root)
     original_map = {(e["group"], e["tag"]): e for e in original.get("entries", [])}
     cleaned_map = {(e["group"], e["tag"]): e for e in cleaned.get("entries", [])}
 

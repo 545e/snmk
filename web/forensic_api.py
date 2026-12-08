@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import uuid
 from pathlib import Path
@@ -48,6 +49,11 @@ class CaseCreateRequest(BaseModel):
 
 
 async def _save_upload(upload: UploadFile, destination: Path) -> int:
+    root = os.path.realpath(str(IMPORT_ROOT))
+    resolved = os.path.realpath(str(destination))
+    if os.path.commonpath([root, resolved]) != root:
+        raise HTTPException(status_code=400, detail="Invalid upload destination.")
+    destination = Path(resolved)
     total = 0
     with open(destination, "wb") as fh:
         while True:
@@ -111,6 +117,10 @@ async def import_autopsy_results(
     """Imports an Autopsy export: a manifest plus the recovered files."""
     if not db.get_forensic_case(case_id):
         raise HTTPException(status_code=404, detail=f"Forensic case {case_id} not found.")
+    # Case IDs are generated as fc_<12 hex>; anything else cannot be a real case
+    # directory name and must never reach the filesystem.
+    if not re.fullmatch(r"fc_[0-9a-f]{12}", case_id):
+        raise HTTPException(status_code=404, detail=f"Forensic case {case_id} not found.")
     try:
         parsed = json.loads(manifest or "{}")
         entries = parsed.get("files") if isinstance(parsed, dict) else parsed
@@ -119,7 +129,10 @@ async def import_autopsy_results(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=f"Invalid manifest: {exc}") from exc
 
-    upload_dir = IMPORT_ROOT / case_id / uuid.uuid4().hex[:10]
+    upload_dir = (IMPORT_ROOT / case_id / uuid.uuid4().hex[:10]).resolve()
+    import_root = IMPORT_ROOT.resolve()
+    if not upload_dir.is_relative_to(import_root):
+        raise HTTPException(status_code=400, detail="Invalid import directory.")
     upload_dir.mkdir(parents=True, exist_ok=True)
     try:
         for upload in files:

@@ -248,7 +248,12 @@ def replay_failure(
     path = str(failure.get("path") or "/")
     if not path.startswith("/") or "://" in path or "@" in path:
         raise ReplayRefused("Stored failure path is not a relative API path.")
-    url = target + path
+    # Percent-encode every path segment so no stored value can rewrite the
+    # authority or smuggle a scheme into the request URL.
+    from urllib.parse import quote
+
+    encoded_path = "/".join(quote(segment, safe="") for segment in path.split("/"))
+    url = target + encoded_path
 
     # Re-validate the final URL (path could smuggle a different authority).
     final = urlparse(url)
@@ -270,7 +275,8 @@ def replay_failure(
     except httpx.TimeoutException:
         actual_status, actual_body = None, "timeout"
     except httpx.HTTPError as exc:
-        actual_status, actual_body = None, safe_log_text(exc)
+        # Only the exception type is returned; messages may embed the URL.
+        actual_status, actual_body = None, f"transport error ({type(exc).__name__})"
 
     duration_ms = round((time.monotonic() - started) * 1000, 2)
     return {

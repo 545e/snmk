@@ -438,7 +438,7 @@ class Database:
                 try:
                     row[key] = json.loads(row[key])
                 except (TypeError, ValueError):
-                    pass
+                    logging.getLogger(__name__).debug("Invalid JSON stored for http_transactions.%s", key)
         return row
 
     def list_http_transactions(

@@ -18,12 +18,15 @@ Security properties:
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import shutil
+import socket
 import time
 import uuid
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
@@ -146,7 +149,7 @@ def _store_original(analysis: dict[str, Any], directory: Path, content: bytes) -
     temp_path = directory / f"upload_{uuid.uuid4().hex[:8]}.bin"
     temp_path.write_bytes(content)
     try:
-        info = validate_image(str(temp_path))
+        info = validate_image(str(temp_path), allowed_root=str(TEMP_ROOT))
     except MetadataError:
         temp_path.unlink(missing_ok=True)
         raise
@@ -157,6 +160,33 @@ def _store_original(analysis: dict[str, Any], directory: Path, content: bytes) -
     analysis["file_info"] = {**info, "file_size": len(content), "original_filename": None}
     analysis["status"] = "UPLOADED"
     return analysis["file_info"]
+
+
+def _assert_public_url(url: str) -> None:
+    """Defence-in-depth SSRF guard on the destination that will be contacted.
+
+    The endpoint policy already checks every hop; this repeats the check
+    locally on the resolved addresses so a redirect or DNS change cannot
+    silently point at an internal service.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise HTTPException(status_code=400, detail={"error": "METADATA_URL_BLOCKED", "message": "Only http(s) URLs are allowed."})
+    if parsed.username or parsed.password:
+        raise HTTPException(status_code=400, detail={"error": "METADATA_URL_BLOCKED", "message": "URLs with embedded credentials are not allowed."})
+    host = parsed.hostname or ""
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        addresses = {info[4][0] for info in socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)}
+    except socket.gaierror as exc:
+        raise HTTPException(status_code=400, detail={"error": "METADATA_URL_BLOCKED", "message": "Host could not be resolved."}) from exc
+    for address in addresses:
+        ip = ipaddress.ip_address(address)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+            raise HTTPException(
+                status_code=400,
+                detail={"error": "METADATA_URL_BLOCKED", "message": f"Host resolves to a restricted address ({ip})."},
+            )
 
 
 def _metadata_error(exc: MetadataError) -> HTTPException:
@@ -191,7 +221,7 @@ async def metadata_upload(file: UploadFile = File(...)) -> dict[str, Any]:
     content = await _read_limited(file, MAX_BYTES)
     analysis_id, analysis, directory = _new_analysis()
     try:
-        info = _store_original(analysis, directory, content)
+        _store_original(analysis, directory, content)
     except MetadataError as exc:
         _remove_analysis(analysis_id)
         raise _metadata_error(exc) from exc
@@ -215,6 +245,7 @@ async def metadata_import_url(req: UrlImportRequest) -> dict[str, Any]:
     try:
         for _hop in range(4):
             current = validate_integration_endpoint(current, provider_id="metadata_url_import")
+            _assert_public_url(current)
             async with httpx.AsyncClient(follow_redirects=False, timeout=30.0) as client:
                 async with client.stream("GET", current) as response:
                     if response.status_code in (301, 302, 303, 307, 308):
@@ -248,7 +279,7 @@ async def metadata_import_url(req: UrlImportRequest) -> dict[str, Any]:
 
     analysis_id, analysis, directory = _new_analysis()
     try:
-        info = _store_original(analysis, directory, content)
+        _store_original(analysis, directory, content)
     except MetadataError as exc:
         _remove_analysis(analysis_id)
         raise _metadata_error(exc) from exc
@@ -263,7 +294,7 @@ async def metadata_analyze(analysis_id: str) -> dict[str, Any]:
     """Extracts and classifies all metadata from the uploaded image."""
     analysis = _get(analysis_id)
     try:
-        metadata = extract_metadata(analysis["original_file"])
+        metadata = extract_metadata(analysis["original_file"], allowed_root=str(TEMP_ROOT))
     except MetadataError as exc:
         raise _metadata_error(exc) from exc
     analysis["metadata"] = metadata
@@ -310,9 +341,12 @@ async def metadata_remove(analysis_id: str, req: RemoveRequest) -> dict[str, Any
     extension = _EXTENSIONS.get(analysis["file_info"]["format"], ".img")
     cleaned_path = directory / f"cleaned{extension}"
     try:
-        removal = remove_metadata(analysis["original_file"], str(cleaned_path), strategy=req.strategy)
-        verification = verify_removal(analysis["metadata"], str(cleaned_path))
-        comparison = compare_metadata(analysis["metadata"], str(cleaned_path))
+        removal = remove_metadata(
+            analysis["original_file"], str(cleaned_path),
+            strategy=req.strategy, allowed_root=str(TEMP_ROOT),
+        )
+        verification = verify_removal(analysis["metadata"], str(cleaned_path), allowed_root=str(TEMP_ROOT))
+        comparison = compare_metadata(analysis["metadata"], str(cleaned_path), allowed_root=str(TEMP_ROOT))
     except MetadataError as exc:
         raise _metadata_error(exc) from exc
 
@@ -336,7 +370,9 @@ async def metadata_verify(analysis_id: str) -> dict[str, Any]:
     analysis = _get(analysis_id)
     if not analysis.get("removal"):
         raise HTTPException(status_code=409, detail="No cleaned file exists for this analysis.")
-    verification = verify_removal(analysis["metadata"], analysis["removal"]["cleaned_file"])
+    verification = verify_removal(
+        analysis["metadata"], analysis["removal"]["cleaned_file"], allowed_root=str(TEMP_ROOT)
+    )
     analysis["verification"] = verification
     return {"success": True, "analysis_id": analysis_id, "verification": verification}
 
