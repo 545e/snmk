@@ -178,6 +178,18 @@ def test_scan_comparison_uses_the_comparison_api_and_escapes():
     assert 'id="diffUnconfirmedCount"' in INDEX
 
 
+def test_accessible_interactions():
+    assert 'role="dialog" aria-modal="true"' in INDEX
+    assert 'role="tab" aria-selected="true" data-metadata-subtab="viewer"' in INDEX
+    assert "vfDrawerReturnFocus" in APP_JS
+    assert "event.key === 'Escape'" in APP_JS
+    assert "event.key !== 'Tab'" in APP_JS, "focus trap must handle Tab"
+    assert "btn.scrollIntoView({ inline: 'center', block: 'nearest' })" in MAP_JS
+    assert "button.setAttribute('aria-selected'" in MAP_JS
+    assert ".btn:disabled" in ENHANCE_CSS
+    assert "cursor: not-allowed" in ENHANCE_CSS
+
+
 def test_metadata_internal_navigation():
     assert INDEX.count("metadata-subtab-btn") == 5
     for name in ("viewer", "gps", "removal", "forensic", "evidence"):

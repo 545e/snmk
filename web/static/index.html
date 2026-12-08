@@ -2077,11 +2077,11 @@
                 <!-- TAB: Metadata Intelligence -->
                 <div class="map-tab-pane" id="tabPane_metadata">
                     <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;" role="tablist" aria-label="Metadata sections">
-                        <button class="btn btn-primary metadata-subtab-btn" data-metadata-subtab="viewer" onclick="switchMetadataSubtab('viewer', this)">Metadata Viewer</button>
-                        <button class="btn btn-secondary metadata-subtab-btn" data-metadata-subtab="gps" onclick="switchMetadataSubtab('gps', this)">GPS Intelligence</button>
-                        <button class="btn btn-secondary metadata-subtab-btn" data-metadata-subtab="removal" onclick="switchMetadataSubtab('removal', this)">Metadata Removal</button>
-                        <button class="btn btn-secondary metadata-subtab-btn" data-metadata-subtab="forensic" onclick="switchMetadataSubtab('forensic', this)">Forensic Recovery &mdash; Autopsy</button>
-                        <button class="btn btn-secondary metadata-subtab-btn" data-metadata-subtab="evidence" onclick="switchMetadataSubtab('evidence', this)">Evidence &amp; Reports</button>
+                        <button class="btn btn-primary metadata-subtab-btn" role="tab" aria-selected="true" data-metadata-subtab="viewer" onclick="switchMetadataSubtab('viewer', this)">Metadata Viewer</button>
+                        <button class="btn btn-secondary metadata-subtab-btn" role="tab" aria-selected="false" data-metadata-subtab="gps" onclick="switchMetadataSubtab('gps', this)">GPS Intelligence</button>
+                        <button class="btn btn-secondary metadata-subtab-btn" role="tab" aria-selected="false" data-metadata-subtab="removal" onclick="switchMetadataSubtab('removal', this)">Metadata Removal</button>
+                        <button class="btn btn-secondary metadata-subtab-btn" role="tab" aria-selected="false" data-metadata-subtab="forensic" onclick="switchMetadataSubtab('forensic', this)">Forensic Recovery &mdash; Autopsy</button>
+                        <button class="btn btn-secondary metadata-subtab-btn" role="tab" aria-selected="false" data-metadata-subtab="evidence" onclick="switchMetadataSubtab('evidence', this)">Evidence &amp; Reports</button>
                     </div>
 
                     <!-- Section: Metadata Viewer -->
@@ -2959,7 +2959,7 @@
      Finding Detail Drawer & Backdrop (§8.5)
      ========================================================================= -->
 <button type="button" id="vulnDrawerBackdrop" class="vuln-drawer-backdrop swa-plain swa-plain-block" onclick="closeVulnDrawer()"></button>
-<div id="vulnDetailDrawer" class="vuln-drawer">
+<div id="vulnDetailDrawer" class="vuln-drawer" role="dialog" aria-modal="true" aria-labelledby="drawerFindingTitle" tabindex="-1">
     <div class="vuln-drawer-header">
         <div>
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">

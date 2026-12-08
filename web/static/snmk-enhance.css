@@ -399,6 +399,16 @@ button:focus-visible, a:focus-visible, .swa-sidebar-link:focus-visible {
 .at-port-other { color: #fbbf24 !important; }
 .at-port-pager { display: flex; justify-content: flex-end; gap: 8px; }
 
+/* Disabled controls must look disabled: earlier a dead-looking button was
+   indistinguishable from a working one. */
+.btn:disabled,
+button:disabled,
+.btn[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+    filter: saturate(0.6);
+}
+
 /* Dark-theme rendering for the keyless OpenStreetMap basemap. */
 .map-tiles-dark {
     filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);

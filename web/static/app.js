@@ -2861,19 +2861,55 @@ def sanitize_input(val):
             if (dRespEvidence) dRespEvidence.textContent = drawerSummary.respEvidence;
         }
 
-        // Open Drawer
-        document.getElementById('vulnDetailDrawer')?.classList.add('open');
+        // Open Drawer (dialog semantics: focus moves in on open)
+        vfDrawerReturnFocus = document.activeElement;
+        const drawer = document.getElementById('vulnDetailDrawer');
+        if (drawer) {
+            drawer.classList.add('open');
+            drawer.focus();
+        }
         document.getElementById('vulnDrawerBackdrop')?.classList.add('open');
     } catch (e) {
         console.error('Failed to open finding drawer:', e);
     }
 }
 
+let vfDrawerReturnFocus = null;
+
 function closeVulnDrawer() {
     document.getElementById('vulnDetailDrawer')?.classList.remove('open');
     document.getElementById('vulnDrawerBackdrop')?.classList.remove('open');
     vfCurrentDrawerFinding = null;
+    if (vfDrawerReturnFocus && typeof vfDrawerReturnFocus.focus === 'function') {
+        try { vfDrawerReturnFocus.focus(); } catch (e) { /* element gone */ }
+    }
+    vfDrawerReturnFocus = null;
 }
+
+// Escape closes the drawer and Tab stays inside it while it is open.
+document.addEventListener('keydown', function (event) {
+    const drawer = document.getElementById('vulnDetailDrawer');
+    if (!drawer || !drawer.classList.contains('open')) return;
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        closeVulnDrawer();
+        return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusables = drawer.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+        last.focus();
+        event.preventDefault();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        first.focus();
+        event.preventDefault();
+    }
+});
 
 function switchDrawerTab(tabKey, btn) {
     document.querySelectorAll('.vuln-drawer-tab-btn').forEach(b => b.classList.remove('active'));
