@@ -14,6 +14,36 @@ from web.server import app
 client = TestClient(app)
 
 
+def test_html_report_escapes_findings_and_adds_search(setup_test_assessment_data):
+    from reports.generator import ReportGenerator
+
+    scan = db.get_scan(setup_test_assessment_data["scan_id"])
+    findings = db.list_findings(setup_test_assessment_data["scan_id"])
+
+    technical = ReportGenerator(scan, findings).generate_html()
+    assert 'id="findingSearch"' in technical
+    assert 'data-search=' in technical
+    assert "addEventListener('input', applyFilter)" in technical
+
+    executive = ReportGenerator(scan, findings).generate_html(mode="executive")
+    assert 'id="findingSearch"' not in executive
+
+    hostile = VulnerabilityFinding(
+        id="find_hostile_html",
+        scan_id=scan.id,
+        title="<img src=x onerror=alert(1)>",
+        severity=Severity.HIGH,
+        cvss_score=5.0,
+        endpoint="http://127.0.0.1/<script>alert(2)</script>",
+        description="<script>alert(3)</script>",
+        remediation_advice="<b>fix</b>",
+    )
+    rendered = ReportGenerator(scan, [hostile]).generate_html()
+    assert "<img src=x onerror=alert(1)>" not in rendered
+    assert "&lt;img src=x onerror=alert(1)&gt;" in rendered
+    assert "<script>alert(3)</script>" not in rendered
+
+
 def test_pdf_has_table_of_contents_and_bookmarks(setup_test_assessment_data):
     from reports.generator import ReportGenerator
 
