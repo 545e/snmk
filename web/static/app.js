@@ -4490,6 +4490,83 @@ async function loadReportPreview() {
     }
 }
 
+// HTTP transactions: real observed status codes, never assumed.
+function _httpStatusColor(code) {
+    if (code === null || code === undefined) return '#ef4444';
+    const family = Math.floor(Number(code) / 100);
+    return { 1: '#38bdf8', 2: '#10b981', 3: '#a78bfa', 4: '#f59e0b', 5: '#ef4444' }[family] || '#94a3b8';
+}
+
+async function loadHttpTransactions() {
+    const tbody = document.getElementById('httpTransactionsTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 18px;">Loading HTTP observations...</td></tr>';
+    const params = new URLSearchParams({ limit: '100' });
+    const endpoint = (document.getElementById('httpTxnEndpointFilter')?.value || '').trim();
+    const method = document.getElementById('httpTxnMethodFilter')?.value || '';
+    const status = (document.getElementById('httpTxnStatusFilter')?.value || '').trim();
+    if (endpoint) params.set('endpoint', endpoint);
+    if (method) params.set('method', method);
+    if (status) params.set('status_code', status);
+    try {
+        const res = await apiFetch(`/api/http-transactions?${params.toString()}`);
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const rows = Array.isArray(data.transactions) ? data.transactions : [];
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 18px;">No HTTP observations match these filters.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rows.map(t => {
+            const code = t.http_status_code;
+            const label = code === null || code === undefined ? 'NO RESPONSE' : String(code);
+            const color = _httpStatusColor(code);
+            const time = t.response_time_ms === null || t.response_time_ms === undefined ? '' : `${Number(t.response_time_ms).toFixed(0)} ms`;
+            return `<tr style="cursor: pointer;" data-txn-id="${escapeHtml(t.id)}" onclick="showHttpTransactionDetail(this.dataset.txnId)">
+                <td style="padding: 5px 8px; border-bottom: 1px solid var(--border); font-weight: 700; color: ${color};">${escapeHtml(label)}</td>
+                <td style="padding: 5px 8px; border-bottom: 1px solid var(--border);">${escapeHtml(t.request_method)}</td>
+                <td style="padding: 5px 8px; border-bottom: 1px solid var(--border); font-family: var(--mono);">${escapeHtml(t.endpoint_path)}</td>
+                <td style="padding: 5px 8px; border-bottom: 1px solid var(--border);">${escapeHtml(time)}</td>
+                <td style="padding: 5px 8px; border-bottom: 1px solid var(--border); color: var(--text-muted);">${escapeHtml(t.content_type || '')}</td>
+                <td style="padding: 5px 8px; border-bottom: 1px solid var(--border); color: var(--text-muted);">${escapeHtml(t.request_timestamp || '')}</td>
+            </tr>`;
+        }).join('');
+    } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--crit); padding: 18px;">Failed to load HTTP observations: ${escapeHtml(e.message)}</td></tr>`;
+    }
+}
+
+async function showHttpTransactionDetail(transactionId) {
+    const detail = document.getElementById('httpTransactionDetail');
+    if (!detail) return;
+    detail.innerHTML = 'Loading observation...';
+    try {
+        const res = await apiFetch(`/api/http-transactions/${encodeURIComponent(transactionId)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const headers = Object.entries(data.response_headers || {})
+            .map(([key, value]) => `${escapeHtml(key)}: ${escapeHtml(value)}`).join('\n');
+        const redirects = Array.isArray(data.redirect_chain) && data.redirect_chain.length
+            ? data.redirect_chain.map(hop => escapeHtml(JSON.stringify(hop))).join('\n')
+            : 'none';
+        detail.innerHTML = `
+            <div style="border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--bg-subtle); font-size: 12px;">
+                <div style="font-weight: 700; color: var(--text-title);">${escapeHtml(data.request_method)} ${escapeHtml(data.request_url)}</div>
+                <div style="color: var(--text-muted); margin-top: 4px;">Status: <strong style="color: ${_httpStatusColor(data.http_status_code)};">${escapeHtml(data.http_status_code === null ? 'NO RESPONSE' : data.http_status_code)}</strong>
+                    ${data.error_type ? ' · Error: ' + escapeHtml(data.error_type) : ''}
+                    ${data.response_time_ms !== null ? ' · ' + escapeHtml(Number(data.response_time_ms).toFixed(0)) + ' ms' : ''}</div>
+                ${data.final_response_url ? `<div style="color: var(--text-muted);">Final URL: ${escapeHtml(data.final_response_url)}</div>` : ''}
+                <div style="margin-top: 6px; color: var(--text-muted);">Redirect chain: ${redirects}</div>
+                <pre style="margin-top: 8px; white-space: pre-wrap; word-break: break-word; background: var(--bg-dark, #0b0f17); border: 1px solid var(--border); border-radius: 6px; padding: 8px; color: var(--text-title); max-height: 160px; overflow: auto;">${headers || 'No response headers recorded.'}</pre>
+            </div>`;
+    } catch (e) {
+        detail.innerHTML = `<span style="color: var(--crit); font-size: 12px;">Failed to load observation: ${escapeHtml(e.message)}</span>`;
+    }
+}
+
 // Evidence Explorer: redacted, integrity-checked evidence for findings.
 async function loadEvidenceExplorer() {
     const list = document.getElementById('evidenceExplorerList');

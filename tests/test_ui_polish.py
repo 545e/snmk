@@ -129,6 +129,19 @@ def test_login_overlay_is_wired_to_auth_failures():
     assert "innerHTML" not in segment
 
 
+def test_http_transactions_panel_is_wired_and_escaped():
+    assert 'id="httpTransactionsTableBody"' in INDEX
+    assert 'onclick="loadHttpTransactions()"' in INDEX
+    for fn in ("loadHttpTransactions", "showHttpTransactionDetail"):
+        assert f"async function {fn}(" in APP_JS
+    segment = APP_JS[APP_JS.index("async function loadHttpTransactions()"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "/api/http-transactions?" in segment
+    assert "NO RESPONSE" in segment
+    assert "${escapeHtml(t.endpoint_path)}" in segment
+    assert "${t.endpoint_path}" not in segment
+
+
 def test_api_failure_monitor_is_wired_and_escaped():
     assert 'id="apiFailureList"' in INDEX
     assert 'onclick="loadApiFailures()"' in INDEX
