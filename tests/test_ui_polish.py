@@ -234,6 +234,23 @@ def test_evidence_explorer_is_wired_and_escaped():
     assert "${escapeHtml(data.content || '(empty)')}" in detail
 
 
+def test_platform_security_panel_is_wired_and_escaped():
+    assert 'id="settingsTabPlatformSecurity"' in INDEX
+    assert 'id="tabBtnPlatformSecurity"' in INDEX
+    for element in ("wafOverviewContainer", "wafConfigResults", "infrastructureSecurityContainer",
+                    "infrastructureDriftContainer"):
+        assert f'id="{element}"' in INDEX, element
+    for fn in ("loadWafOverview", "analyzeWafConfigText", "loadInfrastructureSecurityPanel",
+               "captureInfrastructureSnapshot"):
+        assert f"async function {fn}(" in APP_JS, fn
+    assert "switchSettingsTab('platform_security')" in INDEX
+    segment = APP_JS[APP_JS.index("async function loadInfrastructureSecurityPanel()"):]
+    segment = segment[: segment.index("\n}\n") + 3]
+    assert "/api/infrastructure/security" in segment
+    assert "${escapeHtml(f.title)}" in segment
+    assert "${f.title}" not in segment
+
+
 def test_remediation_summary_strip_is_wired_and_escaped():
     assert 'id="remediationSummary"' in INDEX
     assert "async function loadRemediationSummary()" in APP_JS

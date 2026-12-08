@@ -5191,6 +5191,7 @@ Content-Type: application/json
         <button class="btn btn-secondary settings-tab-btn" id="tabBtnAiModels" onclick="switchSettingsTab('ai_models')">AI Models Management</button>
         <button class="btn btn-secondary settings-tab-btn" id="tabBtnScope" onclick="switchSettingsTab('scope')">Scope & SSRF Policy</button>
         <button class="btn btn-secondary settings-tab-btn" id="tabBtnDiagnostics" onclick="switchSettingsTab('diagnostics')">System Health & WAL</button>
+        <button class="btn btn-secondary settings-tab-btn" id="tabBtnPlatformSecurity" onclick="switchSettingsTab('platform_security')">Platform Security</button>
     </div>
 
     <!-- TAB 1: API Keys & External Integrations -->
@@ -5268,6 +5269,36 @@ Content-Type: application/json
         </div>
         <div id="systemDiagnosticsContainer" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;">
             <div style="color: var(--text-muted); font-size: 13px;">Checking system components...</div>
+        </div>
+    </div>
+
+    <!-- TAB: Platform Security (WAF + host infrastructure) -->
+    <div id="settingsTabPlatformSecurity" class="settings-tab-panel" style="display: none;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px;">
+            <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <h3 style="color: var(--text-title); font-size: 15px; margin: 0;">WAF Security</h3>
+                    <button class="btn btn-secondary" onclick="loadWafOverview()" style="font-size: 12px; padding: 4px 10px;">Refresh</button>
+                </div>
+                <div id="wafOverviewContainer" style="margin-top: 12px; font-size: 12.5px; color: var(--text-muted);">Loading WAF status...</div>
+                <div style="margin-top: 12px;">
+                    <label for="wafConfigInput" style="font-size: 11.5px; color: var(--text-muted);">Static review of a ModSecurity/CRS configuration:</label>
+                    <textarea id="wafConfigInput" rows="4" spellcheck="false" aria-label="ModSecurity configuration" placeholder="SecRuleEngine On&#10;Include crs-setup.conf" style="width: 100%; margin-top: 6px; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 8px; font-family: var(--mono); font-size: 12px; box-sizing: border-box;"></textarea>
+                    <button class="btn btn-secondary" onclick="analyzeWafConfigText()" style="font-size: 12px; padding: 4px 10px; margin-top: 6px;">Analyze Configuration</button>
+                    <div id="wafConfigResults" style="margin-top: 10px;"></div>
+                </div>
+            </div>
+            <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <h3 style="color: var(--text-title); font-size: 15px; margin: 0;">Host Infrastructure Security</h3>
+                    <div style="display: flex; gap: 6px;">
+                        <button class="btn btn-secondary" onclick="loadInfrastructureSecurityPanel()" style="font-size: 12px; padding: 4px 10px;">Refresh</button>
+                        <button class="btn btn-primary" onclick="captureInfrastructureSnapshot()" style="font-size: 12px; padding: 4px 10px;">Capture Snapshot</button>
+                    </div>
+                </div>
+                <div id="infrastructureSecurityContainer" style="margin-top: 12px; font-size: 12.5px; color: var(--text-muted);">Loading host posture...</div>
+                <div id="infrastructureDriftContainer" style="margin-top: 10px;"></div>
+            </div>
         </div>
     </div>
 </div><!-- /viewSettings -->

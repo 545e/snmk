@@ -12983,6 +12983,118 @@ function switchSettingsTab(tab) {
         const p = document.getElementById('settingsTabDiagnostics');
         if (p) p.style.display = 'block';
         loadSystemDiagnosticsUI();
+    } else if (tab === 'platform_security') {
+        const btn = document.getElementById('tabBtnPlatformSecurity');
+        if (btn) btn.classList.add('active');
+        const p = document.getElementById('settingsTabPlatformSecurity');
+        if (p) p.style.display = 'block';
+        loadWafOverview();
+        loadInfrastructureSecurityPanel();
+    }
+}
+
+// --- Platform Security panel (WAF + host infrastructure) ------------------
+const WAF_STATUS_COLORS = {
+    'HEALTHY': '#10b981',
+    'AUTHENTICATION FAILED': '#ef4444',
+    'FAILED': '#ef4444',
+    'NOT TESTED': '#94a3b8',
+    'NOT CONFIGURED': '#94a3b8'
+};
+
+async function loadWafOverview() {
+    const container = document.getElementById('wafOverviewContainer');
+    if (!container) return;
+    container.innerHTML = 'Loading WAF status...';
+    try {
+        const res = await apiFetch('/api/waf/overview');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const configured = Array.isArray(data.configured) ? data.configured : [];
+        const unconfigured = Array.isArray(data.unconfigured_providers) ? data.unconfigured_providers : [];
+        const rows = configured.map(c => {
+            const color = WAF_STATUS_COLORS[c.status] || '#94a3b8';
+            return `<div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border);">
+                <span style="color: var(--text-title);">${escapeHtml(c.display_name || c.provider)}</span>
+                <span style="color: ${color}; font-weight: 700;">${escapeHtml(c.status)}</span>
+            </div>`;
+        }).join('');
+        container.innerHTML = `
+            <div style="color: var(--text-title); font-weight: 700;">${configured.length} configured &middot; ${unconfigured.length} not configured</div>
+            ${rows || '<div style="margin-top: 6px;">No WAF provider is configured yet.</div>'}
+            <div style="margin-top: 8px; font-size: 11.5px;">Unconfigured: ${unconfigured.map(p => escapeHtml(p)).join(', ') || 'none'}</div>
+            <div style="margin-top: 6px; font-size: 11.5px;">Changes are never applied automatically (approval + backup + diff + rollback required).</div>`;
+    } catch (e) {
+        container.innerHTML = `<span style="color: var(--crit);">Failed to load WAF status: ${escapeHtml(e.message)}</span>`;
+    }
+}
+
+async function analyzeWafConfigText() {
+    const input = document.getElementById('wafConfigInput');
+    const results = document.getElementById('wafConfigResults');
+    if (!input || !results) return;
+    results.innerHTML = 'Analyzing...';
+    try {
+        const res = await apiFetch('/api/waf/modsecurity/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ config_text: input.value || '' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const findings = Array.isArray(data.findings) ? data.findings : [];
+        const summary = data.summary || {};
+        results.innerHTML = `<div style="font-weight: 700; color: var(--text-title);">${escapeHtml(summary.total || 0)} findings &middot; engine ${escapeHtml(data.engine_mode || 'n/a')} &middot; CRS ${data.crs_detected ? 'detected' : 'missing'}</div>` +
+            findings.map(f => {
+                const color = f.severity === 'HIGH' ? '#ef4444' : (f.severity === 'MEDIUM' ? '#f59e0b' : '#38bdf8');
+                return `<div style="margin-top: 5px; font-size: 12px;"><span style="color: ${color}; font-weight: 700;">${escapeHtml(f.severity)}</span> ${escapeHtml(f.title)} <span style="color: var(--text-muted);">${escapeHtml(f.recommendation)}</span></div>`;
+            }).join('');
+    } catch (e) {
+        results.innerHTML = `<span style="color: var(--crit);">Analysis failed: ${escapeHtml(e.message)}</span>`;
+    }
+}
+
+async function loadInfrastructureSecurityPanel() {
+    const container = document.getElementById('infrastructureSecurityContainer');
+    if (!container) return;
+    container.innerHTML = 'Loading host posture...';
+    try {
+        const res = await apiFetch('/api/infrastructure/security', { timeout: 120000 });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const host = data.host || {};
+        const summary = data.summary || {};
+        const findings = Array.isArray(data.findings) ? data.findings : [];
+        const firewall = String(data.firewall_state || 'UNKNOWN');
+        const firewallColor = firewall === 'ON' ? '#10b981' : (firewall === 'OFF' ? '#ef4444' : '#f59e0b');
+        container.innerHTML = `
+            <div style="color: var(--text-title); font-weight: 700;">${escapeHtml(host.hostname || 'host')} &middot; ${escapeHtml(host.os || '')} ${escapeHtml(host.os_release || '')}</div>
+            <div style="margin-top: 4px;">Firewall: <strong style="color: ${firewallColor};">${escapeHtml(firewall)}</strong> &middot; Listeners: ${escapeHtml(summary.listeners || 0)} &middot; Findings: ${escapeHtml(summary.findings || 0)}</div>
+            <div style="margin-top: 8px; max-height: 220px; overflow: auto;">
+                ${findings.map(f => {
+                    const color = f.severity === 'HIGH' ? '#ef4444' : (f.severity === 'MEDIUM' ? '#f59e0b' : '#38bdf8');
+                    return `<div style="padding: 4px 0; border-bottom: 1px solid var(--border);"><span style="font-weight: 700; color: ${color};">${escapeHtml(f.severity)}</span> ${escapeHtml(f.title)}</div>`;
+                }).join('') || '<div>No exposure findings.</div>'}
+            </div>`;
+    } catch (e) {
+        container.innerHTML = `<span style="color: var(--crit);">Failed to load host posture: ${escapeHtml(e.message)}</span>`;
+    }
+}
+
+async function captureInfrastructureSnapshot() {
+    const drift = document.getElementById('infrastructureDriftContainer');
+    if (drift) drift.innerHTML = 'Capturing snapshot...';
+    try {
+        const res = await apiFetch('/api/infrastructure/snapshot', { method: 'POST', timeout: 180000 });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const d = data.drift || {};
+        if (drift) drift.innerHTML = `
+            <div style="font-size: 12px; color: var(--text-title); font-weight: 700;">Drift ${d.baseline_available ? 'vs previous snapshot' : '(first snapshot)'}</div>
+            <div style="font-size: 11.5px; color: var(--text-muted);">New ports: ${escapeHtml((d.new_ports || []).join(', ') || 'none')} &middot; Removed: ${escapeHtml((d.removed_ports || []).join(', ') || 'none')}</div>
+            <div style="font-size: 11.5px; color: var(--text-muted);">New addresses: ${escapeHtml((d.new_addresses || []).join(', ') || 'none')}</div>`;
+    } catch (e) {
+        if (drift) drift.innerHTML = `<span style="color: var(--crit); font-size: 12px;">Snapshot failed: ${escapeHtml(e.message)}</span>`;
     }
 }
 
