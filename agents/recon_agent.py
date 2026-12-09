@@ -90,7 +90,7 @@ class ReconAgent:
         if not clean_target.startswith(("http://", "https://")):
             t_lower = clean_target.lower()
             if (
-                any(h in t_lower for h in ["127.0.0.1", "localhost", "0.0.0.0", "[::1]"])
+                any(h in t_lower for h in ["127.0.0.1", "localhost", "0.0.0.0", "[::1]"])  # nosec B104 - hostname comparison, not a bind address
                 or any(t_lower.startswith(p) for p in ["192.168.", "10.", "172.16.", "172.17.", "172.18.", "172.19.", "172.2", "172.30.", "172.31."])
             ):
                 clean_target = f"http://{clean_target}"

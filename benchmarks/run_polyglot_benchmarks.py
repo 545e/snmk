@@ -52,7 +52,7 @@ def run_benchmarks():
         re.compile(r"(?i)bearer\s+[A-Za-z0-9\-\._~\+\/]+=*"),
         re.compile(r"(?i)(exec|system|passthru|shell_exec)\s*\(.*?\)")
     ]
-    test_text = "GET /api/v1/users?id=1' UNION SELECT username, password FROM users -- HTTP/1.1\nHost: target.local\nAuthorization: Bearer test_token_xyz" * 200
+    test_text = "GET /api/v1/users?id=1' UNION SELECT username, password FROM users -- HTTP/1.1\nHost: target.local\nAuthorization: Bearer test_token_xyz" * 200  # nosec B608 - static benchmark fixture, not a SQL query
     start = time.perf_counter()
     regex_matches = 0
     for _ in range(200):

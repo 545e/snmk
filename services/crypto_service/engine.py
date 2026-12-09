@@ -127,10 +127,10 @@ class CryptoWorkbenchEngine:
         elif algo == "blake2s":
             h = hashlib.blake2s(data).hexdigest()
         elif algo == "md5":
-            h = hashlib.md5(data).hexdigest()
+            h = hashlib.md5(data, usedforsecurity=False).hexdigest()
             warning = "LEGACY ALGORITHM: MD5 is cryptographically broken and vulnerable to collision attacks. Suitable only for legacy checksums, never for passwords or integrity guarantees."
         elif algo == "sha1":
-            h = hashlib.sha1(data).hexdigest()
+            h = hashlib.sha1(data, usedforsecurity=False).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 - legacy checksum utility, explicitly non-security (usedforsecurity=False)
             warning = "LEGACY ALGORITHM: SHA-1 is vulnerable to collision attacks (SHAttered). Not permitted for modern signatures or security-critical validation."
         else:
             raise ValueError(f"Unsupported hashing algorithm: {algorithm}")

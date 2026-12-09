@@ -53,7 +53,8 @@ def find_running_instance(start_port: int = 8000, max_attempts: int = 10, host: 
         if not is_port_in_use(p, host):
             continue
         try:
-            with urllib.request.urlopen(f"http://{host}:{p}/api/health", timeout=0.8) as resp:
+            # Loopback health probe with an http scheme and an integer port.
+            with urllib.request.urlopen(f"http://{host}:{p}/api/health", timeout=0.8) as resp:  # nosec B310 - fixed http scheme, loopback host, integer port
                 if resp.status == 200:
                     payload = json.loads(resp.read().decode("utf-8", errors="replace"))
                     if str(payload.get("app", "")).upper() == "SNMK":
@@ -66,10 +67,9 @@ def open_browser(url: str, delay: float = 1.2):
     def _open():
         time.sleep(delay)
         try:
-            if sys.platform.startswith("win"):
-                os.system(f'start "" "{url}"')
-            else:
-                webbrowser.open(url)
+            # webbrowser.open uses the platform launcher without a shell, so
+            # the URL can never be interpreted as shell syntax.
+            webbrowser.open(url)
         except Exception:
             try:
                 webbrowser.open(url)
@@ -102,10 +102,7 @@ if __name__ == "__main__":
             # would kill the daemon thread used by open_browser().
             print(f"[+] Opening {existing_url} in your browser...")
             try:
-                if sys.platform.startswith("win"):
-                    os.system(f'start "" "{existing_url}"')
-                else:
-                    webbrowser.open(existing_url)
+                webbrowser.open(existing_url)
             except Exception:
                 logging.getLogger(__name__).debug("Could not open browser", exc_info=True)
         raise SystemExit(0)
@@ -116,7 +113,7 @@ if __name__ == "__main__":
         print(f"[!] Notice: Port {target_port} is currently in use by another process.")
         print(f"[+] Automatically switching to available port: {actual_port}")
     
-    display_host = "127.0.0.1" if host == "0.0.0.0" else host
+    display_host = "127.0.0.1" if host == "0.0.0.0" else host  # nosec B104 - comparison for display URL, not a bind address
     server_url = f"http://{display_host}:{actual_port}"
     print("[+] Launching SNMK Security Operations Center Dashboard...")
     print(f"[✓] Web Interface available at: {server_url} (Listening on {host}:{actual_port})")

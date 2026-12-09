@@ -88,7 +88,7 @@ class SWALLMClient:
                     self.base_url = self.base_url or default_ai.get("endpoint_url")
                     self.credential_source = "database_vault"
         except Exception as exc:
-            logger.debug("Database vault credentials lookup skipped: %s", safe_log_text(exc))
+            logger.debug("Database vault credentials lookup skipped: %s", safe_log_text(exc))  # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure - logs a sanitized exception, not a secret
 
     def _detect_provider(self):
         if self.provider == "auto":
@@ -235,7 +235,7 @@ Return ONLY valid JSON with:
                     for h in history
                 ]
         except Exception as e:
-            logger.debug("Secret scrubbing skipped: %s", safe_log_text(e))
+            logger.debug("Secret scrubbing skipped: %s", safe_log_text(e))  # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure - logs a sanitized exception, not a secret
 
         response = await self._call_llm(prompt=prompt, history=history, system_instruction=full_system)
 

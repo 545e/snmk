@@ -273,7 +273,7 @@ class ForensicsEngine:
     def _fallback_parse(self, line: str) -> dict[str, Any]:
         """Simple heuristic extractor when log format doesn't match standard regex."""
         ip_match = re.search(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', line)
-        ip = ip_match.group(0) if ip_match else "0.0.0.0"
+        ip = ip_match.group(0) if ip_match else "0.0.0.0"  # nosec B104 - default string value, not a bind address
 
         method_match = re.search(r'\b(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\b', line)
         method = method_match.group(0) if method_match else "UNKNOWN"

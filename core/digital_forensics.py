@@ -350,7 +350,7 @@ class StorageMediaInspector:
 
         sha256 = hashlib.sha256()
         sha512 = hashlib.sha512()
-        md5 = hashlib.md5()
+        md5 = hashlib.md5(usedforsecurity=False)
 
         with open(p_real, "rb") as f:
             while chunk := f.read(1024 * 1024):  # 1MB buffer
@@ -844,7 +844,7 @@ class ChainOfCustodyLedger:
         if file_bytes is not None:
             sha256 = hashlib.sha256(file_bytes).hexdigest()
             sha512 = hashlib.sha512(file_bytes).hexdigest()
-            md5 = hashlib.md5(file_bytes).hexdigest()
+            md5 = hashlib.md5(file_bytes, usedforsecurity=False).hexdigest()
             size = len(file_bytes)
         elif storage_path:
             # Never open a path built directly from user input. Only the
@@ -864,7 +864,7 @@ class ChainOfCustodyLedger:
                 size = os.path.getsize(p_safe)
                 h_sha256 = hashlib.sha256()
                 h_sha512 = hashlib.sha512()
-                h_md5 = hashlib.md5()
+                h_md5 = hashlib.md5(usedforsecurity=False)
                 with open(p_safe, "rb") as f:
                     while chunk := f.read(1024 * 1024):
                         h_sha256.update(chunk)
@@ -876,14 +876,14 @@ class ChainOfCustodyLedger:
             else:
                 sha256 = hashlib.sha256(str(storage_path).encode("utf-8")).hexdigest()
                 sha512 = hashlib.sha512(str(storage_path).encode("utf-8")).hexdigest()
-                md5 = hashlib.md5(str(storage_path).encode("utf-8")).hexdigest()
+                md5 = hashlib.md5(str(storage_path).encode("utf-8"), usedforsecurity=False).hexdigest()
                 size = len(str(storage_path))
         else:
             # Synthetic / memory artifact hashing
             seed_data = f"{case_id}|{item_name}|{source_device}|{ts}".encode("utf-8")
             sha256 = hashlib.sha256(seed_data).hexdigest()
             sha512 = hashlib.sha512(seed_data).hexdigest()
-            md5 = hashlib.md5(seed_data).hexdigest()
+            md5 = hashlib.md5(seed_data, usedforsecurity=False).hexdigest()
             size = 1048576
 
         initial_history = [{

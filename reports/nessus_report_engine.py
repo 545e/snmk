@@ -28,6 +28,8 @@ import datetime
 import html
 import urllib.parse
 import xml.etree.ElementTree as ET
+
+from defusedxml import ElementTree as SafeET
 from typing import List, Dict, Any, Optional, Tuple
 
 from core.database import db
@@ -419,7 +421,7 @@ class NessusVulnerabilityReportEngine:
                     "port": port,
                     "protocol": proto,
                     "os": "Linux / Containerized Web Perimeter (Detected)",
-                    "asset_id": f"asset_{hashlib.md5(host_key.encode()).hexdigest()[:8]}",
+                    "asset_id": f"asset_{hashlib.md5(host_key.encode(), usedforsecurity=False).hexdigest()[:8]}",
                     "discovery_source": "SWA Autonomous Discovery & Recon",
                     "last_observed": scan_job.completed_at if scan_job and scan_job.completed_at else datetime.datetime.now(datetime.timezone.utc).isoformat(),
                     "scan_status": "COMPLETED",
@@ -468,7 +470,7 @@ class NessusVulnerabilityReportEngine:
         # 7. Plugin / Detection Rule Grouping
         plugins_map: Dict[str, Dict[str, Any]] = {}
         for f in findings:
-            rule_id = f.cwe_id if f.cwe_id else f"SWA-RULE-{hashlib.md5((f.title or f.id).encode()).hexdigest()[:6].upper()}"
+            rule_id = f.cwe_id if f.cwe_id else f"SWA-RULE-{hashlib.md5((f.title or f.id).encode(), usedforsecurity=False).hexdigest()[:6].upper()}"
             if rule_id not in plugins_map:
                 plugins_map[rule_id] = {
                     "rule_id": rule_id,
@@ -1371,7 +1373,7 @@ function filterSeverity(sev) {{
         target_scope = data['scan_meta']['target_scope']
         for f in data['findings']:
             hostname, ip, port, proto = cls.parse_endpoint_host_port(f.endpoint, target_scope)
-            rule_id = f.cwe_id if f.cwe_id else f"SWA-RULE-{hashlib.md5((f.title or f.id).encode()).hexdigest()[:6].upper()}"
+            rule_id = f.cwe_id if f.cwe_id else f"SWA-RULE-{hashlib.md5((f.title or f.id).encode(), usedforsecurity=False).hexdigest()[:6].upper()}"
             sev_val = (f.severity.value if hasattr(f.severity, "value") else str(f.severity)).upper()
             
             raw_evidence = f.poc_curl if f.poc_curl else (f.request_evidence or f.response_evidence or "")
@@ -1416,7 +1418,7 @@ function filterSeverity(sev) {{
         serializable_findings = []
         for f in data['findings']:
             hostname, ip, port, proto = cls.parse_endpoint_host_port(f.endpoint, target_scope)
-            rule_id = f.cwe_id if f.cwe_id else f"SWA-RULE-{hashlib.md5((f.title or f.id).encode()).hexdigest()[:6].upper()}"
+            rule_id = f.cwe_id if f.cwe_id else f"SWA-RULE-{hashlib.md5((f.title or f.id).encode(), usedforsecurity=False).hexdigest()[:6].upper()}"
             sev_val = (f.severity.value if hasattr(f.severity, "value") else str(f.severity)).upper()
             
             serializable_findings.append({
@@ -1526,7 +1528,7 @@ function filterSeverity(sev) {{
                 sev_val = (f.severity.value if hasattr(f.severity, "value") else str(f.severity)).upper()
                 # Map SWA severity to Nessus severity code (0: Info, 1: Low, 2: Med, 3: High, 4: Crit)
                 sev_code = {"INFORMATIONAL": "0", "INFO": "0", "LOW": "1", "MEDIUM": "2", "HIGH": "3", "CRITICAL": "4"}.get(sev_val, "0")
-                rule_id = f.cwe_id if f.cwe_id else f"SWA-{hashlib.md5((f.title or f.id).encode()).hexdigest()[:6].upper()}"
+                rule_id = f.cwe_id if f.cwe_id else f"SWA-{hashlib.md5((f.title or f.id).encode(), usedforsecurity=False).hexdigest()[:6].upper()}"
 
                 report_item = ET.SubElement(
                     report_host,
@@ -1581,7 +1583,8 @@ function filterSeverity(sev) {{
         Parses standard Nessus v2 XML (<NessusClientData_v2>), importing findings into SWA data models
         with full provenance preservation.
         """
-        root = ET.fromstring(xml_content)
+        # Imported reports are untrusted XML: parse with defusedxml.
+        root = SafeET.fromstring(xml_content)
         imported_findings = []
         target_scan_id = scan_id or f"scan_imported_{uuid.uuid4().hex[:8]}"
 
@@ -1649,7 +1652,7 @@ function filterSeverity(sev) {{
         }
 
         for f in data['findings']:
-            rule_id = f.cwe_id if f.cwe_id else f"SWA-RULE-{hashlib.md5((f.title or f.id).encode()).hexdigest()[:6].upper()}"
+            rule_id = f.cwe_id if f.cwe_id else f"SWA-RULE-{hashlib.md5((f.title or f.id).encode(), usedforsecurity=False).hexdigest()[:6].upper()}"
             if rule_id not in rule_indices:
                 rule_indices[rule_id] = len(rules)
                 rules.append({

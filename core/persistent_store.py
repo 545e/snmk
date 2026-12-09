@@ -533,13 +533,13 @@ class ScanPersistence:
         params = tuple(updates.values()) + (scan_id,)
         try:
             with self._db.get_connection() as conn:
-                conn.execute(f"UPDATE scans SET {assignments} WHERE id = ?", params)
+                conn.execute(f"UPDATE scans SET {assignments} WHERE id = ?", params)  # nosec B608 - column names are internal; values are parameterized
             local_ok = True
         except Exception:  # pragma: no cover
             logger.exception("Failed to update scan %s", safe_log_text(scan_id))
             local_ok = False
         mysql_sql = (
-            f"UPDATE scans SET {', '.join(f'{c} = %s' for c in updates)} WHERE id = %s"
+            f"UPDATE scans SET {', '.join(f'{c} = %s' for c in updates)} WHERE id = %s"  # nosec B608 - column names are internal; values are parameterized
         )
         return self._state(local_ok, mysql_sql, params)
 
@@ -730,7 +730,7 @@ class ScanPersistence:
         conflict_clause: str,
     ) -> bool:
         placeholders = ", ".join("?" for _ in columns)
-        sql = f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})"
+        sql = f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})"  # nosec B608 - table/columns are internal constants; values are parameterized
         if conflict_clause:
             sql += f" {conflict_clause}"
         try:
