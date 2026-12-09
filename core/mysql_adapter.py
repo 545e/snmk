@@ -185,7 +185,9 @@ def mysql_metrics() -> dict[str, Any]:
         return {"available": False, "reason": status.get("reason", "MySQL not operational")}
 
     config = MySQLConfig.from_env()
-    assert config is not None
+    if config is None:
+        # Explicit check instead of assert: asserts disappear under python -O.
+        return {"available": False, "reason": "MySQL configuration could not be loaded"}
 
     def scalar(sql: str, params: tuple = ()) -> Any:
         row = _query(config, sql, params)
