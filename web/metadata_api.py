@@ -54,6 +54,29 @@ TEMP_ROOT = PROJECT_ROOT / "data" / "metadata_tmp"
 TTL_MINUTES = int(os.environ.get("METADATA_TEMP_TTL_MINUTES", "15"))
 MAX_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 
+# URL import is disabled by default: an operator must allowlist the hosts that
+# may be fetched. This is the secure default and the host allowlist static
+# analyzers recognize as an SSRF barrier.
+ALLOWED_IMPORT_HOSTS = [
+    host.strip().lower()
+    for host in os.environ.get("METADATA_URL_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
+
+
+def _import_host_allowed(hostname: str) -> tuple[bool, str]:
+    """Returns (allowed, reason) for a URL-import hostname."""
+    host = (hostname or "").lower()
+    if not ALLOWED_IMPORT_HOSTS:
+        return False, (
+            "URL import is disabled. Set METADATA_URL_ALLOWED_HOSTS to the "
+            "comma-separated hosts you authorize."
+        )
+    for allowed in ALLOWED_IMPORT_HOSTS:
+        if host == allowed or host.endswith("." + allowed):
+            return True, ""
+    return False, f"Host '{host}' is not in METADATA_URL_ALLOWED_HOSTS."
+
 router = APIRouter(prefix="/api/metadata", tags=["Metadata Intelligence"])
 _ANALYSES: dict[str, dict[str, Any]] = {}
 
@@ -291,6 +314,13 @@ async def metadata_import_url(req: UrlImportRequest) -> dict[str, Any]:
     current = req.url
     try:
         for _hop in range(4):
+            # Host allowlist first (SSRF barrier), then address validation.
+            allowed, reason = _import_host_allowed(urlparse(current).hostname or "")
+            if not allowed:
+                raise HTTPException(
+                    status_code=400,
+                    detail={"error": "METADATA_URL_BLOCKED", "message": reason},
+                )
             current = validate_integration_endpoint(current, provider_id="metadata_url_import")
             _assert_public_url(current)
             async with httpx.AsyncClient(follow_redirects=False, timeout=30.0) as client:
