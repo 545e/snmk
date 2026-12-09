@@ -59,7 +59,7 @@ async def upload_pcap_endpoint(
     file: UploadFile = File(...)
 ):
     """Uploads and triggers an asynchronous deep packet inspection job on a .pcap or .pcapng file."""
-    filename = file.filename or "capture.pcap"
+    filename = os.path.basename(file.filename or "capture.pcap") or "capture.pcap"
     ext = os.path.splitext(filename)[1].lower()
     if ext not in (".pcap", ".pcapng", ".cap"):
         raise HTTPException(status_code=400, detail="Invalid file format. Only .pcap, .pcapng, and .cap captures are supported.")
