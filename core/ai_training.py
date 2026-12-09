@@ -114,7 +114,10 @@ class AITrainingEngine:
         self.db.save_training_job(job)
 
         try:
-            job_checkpoint_dir = os.path.join(self.checkpoint_dir, job_id)
+            checkpoint_root = os.path.normpath(os.path.realpath(self.checkpoint_dir))
+            job_checkpoint_dir = os.path.normpath(os.path.realpath(os.path.join(self.checkpoint_dir, job_id)))
+            if not job_checkpoint_dir.startswith(checkpoint_root + os.sep):
+                raise ValueError(f"Invalid checkpoint directory for job {job_id!r}.")
             os.makedirs(job_checkpoint_dir, exist_ok=True)
 
             # Ingest records

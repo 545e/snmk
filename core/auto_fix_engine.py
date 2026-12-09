@@ -20,6 +20,7 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import difflib
+import os
 import re
 import shutil
 import subprocess
@@ -305,11 +306,18 @@ class AutoFixEngine:
         }
 
     def _run_tests(self, test_command: str) -> dict[str, Any]:
+        import shlex
+
         try:
+            # shell=False: no shell metacharacters are interpreted, so an
+            # operator-supplied command cannot chain other commands.
+            # Windows hands the command line to CreateProcess (which understands
+            # quoted paths); POSIX needs an explicit argument vector.
+            argv: Any = test_command if os.name == "nt" else shlex.split(test_command)
             proc = subprocess.run(
-                test_command,
+                argv,
                 cwd=str(self.repo_root),
-                shell=True,
+                shell=False,
                 capture_output=True,
                 text=True,
                 timeout=TEST_TIMEOUT_SEC,
