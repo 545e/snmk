@@ -19,7 +19,7 @@ from core.error_sanitizer import safe_error
 DEFAULT_ALLOWED_LAB_TARGETS = [
     "127.0.0.1",
     "localhost",
-    "0.0.0.0",
+    "0.0.0.0",  # nosec B104 - literal hostname entry in a set
     "::1",
     "0a2f008804b73639822f564400da00ed.web-security-academy.net"
 ]
@@ -30,7 +30,7 @@ DEFAULT_ALLOWED_LAB_TARGETS = [
 _LAB_HOST_NAMES = frozenset({
     "127.0.0.1",
     "localhost",
-    "0.0.0.0",
+    "0.0.0.0",  # nosec B104 - literal hostname entry in a set
     "::1",
     "::",
 })
@@ -326,7 +326,7 @@ class ScopePolicy:
         if self.is_ip_address(hostname):
             try:
                 ip_obj = ipaddress.ip_address(hostname)
-                is_loopback = ip_obj.is_loopback or hostname == "0.0.0.0"
+                is_loopback = ip_obj.is_loopback or hostname == "0.0.0.0"  # nosec B104 - hostname comparison, not a bind address
                 is_private_ip = ip_obj.is_private
             except ValueError:
                 logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)

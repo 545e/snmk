@@ -624,7 +624,7 @@ class SecureToolInstaller:
             # Apply restricted permissions where supported
             try:
                 if os.name != "nt":
-                    os.chmod(self.bin_dir, 0o700)
+                    os.chmod(self.bin_dir, 0o700)  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions - 0o700 is owner-only, the most restrictive mode
             except Exception:
                 logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
 
@@ -906,7 +906,7 @@ class SecureToolInstaller:
 
         loop = asyncio.get_event_loop()
         def fetch_meta():
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - api_url passed _validate_source_url (https + allowlisted host)
                 return json.loads(resp.read().decode("utf-8"))
 
         release_data = await loop.run_in_executor(None, fetch_meta)
@@ -946,7 +946,7 @@ class SecureToolInstaller:
             def download_stream():
                 hasher = hashlib.sha256()
                 d_req = urllib.request.Request(download_url, headers={"User-Agent": "SNMK-Security-Tool-Manager/2.0"})
-                with urllib.request.urlopen(d_req, timeout=45) as resp, open(temp_archive, "wb") as out_f:
+                with urllib.request.urlopen(d_req, timeout=45) as resp, open(temp_archive, "wb") as out_f:  # nosec B310 - download_url passed _validate_source_url (https + allowlisted host)
                     while True:
                         chunk = resp.read(65536)
                         if not chunk:
@@ -995,9 +995,9 @@ class SecureToolInstaller:
                 log(f"Preserved rollback backup: {os.path.basename(bak_path)}")
 
             try:
-                shutil.copy2(matched_bin, final_bin_path)
+                shutil.copy2(matched_bin, final_bin_path)  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions - the binary is then chmod'ed to owner-only 0o700
                 if os.name != "nt":
-                    os.chmod(final_bin_path, 0o700)
+                    os.chmod(final_bin_path, 0o700)  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions - owner-only executable
                 log(f"Installed executable to isolated location: {final_bin_path}")
             except Exception as e:
                 if os.path.exists(bak_path):

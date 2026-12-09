@@ -73,10 +73,10 @@ def get_default_gateway_and_dns() -> tuple[str | None, str | None, list[str]]:
     if sys.platform.startswith("win"):
         # Fast path 1: parse route print (takes <100ms vs 5s PowerShell)
         try:
-            proc = subprocess.run(["route", "print", "0.0.0.0"], capture_output=True, text=True, timeout=3)
+            proc = subprocess.run(["route", "print", "0.0.0.0"], capture_output=True, text=True, timeout=3)  # nosec B104 - route table query argument, not a bind address
             for line in proc.stdout.splitlines():
                 parts = line.strip().split()
-                if len(parts) >= 5 and parts[0] == "0.0.0.0" and parts[1] == "0.0.0.0":
+                if len(parts) >= 5 and parts[0] == "0.0.0.0" and parts[1] == "0.0.0.0":  # nosec B104 - parsed route output comparison
                     gateway_ip = parts[2]
                     break
         except Exception as e:

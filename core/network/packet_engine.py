@@ -75,8 +75,8 @@ class PacketDissector:
         pkt_time = float(getattr(pkt, "time", time.time()))
         time_str = datetime.datetime.fromtimestamp(pkt_time, tz=datetime.timezone.utc).strftime("%H:%M:%S.%f")[:-2]
 
-        src_ip = "0.0.0.0"
-        dst_ip = "0.0.0.0"
+        src_ip = "0.0.0.0"  # nosec B104 - default packet field value
+        dst_ip = "0.0.0.0"  # nosec B104 - default packet field value
         src_port = None
         dst_port = None
         protocol = "ETHERNET"

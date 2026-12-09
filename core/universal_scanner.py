@@ -458,13 +458,15 @@ class UniversalScannerEngine:
 
     def _audit_http_headers_and_cookies(self, job: UniversalScanJob, url: str):
         """Audits security headers (HSTS, CSP, X-Frame-Options, etc.) and cookie flags."""
+        if not url.lower().startswith(("http://", "https://")):
+            return
         try:
             req = urllib.request.Request(
                 url,
                 headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) SNMK-Universal-Scanner/2.3"}
             )
             # Safe handler preventing automated follow of redirects to internal IPs
-            with urllib.request.urlopen(req, timeout=8.0) as resp:
+            with urllib.request.urlopen(req, timeout=8.0) as resp:  # nosec B310 - intentional fetch of the http(s) scan target; scheme checked above
                 headers = dict(resp.info())
                 cookies = resp.headers.get_all("Set-Cookie") or []
 
@@ -598,7 +600,7 @@ class UniversalScannerEngine:
             test_url = base_url + path
             try:
                 req = urllib.request.Request(test_url, headers={"User-Agent": "SNMK-Prober/2.3"})
-                with urllib.request.urlopen(req, timeout=3.0) as resp:
+                with urllib.request.urlopen(req, timeout=3.0) as resp:  # nosec B310 - test_url is base_url (http/https target) + a fixed path
                     if resp.status == 200:
                         content_sample = resp.read(256).decode("utf-8", errors="ignore")
                         # Verify it's not a generic 200 soft 404 page

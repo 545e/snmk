@@ -1620,7 +1620,7 @@ async def launch_scan(config: ScanConfig):
 
         t_lower = target.lower()
 
-        if any(h in t_lower for h in ["127.0.0.1", "localhost", "0.0.0.0", "[::1]"]):
+        if any(h in t_lower for h in ["127.0.0.1", "localhost", "0.0.0.0", "[::1]"]):  # nosec B104 - hostname comparison, not a bind address
 
             target = f"http://{target}"
 

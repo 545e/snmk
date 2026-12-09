@@ -228,7 +228,7 @@ class Database:
         params.extend([max(1, min(int(limit), 1000)), max(0, int(offset))])
         with self.get_connection() as conn:
             rows = conn.execute(
-                "SELECT * FROM evidence" + where + " ORDER BY collected_at DESC, id LIMIT ? OFFSET ?",
+                "SELECT * FROM evidence" + where + " ORDER BY collected_at DESC, id LIMIT ? OFFSET ?",  # nosec B608 - where is built only from fixed clauses; values are parameterized
                 params,
             ).fetchall()
             return [dict(row) for row in rows]
@@ -342,7 +342,7 @@ class Database:
         assignments = ", ".join(f"{key} = ?" for key in fields)
         with self.get_connection() as conn:
             conn.execute(
-                f"UPDATE forensic_cases SET {assignments} WHERE id = ?",
+                f"UPDATE forensic_cases SET {assignments} WHERE id = ?",  # nosec B608 - column names come from an allowlist; values are parameterized
                 tuple(fields.values()) + (case_id,),
             )
             conn.commit()
@@ -391,7 +391,7 @@ class Database:
         params.extend([max(1, min(int(limit), 1000)), max(0, int(offset))])
         with self.get_connection() as conn:
             rows = conn.execute(
-                "SELECT * FROM forensic_recovered_files" + where + " ORDER BY imported_at DESC, id LIMIT ? OFFSET ?",
+                "SELECT * FROM forensic_recovered_files" + where + " ORDER BY imported_at DESC, id LIMIT ? OFFSET ?",  # nosec B608 - where is built only from fixed clauses; values are parameterized
                 params,
             ).fetchall()
             return [dict(row) for row in rows]
@@ -469,7 +469,7 @@ class Database:
         params.extend([max(1, min(int(limit), 1000)), max(0, int(offset))])
         with self.get_connection() as conn:
             rows = conn.execute(
-                "SELECT * FROM http_transactions" + where + " ORDER BY created_at DESC, id LIMIT ? OFFSET ?",
+                "SELECT * FROM http_transactions" + where + " ORDER BY created_at DESC, id LIMIT ? OFFSET ?",  # nosec B608 - where is built only from fixed clauses; values are parameterized
                 params,
             ).fetchall()
             return [self._decode_http_transaction(dict(row)) for row in rows]
@@ -10571,18 +10571,12 @@ class Database:
 
 
 
-            # nosec B608
-            query = f"""
-
-                SELECT * FROM findings 
-
-                {where_clause} 
-
-                ORDER BY {sort_col} {sort_dir}, id DESC 
-
-                LIMIT ? OFFSET ?;
-
-            """
+            query = (
+                "SELECT * FROM findings "  # nosec B608 - where_clause uses ? placeholders; sort_col is allowlisted and sort_dir is ASC/DESC only
+                f"{where_clause} "
+                f"ORDER BY {sort_col} {sort_dir}, id DESC "
+                "LIMIT ? OFFSET ?;"
+            )
 
             cursor.execute(query, params + [limit, offset])  # nosec B608 - sort_col and sort_dir strictly allowlisted, where_clause parameterized
 

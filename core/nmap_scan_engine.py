@@ -27,6 +27,8 @@ import os
 import re
 import shutil
 import xml.etree.ElementTree as ET
+
+from defusedxml import ElementTree as SafeET
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Optional
@@ -189,7 +191,8 @@ def parse_nmap_xml(
         result.errors.append("Nmap produced no XML output")
         return result
     try:
-        root = ET.fromstring(xml_text)
+        # defusedxml rejects entity-expansion / external-entity attacks.
+        root = SafeET.fromstring(xml_text)
     except ET.ParseError as exc:
         result.errors.append(f"Malformed Nmap XML: {safe_error('parse failed', exc)}")
         return result
