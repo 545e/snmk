@@ -7,7 +7,9 @@ pydantic>=2.6.0
 beautifulsoup4>=4.12.0
 websockets>=12.0
 jinja2>=3.1.6
-dnspython>=2.9.2
+# dnspython 2.9+ requires Python 3.11; on 3.10 the latest installable release is used.
+dnspython>=2.6.1; python_version < "3.11"
+dnspython>=2.9.2; python_version >= "3.11"
 cryptography>=50.0.0
 tldextract>=5.1.0
 pyyaml>=6.0
@@ -19,6 +21,8 @@ scapy>=2.5.0
 playwright>=1.64.1
 prometheus-client>=0.20.0
 pymysql>=1.1.1
-pillow>=10.0.0 # not directly required, pinned by Snyk to avoid a vulnerability
-lxml>=6.1.0 # not directly required, pinned by Snyk to avoid a vulnerability
-soupsieve>=2.8.4 # not directly required, pinned by Snyk to avoid a vulnerability
+# Transitive dependencies of reportlab / python-docx / beautifulsoup4, pinned
+# to fixed versions (supersedes Snyk PR #10).
+pillow>=10.0.0
+lxml>=6.1.0
+soupsieve>=2.8.4
