@@ -14,6 +14,7 @@ import logging
 import shutil
 import time
 import uuid
+import os
 from pathlib import Path
 from typing import Any
 
@@ -548,9 +549,11 @@ class SecurityPluginManager:
         if existing is not None and existing.get("state") != "uninstalled":
             raise PluginValidationError(f"Duplicate plugin registration denied for '{pid}'")
 
-        pkg_dir = (self.packages_dir / pid).resolve()
-        if not pkg_dir.is_relative_to(self.packages_dir.resolve()):
+        packages_root = os.path.normpath(os.path.realpath(str(self.packages_dir)))
+        pkg_dir_str = os.path.normpath(os.path.realpath(str(self.packages_dir / pid)))
+        if not pkg_dir_str.startswith(packages_root + os.sep):
             raise PluginSecurityError("Invalid package destination directory")
+        pkg_dir = Path(pkg_dir_str)
 
         # Validate relative entry point before writing any file
         ep_rel = pre_manifest.entry_point
@@ -776,10 +779,15 @@ class SecurityPluginManager:
 
         try:
             if manifest.isolation_mode == "subprocess" or manifest.trust_level == "third_party":
-                pkg_dir = self._package_dirs.get(plugin_id) or (self.packages_dir / plugin_id)
+                packages_root = os.path.normpath(os.path.realpath(str(self.packages_dir)))
+                pkg_dir_str = os.path.normpath(os.path.realpath(str(
+                    self._package_dirs.get(plugin_id) or (self.packages_dir / plugin_id)
+                )))
+                if not pkg_dir_str.startswith(packages_root + os.sep):
+                    raise PluginSecurityError("Invalid plugin package directory")
                 result = await run_sandboxed_plugin(
                     manifest,
-                    pkg_dir,
+                    Path(pkg_dir_str),
                     request=req_payload,
                     config=runtime_cfg,
                     granted_permissions=granted_perms,

@@ -9304,7 +9304,10 @@ async def universal_scan_upload_endpoint(
         # Sanitize filename preventing directory traversal (Zip Slip / Path Traversal)
         raw_name = os.path.basename(upload.filename or f"file_{uuid.uuid4().hex[:8]}")
         safe_name = re.sub(r"[^a-zA-Z0-9_.-]", "_", raw_name)
-        save_path = os.path.join(scan_dir, safe_name)
+        scan_root = os.path.normpath(os.path.realpath(scan_dir))
+        save_path = os.path.normpath(os.path.realpath(os.path.join(scan_dir, safe_name)))
+        if not save_path.startswith(scan_root + os.sep):
+            raise HTTPException(status_code=400, detail="Invalid upload destination")
 
         content = await _read_upload_limited(upload, 25 * 1024 * 1024)
         total_size += len(content)
