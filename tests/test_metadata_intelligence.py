@@ -136,6 +136,26 @@ def test_unknown_strategy_is_rejected(jpeg_file, tmp_path):
         remove_metadata(jpeg_file, str(tmp_path / "out.jpg"), strategy="everything-please")
 
 
+def test_url_import_is_disabled_without_an_allowlist(monkeypatch):
+    import web.metadata_api as metadata_api
+
+    monkeypatch.setattr(metadata_api, "ALLOWED_IMPORT_HOSTS", [])
+    response = client.post("/api/metadata/import-url", json={"url": "https://example.com/image.jpg"})
+    assert response.status_code == 400
+    assert "disabled" in str(response.json()["detail"]).lower()
+
+
+def test_url_import_host_allowlist(monkeypatch):
+    import web.metadata_api as metadata_api
+
+    monkeypatch.setattr(metadata_api, "ALLOWED_IMPORT_HOSTS", ["images.example.com"])
+    assert metadata_api._import_host_allowed("images.example.com")[0] is True
+    assert metadata_api._import_host_allowed("cdn.images.example.com")[0] is True
+    blocked, reason = metadata_api._import_host_allowed("evil.example.org")
+    assert blocked is False
+    assert "not in" in reason
+
+
 def test_url_import_blocks_loopback_and_metadata_addresses():
     for url in ("http://127.0.0.1:8000/", "http://169.254.169.254/latest/meta-data/"):
         response = client.post("/api/metadata/import-url", json={"url": url})
