@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.16-rc-alpine3.24
 
 WORKDIR /app
 
