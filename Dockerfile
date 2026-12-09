@@ -1,4 +1,7 @@
-FROM python:3.12-slim
+# Pinned to an exact digest of the stable Debian-based image.
+# (The Snyk PRs proposing python:3.16-rc-alpine are deliberately not applied:
+# a release candidate on musl would break the platform's wheels.)
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 
 WORKDIR /app
 
