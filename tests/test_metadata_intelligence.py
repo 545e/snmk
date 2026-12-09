@@ -150,10 +150,30 @@ def test_url_import_host_allowlist(monkeypatch):
 
     monkeypatch.setattr(metadata_api, "ALLOWED_IMPORT_HOSTS", ["images.example.com"])
     assert metadata_api._import_host_allowed("images.example.com")[0] is True
-    assert metadata_api._import_host_allowed("cdn.images.example.com")[0] is True
+    # Exact match only: a subdomain must be allowlisted explicitly, because the
+    # fetched host is taken verbatim from the allowlist entry.
+    assert metadata_api._import_host_allowed("cdn.images.example.com")[0] is False
     blocked, reason = metadata_api._import_host_allowed("evil.example.org")
     assert blocked is False
     assert "not in" in reason
+
+
+def test_url_import_rebuilds_url_from_allowlist(monkeypatch):
+    from fastapi import HTTPException
+
+    import web.metadata_api as metadata_api
+
+    monkeypatch.setattr(metadata_api, "ALLOWED_IMPORT_HOSTS", ["images.example.com"])
+    # Scheme forced to https; embedded userinfo and the port are dropped.
+    assert metadata_api._canonical_import_url(
+        "http://evil.example.org@images.example.com:8443/a/b.jpg?x=1"
+    ) == "https://images.example.com/a/b.jpg?x=1"
+    assert metadata_api._canonical_import_url(
+        "https://images.example.com/img.png"
+    ) == "https://images.example.com/img.png"
+    with pytest.raises(HTTPException) as excinfo:
+        metadata_api._canonical_import_url("https://evil.example.org/x.png")
+    assert excinfo.value.status_code == 400
 
 
 def test_url_import_blocks_loopback_and_metadata_addresses():
