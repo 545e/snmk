@@ -26,6 +26,8 @@ ENV SWA_DB_PATH=/data/swa_data.db
 ENV SWA_HOST=0.0.0.0
 ENV SWA_PORT=8000
 ENV DOCKER_CONTAINER=1
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
 
 # Run as unprivileged non-root user
 USER swa
@@ -33,8 +35,8 @@ USER swa
 # Expose Web Interface Port
 EXPOSE 8000
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=5s --start-period=8s --retries=3 \
+# Health check: the first boot imports the whole platform, so give it time.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD curl -f http://127.0.0.1:8000/health || exit 1
 
 # Run SWA AI
