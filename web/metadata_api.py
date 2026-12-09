@@ -64,6 +64,15 @@ ALLOWED_IMPORT_HOSTS = [
 ]
 
 
+def _matched_import_host(hostname: str) -> str | None:
+    """Returns the exact allowlist entry matching a hostname, if any."""
+    host = (hostname or "").lower()
+    for allowed in ALLOWED_IMPORT_HOSTS:
+        if host == allowed:
+            return allowed
+    return None
+
+
 def _import_host_allowed(hostname: str) -> tuple[bool, str]:
     """Returns (allowed, reason) for a URL-import hostname."""
     host = (hostname or "").lower()
@@ -72,10 +81,36 @@ def _import_host_allowed(hostname: str) -> tuple[bool, str]:
             "URL import is disabled. Set METADATA_URL_ALLOWED_HOSTS to the "
             "comma-separated hosts you authorize."
         )
-    for allowed in ALLOWED_IMPORT_HOSTS:
-        if host == allowed or host.endswith("." + allowed):
-            return True, ""
+    if _matched_import_host(host) is not None:
+        return True, ""
     return False, f"Host '{host}' is not in METADATA_URL_ALLOWED_HOSTS."
+
+
+def _canonical_import_url(url: str) -> str:
+    """Rebuilds a URL from the allowlisted host.
+
+    Scheme, host and port come from configuration; only the path and query
+    are kept from the request. This prevents URL-confusion tricks (embedded
+    userinfo, unexpected ports) and gives static analysis a constant,
+    trusted host.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "METADATA_URL_BLOCKED", "message": "Only http(s) URLs are allowed."},
+        )
+    matched = _matched_import_host(parsed.hostname or "")
+    if matched is None:
+        _allowed, reason = _import_host_allowed(parsed.hostname or "")
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "METADATA_URL_BLOCKED", "message": reason},
+        )
+    host_part = f"[{matched}]" if ":" in matched else matched
+    path = parsed.path or "/"
+    query = f"?{parsed.query}" if parsed.query else ""
+    return f"https://{host_part}{path}{query}"
 
 router = APIRouter(prefix="/api/metadata", tags=["Metadata Intelligence"])
 _ANALYSES: dict[str, dict[str, Any]] = {}
@@ -314,13 +349,9 @@ async def metadata_import_url(req: UrlImportRequest) -> dict[str, Any]:
     current = req.url
     try:
         for _hop in range(4):
-            # Host allowlist first (SSRF barrier), then address validation.
-            allowed, reason = _import_host_allowed(urlparse(current).hostname or "")
-            if not allowed:
-                raise HTTPException(
-                    status_code=400,
-                    detail={"error": "METADATA_URL_BLOCKED", "message": reason},
-                )
+            # Host allowlist first (SSRF barrier), then rebuild + address
+            # validation. The rebuilt URL's host comes from configuration.
+            current = _canonical_import_url(current)
             current = validate_integration_endpoint(current, provider_id="metadata_url_import")
             _assert_public_url(current)
             async with httpx.AsyncClient(follow_redirects=False, timeout=30.0) as client:
