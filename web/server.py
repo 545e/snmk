@@ -58,6 +58,7 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.docs import get_swagger_ui_html, get_swagger_ui_oauth2_redirect_html
 
 from core.app_security import require_role
 from fastapi.responses import (
@@ -129,13 +130,32 @@ app = FastAPI(
 
 
 
-    version="2.0.0"
+    version="2.0.0",
 
-
+    # Swagger UI is served from vendored same-origin assets below instead of
+    # FastAPI's default CDN URLs (no third-party script execution, no missing
+    # Sub-Resource Integrity).
+    docs_url=None,
 
 )
 
 
+@app.get("/docs", include_in_schema=False)
+async def swagger_ui_docs():
+    """Swagger UI served from vendored, same-origin static assets."""
+    return get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title=f"{app.title} - Swagger UI",
+        oauth2_redirect_url="/docs/oauth2-redirect",
+        swagger_js_url="/static/vendor/swagger-ui/swagger-ui-bundle.js",
+        swagger_css_url="/static/vendor/swagger-ui/swagger-ui.css",
+        swagger_favicon_url="/static/favicon.svg",
+    )
+
+
+@app.get("/docs/oauth2-redirect", include_in_schema=False)
+async def swagger_ui_redirect():
+    return get_swagger_ui_oauth2_redirect_html()
 
 
 
@@ -570,7 +590,7 @@ async def add_security_headers(request: Request, call_next):
 
     response.headers["Content-Security-Policy"] = (
 
-        "default-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org data: blob: ws: wss:; "
+        "default-src 'self' 'unsafe-inline' https://tile.openstreetmap.org https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org data: blob: ws: wss:; "
 
         "frame-ancestors 'self'; "
 
