@@ -30,7 +30,7 @@ setup(
     ],
     python_requires=">=3.10",
     install_requires=[
-        "fastapi>=0.110.0,<0.142.0",
+        "fastapi>=0.163.2,<0.167.0",
         "uvicorn>=0.28.0",
         "httpx>=0.27.0",
         "pydantic>=2.6.0",
