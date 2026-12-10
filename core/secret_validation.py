@@ -35,9 +35,16 @@ import base64
 import binascii
 import json
 import re
+import urllib.error
 import urllib.parse
+import urllib.request
 
-__all__ = ["classify_secret", "mask_secret", "decode_jwt_structure"]
+__all__ = [
+    "classify_secret",
+    "mask_secret",
+    "decode_jwt_structure",
+    "validate_online",
+]
 
 # A result never contains the raw value; keep previews short.
 _MASK_KEEP = 4
@@ -267,3 +274,101 @@ def classify_secret(secret_name: str, value: str) -> dict:
     # Unknown shape: keep the honest answer.
     base["notes"].append("shape not recognised; treat as unverified high-entropy string")
     return base
+
+
+# ---------------------------------------------------------------------------
+# Opt-in live validation
+# ---------------------------------------------------------------------------
+# Only read-only authenticated GET endpoints on these exact hosts.  The token
+# travels as a bearer header, never as a URL parameter, so it cannot leak into
+# provider access logs as a query string.
+_ALLOWED_PROVIDER_ENDPOINTS = {
+    "github_token": ("api.github.com", "/user"),
+    "openai_key": ("api.openai.com", "/v1/models"),
+    "stripe_key": ("api.stripe.com", "/v1/account"),
+    "slack_token": ("slack.com", "/api/auth.test"),
+}
+
+
+class _RejectRedirects(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects: an allowlisted host must not forward the credential."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def validate_online(
+    kind: str,
+    value: str,
+    *,
+    consent: bool = False,
+    timeout: float = 5.0,
+) -> dict:
+    """Check whether a credential is live - only with explicit consent.
+
+    This is the one operation that touches the network, so it is deliberately
+    hard to run by accident:
+
+    * ``consent`` must be ``True``; otherwise nothing is sent;
+    * only provider endpoints in the fixed allowlist are contacted, always
+      ``https``, always a read-only GET, with the credential in an
+      ``Authorization: Bearer`` header (never in the URL);
+    * redirects are refused, so the credential cannot be forwarded elsewhere;
+    * the response body is never read into the result, and the raw secret is
+      never returned or logged.
+
+    Using someone else's credential may be illegal or violate the provider's
+    terms.  Only run this on credentials you own or are authorized to test.
+
+    Returns ``{"kind", "checked", "status", "reason", "http_status"}`` where
+    ``status`` is ``"active"``, ``"inactive"`` or ``"unknown"``.
+    """
+    result = {
+        "kind": kind,
+        "checked": False,
+        "status": "unknown",
+        "reason": "not_performed",
+        "http_status": None,
+    }
+    if not value:
+        result["reason"] = "empty_value"
+        return result
+    if not consent:
+        result["reason"] = "consent_required"
+        return result
+    endpoint = _ALLOWED_PROVIDER_ENDPOINTS.get(kind)
+    if endpoint is None:
+        result["reason"] = "no_safe_endpoint"
+        return result
+
+    host, path = endpoint
+    request = urllib.request.Request(
+        f"https://{host}{path}",
+        headers={
+            "Authorization": f"Bearer {value}",
+            "Accept": "application/json",
+            "User-Agent": "snmk-secret-validator/1.0",
+        },
+        method="GET",
+    )
+    opener = urllib.request.build_opener(_RejectRedirects())
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            result["checked"] = True
+            result["http_status"] = getattr(response, "status", None)
+            result["status"] = "active"
+            result["reason"] = "provider accepted the credential"
+    except urllib.error.HTTPError as exc:
+        result["checked"] = True
+        result["http_status"] = exc.code
+        if exc.code in (401, 403):
+            result["status"] = "inactive"
+            result["reason"] = "provider rejected the credential"
+        elif exc.code == 429:
+            result["reason"] = "provider rate limit"
+        else:
+            result["reason"] = f"provider returned HTTP {exc.code}"
+    except Exception as exc:  # network, TLS, timeout - never echo the message
+        result["reason"] = f"network error ({type(exc).__name__})"
+    return result
+
