@@ -57,7 +57,17 @@ Frontend (web/static) -> SNMK API (web/*.py routers)
 | OSV-Scanner / CycloneDX / Dependency-Check | CLI | Adapters/normalizers implemented; **not installed**; native SBOM works |
 | SecurityHeaders.com | REST API | Adapter implemented; **not configured** (no API key); native analyzer available |
 
-## 4. Database changes
+## 4. Actual executions performed on this host
+
+| Action | Result |
+|---|---|
+| `snyk --version` | Executed: 1.1309.1 |
+| CycloneDX `cyclonedx-py requirements` | Executed after installing `cyclonedx-bom`: valid CycloneDX 1.6 SBOM, 26 components |
+| SCA multi-tool scan | Executed: honest report - OSV/Trivy/Dependency-Check not installed, Snyk not authenticated; 0 findings (no fake results) |
+| Metadata URL import end-to-end | Executed: downloaded `python-logo.png` from www.python.org through the SSRF allowlist, validated it (PNG 580x164, 15,770 bytes) and extracted 23 metadata entries (no GPS) |
+| Snort / Hashcat / Hydra / PhotoRec / ZAP daemon | Not executed: binaries/daemon not installed on this host |
+
+## 5. Database changes
 
 New MySQL migration: `migrations/versions/0002_extended_security_modules_schema.py`
 for `osint_dork_history`, `edge_workers`, `edge_jobs`, `edge_audit_logs`,
@@ -66,7 +76,7 @@ for `osint_dork_history`, `edge_workers`, `edge_jobs`, `edge_audit_logs`,
 tables (`integrations`, `encrypted_credentials`, `tool_executions`, `findings`,
 `scans`, `forensic_cases`) are reused.
 
-## 5. New APIs and services
+## 6. New APIs and services
 
 - `web/snort_api.py` - Snort status/analyze/latest
 - `web/password_security_api.py` - Hashcat and Hydra routers
@@ -83,7 +93,7 @@ tables (`integrations`, `encrypted_credentials`, `tool_executions`, `findings`,
 Integration adapters (unified registry, now 30 providers): IP2Location,
 IPInfoDB, Slack, Bettercap, Security Headers, Snyk, OWASP ZAP.
 
-## 6. Frontend
+## 7. Frontend
 
 New **Extended Modules** view (`web/static/security_modules.js`, nav entry in
 `index.html`, route in `app.js`): live status cards, OSINT builder, clickjacking
@@ -91,7 +101,7 @@ assessment, Snort PCAP analysis, hash identification, SCA inventory, pipeline
 verification, edge-worker management and Slack rule management. All values come
 from backend responses.
 
-## 7. Cloud and edge architecture
+## 8. Cloud and edge architecture
 
 The **control plane** for edge workers is implemented: enrolment-token gating,
 encrypted worker secrets, bearer authentication, capability registration,
@@ -100,7 +110,7 @@ audit log, and a structured (non-shell) job queue. The agent daemon that runs on
 the worker is deployment-specific and is **not** part of this repository. See
 `docs/EDGE_WORKERS.md`.
 
-## 8. Verification
+## 9. Verification
 
 - Full suite: 971 passed, 3 skipped, 2 failed on the first run; both failures
   were introduced by this work (a duplicate notifications route and an exact
@@ -111,7 +121,7 @@ the worker is deployment-specific and is **not** part of this repository. See
   at the process boundary), refusal paths and honest unavailable states.
 - No test produces fake scanner output.
 
-## 9. Known limitations
+## 10. Known limitations
 
 - External binaries (Snort, Hashcat, Hydra, PhotoRec, ExifTool, ZAP daemon,
   OSV/Trivy/Dependency-Check) must be installed on the host or an edge worker.
@@ -120,7 +130,7 @@ the worker is deployment-specific and is **not** part of this repository. See
 - IP geolocation is approximate and separate from EXIF GPS.
 - Application screenshots cannot be produced by the agent.
 
-## 10. Startup and migration
+## 11. Startup and migration
 
 ```bash
 python run.py                     # start (127.0.0.1:8000 by default)
