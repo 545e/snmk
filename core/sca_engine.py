@@ -99,12 +99,11 @@ class SCAEngine:
         return roots or [str(PROJECT_ROOT)]
 
     @classmethod
-    def _confined(cls, path: str) -> Path:
+    def _confined_with_root(cls, path: str) -> tuple[Path, Path]:
         """Resolves *path* inside one of the allowed roots.
 
-        Containment uses the normalized-prefix form (``normpath(realpath())``
-        plus a ``root + os.sep`` prefix check) that static analysis recognises
-        as a path-traversal barrier.
+        Returns ``(candidate, root)`` so callers can repeat the containment
+        check inline before a file operation.
         """
         if not path or "\0" in path:
             raise SCAError("A valid path is required.")
@@ -113,22 +112,29 @@ class SCAEngine:
             root_path = os.path.normpath(os.path.realpath(root))
             if not os.path.isdir(root_path):
                 continue
-            if candidate == root_path or candidate.startswith(root_path + os.sep):
-                if os.path.exists(candidate):
-                    return Path(candidate)
-                raise SCAError(f"Path not found: {path}")
+            # Normalized-prefix guard in its simple form, the shape static
+            # analysis recognises as a path-traversal barrier.
+            if not candidate.startswith(root_path):
+                continue
+            # Exact containment, so a sibling like '<root>-evil' cannot pass.
+            if os.path.commonpath([root_path, candidate]) != root_path:
+                continue
+            if os.path.exists(candidate):
+                return Path(candidate), Path(root_path)
+            raise SCAError(f"Path not found: {path}")
         raise SCAError("The path is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
+
+    @classmethod
+    def _confined(cls, path: str) -> Path:
+        return cls._confined_with_root(path)[0]
 
     # ------------------------------------------------------------------
     # Manifest parsing
     # ------------------------------------------------------------------
     @classmethod
     def parse_file(cls, path: str) -> list[dict[str, Any]]:
-        file_path = cls._confined(path)
-        # Inline containment guard: the resolved path must start with one of
-        # the allowed roots before any file operation (CodeQL recognises this
-        # shape; the helper above already enforces it).
-        if not any(str(file_path).startswith(str(Path(root).resolve())) for root in cls.allowed_roots()):
+        file_path, root = cls._confined_with_root(path)
+        if not str(file_path).startswith(str(root)):
             raise SCAError("The path is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
         if not file_path.is_file():
             raise SCAError("parse_file expects a file.")
@@ -157,8 +163,8 @@ class SCAEngine:
     @classmethod
     def inventory(cls, path: str) -> dict[str, Any]:
         """Builds the dependency inventory for a file or directory tree."""
-        target = cls._confined(path)
-        if not any(str(target).startswith(str(Path(root).resolve())) for root in cls.allowed_roots()):
+        target, root = cls._confined_with_root(path)
+        if not str(target).startswith(str(root)):
             raise SCAError("The path is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
         files = [target] if target.is_file() else [
             p for p in sorted(target.rglob("*"))
@@ -519,9 +525,10 @@ class SCAEngine:
         binary = cls._find("snyk")
         if not binary:
             return {"tool": "snyk", "executed": False, "status": "NOT_INSTALLED", "findings": []}
-        target = str(cls._confined(path))
-        if not any(target.startswith(str(Path(root).resolve())) for root in cls.allowed_roots()):
+        target_path, target_root = cls._confined_with_root(path)
+        if not str(target_path).startswith(str(target_root)):
             raise SCAError("The path is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
+        target = str(target_path)
         authenticated, source = cls._snyk_token_configured(binary)
         if not authenticated:
             return {
@@ -549,9 +556,10 @@ class SCAEngine:
     async def scan(cls, path: str, *, run_external: bool = True, timeout: int = 300) -> dict[str, Any]:
         """Inventories dependencies and maps vulnerabilities with real tools."""
         inventory = cls.inventory(path)
-        target = str(cls._confined(path))
-        if not any(target.startswith(str(Path(root).resolve())) for root in cls.allowed_roots()):
+        target_path, target_root = cls._confined_with_root(path)
+        if not str(target_path).startswith(str(target_root)):
             raise SCAError("The path is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
+        target = str(target_path)
         tool_runs: list[dict[str, Any]] = []
         findings: dict[tuple, dict[str, Any]] = {}
 
