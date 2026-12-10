@@ -148,7 +148,16 @@ def run_e2e_test():
         print(f"[E2E] Captured packet rows: {row_count}")
         if row_count > 0:
             packet_rows.first.click()
-            page.wait_for_timeout(500)
+            # The detail fetch is async: wait for the tree to render instead of
+            # racing it with a fixed sleep. The assertions below still verify
+            # the real content.
+            try:
+                page.wait_for_function(
+                    "document.querySelectorAll('#packetTreeContent .tree-node').length > 0",
+                    timeout=5000,
+                )
+            except Exception:
+                pass
             tree_text = page.locator("#packetTreeContent").inner_text()
             hex_text = page.locator("#packetHexBytes").inner_text()
             print(f"[E2E] First packet tree layers: {tree_text[:60]}...")
