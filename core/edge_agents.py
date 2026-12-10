@@ -244,7 +244,7 @@ class EdgeAgentRegistry:
     # Heartbeat
     # ------------------------------------------------------------------
     def heartbeat(self, worker_id: str, secret: str, *, health: dict[str, Any] | None = None, ip: str | None = None) -> dict[str, Any]:
-        worker = self.authenticate(worker_id, secret)
+        self.authenticate(worker_id, secret)
         now = _utc_now()
         with db.get_connection() as conn:
             conn.execute(
@@ -253,7 +253,6 @@ class EdgeAgentRegistry:
             )
             conn.commit()
         return {"worker_id": worker_id, "status": "ONLINE", "last_heartbeat_at": now}
-
     def _worker_view(self, worker: dict[str, Any]) -> dict[str, Any]:
         last = _parse_ts(worker.get("last_heartbeat_at"))
         online = bool(last and (datetime.datetime.now(datetime.timezone.utc) - last).total_seconds() <= HEARTBEAT_TTL_SECONDS)

@@ -60,14 +60,15 @@ class ZapClient:
         api_url = os.environ.get("ZAP_API_URL", "").strip()
         api_key = os.environ.get("ZAP_API_KEY", "").strip()
         if not api_url or not api_key:
+            creds: dict[str, str] = {}
             try:
                 from core.integrations.registry import integration_registry
 
                 creds = integration_registry.get_active_credential("owasp_zap") or {}
-                api_url = api_url or creds.get("api_url", "")
-                api_key = api_key or creds.get("api_key", "")
-            except Exception:
-                pass
+            except Exception:  # noqa: BLE001 - the integration registry is optional here
+                creds = {}
+            api_url = api_url or creds.get("api_url", "")
+            api_key = api_key or creds.get("api_key", "")
         if not api_url:
             raise ZapError("ZAP is not configured. Set ZAP_API_URL and ZAP_API_KEY (or the OWASP ZAP integration).")
         if not api_key:

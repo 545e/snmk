@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from core.app_security import require_role
+from core.error_sanitizer import safe_error
 from core.snort_engine import SnortEngine
 
 router = APIRouter(prefix="/api/snort", tags=["Snort IDS"])
@@ -43,7 +44,7 @@ async def snort_analyze(req: SnortAnalyzeRequest) -> dict[str, Any]:
             req.pcap_path, config_path=req.config_path, timeout=req.timeout
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=safe_error("Invalid Snort request.", exc)) from exc
 
     result["analyzed_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     _LATEST = result

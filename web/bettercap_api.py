@@ -23,17 +23,14 @@ from core.integrations.security_tooling import BettercapAdapter
 
 router = APIRouter(prefix="/api/bettercap", tags=["Bettercap Lab Sensor"])
 
-_tables_ready = False
-
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _ensure_tables() -> None:
-    global _tables_ready
-    if _tables_ready:
-        return
+    # CREATE TABLE IF NOT EXISTS is cheap and idempotent; keeping it stateless
+    # avoids a module-level mutable flag.
     with db.get_connection() as conn:
         conn.execute(
             """
@@ -47,7 +44,6 @@ def _ensure_tables() -> None:
             """
         )
         conn.commit()
-    _tables_ready = True
 
 
 def _credentials() -> dict[str, str]:
@@ -56,14 +52,15 @@ def _credentials() -> dict[str, str]:
     password = os.environ.get("BETTERCAP_PASSWORD", "").strip()
     if endpoint and username and password:
         return {"endpoint_url": endpoint, "username": username, "password": password}
+    creds: dict[str, str] = {}
     try:
         from core.integrations.registry import integration_registry
 
         creds = integration_registry.get_active_credential("bettercap") or {}
-        if creds.get("endpoint_url") and creds.get("username") and creds.get("password"):
-            return creds
-    except Exception:
-        pass
+    except Exception:  # noqa: BLE001 - the integration registry is optional here
+        creds = {}
+    if creds.get("endpoint_url") and creds.get("username") and creds.get("password"):
+        return creds
     raise HTTPException(
         status_code=400,
         detail="Bettercap is not configured. Set BETTERCAP_ENDPOINT/USERNAME/PASSWORD or the Bettercap integration.",

@@ -23,6 +23,7 @@ Recovered passwords are never logged or returned in clear text.
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import shutil
 import tempfile
@@ -185,7 +186,15 @@ class HydraEngine:
 
         work_dir = Path(tempfile.mkdtemp(prefix="snmk_hydra_"))
         password_file = work_dir / "candidates.txt"
-        password_file.write_text("\n".join(passwords) + "\n", encoding="utf-8")
+        # Owner-only permissions: the candidate list is sensitive and is
+        # deleted together with the whole work directory in `finally`.
+        fd = os.open(str(password_file), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(passwords) + "\n")
+        try:
+            os.chmod(password_file, 0o600)
+        except OSError:
+            pass
         output_file = work_dir / "hydra.out"
         command = [binary, "-l", username, "-P", str(password_file), "-t", "1", "-W", str(wait_seconds), "-f", "-o", str(output_file)]
         if port:
