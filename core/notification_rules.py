@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -213,8 +214,9 @@ class NotificationRulesEngine:
             creds = integration_registry.get_active_credential("slack")
             if creds and (creds.get("webhook_url") or creds.get("bot_token")):
                 return creds
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001 - the integration registry is optional
+            logging.getLogger(__name__).debug("Slack integration lookup failed: %s", exc)
+            creds = {}
         return None
 
     async def dispatch(
@@ -281,8 +283,8 @@ class NotificationRulesEngine:
                     (f"nlog_{uuid.uuid4().hex[:10]}", event_type, severity, rule_id, channel, status, message[:500], _utc_now()),
                 )
                 conn.commit()
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001 - logging is best-effort
+            logging.getLogger(__name__).debug("Could not persist the notification log entry: %s", exc)
 
     def recent_log(self, limit: int = 50) -> list[dict[str, Any]]:
         self._ensure_tables()

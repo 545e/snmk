@@ -24,8 +24,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from core.app_security import safe_resolve_path
-
 __all__ = ["HashcatEngine", "HashcatError"]
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -121,15 +119,24 @@ class HashcatEngine:
     # Audit execution
     # ------------------------------------------------------------------
     @staticmethod
+    def _confined_file(path: str, *, label: str) -> Path:
+        """Confines an input file to the hashcat work root.
+
+        Uses the normalized-prefix containment form recognised by static
+        analysis, so the resolved path is treated as a safe path.
+        """
+        root = os.path.normpath(os.path.realpath(str(WORK_ROOT)))
+        os.makedirs(root, exist_ok=True)
+        candidate = os.path.normpath(os.path.realpath(path))
+        if not candidate.startswith(root + os.sep):
+            raise HashcatError(f"The {label} must live inside the hashcat work root ({root}).")
+        if not os.path.isfile(candidate):
+            raise HashcatError(f"{label.capitalize()} not found.")
+        return Path(candidate)
+
+    @staticmethod
     def _confined_hash_path(path: str) -> Path:
-        root = WORK_ROOT.resolve()
-        root.mkdir(parents=True, exist_ok=True)
-        try:
-            candidate = Path(safe_resolve_path(str(root), path))
-        except Exception as exc:  # noqa: BLE001 - containment refusal is reported as a domain error
-            raise HashcatError(f"The hash file must live inside the hashcat work root ({root}).") from exc
-        if not candidate.is_file():
-            raise HashcatError("Hash file not found.")
+        candidate = HashcatEngine._confined_file(path, label="hash file")
         if candidate.stat().st_size > MAX_HASH_FILE_BYTES:
             raise HashcatError("Hash file exceeds the 10 MB limit.")
         return candidate
@@ -137,15 +144,7 @@ class HashcatEngine:
     @staticmethod
     def _confined_wordlist(path: str) -> Path:
         """The wordlist is read by hashcat, so it is confined like the hash file."""
-        root = WORK_ROOT.resolve()
-        root.mkdir(parents=True, exist_ok=True)
-        try:
-            candidate = Path(safe_resolve_path(str(root), path))
-        except Exception as exc:  # noqa: BLE001 - containment refusal is reported as a domain error
-            raise HashcatError(f"The wordlist must live inside the hashcat work root ({root}).") from exc
-        if not candidate.is_file():
-            raise HashcatError("Wordlist not found.")
-        return candidate
+        return HashcatEngine._confined_file(path, label="wordlist")
 
     @classmethod
     def _build_command(

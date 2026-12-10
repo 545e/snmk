@@ -680,8 +680,8 @@ class PhotoRecCarver:
         if proc is not None:
             try:
                 proc.terminate()
-            except OSError:
-                pass
+            except OSError as exc:
+                logging.getLogger(__name__).debug("Could not terminate PhotoRec: %s", exc)
         return True
 
 

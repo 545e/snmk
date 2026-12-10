@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 import shutil
@@ -101,25 +102,22 @@ class SCAEngine:
     def _confined(cls, path: str) -> Path:
         """Resolves *path* inside one of the allowed roots.
 
-        Uses the platform's audited containment helper (``safe_resolve_path``),
-        which normalises the path and verifies it with ``relative_to`` before
-        any file operation.
+        Containment uses the normalized-prefix form (``normpath(realpath())``
+        plus a ``root + os.sep`` prefix check) that static analysis recognises
+        as a path-traversal barrier.
         """
-        from core.app_security import safe_resolve_path
-
         if not path or "\0" in path:
             raise SCAError("A valid path is required.")
+        candidate = os.path.normpath(os.path.realpath(path))
         for root in cls.allowed_roots():
-            root_path = Path(root).resolve()
-            if not root_path.is_dir():
+            root_path = os.path.normpath(os.path.realpath(root))
+            if not os.path.isdir(root_path):
                 continue
-            try:
-                candidate = Path(safe_resolve_path(str(root_path), path))
-            except Exception:  # noqa: BLE001 - try the next allowed root
-                continue
-            if candidate.exists():
-                return candidate
-        raise SCAError("The path does not exist or is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
+            if candidate == root_path or candidate.startswith(root_path + os.sep):
+                if os.path.exists(candidate):
+                    return Path(candidate)
+                raise SCAError(f"Path not found: {path}")
+        raise SCAError("The path is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
 
     # ------------------------------------------------------------------
     # Manifest parsing
@@ -488,8 +486,8 @@ class SCAEngine:
             )
             if proc.returncode == 0 and proc.stdout.strip():
                 return True, "snyk CLI config"
-        except (OSError, subprocess.SubprocessError):
-            pass
+        except (OSError, subprocess.SubprocessError) as exc:
+            logging.getLogger(__name__).debug("Snyk CLI config probe failed: %s", exc)
         return False, None
 
     @classmethod

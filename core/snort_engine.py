@@ -86,9 +86,9 @@ class SnortEngine:
         Containment is checked on real paths, so ``..`` segments and symlinks
         cannot escape. Raises ``ValueError`` when the path is outside.
         """
-        resolved = os.path.realpath(path)
+        resolved = os.path.normpath(os.path.realpath(path))
         for root in cls._allowed_roots():
-            root_resolved = os.path.realpath(root)
+            root_resolved = os.path.normpath(os.path.realpath(root))
             if resolved == root_resolved or resolved.startswith(root_resolved + os.sep):
                 return resolved
         raise ValueError("Path is outside the allowed Snort roots (set SNORT_ALLOWED_ROOTS).")
