@@ -172,16 +172,21 @@ class SWAOrchestrator:
 
             await self.log(f"Scope Verified: {scope_res.reason}", "SUCCESS")
 
-            # Check and log tool inventory status
-            from core.scanner_integrations import ScannerIntegrations
-            inventory = ScannerIntegrations.get_tool_inventory()
-            active_tools = [name for name, meta in inventory.items() if meta["installed"]]
-            await self.log(f"Active Scanner Engines: {', '.join(active_tools)}", "INFO")
-
             # Phase 2: Autonomous Reconnaissance
             await queue_manager.emit_progress(self.scan_id, 15, "Phase 1/5: Autonomous Reconnaissance & OSINT")
+
+            # The tool inventory is informational and expensive on a cold
+            # cache (a subprocess probe per binary, ~1 min observed): run it
+            # concurrently with recon instead of delaying the phase start.
+            from core.scanner_integrations import ScannerIntegrations
+            inventory_task = asyncio.create_task(asyncio.to_thread(ScannerIntegrations.get_tool_inventory))
+
             recon_agent = ReconAgent(self.scan_id, self.job.target_url, timeout=self.config.timeout_sec)
             recon_data = await recon_agent.run()
+
+            inventory = await inventory_task
+            active_tools = [name for name, meta in inventory.items() if meta["installed"]]
+            await self.log(f"Active Scanner Engines: {', '.join(active_tools)}", "INFO")
 
             # Persist recon immediately: the dashboard reads subdomains from
             # this record, and the Nmap phase below can take minutes. Holding
