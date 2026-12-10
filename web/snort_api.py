@@ -8,6 +8,7 @@ persist them as SNMK findings. Detection mode only.
 from __future__ import annotations
 
 import datetime
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -82,4 +83,5 @@ def _persist_alerts(alerts: list[dict[str, Any]], pcap_path: str) -> dict[str, A
             db.add_finding(finding)
         return {"persisted": True, "scan_id": job.id, "findings_saved": len(findings)}
     except Exception as exc:  # noqa: BLE001 - report, never hide scan results
-        return {"persisted": False, "error": f"{exc.__class__.__name__}: {exc}"}
+        logging.getLogger(__name__).debug("Could not persist Snort alerts: %s", exc)
+        return {"persisted": False, "error": "PERSISTENCE_FAILED"}
