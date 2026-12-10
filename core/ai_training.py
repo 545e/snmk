@@ -10,6 +10,7 @@ import datetime
 import json
 import math
 import os
+import re
 import time
 from typing import Any
 
@@ -114,8 +115,13 @@ class AITrainingEngine:
         self.db.save_training_job(job)
 
         try:
+            # The job id is generated (train_<10 hex>); validate it anyway so a
+            # future caller cannot smuggle path components into the checkpoint
+            # directory, and keep the containment check on normalized paths.
+            if not re.fullmatch(r"train_[0-9a-f]{10}", job_id):
+                raise ValueError("Invalid training job id.")
             checkpoint_root = os.path.normpath(os.path.realpath(self.checkpoint_dir))
-            job_checkpoint_dir = os.path.normpath(os.path.realpath(os.path.join(self.checkpoint_dir, job_id)))
+            job_checkpoint_dir = os.path.normpath(os.path.realpath(os.path.join(checkpoint_root, job_id)))
             if not job_checkpoint_dir.startswith(checkpoint_root + os.sep):
                 raise ValueError(f"Invalid checkpoint directory for job {job_id!r}.")
             os.makedirs(job_checkpoint_dir, exist_ok=True)
