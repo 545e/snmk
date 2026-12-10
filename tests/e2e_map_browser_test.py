@@ -156,8 +156,9 @@ def run_e2e_test():
                     "document.querySelectorAll('#packetTreeContent .tree-node').length > 0",
                     timeout=5000,
                 )
-            except Exception:
-                pass
+            except Exception as exc:  # noqa: BLE001 - the assertions below verify content
+                # Rendering may be slow on CI; do not hide why we moved on.
+                print(f"[E2E] Packet tree wait skipped: {exc.__class__.__name__}")
             tree_text = page.locator("#packetTreeContent").inner_text()
             hex_text = page.locator("#packetHexBytes").inner_text()
             print(f"[E2E] First packet tree layers: {tree_text[:60]}...")
