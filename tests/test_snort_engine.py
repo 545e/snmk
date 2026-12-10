@@ -74,6 +74,7 @@ def test_detect_is_honest_about_missing_binary(monkeypatch):
 def test_analyze_pcap_runs_process_and_parses_output(tmp_path, monkeypatch):
     import asyncio
 
+    monkeypatch.setenv("SNORT_ALLOWED_ROOTS", str(tmp_path))
     pcap = tmp_path / "capture.pcap"
     pcap.write_bytes(b"\xd4\xc3\xb2\xa1fake pcap")
     config = tmp_path / "snort.lua"
@@ -96,6 +97,7 @@ def test_analyze_pcap_runs_process_and_parses_output(tmp_path, monkeypatch):
 def test_analyze_pcap_rejects_invalid_input(tmp_path, monkeypatch):
     import asyncio
 
+    monkeypatch.setenv("SNORT_ALLOWED_ROOTS", str(tmp_path))
     monkeypatch.setattr(SnortEngine, "find_binary", staticmethod(lambda: "snort"))
     with pytest.raises(ValueError):
         asyncio.run(SnortEngine.analyze_pcap(str(tmp_path / "missing.pcap")))
@@ -103,6 +105,28 @@ def test_analyze_pcap_rejects_invalid_input(tmp_path, monkeypatch):
     not_pcap.write_text("hello")
     with pytest.raises(ValueError):
         asyncio.run(SnortEngine.analyze_pcap(str(not_pcap)))
+
+
+def test_analyze_pcap_rejects_paths_outside_allowed_roots(tmp_path, monkeypatch):
+    import asyncio
+
+    monkeypatch.setattr(SnortEngine, "find_binary", staticmethod(lambda: "snort"))
+    monkeypatch.setenv("SNORT_ALLOWED_ROOTS", str(tmp_path / "allowed"))
+    outside = tmp_path / "outside.pcap"
+    outside.write_bytes(b"x")
+    with pytest.raises(ValueError, match="outside the allowed Snort roots"):
+        asyncio.run(SnortEngine.analyze_pcap(str(outside)))
+
+
+def test_find_config_is_confined(tmp_path, monkeypatch):
+    import os
+
+    config = tmp_path / "snort.lua"
+    config.write_text("-- minimal\n", encoding="utf-8")
+    monkeypatch.setenv("SNORT_ALLOWED_ROOTS", str(tmp_path))
+    assert SnortEngine.find_config(str(config)) == os.path.realpath(str(config))
+    monkeypatch.setenv("SNORT_ALLOWED_ROOTS", str(tmp_path / "elsewhere"))
+    assert SnortEngine.find_config(str(config)) is None
 
 
 def test_api_status_and_analyze_unavailable(monkeypatch, tmp_path):

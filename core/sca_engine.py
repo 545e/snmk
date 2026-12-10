@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -553,16 +554,19 @@ class SCAEngine:
 
             dc = cls._find("dependency-check")
             if dc:
-                out_file = str(Path(target).resolve().parent / f"dc_{uuid.uuid4().hex[:8]}.json") if Path(target).is_file() else str(Path(target).resolve() / f"dc_{uuid.uuid4().hex[:8]}.json")
-                code, out, err = await cls._run([dc, "--project", "snmk", "--scan", target, "--format", "JSON", "--out", out_file], timeout)
-                parsed = []
-                if code == 0 and os.path.isfile(out_file):
-                    with open(out_file, encoding="utf-8", errors="replace") as handle:
-                        parsed = cls._parse_dependency_check(handle.read())
-                    try:
-                        os.remove(out_file)
-                    except OSError:
-                        pass
+                # The report is written to a fresh private temp directory, not
+                # next to the analyzed target: the output path must never be
+                # derived from a caller-supplied path.
+                report_dir = tempfile.mkdtemp(prefix="snmk-dc-")
+                out_file = os.path.join(report_dir, f"dc_{uuid.uuid4().hex[:8]}.json")
+                try:
+                    code, out, err = await cls._run([dc, "--project", "snmk", "--scan", target, "--format", "JSON", "--out", out_file], timeout)
+                    parsed = []
+                    if code == 0 and os.path.isfile(out_file):
+                        with open(out_file, encoding="utf-8", errors="replace") as handle:
+                            parsed = cls._parse_dependency_check(handle.read())
+                finally:
+                    shutil.rmtree(report_dir, ignore_errors=True)
                 tool_runs.append({"tool": "dependency-check", "executed": True, "exit_code": code, "findings": len(parsed), "error": None if code == 0 else err.strip()[-300:]})
                 cls._merge(findings, parsed, "dependency-check")
             else:

@@ -32,6 +32,7 @@ _COMMON_CONFIG_PATHS = (
     "/usr/local/etc/snort/snort.lua",
     r"C:\Snort\etc\snort.lua",
 )
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 
 def _utc_now() -> str:
@@ -65,20 +66,50 @@ def _iso_timestamp(value: Any) -> str:
 class SnortEngine:
     """Detection, configuration discovery and PCAP analysis through Snort 3."""
 
+    @classmethod
+    def _allowed_roots(cls) -> list[str]:
+        """Roots an analysis input may live under (``SNORT_ALLOWED_ROOTS``)."""
+        raw = os.environ.get("SNORT_ALLOWED_ROOTS", "")
+        if raw.strip():
+            return [os.path.abspath(item) for item in raw.split(os.pathsep) if item.strip()]
+        return [
+            PROJECT_ROOT,
+            "/etc/snort",
+            "/usr/local/etc/snort",
+            r"C:\Snort\etc",
+        ]
+
+    @classmethod
+    def _confined(cls, path: str) -> str:
+        """Resolves ``path`` and refuses anything outside the allowed roots.
+
+        Containment is checked on real paths, so ``..`` segments and symlinks
+        cannot escape. Raises ``ValueError`` when the path is outside.
+        """
+        resolved = os.path.realpath(path)
+        for root in cls._allowed_roots():
+            root_resolved = os.path.realpath(root)
+            if resolved == root_resolved or resolved.startswith(root_resolved + os.sep):
+                return resolved
+        raise ValueError("Path is outside the allowed Snort roots (set SNORT_ALLOWED_ROOTS).")
+
     @staticmethod
     def find_binary() -> str | None:
-        project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
         for candidate in ("snort", "snort.exe"):
-            bundled = os.path.join(project_root, "tools", "bin", candidate)
+            bundled = os.path.join(PROJECT_ROOT, "tools", "bin", candidate)
             if os.path.isfile(bundled):
                 return bundled
         return shutil.which("snort") or shutil.which("snort.exe")
 
-    @staticmethod
-    def find_config(explicit: str | None = None) -> str | None:
+    @classmethod
+    def find_config(cls, explicit: str | None = None) -> str | None:
         candidate = (explicit or os.environ.get("SNORT_CONFIG") or "").strip()
         if candidate:
-            return candidate if os.path.isfile(candidate) else None
+            try:
+                resolved = cls._confined(candidate)
+            except ValueError:
+                return None
+            return resolved if os.path.isfile(resolved) else None
         for path in _COMMON_CONFIG_PATHS:
             if os.path.isfile(path):
                 return path
@@ -210,7 +241,7 @@ class SnortEngine:
         if not binary:
             return {"status": "UNAVAILABLE", "message": "Snort is not installed on the host.", "alerts": [], "summary": cls.summarize([])}
 
-        resolved = os.path.realpath(pcap_path)
+        resolved = cls._confined(pcap_path)
         if not os.path.isfile(resolved):
             raise ValueError("PCAP file not found.")
         if not resolved.lower().endswith(_ALLOWED_SUFFIXES):
