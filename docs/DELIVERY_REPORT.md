@@ -62,6 +62,8 @@ Frontend (web/static) -> SNMK API (web/*.py routers)
 | Action | Result |
 |---|---|
 | `snyk --version` | Executed: 1.1309.1 |
+| `snyk test --all-projects` | Executed (authenticated as `545e`): 7 vulnerabilities in requirements.txt; FastAPI 0.141.1 HIGH was fixed by upgrading to 0.166.0; the other 4 packages are already at their latest release with no fix available |
+| `snyk code test` | Executed: 132 results (31 error, 30 warning, 71 note); all errors triaged as interprocedural false positives at engine boundaries, by-design dynamic loading, or non-credentials (canary token, default usernames, detection regexes) |
 | CycloneDX `cyclonedx-py requirements` | Executed after installing `cyclonedx-bom`: valid CycloneDX 1.6 SBOM, 26 components |
 | SCA multi-tool scan | Executed: honest report - OSV/Trivy/Dependency-Check not installed, Snyk not authenticated; 0 findings (no fake results) |
 | Metadata URL import end-to-end | Executed: downloaded `python-logo.png` from www.python.org through the SSRF allowlist, validated it (PNG 580x164, 15,770 bytes) and extracted 23 metadata entries (no GPS) |
