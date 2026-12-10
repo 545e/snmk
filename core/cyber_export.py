@@ -158,9 +158,11 @@ class CyberExportEngine:
                     query += " AND scan_id = ?"
                     params.append(scan_id)
                 if severity_filter:
-                    placeholders = ",".join("?" for _ in severity_filter)
-                    query += f" AND UPPER(severity) IN ({placeholders})"
-                    params.extend([s.upper() for s in severity_filter])
+                    # The SQL text stays static: the list is passed as one
+                    # JSON parameter and expanded by SQLite, so a caller
+                    # value can never influence the query string.
+                    query += " AND UPPER(severity) IN (SELECT UPPER(value) FROM json_each(?))"
+                    params.append(json.dumps([str(s) for s in severity_filter]))
                 if category_filter:
                     query += " AND (owasp_category LIKE ? OR title LIKE ?)"
                     params.extend([f"%{category_filter}%", f"%{category_filter}%"])
