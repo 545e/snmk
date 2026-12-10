@@ -15,7 +15,7 @@ never shown as connected, installed or healthy unless the backend verified it.
 | OSINT dorking | `GET /api/osint/dork/templates`, `POST /api/osint/dork/build`, `GET /api/osint/dork/history` | Builds reviewable queries for an authorized domain; never scrapes Google |
 | Clickjacking | `POST /api/hardening/clickjacking`, `POST /api/hardening/security-headers/native` | Passive header assessment; cookie values are never returned |
 | IP intelligence | `GET /api/ip-intelligence/providers`, `POST /api/ip-intelligence/lookup` | IP2Location when configured, otherwise the native geo engine; always labelled approximate |
-| Slack | `GET /api/notifications/status`, `GET/POST/PATCH/DELETE /api/notifications/rules`, `POST /api/notifications/test`, `GET /api/notifications/log` | Rules are redacted before dispatch; unconfigured Slack is reported, not faked |
+| Slack | `GET /api/notifications/status`, `GET/POST/PATCH/DELETE /api/notifications/rules`, `POST /api/notifications/dispatch-test`, `GET /api/notifications/log` | Rules are redacted before dispatch; unconfigured Slack is reported, not faked |
 | Bettercap | `GET /api/bettercap/status`, `POST /api/bettercap/session`, `GET /api/bettercap/events`, `GET /api/bettercap/events/history` | Passive only; events are redacted and persisted |
 | Edge agents | `GET /api/edge/status`, `POST /api/edge/enroll`, `POST /api/edge/heartbeat`, `GET /api/edge/jobs/next`, `POST /api/edge/jobs/{id}/result`, admin worker/job endpoints | Enrolment-token gated; encrypted worker secrets; signed jobs and results; revocation |
 | OWASP ZAP | `GET /api/zap/status`, `GET /api/zap/alerts`, `POST /api/zap/spider`, `GET /api/zap/spider/{id}`, `POST /api/zap/active-scan` | Real ZAP JSON API; active scan needs authorization and a lab target |

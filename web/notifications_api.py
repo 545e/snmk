@@ -99,7 +99,7 @@ async def delete_rule(rule_id: str) -> dict[str, Any]:
     return {"rule_id": rule_id, "deleted": notification_rules.delete_rule(rule_id)}
 
 
-@router.post("/test", dependencies=[Depends(require_role(["admin"]))])
+@router.post("/dispatch-test", dependencies=[Depends(require_role(["admin"]))])
 async def dispatch_test(req: DispatchTest) -> dict[str, Any]:
     """Dispatches a redacted test event through the matching rules."""
     try:
