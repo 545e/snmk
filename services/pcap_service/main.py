@@ -81,11 +81,15 @@ async def upload_pcap_endpoint(
     analysis_id = str(uuid.uuid4())
     job_dir = os.path.join(UPLOAD_STORAGE_DIR, analysis_id)
     os.makedirs(job_dir, exist_ok=True)
-    save_path = os.path.join(job_dir, filename)
 
-    # Defense in depth: the resolved destination must stay inside the job directory.
-    job_dir_real = os.path.realpath(job_dir)
-    if os.path.commonpath([job_dir_real, os.path.realpath(save_path)]) != job_dir_real:
+    # The destination is rebuilt from the job directory and the bare file
+    # name, then checked with the plain normalized-prefix guard before any
+    # write: the uploaded name can never select another directory.
+    job_dir_real = os.path.normpath(os.path.realpath(job_dir))
+    save_path = os.path.normpath(os.path.realpath(os.path.join(job_dir_real, os.path.basename(filename))))
+    if not save_path.startswith(job_dir_real):
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+    if os.path.commonpath([job_dir_real, save_path]) != job_dir_real:
         raise HTTPException(status_code=400, detail="Invalid filename.")
 
     content = await file.read()
