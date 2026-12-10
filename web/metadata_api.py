@@ -172,8 +172,14 @@ def _remove_analysis(analysis_id: str) -> None:
     analysis = _ANALYSES.pop(analysis_id, None)
     if not analysis:
         return
+    root = os.path.normpath(os.path.realpath(str(TEMP_ROOT)))
+    directory = os.path.normpath(os.path.realpath(str(analysis["directory"])))
+    if not directory.startswith(root):
+        return
+    if os.path.commonpath([root, directory]) != root:
+        return
     try:
-        shutil.rmtree(analysis["directory"], ignore_errors=False)
+        shutil.rmtree(directory, ignore_errors=False)
     except OSError:
         pass  # cleanup failure must not break the request
 
@@ -468,7 +474,13 @@ async def metadata_gps(analysis_id: str) -> dict[str, Any]:
 async def metadata_image(analysis_id: str) -> FileResponse:
     """Serves the original image for preview (no filesystem path is exposed)."""
     analysis = _get(analysis_id)
-    return FileResponse(_guarded_path(analysis["original_file"]), media_type=analysis["file_info"]["mime_type"])
+    original = os.path.normpath(os.path.realpath(str(analysis["original_file"])))
+    root = os.path.normpath(os.path.realpath(str(TEMP_ROOT)))
+    if not original.startswith(root):
+        raise HTTPException(status_code=400, detail="Invalid image reference.")
+    if os.path.commonpath([root, original]) != root:
+        raise HTTPException(status_code=400, detail="Invalid image reference.")
+    return FileResponse(original, media_type=analysis["file_info"]["mime_type"])
 
 
 @router.post("/{analysis_id}/remove", dependencies=[Depends(require_role(["admin", "operator"]))])
@@ -481,20 +493,21 @@ async def metadata_remove(analysis_id: str, req: RemoveRequest) -> dict[str, Any
     directory = Path(analysis["directory"])
     extension = _EXTENSIONS.get(analysis["file_info"]["format"], ".img")
     cleaned_path = directory / f"cleaned{extension}"
+    root = os.path.normpath(os.path.realpath(str(TEMP_ROOT)))
+    original_str = os.path.normpath(os.path.realpath(str(analysis["original_file"])))
+    cleaned_str = os.path.normpath(os.path.realpath(str(cleaned_path)))
+    for label, candidate in (("original file", original_str), ("cleaned file", cleaned_str)):
+        if not candidate.startswith(root) or os.path.commonpath([root, candidate]) != root:
+            raise HTTPException(status_code=400, detail=f"Invalid {label} reference.")
     try:
         removal = remove_metadata(
-            analysis["original_file"], str(cleaned_path),
+            original_str, cleaned_str,
             strategy=req.strategy, allowed_root=str(TEMP_ROOT),
         )
-        verification = verify_removal(analysis["metadata"], str(cleaned_path), allowed_root=str(TEMP_ROOT))
-        comparison = compare_metadata(analysis["metadata"], str(cleaned_path), allowed_root=str(TEMP_ROOT))
+        verification = verify_removal(analysis["metadata"], cleaned_str, allowed_root=str(TEMP_ROOT))
+        comparison = compare_metadata(analysis["metadata"], cleaned_str, allowed_root=str(TEMP_ROOT))
     except MetadataError as exc:
         raise _metadata_error(exc) from exc
-
-    root = os.path.normpath(os.path.realpath(str(TEMP_ROOT)))
-    cleaned_str = os.path.normpath(os.path.realpath(str(cleaned_path)))
-    if not cleaned_str.startswith(root + os.sep):
-        raise HTTPException(status_code=400, detail="Invalid cleaned file reference.")
 
     analysis["removal"] = {**removal, "strategy": req.strategy, "cleaned_file": cleaned_str,
                            "cleaned_size": os.path.getsize(cleaned_str)}
