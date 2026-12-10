@@ -23,6 +23,7 @@ Recovered passwords are never logged or returned in clear text.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import re
 import shutil
@@ -193,8 +194,8 @@ class HydraEngine:
             handle.write("\n".join(passwords) + "\n")
         try:
             os.chmod(password_file, 0o600)
-        except OSError:
-            pass
+        except OSError as exc:
+            logging.getLogger(__name__).debug("Could not tighten permissions on the candidate file: %s", exc)
         output_file = work_dir / "hydra.out"
         command = [binary, "-l", username, "-P", str(password_file), "-t", "1", "-W", str(wait_seconds), "-f", "-o", str(output_file)]
         if port:

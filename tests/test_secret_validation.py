@@ -207,8 +207,8 @@ class TestScannerIntegration:
 # Opt-in live validation (network fully mocked)
 # --------------------------------------------------------------------------
 import urllib.error
+import urllib.request
 
-import core.secret_validation as secret_validation
 from core.secret_validation import _RejectRedirects, validate_online
 
 
@@ -236,7 +236,7 @@ class _FakeOpener:
 
 def _install_opener(monkeypatch, opener):
     monkeypatch.setattr(
-        secret_validation.urllib.request, "build_opener", lambda *a, **k: opener
+        urllib.request, "build_opener", lambda *a, **k: opener
     )
     return opener
 
@@ -248,7 +248,7 @@ class TestOnlineValidation:
         def fail(*a, **k):
             raise AssertionError("network must not be used without consent")
 
-        monkeypatch.setattr(secret_validation.urllib.request, "build_opener", fail)
+        monkeypatch.setattr(urllib.request, "build_opener", fail)
         out = validate_online("github_token", self.TOKEN)
         assert out["checked"] is False
         assert out["reason"] == "consent_required"
@@ -257,7 +257,7 @@ class TestOnlineValidation:
         def fail(*a, **k):
             raise AssertionError("no endpoint should be contacted")
 
-        monkeypatch.setattr(secret_validation.urllib.request, "build_opener", fail)
+        monkeypatch.setattr(urllib.request, "build_opener", fail)
         out = validate_online("mystery_kind", "whatever", consent=True)
         assert out["reason"] == "no_safe_endpoint"
 
