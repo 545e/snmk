@@ -62,7 +62,12 @@ class PcapForensicsEngine:
         # 3. Write securely to temporary file for Scapy rdpcap
         temp_dir = tempfile.gettempdir()
         safe_name = os.path.basename(filename).replace("..", "")
-        temp_path = os.path.join(temp_dir, f"snmk_forensics_{sha256_hash[:8]}_{safe_name}")
+        temp_dir_real = os.path.normpath(os.path.realpath(temp_dir))
+        temp_path = os.path.normpath(os.path.realpath(os.path.join(temp_dir_real, f"snmk_forensics_{sha256_hash[:8]}_{safe_name}")))
+        if not temp_path.startswith(temp_dir_real):
+            return {"success": False, "error": "Invalid upload name."}
+        if os.path.commonpath([temp_dir_real, temp_path]) != temp_dir_real:
+            return {"success": False, "error": "Invalid upload name."}
 
         try:
             with open(temp_path, "wb") as f:

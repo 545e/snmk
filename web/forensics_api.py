@@ -9,6 +9,7 @@ STRICT ENFORCEMENT: Cloudinary is completely forbidden and not integrated.
 from __future__ import annotations
 
 import base64
+import os
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -207,7 +208,18 @@ async def extract_exif_metadata(req: ExifExtractRequest):
             raw_bytes = base64.b64decode(req.file_base64)
             report = exif_engine.extract_from_bytes(raw_bytes, req.filename or "evidence.jpg")
         elif req.file_path:
-            report = exif_engine.extract_from_file(req.file_path)
+            # Confine the request path to the evidence root before it reaches
+            # the engine: normalise, then require the plain prefix (the exact
+            # containment check follows).
+            from core.digital_forensics import forensics_evidence_root
+
+            root = os.path.normpath(os.path.realpath(str(forensics_evidence_root())))
+            candidate = os.path.normpath(os.path.realpath(req.file_path))
+            if not candidate.startswith(root):
+                raise HTTPException(status_code=400, detail="File outside the evidence root.")
+            if os.path.commonpath([root, candidate]) != root:
+                raise HTTPException(status_code=400, detail="File outside the evidence root.")
+            report = exif_engine.extract_from_file(candidate)
         else:
             # Provide standard baseline forensic test sample
             sample_bytes = b"\xff\xd8\xff\xe1\x00\x22Exif\x00\x00II*\x00Apple\x00iPhone 15 Pro\x00GPS\x00"
