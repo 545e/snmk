@@ -622,8 +622,6 @@ async def add_security_headers(request: Request, call_next):
 
         del response.headers["x-powered-by"]
 
-    response.headers["Server"] = "SWA-Secured"
-
     
 
     # 5. Prevent caching of sensitive API data
@@ -7518,6 +7516,53 @@ app.include_router(infrastructure_router)
 from web.api_security_api import router as api_security_router
 
 app.include_router(api_security_router)
+
+from web.osint_api import router as osint_router
+
+app.include_router(osint_router)
+
+from web.snort_api import router as snort_router
+
+app.include_router(snort_router)
+
+from web.password_security_api import router as password_audit_router
+from web.password_security_api import hydra_router
+
+app.include_router(password_audit_router)
+
+app.include_router(hydra_router)
+
+from web.hardening_api import router as hardening_router
+
+app.include_router(hardening_router)
+
+from web.sca_api import router as sca_router
+
+app.include_router(sca_router)
+
+from web.ip_intel_api import router as ip_intel_router
+
+app.include_router(ip_intel_router)
+
+from web.edge_agent_api import router as edge_agent_router
+
+app.include_router(edge_agent_router)
+
+from web.notifications_api import router as notifications_router
+
+app.include_router(notifications_router)
+
+from web.bettercap_api import router as bettercap_router
+
+app.include_router(bettercap_router)
+
+from web.verification_api import router as verification_router
+
+app.include_router(verification_router)
+
+from web.zap_api import router as zap_router
+
+app.include_router(zap_router)
 
 # Include Master Unified API v1 Router
 from web.v1.router import v1_router

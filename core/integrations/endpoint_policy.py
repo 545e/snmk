@@ -65,6 +65,13 @@ PROVIDER_HOST_SUFFIXES = {
     "alienvault_otx": ("alienvault.com",),
     "urlhaus": ("abuse.ch",),
     "tenable": ("tenable.com",),
+    "ip2location": ("ip2location.io",),
+    "ipinfodb": ("ipinfodb.com",),
+    "slack": ("slack.com",),
+    "securityheaders": ("securityheaders.com",),
+    "snyk": ("snyk.io",),
+    "bettercap": (),
+    "owasp_zap": (),
     # Self-hosted or mirror-able products: any public host is accepted.
     "splunk": (),
     "elastic_security": (),

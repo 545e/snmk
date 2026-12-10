@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -66,6 +67,8 @@ class CarvingJob:
     start_time: str
     end_time: Optional[str] = None
     log_messages: List[str] = field(default_factory=list)
+    error: Optional[str] = None
+    recovered_files: List[Dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -387,6 +390,7 @@ class PhotoRecCarver:
 
     def __init__(self):
         self._jobs: Dict[str, CarvingJob] = {}
+        self._procs: Dict[str, Any] = {}
         self._lock = threading.Lock()
 
     @staticmethod
@@ -478,7 +482,7 @@ class PhotoRecCarver:
         }
 
     def start_carving_job(self, source_target: str, partition_mode: str, file_types: List[str], destination_dir: str) -> CarvingJob:
-        """Initialize and run a background PhotoRec carving job with telemetry."""
+        """Initialise and run a real PhotoRec carving job with telemetry."""
         job_id = f"CARVE-{uuid.uuid4().hex[:8].upper()}"
         # The recovered files are written where the operator says, so the
         # destination has to stay inside the evidence root: otherwise the
@@ -497,57 +501,163 @@ class PhotoRecCarver:
             partition_mode=partition_mode or "WHOLE",
             file_types=file_types or ["jpg", "png", "pdf", "docx", "zip", "sqlite"],
             destination_dir=out_str,
-            status="RUNNING",
+            status="QUEUED",
             progress_pct=0.0,
             sectors_processed=0,
-            total_sectors=1000000,
+            total_sectors=0,
             files_recovered_count=0,
-            recovered_by_type={ft: 0 for ft in file_types},
+            recovered_by_type={},
             start_time=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            log_messages=[f"[{datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')}] Carving job {job_id} initialized on {source_target}"]
+            log_messages=[f"[{datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')}] Carving job {job_id} queued for {source_target}"],
         )
 
         with self._lock:
             self._jobs[job_id] = job
 
-        # Launch simulated or actual background carver
-        thread = threading.Thread(target=self._run_carving_simulation, args=(job,), daemon=True)
+        thread = threading.Thread(target=self._run_carving_job, args=(job,), daemon=True)
         thread.start()
-
         return job
 
-    def _run_carving_simulation(self, job: CarvingJob):
-        """Simulate high-throughput forensic sector sweep and carving."""
-        total_steps = 10
-        step_sectors = job.total_sectors // total_steps
+    @staticmethod
+    def _find_photorec() -> Optional[str]:
+        """Returns the real PhotoRec executable path, or None."""
+        project_root = Path(__file__).resolve().parent.parent
+        for candidate in ("photorec", "photorec.exe"):
+            bundled = project_root / "tools" / "bin" / candidate
+            if bundled.is_file():
+                return str(bundled)
+        return shutil.which("photorec") or shutil.which("photorec.exe")
 
-        for i in range(1, total_steps + 1):
-            time.sleep(0.5)  # Responsive telemetry update
+    def _photorec_command(self, job: CarvingJob) -> Optional[List[str]]:
+        """Builds the PhotoRec argv for a job, or None when it is not installed.
+
+        PhotoRec batch mode reads commands after ``/cmd``. ``fileopt`` selects
+        the signature families to carve; ``search`` starts the recovery.
+        """
+        binary = self._find_photorec()
+        if not binary:
+            return None
+        log_path = os.path.join(job.destination_dir, "photorec.log")
+        cmd = [binary, "/d", job.destination_dir, "/log", log_path, "/cmd", job.source_target]
+        if job.partition_mode == "UNALLOCATED":
+            cmd.append("partition_none")
+        cmd.append("fileopt,everything,disable")
+        for file_type in job.file_types:
+            cmd.extend([file_type, "enable"])
+        cmd.append("search")
+        return cmd
+
+    def _run_carving_job(self, job: CarvingJob) -> None:
+        """Runs PhotoRec (no shell) and reports only what actually happened."""
+        now = lambda: datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")  # noqa: E731
+        command = self._photorec_command(job)
+        if not command:
             with self._lock:
-                if job.status == "STOPPED":
-                    break
-                job.progress_pct = round((i / total_steps) * 100.0, 1)
-                job.sectors_processed = i * step_sectors
-
-                # Simulate carved file hits
-                for ft in job.file_types:
-                    hits = 1 if i % 2 == 0 else 0
-                    job.recovered_by_type[ft] = job.recovered_by_type.get(ft, 0) + hits
-                job.files_recovered_count = sum(job.recovered_by_type.values())
-                job.log_messages.append(
-                    f"[{datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')}] "
-                    f"Sector {job.sectors_processed:,} processed. Total recovered: {job.files_recovered_count} artifacts."
-                )
-
-        with self._lock:
-            if job.status != "STOPPED":
-                job.status = "COMPLETED"
-                job.progress_pct = 100.0
+                job.status = "UNAVAILABLE"
+                job.error = "PHOTOREC_NOT_INSTALLED"
                 job.end_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
                 job.log_messages.append(
-                    f"[{datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')}] "
-                    f"Carving complete. Verified {job.files_recovered_count} files stored in {job.destination_dir}"
+                    f"[{now()}] PhotoRec is not installed. Install testdisk/photorec or place the "
+                    "binary in tools/bin. No files were carved."
                 )
+            return
+        if not os.path.exists(job.source_target):
+            with self._lock:
+                job.status = "FAILED"
+                job.error = "SOURCE_NOT_FOUND"
+                job.end_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                job.log_messages.append(f"[{now()}] Source '{job.source_target}' does not exist. No files were carved.")
+            return
+
+        with self._lock:
+            job.status = "RUNNING"
+            job.log_messages.append(f"[{now()}] Executing: {' '.join(command)}")
+
+        try:
+            proc = subprocess.Popen(
+                command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+                shell=False,
+            )
+        except OSError as exc:
+            with self._lock:
+                job.status = "FAILED"
+                job.error = safe_log_text(exc)
+                job.end_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                job.log_messages.append(f"[{now()}] Failed to start PhotoRec: {job.error}")
+            return
+
+        self._procs[job.job_id] = proc
+        sectors_re = re.compile(r"(\d+)\s+sectors?\s+ok", re.IGNORECASE)
+        try:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                text = line.strip()
+                if not text:
+                    continue
+                with self._lock:
+                    if job.status == "STOPPED":
+                        break
+                    if len(job.log_messages) < 1000:
+                        job.log_messages.append(f"[{now()}] {text[:300]}")
+                    match = sectors_re.search(text)
+                    if match:
+                        job.sectors_processed = int(match.group(1))
+            return_code = proc.wait()
+        finally:
+            self._procs.pop(job.job_id, None)
+
+        recovered = self._collect_recovered(job)
+        with self._lock:
+            job.recovered_files = recovered
+            job.recovered_by_type = {}
+            for item in recovered:
+                ext = item["type"]
+                job.recovered_by_type[ext] = job.recovered_by_type.get(ext, 0) + 1
+            job.files_recovered_count = len(recovered)
+            if job.status == "STOPPED":
+                job.log_messages.append(f"[{now()}] Job stopped by the examiner.")
+            elif return_code == 0:
+                job.status = "COMPLETED"
+                job.progress_pct = 100.0
+                job.log_messages.append(
+                    f"[{now()}] Carving complete. {job.files_recovered_count} files recovered in {job.destination_dir}."
+                )
+            else:
+                job.status = "FAILED"
+                job.error = f"PHOTOREC_EXIT_{return_code}"
+                job.log_messages.append(f"[{now()}] PhotoRec exited with code {return_code}.")
+            job.end_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+    def _collect_recovered(self, job: CarvingJob) -> List[Dict[str, Any]]:
+        """Inventories the files PhotoRec actually wrote, with real SHA-256 hashes."""
+        root = os.path.realpath(job.destination_dir)
+        results: List[Dict[str, Any]] = []
+        for dirpath, _dirnames, filenames in os.walk(root):
+            for filename in filenames:
+                if filename in ("photorec.log",):
+                    continue
+                full_path = os.path.join(dirpath, filename)
+                try:
+                    if not os.path.isfile(full_path):
+                        continue
+                    ext = os.path.splitext(filename)[1].lower().lstrip(".") or "unknown"
+                    digest = hashlib.sha256()
+                    with open(full_path, "rb") as handle:
+                        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                            digest.update(chunk)
+                    results.append({
+                        "path": os.path.relpath(full_path, root),
+                        "type": ext,
+                        "size_bytes": os.path.getsize(full_path),
+                        "sha256": digest.hexdigest(),
+                    })
+                except OSError:
+                    continue
+        return results
 
     def get_job(self, job_id: str) -> Optional[CarvingJob]:
         with self._lock:
@@ -559,14 +669,21 @@ class PhotoRecCarver:
 
     def cancel_job(self, job_id: str) -> bool:
         with self._lock:
-            if job_id in self._jobs:
-                self._jobs[job_id].status = "STOPPED"
-                self._jobs[job_id].end_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
-                self._jobs[job_id].log_messages.append(
-                    f"[{datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')}] Job manually halted by examiner."
-                )
-                return True
-        return False
+            job = self._jobs.get(job_id)
+            if not job or job.status not in ("QUEUED", "RUNNING"):
+                return False
+            job.status = "STOPPED"
+            job.end_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            job.log_messages.append(
+                f"[{datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')}] Job manually halted by examiner."
+            )
+            proc = self._procs.get(job_id)
+        if proc is not None:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+        return True
 
 
 # =====================================================================
@@ -591,30 +708,6 @@ class AutopsyCaseManager:
     def __init__(self):
         self._cases: Dict[str, AutopsyCase] = {}
         self._lock = threading.Lock()
-        self._seed_default_cases()
-
-    def _seed_default_cases(self):
-        case_id = "CASE-2026-001"
-        self._cases[case_id] = AutopsyCase(
-            case_id=case_id,
-            case_name="Operation Iron Gate Incident Triage",
-            case_number="IR-SNMK-9921",
-            examiner_name="Principal Forensics Specialist",
-            description="Enterprise perimeter breach investigation and compromised database endpoint analysis.",
-            created_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            data_sources=[
-                {"source_id": "DS-01", "name": "win2022_srv_c_drive.e01", "type": "E01_IMAGE", "size": "64.2 GB", "status": "MOUNTED_RO"},
-                {"source_id": "DS-02", "name": "mobile_android_dump.tar", "type": "MOBILE_BACKUP", "size": "12.8 GB", "status": "INDEXED"}
-            ],
-            ingest_modules_enabled=["mod_hash_lookup", "mod_file_id", "mod_keyword", "mod_exif", "mod_artifacts"],
-            ingest_status="COMPLETED",
-            ingest_progress=100.0,
-            discovered_artifacts=[
-                {"id": "ART-01", "type": "Web Shell", "source": "inetpub/wwwroot/eval_backdoor.aspx", "confidence": "HIGH", "ts": "2026-11-12T14:22:10Z"},
-                {"id": "ART-02", "type": "Exfiltrated DB Dump", "source": "temp/users_export_dump.sql", "confidence": "CONFIRMED", "ts": "2026-11-12T15:01:45Z"},
-                {"id": "ART-03", "type": "Malicious Registry RunKey", "source": "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "confidence": "HIGH", "ts": "2026-11-12T15:10:00Z"},
-            ]
-        )
 
     def create_case(self, case_name: str, case_number: str, examiner_name: str, description: str) -> AutopsyCase:
         case_id = f"CASE-{uuid.uuid4().hex[:8].upper()}"
@@ -654,26 +747,29 @@ class AutopsyCaseManager:
             return True
 
     def trigger_ingest(self, case_id: str, modules: List[str]) -> bool:
+        """Records ingest modules for a case.
+
+        Autopsy performs the ingest itself; SNMK does not imitate it. When the
+        Autopsy executable is not installed the case is marked
+        ``MANUAL_IMPORT_REQUIRED`` and the supported path is importing an
+        Autopsy export through :mod:`core.forensic_cases`. Returns True only
+        when Autopsy is actually available.
+        """
+        from core.forensic_cases import detect_autopsy
+
+        detection = detect_autopsy()
         with self._lock:
             case = self._cases.get(case_id)
             if not case:
                 return False
             case.ingest_modules_enabled = modules
-            case.ingest_status = "RUNNING"
-            case.ingest_progress = 10.0
-
-        def _simulate_ingest():
-            for p in [25.0, 50.0, 75.0, 100.0]:
-                time.sleep(0.4)
-                with self._lock:
-                    if case_id in self._cases:
-                        self._cases[case_id].ingest_progress = p
-            with self._lock:
-                if case_id in self._cases:
-                    self._cases[case_id].ingest_status = "COMPLETED"
-
-        threading.Thread(target=_simulate_ingest, daemon=True).start()
-        return True
+            if not detection.get("installed"):
+                case.ingest_status = "MANUAL_IMPORT_REQUIRED"
+                case.ingest_progress = 0.0
+                return False
+            case.ingest_status = "READY_FOR_AUTOPSY_IMPORT"
+            case.ingest_progress = 0.0
+            return True
 
 
 # =====================================================================
