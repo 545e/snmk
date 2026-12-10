@@ -65,6 +65,7 @@ Frontend (web/static) -> SNMK API (web/*.py routers)
 | CycloneDX `cyclonedx-py requirements` | Executed after installing `cyclonedx-bom`: valid CycloneDX 1.6 SBOM, 26 components |
 | SCA multi-tool scan | Executed: honest report - OSV/Trivy/Dependency-Check not installed, Snyk not authenticated; 0 findings (no fake results) |
 | Metadata URL import end-to-end | Executed: downloaded `python-logo.png` from www.python.org through the SSRF allowlist, validated it (PNG 580x164, 15,770 bytes) and extracted 23 metadata entries (no GPS) |
+| Live HTTP smoke test | Executed: `uvicorn web.server:app` on 127.0.0.1:8123 - `/health` 200; Snort, Edge, Hashcat, Hydra, SCA, Notifications, Bettercap and ZAP status endpoints 200; pipeline verification `overall=PASS` (34 tools: 26 pass, 8 unavailable, 0 fail) |
 | Snort / Hashcat / Hydra / PhotoRec / ZAP daemon | Not executed: binaries/daemon not installed on this host |
 
 ## 5. Database changes
