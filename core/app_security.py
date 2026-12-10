@@ -177,14 +177,25 @@ def safe_resolve_path(base_directory: str, untrusted_filename: str) -> str:
     """
     if not untrusted_filename:
         raise ValueError("Filename cannot be empty")
-    
+
     # Strip null bytes
     sanitized = untrusted_filename.replace("\0", "")
-    
-    # Take basename or normalize relative parts
+
+    # Keep only the final path component: a caller-supplied name can never
+    # select a parent directory, an absolute path or a drive root. Anything
+    # that tries is rejected outright rather than silently renamed.
+    name_only = Path(sanitized).name
+    if name_only != sanitized or name_only in ("", ".", ".."):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Security Violation: Invalid file path or path traversal detected."
+        )
+    sanitized = name_only
+
+    # Normalize relative parts and confine the result to base_directory
     base_path = Path(base_directory).resolve()
     target_path = (base_path / sanitized).resolve()
-    
+
     try:
         # Check if target_path is relative to base_path
         target_path.relative_to(base_path)
