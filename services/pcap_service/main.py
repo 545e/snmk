@@ -35,6 +35,20 @@ os.makedirs(UPLOAD_STORAGE_DIR, exist_ok=True)
 ACTIVE_ANALYSES: Dict[str, PcapAnalysisResult] = {}
 
 
+def sanitize_upload_filename(filename: Optional[str]) -> str:
+    """Reduce a client-supplied filename to a safe basename.
+
+    Both POSIX and Windows separators are handled regardless of the host OS, so
+    names such as ``../../evil.pcap`` or ``..\\..\\evil.pcap`` cannot escape the
+    per-analysis job directory.
+    """
+    name = (filename or "").replace("\\", "/").split("/")[-1]
+    name = name.replace("\x00", "").strip()
+    if name in ("", ".", ".."):
+        return "capture.pcap"
+    return name
+
+
 # --- Health & Readiness ---
 
 @app.get("/health")
@@ -59,7 +73,7 @@ async def upload_pcap_endpoint(
     file: UploadFile = File(...)
 ):
     """Uploads and triggers an asynchronous deep packet inspection job on a .pcap or .pcapng file."""
-    filename = file.filename or "capture.pcap"
+    filename = sanitize_upload_filename(file.filename)
     ext = os.path.splitext(filename)[1].lower()
     if ext not in (".pcap", ".pcapng", ".cap"):
         raise HTTPException(status_code=400, detail="Invalid file format. Only .pcap, .pcapng, and .cap captures are supported.")
@@ -68,6 +82,11 @@ async def upload_pcap_endpoint(
     job_dir = os.path.join(UPLOAD_STORAGE_DIR, analysis_id)
     os.makedirs(job_dir, exist_ok=True)
     save_path = os.path.join(job_dir, filename)
+
+    # Defense in depth: the resolved destination must stay inside the job directory.
+    job_dir_real = os.path.realpath(job_dir)
+    if os.path.commonpath([job_dir_real, os.path.realpath(save_path)]) != job_dir_real:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
 
     content = await file.read()
     if len(content) > 50 * 1024 * 1024:
