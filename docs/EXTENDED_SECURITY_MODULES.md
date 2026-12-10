@@ -69,6 +69,11 @@ management (create / enable / disable / delete).
 ## Safety rules enforced in code
 
 - No shell execution: every external process is started with an argument list.
+- Plain-HTTP requests are redirected to HTTPS by the application itself
+  (301 for GET/HEAD, 308 otherwise) when the client really used HTTP or a
+  trusted proxy reports `X-Forwarded-Proto: http`; loopback proxies and local
+  development are never redirected into a loop. The redirect response carries
+  the same hardening headers as normal responses.
 - Snort runs in detection mode only.
 - Hydra execution requires an authorized lab target, an owner-approved test
   account, a bounded attempt budget and a minimum delay; credentials are
