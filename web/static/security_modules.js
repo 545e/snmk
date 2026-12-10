@@ -305,3 +305,39 @@ async function deleteNotificationRule(ruleId) {
     }
     loadNotificationRulesPanel();
 }
+
+async function loadZapStatus() {
+    const out = document.getElementById('secModZapOutput');
+    if (!out) return;
+    out.textContent = 'Checking ZAP...';
+    try {
+        const data = await _secModRequest('/api/zap/status');
+        if (data.connected) {
+            out.textContent = `ZAP CONNECTED\nVersion: ${_secModEscape(data.version)}\nPassive records pending: ${_secModEscape(data.passive_records_pending)}`;
+        } else {
+            out.textContent = `ZAP ${_secModEscape(data.status)}\n${_secModEscape(data.message || '')}`;
+        }
+    } catch (e) {
+        out.textContent = 'Error: ' + e.message;
+    }
+}
+
+async function loadZapAlerts() {
+    const base = (document.getElementById('secModZapBase') || {}).value || '';
+    const out = document.getElementById('secModZapOutput');
+    if (!out) return;
+    out.textContent = 'Loading ZAP alerts...';
+    try {
+        const query = base.trim() ? '?baseurl=' + encodeURIComponent(base.trim()) : '';
+        const data = await _secModRequest('/api/zap/alerts' + query);
+        const alerts = data.alerts || [];
+        if (!alerts.length) { out.textContent = 'No ZAP alerts were returned.'; return; }
+        out.textContent = alerts.map(a => [
+            `[${a.severity}] ${a.name}`,
+            `  ${a.url || ''}${a.parameter ? ' (' + a.parameter + ')' : ''}`,
+            `  ${(a.solution || '').slice(0, 180)}`
+        ].join('\n')).join('\n\n');
+    } catch (e) {
+        out.textContent = 'Error: ' + e.message;
+    }
+}

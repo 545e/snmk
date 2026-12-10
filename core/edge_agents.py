@@ -41,7 +41,8 @@ from core.database import db
 
 __all__ = ["EdgeAgentRegistry", "EdgeAgentError", "edge_registry"]
 
-ENROLLMENT_TOKEN_ENV = "SNMK_EDGE_ENROLLMENT_TOKEN"
+# Environment variable name, not a secret.
+ENROLLMENT_TOKEN_ENV = "SNMK_EDGE_ENROLLMENT_TOKEN"  # nosec B105
 HEARTBEAT_TTL_SECONDS = 120
 MAX_CAPABILITIES = 50
 MAX_PAYLOAD_BYTES = 256 * 1024

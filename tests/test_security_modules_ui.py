@@ -47,6 +47,8 @@ def test_controller_is_served_and_complete():
         "createNotificationRule",
         "toggleNotificationRule",
         "deleteNotificationRule",
+        "loadZapStatus",
+        "loadZapAlerts",
     ):
         assert f"function {function_name}" in js, function_name
     # No hardcoded "connected" claims: statuses are derived from API responses.
