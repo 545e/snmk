@@ -25,6 +25,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -403,10 +404,25 @@ class SCAEngine:
     # ------------------------------------------------------------------
     @staticmethod
     def _find(binary: str) -> str | None:
-        bundled = PROJECT_ROOT / "tools" / "bin" / binary
-        if bundled.is_file():
-            return str(bundled)
-        return shutil.which(binary) or shutil.which(f"{binary}.exe") or shutil.which(f"{binary}.cmd")
+        candidates = [binary]
+        if os.name == "nt":
+            candidates += [f"{binary}.exe", f"{binary}.cmd", f"{binary}.bat"]
+        for candidate in candidates:
+            bundled = PROJECT_ROOT / "tools" / "bin" / candidate
+            if bundled.is_file():
+                return str(bundled)
+        # Console scripts installed into the active Python environment are not
+        # necessarily on PATH (e.g. a virtualenv that was not activated).
+        scripts_dir = Path(sys.prefix) / ("Scripts" if os.name == "nt" else "bin")
+        for candidate in candidates:
+            local = scripts_dir / candidate
+            if local.is_file():
+                return str(local)
+        for candidate in candidates:
+            found = shutil.which(candidate)
+            if found:
+                return found
+        return None
 
     @classmethod
     def tool_status(cls) -> list[dict[str, Any]]:
