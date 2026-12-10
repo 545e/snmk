@@ -35,7 +35,12 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y libpcap-dev
+          # Package names differ across runner images (libpcap-dev disappeared
+          # from ubuntu-26.04). Try the known names, then continue: capture
+          # tests skip themselves when the headers are unavailable.
+          sudo apt-get install -y libpcap-dev \
+            || sudo apt-get install -y libpcap0.8-dev \
+            || echo "::warning::libpcap headers are not available on this image; PCAP-dependent tests will skip."
 
       - name: Install Dependencies
         run: |
@@ -80,6 +85,10 @@ jobs:
         run: |
           # Surface the failing tests as workflow annotations so the
           # failure is visible without downloading the artifact.
+          if [ ! -f pytest-report.txt ]; then
+            echo "::warning::No pytest report was produced (an earlier step failed)."
+            exit 0
+          fi
           grep -E '^(FAILED|ERROR)' pytest-report.txt | head -40 | while read -r line; do
             echo "::error::$line"
           done
@@ -171,7 +180,8 @@ jobs:
 
       - name: Secret scan with Gitleaks
         run: |
-          go install github.com/gitleaks/gitleaks/v8@v8.30.1
+          # v8.30.1 still declares the legacy module path.
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
           "$(go env GOPATH)/bin/gitleaks" dir . --config .gitleaks.toml --redact
 
       - name: Upload SBOM
