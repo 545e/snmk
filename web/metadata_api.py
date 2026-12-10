@@ -63,6 +63,16 @@ ALLOWED_IMPORT_HOSTS = [
     if host.strip()
 ]
 
+# The assembled import URL must match this exactly. The host is an allowlisted
+# entry; the path and query may only use characters that keep the URL
+# unambiguous for every parser. In particular backslashes, whitespace and
+# control characters are refused, so the path cannot be reinterpreted as part
+# of the authority.
+_SAFE_IMPORT_URL = re.compile(
+    r"https://(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.\-]+)"
+    r"(?:/[A-Za-z0-9._~!$&'()*+,;=:@/?%\-]*)?"
+)
+
 
 def _matched_import_host(hostname: str) -> str | None:
     """Returns the exact allowlist entry matching a hostname, if any."""
@@ -110,7 +120,19 @@ def _canonical_import_url(url: str) -> str:
     host_part = f"[{matched}]" if ":" in matched else matched
     path = parsed.path or "/"
     query = f"?{parsed.query}" if parsed.query else ""
-    return f"https://{host_part}{path}{query}"
+    canonical = f"https://{host_part}{path}{query}"
+    if not _SAFE_IMPORT_URL.fullmatch(canonical):
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "METADATA_URL_BLOCKED", "message": "The URL path contains unsupported characters."},
+        )
+    reparsed = urlparse(canonical)
+    if reparsed.scheme != "https" or reparsed.hostname != matched:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "METADATA_URL_BLOCKED", "message": "The URL could not be normalised safely."},
+        )
+    return canonical
 
 router = APIRouter(prefix="/api/metadata", tags=["Metadata Intelligence"])
 _ANALYSES: dict[str, dict[str, Any]] = {}
@@ -278,6 +300,8 @@ def _assert_public_url(url: str) -> None:
         raise HTTPException(status_code=400, detail={"error": "METADATA_URL_BLOCKED", "message": "Host could not be resolved."}) from exc
     for address in addresses:
         ip = ipaddress.ip_address(address)
+        if getattr(ip, "ipv4_mapped", None) is not None:
+            ip = ip.ipv4_mapped
         if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
             raise HTTPException(
                 status_code=400,
@@ -354,6 +378,15 @@ async def metadata_import_url(req: UrlImportRequest) -> dict[str, Any]:
             current = _canonical_import_url(current)
             current = validate_integration_endpoint(current, provider_id="metadata_url_import")
             _assert_public_url(current)
+            # Final parser-confusion guard: only a well-formed https URL on the
+            # allowlisted host (no userinfo, port, backslashes or whitespace)
+            # may be requested. This is also the check static analysis sees as
+            # the SSRF barrier right before the request.
+            if not _SAFE_IMPORT_URL.fullmatch(current):
+                raise HTTPException(
+                    status_code=400,
+                    detail={"error": "METADATA_URL_BLOCKED", "message": "The URL is not a safe import URL."},
+                )
             async with httpx.AsyncClient(follow_redirects=False, timeout=30.0) as client:
                 async with client.stream("GET", current) as response:
                     if response.status_code in (301, 302, 303, 307, 308):

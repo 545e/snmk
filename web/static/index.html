@@ -154,6 +154,11 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
                 <span>Security Tools</span>
             </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemSecurityModules" onclick="navToView('security_modules')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>
+                <span>Extended Modules</span>
+                <span class="nav-badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; font-size: 9px; padding: 1px 5px; border-radius: 4px; margin-left: auto;">NEW</span>
+            </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemWebSecurity" onclick="navToView('web_security')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
                 <span>Web Security</span>
@@ -5591,6 +5596,111 @@ Content-Type: application/json
     </div>
 </div>
 
+<!-- View: Extended Security Modules -->
+<div id="viewSecurityModules" class="swa-view">
+    <div class="swa-view-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+        <div>
+            <h2 class="swa-view-title" style="font-size: 22px; font-weight: 800; color: var(--text-title); margin: 0 0 6px 0; display: flex; align-items: center; gap: 10px;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>
+                Extended Security Modules
+                <span class="nav-badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; font-size: 10px; padding: 2px 8px; border-radius: 6px; font-weight: 700;">LIVE BACKEND STATUS</span>
+            </h2>
+            <p class="swa-view-subtitle" style="font-size: 13.5px; color: var(--text-muted); margin: 0;">
+                Snort IDS, offline password audit, SCA/SBOM, authorized OSINT, edge workers and notifications. Every indicator below comes from the backend -- nothing is assumed connected.
+            </p>
+        </div>
+        <button class="btn btn-primary" onclick="loadSecurityModules()">Refresh Status</button>
+    </div>
+
+    <!-- Real status grid -->
+    <div id="secModStatusGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 20px;">
+        <div style="color: var(--text-muted); font-size: 13px;">Loading real module status...</div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <!-- OSINT dork builder -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;">
+            <label style="font-weight: 700; font-size: 13px;">Authorized OSINT query builder</label>
+            <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 10px 0;">Builds a reviewable Google query for a domain you are authorized to assess. Nothing is scraped or downloaded.</p>
+            <input id="secModDorkDomain" placeholder="example.com" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-dark); color: var(--text-title); margin-bottom: 8px; box-sizing: border-box;">
+            <select id="secModDorkTemplate" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-dark); color: var(--text-title); margin-bottom: 8px;"></select>
+            <button class="btn btn-secondary" onclick="buildSecurityDork()" style="width: 100%;">Build Query</button>
+            <pre id="secModDorkOutput" style="margin-top: 10px; padding: 10px; background: var(--bg-dark); border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-all; min-height: 48px;">No query built yet.</pre>
+        </div>
+
+        <!-- Clickjacking assessment -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;">
+            <label style="font-weight: 700; font-size: 13px;">Clickjacking assessment (defensive)</label>
+            <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 10px 0;">Checks X-Frame-Options, CSP frame-ancestors, policy conflicts and framing cookie attributes. Cookie values are never returned.</p>
+            <input id="secModClickTarget" placeholder="https://your-authorized-app.example" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-dark); color: var(--text-title); margin-bottom: 8px; box-sizing: border-box;">
+            <button class="btn btn-secondary" onclick="runClickjackingAssessment()" style="width: 100%;">Run Assessment</button>
+            <pre id="secModClickOutput" style="margin-top: 10px; padding: 10px; background: var(--bg-dark); border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-word; min-height: 48px;">No assessment run yet.</pre>
+        </div>
+
+        <!-- Snort PCAP -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;">
+            <label style="font-weight: 700; font-size: 13px;">Snort IDS -- PCAP analysis</label>
+            <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 10px 0;">Detection mode only. Requires the Snort binary and a snort.lua configuration on the server.</p>
+            <input id="secModSnortPcap" placeholder="C:\evidence\capture.pcap" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-dark); color: var(--text-title); margin-bottom: 8px; box-sizing: border-box;">
+            <button class="btn btn-secondary" onclick="analyzeSnortPcap()" style="width: 100%;">Analyze PCAP</button>
+            <pre id="secModSnortOutput" style="margin-top: 10px; padding: 10px; background: var(--bg-dark); border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-word; min-height: 48px;">No PCAP analyzed yet.</pre>
+        </div>
+
+        <!-- Hash identification -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;">
+            <label style="font-weight: 700; font-size: 13px;">Password hash identification</label>
+            <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 10px 0;">Heuristic mode candidates. Audits are offline-only and require authorization in the API.</p>
+            <input id="secModHashInput" placeholder="paste a hash" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-dark); color: var(--text-title); margin-bottom: 8px; box-sizing: border-box;">
+            <button class="btn btn-secondary" onclick="identifySecurityHash()" style="width: 100%;">Identify</button>
+            <pre id="secModHashOutput" style="margin-top: 10px; padding: 10px; background: var(--bg-dark); border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-word; min-height: 48px;">No hash identified yet.</pre>
+        </div>
+
+        <!-- SCA inventory -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;">
+            <label style="font-weight: 700; font-size: 13px;">Software composition inventory</label>
+            <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 10px 0;">Parses real manifests/lockfiles inside the allowed SCA roots and reports resolved vs. unresolved versions.</p>
+            <input id="secModScaPath" placeholder="C:\Users\krish\snmk" value="C:\Users\krish\snmk" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-dark); color: var(--text-title); margin-bottom: 8px; box-sizing: border-box;">
+            <button class="btn btn-secondary" onclick="runSecurityScaInventory()" style="width: 100%;">Inventory Dependencies</button>
+            <pre id="secModScaOutput" style="margin-top: 10px; padding: 10px; background: var(--bg-dark); border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-word; min-height: 48px;">No inventory run yet.</pre>
+        </div>
+
+        <!-- Pipeline verification -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;">
+            <label style="font-weight: 700; font-size: 13px;">End-to-end pipeline verification</label>
+            <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 10px 0;">Checks registry, handler resolution, executable detection, API route and database persistence for every tool.</p>
+            <button class="btn btn-secondary" onclick="verifySecurityPipeline()" style="width: 100%;">Verify Pipeline</button>
+            <pre id="secModVerifyOutput" style="margin-top: 10px; padding: 10px; background: var(--bg-dark); border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-word; min-height: 48px;">No verification run yet.</pre>
+        </div>
+
+        <!-- Edge workers -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;">
+            <label style="font-weight: 700; font-size: 13px;">Edge workers</label>
+            <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 10px 0;">Registered workers with heartbeat-derived status. Revocation takes effect immediately.</p>
+            <button class="btn btn-secondary" onclick="loadEdgeWorkersPanel()" style="width: 100%;">Load Workers</button>
+            <div id="secModEdgeOutput" style="margin-top: 10px; font-size: 12px; color: var(--text-muted);">No workers loaded yet.</div>
+        </div>
+
+        <!-- Notification rules -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;">
+            <label style="font-weight: 700; font-size: 13px;">Slack notification rules</label>
+            <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 10px 0;">Rules are stored on the backend and every message is redacted before dispatch.</p>
+            <input id="secModRuleName" placeholder="Rule name" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-dark); color: var(--text-title); margin-bottom: 8px; box-sizing: border-box;">
+            <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                <select id="secModRuleEvent" style="flex: 2; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-dark); color: var(--text-title);"></select>
+                <select id="secModRuleSeverity" style="flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-dark); color: var(--text-title);">
+                    <option>INFO</option><option>LOW</option><option>MEDIUM</option><option selected>HIGH</option><option>CRITICAL</option>
+                </select>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-secondary" onclick="createNotificationRule()" style="flex: 1;">Create Rule</button>
+                <button class="btn btn-secondary" onclick="loadNotificationRulesPanel()" style="flex: 1;">Load Rules</button>
+            </div>
+            <div id="secModRulesOutput" style="margin-top: 10px; font-size: 12px; color: var(--text-muted);">No rules loaded yet.</div>
+        </div>
+    </div>
+</div>
+<!-- /viewSecurityModules -->
+
 <!-- View: Enterprise Plugin Management -->
 <div id="viewPlugins" class="swa-view">
     <div class="swa-page-header" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
@@ -8264,6 +8374,7 @@ Content-Type: application/json
     <script src="app.js?v=3.6.0"></script>
     <script src="plugins.js?v=1.0.0"></script>
     <script src="digital_forensics.js"></script>
+<script src="security_modules.js?v=1.0.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
 <div id="apiKeyModal" class="modal-custom-overlay" style="display: none;">

@@ -113,8 +113,15 @@ async def import_autopsy_results(
     case_id: str,
     manifest: str = Form(..., description='JSON: {"files": [{"filename": "...", "original_path": "...", "recovery_type": "...", "provided_sha256": "..."}]}'),
     files: list[UploadFile] = File(...),
+    source_tool: str = Form("autopsy", description="autopsy|dumpster|photorec|manual"),
 ) -> dict[str, Any]:
-    """Imports an Autopsy export: a manifest plus the recovered files."""
+    """Imports recovered files: a manifest plus the files themselves.
+
+    Works for an Autopsy export and for the manual export of a recovery app
+    such as Dumpster (no undocumented API is used).
+    """
+    if source_tool not in ("autopsy", "dumpster", "photorec", "manual"):
+        raise HTTPException(status_code=422, detail="source_tool must be autopsy, dumpster, photorec or manual.")
     if not db.get_forensic_case(case_id):
         raise HTTPException(status_code=404, detail=f"Forensic case {case_id} not found.")
     # Case IDs are generated as fc_<12 hex>; anything else cannot be a real case
@@ -142,7 +149,7 @@ async def import_autopsy_results(
             if not safe_name:
                 continue
             await _save_upload(upload, Path(os.path.join(upload_dir_str, safe_name)))
-        return import_recovered_files(case_id, Path(upload_dir_str), entries)
+        return import_recovered_files(case_id, Path(upload_dir_str), entries, source_tool=source_tool)
     finally:
         shutil.rmtree(upload_dir_str, ignore_errors=True)
 

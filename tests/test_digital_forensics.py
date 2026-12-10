@@ -4,6 +4,10 @@ Tests physical media inspection, PhotoRec file carving station with 'Left ⬅ Ba
 Autopsy case management, ExifTool GPS extraction (zero Cloudinary), and Chain-of-Custody ledger.
 """
 
+import hashlib
+import sys
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -83,8 +87,9 @@ def test_photorec_browser_is_confined_to_the_evidence_root(evidence_root):
         outside.unlink(missing_ok=True)
 
 
-def test_photorec_carving_lifecycle(evidence_root):
-    """Verify carving job creation, status tracking, and cancellation."""
+def test_photorec_carving_lifecycle(evidence_root, monkeypatch):
+    """Verify carving job creation, honest unavailable state, and cancellation."""
+    monkeypatch.setattr(photorec_carver, "_find_photorec", staticmethod(lambda: None))
     out_dir = evidence_root / "carve_out"
     job = photorec_carver.start_carving_job(
         source_target="DEV-DISK-001",
@@ -93,21 +98,58 @@ def test_photorec_carving_lifecycle(evidence_root):
         destination_dir=str(out_dir)
     )
     assert job.job_id.startswith("CARVE-")
-    assert job.status in ("RUNNING", "COMPLETED")
-    assert job.total_sectors > 0
-
+    # Without the PhotoRec binary the job must report UNAVAILABLE, never fake
+    # progress or recovered files.
+    deadline = time.time() + 5
+    while time.time() < deadline and photorec_carver.get_job(job.job_id).status not in ("UNAVAILABLE", "FAILED", "COMPLETED"):
+        time.sleep(0.05)
     status = photorec_carver.get_job(job.job_id)
     assert status is not None
-    assert status.job_id == job.job_id
-
-    # Test safe cancellation
-    cancelled = photorec_carver.cancel_job(job.job_id)
-    assert cancelled is True
-    assert photorec_carver.get_job(job.job_id).status == "STOPPED"
+    assert status.status == "UNAVAILABLE"
+    assert status.error == "PHOTOREC_NOT_INSTALLED"
+    assert status.files_recovered_count == 0
+    assert photorec_carver.cancel_job(job.job_id) is False
 
 
-def test_autopsy_case_workflows():
-    """Verify Autopsy case creation, data source attachment, and ingest pipeline."""
+def test_photorec_carving_runs_real_process(evidence_root, monkeypatch):
+    """The carver inventories only files an actual process wrote."""
+    source = evidence_root / "source.img"
+    source.write_bytes(b"fake disk image")
+    out_dir = evidence_root / "carve_real"
+    script = (
+        "import pathlib, sys; d = pathlib.Path(sys.argv[1]); "
+        "(d / 'recovered_01.jpg').write_bytes(b'JPEG-BYTES'); "
+        "(d / 'recovered_02.png').write_bytes(b'PNG-BYTES')"
+    )
+    monkeypatch.setattr(
+        photorec_carver,
+        "_photorec_command",
+        lambda job: [sys.executable, "-c", script, job.destination_dir],
+    )
+    job = photorec_carver.start_carving_job(
+        source_target=str(source),
+        partition_mode="WHOLE",
+        file_types=["jpg", "png"],
+        destination_dir=str(out_dir),
+    )
+    deadline = time.time() + 20
+    while time.time() < deadline and photorec_carver.get_job(job.job_id).status in ("QUEUED", "RUNNING"):
+        time.sleep(0.05)
+    status = photorec_carver.get_job(job.job_id)
+    assert status.status == "COMPLETED", status.log_messages
+    assert status.files_recovered_count == 2
+    assert status.recovered_by_type == {"jpg": 1, "png": 1}
+    hashes = {item["type"]: item["sha256"] for item in status.recovered_files}
+    assert hashes["jpg"] == hashlib.sha256(b"JPEG-BYTES").hexdigest()
+
+
+def test_autopsy_case_workflows(monkeypatch):
+    """Verify Autopsy case creation, data source attachment, and honest ingest state."""
+    import core.forensic_cases as forensic_cases
+
+    monkeypatch.setattr(
+        forensic_cases, "detect_autopsy", lambda *a, **k: {"installed": False, "error": "AUTOPSY_NOT_INSTALLED"}
+    )
     mgr = AutopsyCaseManager()
     case = mgr.create_case(
         case_name="Breach Analysis Alpha",
@@ -124,9 +166,10 @@ def test_autopsy_case_workflows():
     updated = mgr.get_case(case.case_id)
     assert len(updated.data_sources) == 1
 
-    # Trigger ingest modules
+    # Ingest cannot be faked: without Autopsy it is a manual import workflow.
     ingest_ok = mgr.trigger_ingest(case.case_id, ["mod_hash_lookup", "mod_exif"])
-    assert ingest_ok is True
+    assert ingest_ok is False
+    assert mgr.get_case(case.case_id).ingest_status == "MANUAL_IMPORT_REQUIRED"
 
 
 def test_exiftool_gps_extraction_and_zero_cloudinary():

@@ -1793,6 +1793,7 @@ const VIEW_CONTAINER_MAP = {
     'compare': 'viewCompare',
     'tools': 'viewTools',
     'registry': 'viewTools',
+    'security_modules': 'viewSecurityModules',
     'web_security': 'viewWebSecurity',
     'all_tools': 'viewAllTools',
     'network_security': 'viewNetworkSecurity',
@@ -1858,6 +1859,7 @@ const BREADCRUMB_MAP = {
     'vulnerabilities': 'Security Operations / Vulnerabilities & Findings',
     'compare': 'Security Operations / Scan Comparison',
     'tools': 'Security Tools / Integrated Security Toolkit Hub',
+    'security_modules': 'Security Tools / Extended Security Modules',
     'web_security': 'Security Tools / Web Application Security (OWASP Top 10)',
     'network_security': 'Security Tools / Network Security & Infrastructure Recon',
     'api_security': 'Security Tools / API Security & WAF Rules',
@@ -1991,6 +1993,8 @@ function navToView(view, updateHash = true) {
     } else if (targetContainerId === 'viewTools') {
         loadToolRegistry();
         if (typeof loadToolDependencyCenter === 'function') loadToolDependencyCenter();
+    } else if (targetContainerId === 'viewSecurityModules') {
+        if (typeof loadSecurityModules === 'function') loadSecurityModules();
     } else if (targetContainerId === 'viewAllTools') {
         initAllToolsView();
     } else if (targetContainerId === 'viewAgents') {

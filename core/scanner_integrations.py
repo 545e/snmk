@@ -120,6 +120,48 @@ class ScannerIntegrations:
         return {k: dict(v) for k, v in inventory.items()}
 
     @staticmethod
+    def _inventory_entry(
+        *,
+        tool_id: str,
+        name: str,
+        category: str,
+        binary: str,
+        version_args: list[str],
+        capability: str,
+        input_requirements: str,
+        output_format: str,
+        docs_url: str,
+        install_guide: str,
+        scan_profiles: list[str],
+        safe_command_example: str,
+        extra_paths: list[str] | None = None,
+        missing_health: str = "NOT INSTALLED",
+    ) -> dict[str, Any]:
+        """Builds one inventory entry from real host detection.
+
+        ``installed`` and ``version`` are derived from the binary that was
+        actually found; nothing is assumed.
+        """
+        path = ScannerIntegrations._find_binary(binary, extra_paths)
+        return {
+            "id": tool_id,
+            "name": name,
+            "category": category,
+            "installed": bool(path),
+            "binary_path": path,
+            "version": ScannerIntegrations._get_version(path, version_args) if path else None,
+            "capability": capability,
+            "supported_os": ["Windows", "Linux", "macOS"],
+            "input_requirements": input_requirements,
+            "output_format": output_format,
+            "docs_url": docs_url,
+            "install_guide": install_guide,
+            "scan_profiles": scan_profiles,
+            "safe_command_example": safe_command_example,
+            "health_status": "HEALTHY" if path else missing_health,
+        }
+
+    @staticmethod
     def _detect_tool_inventory() -> dict[str, dict[str, Any]]:
         """Inspects host system for security tool binaries and versions (uncached)."""
         inventory = {}
@@ -484,6 +526,149 @@ class ScannerIntegrations:
             "safe_command_example": "snmk_fast_scan.exe --ports 127.0.0.1 80,443,8000,8080",
             "health_status": "HEALTHY" if (fast_scanner_bin and os.path.isfile(fast_scanner_bin)) else "NOT COMPILED"
         }
+
+        # ------------------------------------------------------------------
+        # Additional security tools (real host detection, never assumed)
+        # ------------------------------------------------------------------
+        inventory["snort"] = ScannerIntegrations._inventory_entry(
+            tool_id="snort", name="Snort 3 Intrusion Detection System",
+            category="SIEM, EDR & Intrusion Detection",
+            binary="snort", version_args=["-V"],
+            capability="Rule-based network intrusion detection, protocol inspection and PCAP alert analysis.",
+            input_requirements="Authorized PCAP file or mirrored-sensor interface; Snort ruleset.",
+            output_format="JSON alerts (unified2/alert_json), text",
+            docs_url="https://docs.snort.org/",
+            install_guide="Install Snort 3 from https://www.snort.org/downloads or your package manager (apt install snort).",
+            scan_profiles=["Offline PCAP Analysis", "Passive Sensor (IDS)"],
+            safe_command_example='snort -c /etc/snort/snort.lua -r capture.pcap -A alert_json -q',
+        )
+        inventory["bettercap"] = ScannerIntegrations._inventory_entry(
+            tool_id="bettercap", name="Bettercap Network Security Framework",
+            category="Network Discovery & Analysis",
+            binary="bettercap", version_args=["-version"],
+            capability="Authorized network discovery, passive event collection and lab traffic analysis via its REST API.",
+            input_requirements="Isolated lab interface or authorized capture; bettercap REST API credentials.",
+            output_format="JSON events (REST/WebSocket)",
+            docs_url="https://www.bettercap.org/",
+            install_guide="Install from https://www.bettercap.org/installation/ or 'go install github.com/bettercap/bettercap@latest'.",
+            scan_profiles=["Passive Discovery", "Lab Sensor"],
+            safe_command_example="bettercap -iface <iface> -eval 'net.probe on; net.show'",
+            missing_health="NOT INSTALLED",
+        )
+        inventory["hydra"] = ScannerIntegrations._inventory_entry(
+            tool_id="hydra", name="THC-Hydra Authentication Auditor",
+            category="Password & Authentication Security",
+            binary="hydra", version_args=["-h"],
+            capability="Authorized authentication configuration and lockout assessment on owner-approved test accounts.",
+            input_requirements="Written authorization, allowlisted target, owner-approved test account, attempt budget.",
+            output_format="Text log, parsed credential-test summary",
+            docs_url="https://github.com/vanhauser-thc/thc-hydra",
+            install_guide="Install via 'apt install hydra' (Linux) or build from the THC-Hydra repository. Disabled outside an authorized lab.",
+            scan_profiles=["Authorized Lab Authentication Audit"],
+            safe_command_example="hydra -l testuser -P small-wordlist.txt -t 1 -W 5 -f ssh://10.0.0.5",
+            missing_health="NOT INSTALLED",
+        )
+        inventory["hashcat"] = ScannerIntegrations._inventory_entry(
+            tool_id="hashcat", name="Hashcat Offline Password Auditor",
+            category="Password & Authentication Security",
+            binary="hashcat", version_args=["--version"],
+            capability="Authorized offline auditing of user-supplied hash datasets using CPU/GPU backends.",
+            input_requirements="Owner-supplied hash file, authorization confirmation, hash mode, isolated worker.",
+            output_format="Potfile, JSON status, masked recovery summary",
+            docs_url="https://hashcat.net/hashcat/",
+            install_guide="Install from https://hashcat.net/hashcat/ (GPU worker recommended).",
+            scan_profiles=["Offline Hash Audit (limited)"],
+            safe_command_example="hashcat -m 0 -a 0 hashes.txt wordlist.txt --potfile-path audit.pot --status-json",
+        )
+        inventory["exiftool"] = ScannerIntegrations._inventory_entry(
+            tool_id="exiftool", name="ExifTool Metadata Engine",
+            category="Metadata & Digital Forensics",
+            binary="exiftool", version_args=["-ver"],
+            capability="EXIF/XMP/IPTC extraction, GPS parsing, metadata modification and verified removal.",
+            input_requirements="Image or document file inside the allowed metadata root.",
+            output_format="JSON, CSV, HTML",
+            docs_url="https://exiftool.org/",
+            install_guide="Install from https://exiftool.org/ (Windows: exiftool.exe on PATH).",
+            scan_profiles=["Full Metadata Dump", "GPS Only", "Post-Removal Verification"],
+            safe_command_example="exiftool -json -n image.jpg",
+        )
+        inventory["photorec"] = ScannerIntegrations._inventory_entry(
+            tool_id="photorec", name="PhotoRec File Carver",
+            category="Metadata & Digital Forensics",
+            binary="photorec", version_args=["/version"],
+            capability="Signature-based recovery of deleted files from authorized forensic sources.",
+            input_requirements="Authorized source image inside the evidence root and a separate destination.",
+            output_format="Recovered files + photorec.log",
+            docs_url="https://www.cgsecurity.org/testdisk_doc/photorec.html",
+            install_guide="Install TestDisk/PhotoRec from https://www.cgsecurity.org/.",
+            scan_profiles=["Unallocated Space", "Whole Source"],
+            safe_command_example="photorec /d recovery_out /cmd evidence.img search",
+        )
+        inventory["autopsy"] = ScannerIntegrations._inventory_entry(
+            tool_id="autopsy", name="Autopsy Digital Forensics Platform",
+            category="Metadata & Digital Forensics",
+            binary="autopsy64.exe", version_args=[],
+            extra_paths=[
+                r"C:\Program Files\Autopsy-4.21.0\bin\autopsy64.exe",
+                r"C:\Program Files\Autopsy\bin\autopsy64.exe",
+            ],
+            capability="Case management, ingest modules and artifact analysis; SNMK imports Autopsy exports.",
+            input_requirements="Autopsy-generated export (manual import workflow) or Autopsy case data.",
+            output_format="Autopsy export (XML/JSON/CSV), recovered files",
+            docs_url="https://www.sleuthkit.org/autopsy/docs/user-docs/",
+            install_guide="Install Autopsy from https://www.autopsy.com/download/. SNMK imports its results; it does not embed the GUI.",
+            scan_profiles=["Case Import", "Recovered-File Metadata Analysis"],
+            safe_command_example="# Run ingest in Autopsy, then import the export through SNMK",
+            missing_health="NOT INSTALLED",
+        )
+        inventory["snyk"] = ScannerIntegrations._inventory_entry(
+            tool_id="snyk", name="Snyk Developer Security Scanner",
+            category="Code Security & Supply Chain",
+            binary="snyk", version_args=["--version"],
+            capability="Open Source, Code, Container and IaC scanning when a Snyk subscription and token are configured.",
+            input_requirements="SNYK_TOKEN and an authorized project path or container image.",
+            output_format="JSON, SARIF",
+            docs_url="https://docs.snyk.io/",
+            install_guide="Install via 'npm install -g snyk' and authenticate with SNYK_TOKEN.",
+            scan_profiles=["Open Source (SCA)", "Code (SAST)", "Container", "IaC"],
+            safe_command_example="snyk test --json --all-projects",
+        )
+        inventory["osv_scanner"] = ScannerIntegrations._inventory_entry(
+            tool_id="osv_scanner", name="OSV-Scanner Dependency Auditor",
+            category="Code Security & Supply Chain",
+            binary="osv-scanner", version_args=["--version"],
+            capability="Lockfile-based open-source dependency vulnerability detection using the OSV database.",
+            input_requirements="Lockfile or manifest (npm, pip, go, maven, composer, ...).",
+            output_format="JSON, SARIF",
+            docs_url="https://google.github.io/osv-scanner/",
+            install_guide="Install from https://google.github.io/osv-scanner/ or 'go install github.com/google/osv-scanner/cmd/osv-scanner@latest'.",
+            scan_profiles=["Lockfile Scan", "SBOM Scan"],
+            safe_command_example="osv-scanner --format json -r .",
+        )
+        inventory["cyclonedx"] = ScannerIntegrations._inventory_entry(
+            tool_id="cyclonedx", name="CycloneDX SBOM Generator",
+            category="Code Security & Supply Chain",
+            binary="cyclonedx-py", version_args=["--version"],
+            capability="Software Bill of Materials generation (SPDX/CycloneDX) for dependency inventories.",
+            input_requirements="Python environment, requirements or lockfile.",
+            output_format="CycloneDX JSON/XML",
+            docs_url="https://cyclonedx.org/",
+            install_guide="Install with 'pip install cyclonedx-bom'.",
+            scan_profiles=["Python SBOM", "Requirements SBOM"],
+            safe_command_example="cyclonedx-py requirements -o sbom.json",
+        )
+        inventory["dependency_check"] = ScannerIntegrations._inventory_entry(
+            tool_id="dependency_check", name="OWASP Dependency-Check",
+            category="Code Security & Supply Chain",
+            binary="dependency-check", version_args=["--version"],
+            capability="Known-vulnerable component identification across Java/.NET/JS/Python ecosystems.",
+            input_requirements="Project path and an updated NVD data feed.",
+            output_format="HTML, JSON, XML, SARIF",
+            docs_url="https://owasp.org/www-project-dependency-check/",
+            install_guide="Download from https://owasp.org/www-project-dependency-check/ or use the official Docker image.",
+            scan_profiles=["Project Scan", "SBOM Scan"],
+            safe_command_example="dependency-check --project snmk --scan . --format JSON --out dc.json",
+        )
 
         return inventory
 
