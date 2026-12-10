@@ -103,13 +103,40 @@ def test_tool_status_is_real():
         assert (tool["status"] == "READY") == tool["installed"]
 
 
-def test_snyk_status_is_real():
+def test_snyk_status_is_real(monkeypatch):
+    # Deterministic: the auth probe is covered separately below.
+    monkeypatch.setattr(SCAEngine, "_snyk_token_configured", lambda binary: (False, None))
     status = SCAEngine.snyk_status()
     assert status["tool"] == "snyk"
     assert isinstance(status["installed"], bool)
-    assert isinstance(status["authenticated"], bool)
+    assert status["authenticated"] is False
     if status["installed"]:
-        assert status["status"] in ("READY", "NOT_AUTHENTICATED")
+        assert status["status"] == "NOT_AUTHENTICATED"
+
+
+def test_snyk_auth_prefers_env_token(monkeypatch):
+    monkeypatch.setenv("SNYK_TOKEN", "test-token")
+    assert SCAEngine._snyk_token_configured("snyk") == (True, "SNYK_TOKEN")
+
+
+def test_snyk_auth_falls_back_to_cli_session(monkeypatch):
+    monkeypatch.delenv("SNYK_TOKEN", raising=False)
+
+    class FakeProc:
+        def __init__(self, returncode, stdout=""):
+            self.returncode = returncode
+            self.stdout = stdout
+            self.stderr = ""
+
+    def fake_run(command, **kwargs):
+        if "config" in command:
+            return FakeProc(0, "")
+        if "whoami" in command:
+            return FakeProc(0, '{"username":"tester"}')
+        return FakeProc(1)
+
+    monkeypatch.setattr("core.sca_engine.subprocess.run", fake_run)
+    assert SCAEngine._snyk_token_configured("snyk") == (True, "snyk CLI session")
 
 
 def test_snyk_test_never_runs_without_auth(monkeypatch, tmp_path):

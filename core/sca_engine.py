@@ -472,9 +472,9 @@ class SCAEngine:
         return out
 
     @classmethod
-    async def _run(cls, command: list[str], timeout: int) -> tuple[int, str, str]:
+    async def _run(cls, command: list[str], timeout: int, env: dict[str, str] | None = None) -> tuple[int, str, str]:
         proc = await asyncio.create_subprocess_exec(
-            *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+            *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, env=env
         )
         try:
             stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
@@ -488,19 +488,48 @@ class SCAEngine:
     # Snyk (installed-tool path)
     # ------------------------------------------------------------------
     @staticmethod
-    def _snyk_token_configured(binary: str) -> tuple[bool, str | None]:
-        """Checks SNYK_TOKEN and the CLI's local config (no network call)."""
+    def _snyk_argv(binary: str, *args: str) -> list[str]:
+        """Runs a .cmd/.bat wrapper through cmd.exe on Windows (no shell)."""
+        if os.name == "nt" and binary.lower().endswith((".cmd", ".bat")):
+            return ["cmd.exe", "/c", binary, *args]
+        return [binary, *args]
+
+    @staticmethod
+    def _snyk_env() -> dict[str, str]:
+        """Puts the active interpreter's scripts dir first so Snyk uses it."""
+        scripts_dir = os.path.join(sys.prefix, "Scripts" if os.name == "nt" else "bin")
+        env = dict(os.environ)
+        env["PATH"] = scripts_dir + os.pathsep + env.get("PATH", "")
+        return env
+
+    @classmethod
+    def _snyk_token_configured(cls, binary: str) -> tuple[bool, str | None]:
+        """Detects Snyk authentication: env token, CLI config, or CLI session.
+
+        The last probe is a bounded, real ``snyk whoami`` call, because the CLI
+        may be logged in without storing the token in its config file.
+        """
         if os.environ.get("SNYK_TOKEN", "").strip():
             return True, "SNYK_TOKEN"
+        logger = logging.getLogger(__name__)
         try:
             proc = subprocess.run(
-                [binary, "config", "get", "api"],
+                cls._snyk_argv(binary, "config", "get", "api"),
                 capture_output=True, text=True, timeout=10, shell=False,
             )
             if proc.returncode == 0 and proc.stdout.strip():
                 return True, "snyk CLI config"
         except (OSError, subprocess.SubprocessError) as exc:
-            logging.getLogger(__name__).debug("Snyk CLI config probe failed: %s", exc)
+            logger.debug("Snyk CLI config probe failed: %s", exc)
+        try:
+            proc = subprocess.run(
+                cls._snyk_argv(binary, "whoami", "--json"),
+                capture_output=True, text=True, timeout=15, shell=False,
+            )
+            if proc.returncode == 0:
+                return True, "snyk CLI session"
+        except (OSError, subprocess.SubprocessError) as exc:
+            logger.debug("Snyk CLI session probe failed: %s", exc)
         return False, None
 
     @classmethod
@@ -536,7 +565,7 @@ class SCAEngine:
                 "message": "Snyk is not authenticated. Set SNYK_TOKEN or run 'snyk auth'.",
                 "findings": [],
             }
-        code, out, err = await cls._run([binary, "test", "--json", "--severity-threshold=low", target], timeout)
+        code, out, err = await cls._run(cls._snyk_argv(binary, "test", "--json", "--severity-threshold=low", target), timeout, env=cls._snyk_env())
         if code not in (0, 1):
             return {
                 "tool": "snyk", "executed": True, "status": "FAILED", "exit_code": code,
@@ -608,7 +637,7 @@ class SCAEngine:
                 if not token:
                     tool_runs.append({"tool": "snyk", "executed": False, "reason": "SNYK_TOKEN not configured"})
                 else:
-                    code, out, err = await cls._run([snyk, "test", "--json", "--all-projects"], timeout)
+                    code, out, err = await cls._run(cls._snyk_argv(snyk, "test", "--json", "--all-projects"), timeout, env=cls._snyk_env())
                     parsed = cls._parse_snyk(out) if code in (0, 1) else []
                     tool_runs.append({"tool": "snyk", "executed": True, "exit_code": code, "findings": len(parsed), "error": None if code in (0, 1) else err.strip()[-300:]})
                     cls._merge(findings, parsed, "snyk")
