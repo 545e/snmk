@@ -201,3 +201,99 @@ class TestScannerIntegration:
         assert finding["format_valid"] is True
         assert finding["masked_value"].startswith("AKIA")
         assert "AKIAZ7XK2QW9LMN4PQR5" not in finding["masked_value"]
+
+
+# --------------------------------------------------------------------------
+# Opt-in live validation (network fully mocked)
+# --------------------------------------------------------------------------
+import urllib.error
+
+import core.secret_validation as secret_validation
+from core.secret_validation import _RejectRedirects, validate_online
+
+
+class _FakeResponse:
+    status = 200
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class _FakeOpener:
+    def __init__(self, error=None):
+        self.requests = []
+        self.error = error
+
+    def open(self, request, timeout=None):
+        self.requests.append(request)
+        if self.error is not None:
+            raise self.error
+        return _FakeResponse()
+
+
+def _install_opener(monkeypatch, opener):
+    monkeypatch.setattr(
+        secret_validation.urllib.request, "build_opener", lambda *a, **k: opener
+    )
+    return opener
+
+
+class TestOnlineValidation:
+    TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0" * 2
+
+    def test_no_consent_means_no_network(self, monkeypatch):
+        def fail(*a, **k):
+            raise AssertionError("network must not be used without consent")
+
+        monkeypatch.setattr(secret_validation.urllib.request, "build_opener", fail)
+        out = validate_online("github_token", self.TOKEN)
+        assert out["checked"] is False
+        assert out["reason"] == "consent_required"
+
+    def test_unknown_kind_has_no_endpoint(self, monkeypatch):
+        def fail(*a, **k):
+            raise AssertionError("no endpoint should be contacted")
+
+        monkeypatch.setattr(secret_validation.urllib.request, "build_opener", fail)
+        out = validate_online("mystery_kind", "whatever", consent=True)
+        assert out["reason"] == "no_safe_endpoint"
+
+    def test_active_credential(self, monkeypatch):
+        opener = _install_opener(monkeypatch, _FakeOpener())
+        out = validate_online("github_token", self.TOKEN, consent=True)
+        assert out["status"] == "active"
+        assert out["http_status"] == 200
+        request = opener.requests[0]
+        # Fixed allowlisted URL, credential only in the header.
+        assert request.full_url == "https://api.github.com/user"
+        assert request.get_header("Authorization") == f"Bearer {self.TOKEN}"
+        assert self.TOKEN not in request.full_url
+        # And never echoed in the result.
+        assert self.TOKEN not in json.dumps(out)
+
+    def test_rejected_credential(self, monkeypatch):
+        err = urllib.error.HTTPError("https://api.github.com/user", 401, "Unauthorized", {}, None)
+        _install_opener(monkeypatch, _FakeOpener(error=err))
+        out = validate_online("github_token", self.TOKEN, consent=True)
+        assert out["status"] == "inactive"
+        assert out["http_status"] == 401
+
+    def test_rate_limit_is_unknown(self, monkeypatch):
+        err = urllib.error.HTTPError("https://api.openai.com/v1/models", 429, "Too Many", {}, None)
+        _install_opener(monkeypatch, _FakeOpener(error=err))
+        out = validate_online("openai_key", "sk-proj-" + "A1b2C3d4" * 4, consent=True)
+        assert out["status"] == "unknown"
+        assert out["reason"] == "provider rate limit"
+
+    def test_network_error_is_unknown_and_silent(self, monkeypatch):
+        _install_opener(monkeypatch, _FakeOpener(error=TimeoutError("timed out")))
+        out = validate_online("github_token", self.TOKEN, consent=True)
+        assert out["status"] == "unknown"
+        assert out["reason"] == "network error (TimeoutError)"
+        assert self.TOKEN not in json.dumps(out)
+
+    def test_redirects_are_refused(self):
+        assert _RejectRedirects().redirect_request(None, None, 302, "Found", {}, "https://evil.test/") is None
