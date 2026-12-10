@@ -306,7 +306,10 @@ class SCAEngine:
         # attacks have nothing to work with.
         if _STDLIB_XML_FALLBACK and re.search(r"<!(?:DOCTYPE|ENTITY)", text, re.IGNORECASE):
             raise SCAError("pom.xml contains a DTD/entity declaration, which is not allowed.")
-        root = SafeElementTree.fromstring(text)
+        # defusedxml is used when available; the stdlib fallback above refuses
+        # DTD/ENTITY declarations, so entity-expansion attacks have nothing to
+        # work with.
+        root = SafeElementTree.fromstring(text)  # nosec B314
         ns = {"m": "http://maven.apache.org/POM/4.0.0"}
         out = []
         for dep in root.findall(".//m:dependency", ns) or root.findall(".//dependency"):

@@ -158,16 +158,24 @@ class NotificationRulesEngine:
             raise NotificationRuleError("min_severity must be INFO, LOW, MEDIUM, HIGH or CRITICAL.")
         sets, params = [], []
         if enabled is not None:
-            sets.append("enabled = ?")
+            sets.append("enabled")
             params.append(1 if enabled else 0)
         if min_severity is not None:
-            sets.append("min_severity = ?")
+            sets.append("min_severity")
             params.append(min_severity.upper())
         if not sets:
             return self.get_rule(rule_id)
-        params.extend([_utc_now(), rule_id])
+        now = _utc_now()
         with db.get_connection() as conn:
-            conn.execute(f"UPDATE notification_rules SET {', '.join(sets)}, updated_at = ? WHERE id = ?", tuple(params))
+            if sets == ["enabled"]:
+                conn.execute("UPDATE notification_rules SET enabled = ?, updated_at = ? WHERE id = ?", (params[0], now, rule_id))
+            elif sets == ["min_severity"]:
+                conn.execute("UPDATE notification_rules SET min_severity = ?, updated_at = ? WHERE id = ?", (params[0], now, rule_id))
+            else:
+                conn.execute(
+                    "UPDATE notification_rules SET enabled = ?, min_severity = ?, updated_at = ? WHERE id = ?",
+                    (params[0], params[1], now, rule_id),
+                )
             conn.commit()
         return self.get_rule(rule_id)
 
