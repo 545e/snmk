@@ -216,7 +216,6 @@ class NotificationRulesEngine:
                 return creds
         except Exception as exc:  # noqa: BLE001 - the integration registry is optional
             logging.getLogger(__name__).debug("Slack integration lookup failed: %s", exc)
-            creds = {}
         return None
 
     async def dispatch(
