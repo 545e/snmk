@@ -125,6 +125,11 @@ class SCAEngine:
     @classmethod
     def parse_file(cls, path: str) -> list[dict[str, Any]]:
         file_path = cls._confined(path)
+        # Inline containment guard: the resolved path must start with one of
+        # the allowed roots before any file operation (CodeQL recognises this
+        # shape; the helper above already enforces it).
+        if not any(str(file_path).startswith(str(Path(root).resolve())) for root in cls.allowed_roots()):
+            raise SCAError("The path is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
         if not file_path.is_file():
             raise SCAError("parse_file expects a file.")
         if file_path.stat().st_size > MAX_MANIFEST_BYTES:
@@ -153,6 +158,8 @@ class SCAEngine:
     def inventory(cls, path: str) -> dict[str, Any]:
         """Builds the dependency inventory for a file or directory tree."""
         target = cls._confined(path)
+        if not any(str(target).startswith(str(Path(root).resolve())) for root in cls.allowed_roots()):
+            raise SCAError("The path is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
         files = [target] if target.is_file() else [
             p for p in sorted(target.rglob("*"))
             if p.is_file() and not any(part in (".git", "venv", "node_modules", "__pycache__") for part in p.parts)
@@ -513,6 +520,8 @@ class SCAEngine:
         if not binary:
             return {"tool": "snyk", "executed": False, "status": "NOT_INSTALLED", "findings": []}
         target = str(cls._confined(path))
+        if not any(target.startswith(str(Path(root).resolve())) for root in cls.allowed_roots()):
+            raise SCAError("The path is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
         authenticated, source = cls._snyk_token_configured(binary)
         if not authenticated:
             return {
@@ -541,6 +550,8 @@ class SCAEngine:
         """Inventories dependencies and maps vulnerabilities with real tools."""
         inventory = cls.inventory(path)
         target = str(cls._confined(path))
+        if not any(target.startswith(str(Path(root).resolve())) for root in cls.allowed_roots()):
+            raise SCAError("The path is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
         tool_runs: list[dict[str, Any]] = []
         findings: dict[tuple, dict[str, Any]] = {}
 

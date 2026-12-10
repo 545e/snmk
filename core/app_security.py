@@ -181,29 +181,26 @@ def safe_resolve_path(base_directory: str, untrusted_filename: str) -> str:
     # Strip null bytes
     sanitized = untrusted_filename.replace("\0", "")
 
-    # Keep only the final path component: a caller-supplied name can never
-    # select a parent directory, an absolute path or a drive root. Anything
-    # that tries is rejected outright rather than silently renamed.
-    name_only = Path(sanitized).name
-    if name_only != sanitized or name_only in ("", ".", ".."):
+    # Normalise BEFORE checking: this resolves '..' segments and absolute
+    # overrides, so the containment test below sees the real target.
+    base_path = Path(base_directory).resolve()
+    target_path = Path(os.path.normpath(os.path.join(str(base_path), sanitized))).resolve()
+
+    if not str(target_path).startswith(str(base_path)):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Security Violation: Invalid file path or path traversal detected."
         )
-    sanitized = name_only
-
-    # Normalize relative parts and confine the result to base_directory.
-    # The containment check is the normalized-prefix form that static
-    # analysis recognises as a path-traversal barrier.
-    base_path = os.path.normpath(os.path.realpath(str(base_directory)))
-    target_path = os.path.normpath(os.path.realpath(os.path.join(base_path, sanitized)))
-    if not target_path.startswith(base_path + os.sep):
+    try:
+        # Defence in depth: the normalised path must also be relative to base.
+        target_path.relative_to(base_path)
+    except ValueError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Security Violation: Invalid file path or path traversal detected."
         )
 
-    return target_path
+    return str(target_path)
 
 
 # --- AI Security & Prompt Injection Mitigation ---

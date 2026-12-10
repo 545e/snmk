@@ -80,18 +80,22 @@ class SnortEngine:
         ]
 
     @classmethod
-    def _confined(cls, path: str) -> str:
-        """Resolves ``path`` and refuses anything outside the allowed roots.
+    def _confined_with_root(cls, path: str) -> tuple[str, str]:
+        """Resolves ``path`` and returns ``(resolved, root)`` it lives under.
 
-        Containment is checked on real paths, so ``..`` segments and symlinks
-        cannot escape. Raises ``ValueError`` when the path is outside.
+        Raises ``ValueError`` when the path is outside every allowed root.
         """
         resolved = os.path.normpath(os.path.realpath(path))
         for root in cls._allowed_roots():
             root_resolved = os.path.normpath(os.path.realpath(root))
             if resolved == root_resolved or resolved.startswith(root_resolved + os.sep):
-                return resolved
+                return resolved, root_resolved
         raise ValueError("Path is outside the allowed Snort roots (set SNORT_ALLOWED_ROOTS).")
+
+    @classmethod
+    def _confined(cls, path: str) -> str:
+        """Resolves ``path`` and refuses anything outside the allowed roots."""
+        return cls._confined_with_root(path)[0]
 
     @staticmethod
     def find_binary() -> str | None:
@@ -106,8 +110,10 @@ class SnortEngine:
         candidate = (explicit or os.environ.get("SNORT_CONFIG") or "").strip()
         if candidate:
             try:
-                resolved = cls._confined(candidate)
+                resolved, root = cls._confined_with_root(candidate)
             except ValueError:
+                return None
+            if not resolved.startswith(root):
                 return None
             return resolved if os.path.isfile(resolved) else None
         for path in _COMMON_CONFIG_PATHS:
@@ -241,7 +247,9 @@ class SnortEngine:
         if not binary:
             return {"status": "UNAVAILABLE", "message": "Snort is not installed on the host.", "alerts": [], "summary": cls.summarize([])}
 
-        resolved = cls._confined(pcap_path)
+        resolved, root = cls._confined_with_root(pcap_path)
+        if not resolved.startswith(root):
+            raise ValueError("Path is outside the allowed Snort roots (set SNORT_ALLOWED_ROOTS).")
         if not os.path.isfile(resolved):
             raise ValueError("PCAP file not found.")
         if not resolved.lower().endswith(_ALLOWED_SUFFIXES):
