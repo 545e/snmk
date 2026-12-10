@@ -30,7 +30,10 @@ setup(
     ],
     python_requires=">=3.10",
     install_requires=[
-        "fastapi>=0.163.2,<0.167.0",
+        # FastAPI 0.163+ requires Python >= 3.11; Python 3.10 keeps the last
+        # release line that still supports it.
+        "fastapi>=0.163.2,<0.167.0; python_version >= '3.11'",
+        "fastapi>=0.115.0,<0.163.0; python_version < '3.11'",
         "uvicorn>=0.28.0",
         "httpx>=0.27.0",
         "pydantic>=2.6.0",
