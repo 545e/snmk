@@ -673,7 +673,17 @@ class SecureToolInstaller:
                 target_path = os.path.abspath(os.path.join(real_dest, member.name))
                 if not (target_path == real_dest or target_path.startswith(real_dest + os.sep)):
                     raise SecurityError(f"Tar path traversal attempt detected: {member.name}")
-                tf.extract(member, real_dest)
+                if member.isdir():
+                    os.makedirs(target_path, exist_ok=True)
+                    continue
+                # Never hand the member to TarFile.extract: write the stream
+                # ourselves to the already-validated target.
+                source = tf.extractfile(member)
+                if source is None:
+                    continue
+                os.makedirs(os.path.dirname(target_path), exist_ok=True)
+                with source, open(target_path, "wb") as dst:
+                    shutil.copyfileobj(source, dst)
                 extracted_files.append(target_path)
         return extracted_files
 

@@ -19499,6 +19499,13 @@ async function triggerCorrelationAnalysis() {
             `).join('');
         }
     } catch (e) {
-        if (container) container.innerHTML = '<div style="padding: 24px; text-align: center; color: #ef4444;">Correlation analysis failed: ' + e.message + '</div>';
+        if (container) {
+            // Build nodes with textContent: an exception message may contain
+            // server-controlled text and must never be parsed as HTML.
+            const box = document.createElement('div');
+            box.style.cssText = 'padding: 24px; text-align: center; color: #ef4444;';
+            box.textContent = 'Correlation analysis failed: ' + (e && e.message ? e.message : String(e));
+            container.replaceChildren(box);
+        }
     }
 }

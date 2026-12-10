@@ -1062,7 +1062,11 @@ class UniversalScannerEngine:
                         return
 
                     if not member.is_dir():
-                        z.extract(member, extract_dir)
+                        # Never hand the member to ZipFile.extract: write the
+                        # stream ourselves to the already-validated target.
+                        os.makedirs(os.path.dirname(target_path), exist_ok=True)
+                        with z.open(member) as src, open(target_path, "wb") as dst:
+                            shutil.copyfileobj(src, dst)
                         extracted_files.append(target_path)
 
             # Recursively scan extracted archive contents
