@@ -4,7 +4,6 @@ CycloneDX SBOM output and confinement.
 """
 
 import json
-import os
 
 import pytest
 

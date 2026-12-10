@@ -24,6 +24,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from core.app_security import safe_resolve_path
+
 __all__ = ["HashcatEngine", "HashcatError"]
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -122,13 +124,27 @@ class HashcatEngine:
     def _confined_hash_path(path: str) -> Path:
         root = WORK_ROOT.resolve()
         root.mkdir(parents=True, exist_ok=True)
-        candidate = Path(path).resolve()
-        if not str(candidate).startswith(str(root) + os.sep):
-            raise HashcatError(f"The hash file must live inside the hashcat work root ({root}).")
+        try:
+            candidate = Path(safe_resolve_path(str(root), path))
+        except Exception as exc:  # noqa: BLE001 - containment refusal is reported as a domain error
+            raise HashcatError(f"The hash file must live inside the hashcat work root ({root}).") from exc
         if not candidate.is_file():
             raise HashcatError("Hash file not found.")
         if candidate.stat().st_size > MAX_HASH_FILE_BYTES:
             raise HashcatError("Hash file exceeds the 10 MB limit.")
+        return candidate
+
+    @staticmethod
+    def _confined_wordlist(path: str) -> Path:
+        """The wordlist is read by hashcat, so it is confined like the hash file."""
+        root = WORK_ROOT.resolve()
+        root.mkdir(parents=True, exist_ok=True)
+        try:
+            candidate = Path(safe_resolve_path(str(root), path))
+        except Exception as exc:  # noqa: BLE001 - containment refusal is reported as a domain error
+            raise HashcatError(f"The wordlist must live inside the hashcat work root ({root}).") from exc
+        if not candidate.is_file():
+            raise HashcatError("Wordlist not found.")
         return candidate
 
     @classmethod
@@ -158,8 +174,6 @@ class HashcatEngine:
         """Runs a bounded dictionary audit. ``authorized`` must be True."""
         if authorized is not True:
             raise HashcatError("Explicit authorization confirmation is required for a hash audit.")
-        if not os.path.isfile(wordlist):
-            raise HashcatError("Wordlist not found.")
         if hash_mode <= 0:
             raise HashcatError("A valid hash mode is required.")
 
@@ -183,6 +197,7 @@ class HashcatEngine:
             return dict(job)
 
         hashes_path = cls._confined_hash_path(hash_file)
+        wordlist_path = cls._confined_wordlist(wordlist)
         with open(hashes_path, "r", encoding="utf-8", errors="replace") as handle:
             total = sum(1 for line in handle if line.strip() and not line.startswith("#"))
         job["total_hashes"] = total
@@ -191,7 +206,7 @@ class HashcatEngine:
         work_dir.mkdir(parents=True, exist_ok=True)
         potfile = str(work_dir / "audit.pot")
         outfile = str(work_dir / "recovered.txt")
-        command = cls._build_command(binary, hash_mode, str(hashes_path), wordlist, potfile, outfile, max(10, int(runtime_s)))
+        command = cls._build_command(binary, hash_mode, str(hashes_path), str(wordlist_path), potfile, outfile, max(10, int(runtime_s)))
 
         job["status"] = "RUNNING"
         started = time.perf_counter()

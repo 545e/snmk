@@ -99,14 +99,27 @@ class SCAEngine:
 
     @classmethod
     def _confined(cls, path: str) -> Path:
-        candidate = Path(path).resolve()
-        if not candidate.exists():
-            raise SCAError(f"Path not found: {path}")
+        """Resolves *path* inside one of the allowed roots.
+
+        Uses the platform's audited containment helper (``safe_resolve_path``),
+        which normalises the path and verifies it with ``relative_to`` before
+        any file operation.
+        """
+        from core.app_security import safe_resolve_path
+
+        if not path or "\0" in path:
+            raise SCAError("A valid path is required.")
         for root in cls.allowed_roots():
             root_path = Path(root).resolve()
-            if candidate == root_path or str(candidate).startswith(str(root_path) + os.sep):
+            if not root_path.is_dir():
+                continue
+            try:
+                candidate = Path(safe_resolve_path(str(root_path), path))
+            except Exception:  # noqa: BLE001 - try the next allowed root
+                continue
+            if candidate.exists():
                 return candidate
-        raise SCAError("The path is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
+        raise SCAError("The path does not exist or is outside the allowed SCA roots (set SCA_ALLOWED_ROOTS).")
 
     # ------------------------------------------------------------------
     # Manifest parsing

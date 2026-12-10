@@ -39,7 +39,7 @@ def test_plan_refuses_non_lab_target(monkeypatch):
 
 
 def test_plan_rejects_unsafe_service_and_short_wait():
-    plan = HydraBase = HydraEngine.build_plan(
+    plan = HydraEngine.build_plan(
         target="10.10.10.5", service="rdp", username="u", passwords=["x"],
         authorized=True, wait_seconds=1,
     )

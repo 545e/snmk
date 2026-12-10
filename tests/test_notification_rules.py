@@ -4,6 +4,7 @@ redaction of secrets/GPS, honest unconfigured state and the API.
 """
 
 import asyncio
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -76,7 +77,8 @@ def test_dispatch_redacts_secrets_and_gps(monkeypatch, cleanup_rules):
     assert "supersecrettoken123" not in combined
     assert "51.5" not in combined
     assert "raw request body" not in combined
-    assert "app.example.com" in combined
+    fenced = captured["payload"].split("```")[1]
+    assert json.loads(fenced)["target"] == "https://app.example.com"
 
 
 def test_dispatch_is_honest_when_slack_unconfigured(monkeypatch, cleanup_rules):
