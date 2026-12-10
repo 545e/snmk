@@ -119,6 +119,15 @@ class _LegacyOwaspPluginBridge(BasePlugin):
 
 def _load_builtin_instance(manifest: PluginManifest) -> BasePlugin:
     mod_name, _, class_name = manifest.entry_point.partition(":")
+    # Manifests can be updated through the API, so the entry point is not
+    # trusted input: a builtin plugin may only import from the plugins
+    # package, and the class name must be a plain identifier.
+    if not mod_name.startswith("plugins.") or ".." in mod_name:
+        raise PluginSecurityError(
+            f"Builtin entry_point module is outside the plugins package: {mod_name!r}"
+        )
+    if not class_name.isidentifier():
+        raise PluginSecurityError(f"Invalid entry_point class name: {class_name!r}")
     mod = importlib.import_module(mod_name)
     cls = getattr(mod, class_name)
     return cls(manifest)
