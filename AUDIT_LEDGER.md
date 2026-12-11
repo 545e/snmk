@@ -58,11 +58,12 @@ future recurrence is compared against this baseline.
 | ID | Priority | Problem | Status | Evidence | Files |
 |---|---|---|---|---|---|
 | SNMK-001 | P0 | Central finding-verification states not yet audited end-to-end | FIXED | `core/finding_verification.py` + 16 passing tests (states, transitions, evidence requirements, scan-outcome mapping); registration of every agent through it still TODO | core/finding_verification.py, tests/test_finding_verification.py |
-| SNMK-002 | P0 | VAPT detection accuracy per vulnerability class not yet benchmarked | IN PROGRESS | `benchmarks/vapt_benchmark.py` + fixtures for sqli, path_traversal and secrets (precision=1.0, recall=1.0, inconclusive counted) [EXECUTED TEST]; other 6 classes have no fixtures yet - NOT TESTED | benchmarks/vapt_benchmark.py, benchmarks/vapt_fixtures/, tests/test_vapt_benchmark.py |
+| SNMK-002 | P0 | VAPT detection accuracy per vulnerability class not yet benchmarked | IN PROGRESS | `benchmarks/vapt_benchmark.py` + fixtures for sqli, xss, ssrf, path_traversal, secrets and network - overall TP=6 FP=0 TN=12 FN=0, precision=1.0 recall=1.0 [EXECUTED TEST] [EXECUTED TEST]; command_injection, dependencies, idor and authentication remain NOT TESTED (need live apps/accounts or advisory data - see benchmarks/vapt_fixtures/README.md) | benchmarks/vapt_benchmark.py, benchmarks/vapt_fixtures/, tests/test_vapt_benchmark.py |
 | SNMK-003 | P1 | Network port-state pipeline (raw -> export) not yet reconciled | TODO | baseline | TBD |
-| SNMK-004 | P1 | Evidence integrity manifest not yet verified | TODO | baseline | TBD |
+| SNMK-004 | P1 | Evidence integrity manifest not yet verified | FIXED (tool) | tools/evidence_manifest.py + 6 tests [EXECUTED TEST]; verified on live evidence of scan_5b14e06301: 2 files, 2 OK, 0 problems [LIVE AUTHORIZED]; automatic manifest written after every Nmap evidence capture (core/nmap_scan_engine._write_evidence_manifest, tested) | tools/evidence_manifest.py, tests/test_evidence_manifest.py |
 | SNMK-005 | P2 | Snyk triage: ~121 remaining findings, many analyzer limitations/test fixtures | IN PROGRESS | local Snyk scans attached to session | various |
-| SNMK-006 | P2 | AI guardrails / dedup / risk scoring audit | TODO | baseline | TBD |
+| SNMK-006 | P2 | AI guardrails / dedup / risk scoring audit | FIXED | AI output schema-validated (9 tests) [EXECUTED TEST]; finding fingerprint v2 includes parameter/method/asset (7 comparison tests) [EXECUTED TEST]; severity/confidence/validation are separate model fields [SOURCE INSPECTION] | core/ai_output_schema.py, core/llm_client.py, core/assessment_comparison.py, tests/test_ai_output_schema.py, tests/test_assessment_comparison.py |
+| SNMK-007 | P0 | Validation summaries claimed confirmed/verified for heuristically classified findings (live scan_5b14e06301: 4 findings with verified=0, log said 'Found 4 verified vulnerabilities') | FIXED | [LIVE AUTHORIZED] DB read of the running installation + [EXECUTED TEST] tests/test_validation_summary.py | agents/exploit_validator_agent.py, agents/orchestrator.py, reports/generator.py |
 
 Status values: TODO / IN PROGRESS / FIXED / VERIFIED / NOT TESTED / REJECTED
 
@@ -72,4 +73,5 @@ Status values: TODO / IN PROGRESS / FIXED / VERIFIED / NOT TESTED / REJECTED
 - Pre-existing failures are baseline, not regressions.
 - No destructive changes, migrations or dependency upgrades without approval.
 - Verified batches only: fix -> targeted tests -> commit -> push.
+| SNMK-008 | P2 | Native (C++) acceleration of the secret scanner | NOT TESTED | Baseline measured: 1.15 MB/s (867 ms/MB, benchmarks/secret_scan_perf.py) [EXECUTED TEST]; blocked - no C++ compiler or CMake on the host, no prebuilt native binary, and std::regex is not a genuine speedup; needs a DFA engine (RE2/Hyperscan) or a toolchain install | benchmarks/secret_scan_perf.py |
 

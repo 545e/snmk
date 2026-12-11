@@ -36,11 +36,22 @@ def _normalize_endpoint(endpoint: str | None) -> str:
 
 
 def finding_fingerprint(item: Any) -> str:
-    """Stable identity: vulnerability type + endpoint + CWE."""
+    """Stable finding identity (v2).
+
+    Two findings are the same only when the vulnerability type, endpoint,
+    CWE, HTTP method, parameter and affected asset all match. Title, CWE or
+    endpoint alone are never enough to merge distinct vulnerabilities.
+    """
     title = str(_field(item, "title") or "").lower()
     vuln_type = re.sub(r"[^a-z0-9]+", "-", title).strip("-") or str(_field(item, "id") or "unknown")
     cwe = str(_field(item, "cwe_id") or "").upper() or "CWE-UNKNOWN"
-    return f"{vuln_type}|{_normalize_endpoint(_field(item, 'endpoint'))}|{cwe}"
+    method = str(_field(item, "method") or "GET").strip().upper()
+    parameter = str(_field(item, "parameter") or "").strip().lower() or "no-param"
+    asset = str(_field(item, "affected_asset") or "").strip().lower() or "same-asset"
+    return (
+        f"v2|{vuln_type}|{_normalize_endpoint(_field(item, 'endpoint'))}"
+        f"|{cwe}|{method}|{parameter}|{asset}"
+    )
 
 
 def _summary_item(item: Any, fingerprint: str) -> dict[str, Any]:

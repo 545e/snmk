@@ -1,0 +1,13 @@
+{
+  "id": "network-vulnerable-001",
+  "class": "network",
+  "case": "vulnerable",
+  "expected": "detected",
+  "expected_states": {
+    "5000": "open|filtered",
+    "80": "open"
+  },
+  "ground_truth": "An OPEN|FILTERED port must stay ambiguous - collapsing it to OPEN invents certainty.",
+  "prerequisites": "none - static Nmap XML fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class network"
+}

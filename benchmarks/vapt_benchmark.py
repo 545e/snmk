@@ -87,10 +87,125 @@ def detect_secrets(case_dir: Path, label: dict) -> Verdict:
     return "detected" if findings else "not_detected"
 
 
+def _make_xss_handler(mode: str):
+    """Local HTTP fixture: reflects the 'q' parameter per mode."""
+    import html as _html
+    import urllib.parse as _up
+    from http.server import BaseHTTPRequestHandler
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - http.server API
+            query = _up.parse_qs(_up.urlparse(self.path).query)
+            value = (query.get("q") or [""])[0]
+            if mode == "inconclusive":
+                self.send_response(500)
+                self.end_headers()
+                return
+            if mode == "secure":
+                body, ctype = f"<html><body>Echo: {_html.escape(value)}</body></html>", "text/html"
+            elif mode == "mitigated":
+                body, ctype = f"Echo: {value}", "text/plain"
+            else:
+                body, ctype = f"<html><body>Echo: {value}</body></html>", "text/html"
+            payload = body.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, *args):
+            pass
+
+    return Handler
+
+
+def detect_xss(case_dir: Path, label: dict) -> Verdict:
+    """Reflected-XSS prober against a controlled local fixture server."""
+    import asyncio
+    import threading
+    from http.server import ThreadingHTTPServer
+
+    import httpx
+
+    from core.injection_suite import InjectionSuite
+
+    mode = label.get("case", "vulnerable")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _make_xss_handler(mode))
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{port}/search?q=test"
+
+        async def probe():
+            async with httpx.AsyncClient() as client:
+                return await InjectionSuite(timeout_sec=3).audit_xss(client, "bench", url, "q")
+
+        findings = asyncio.run(probe())
+        if findings:
+            return "detected"
+        try:
+            status = httpx.get(url, timeout=3).status_code
+        except Exception:  # noqa: BLE001 - unreachable fixture is inconclusive
+            return "inconclusive"
+        return "inconclusive" if status >= 500 else "not_detected"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def detect_network(case_dir: Path, label: dict) -> Verdict:
+    """Nmap XML port-state preservation.
+
+    A vulnerable case carries an OPEN|FILTERED port: 'detected' means the
+    parser preserved the ambiguity. For unambiguous cases 'detected' means a
+    state was corrupted (a pipeline defect), so a clean parse is 'not_detected'.
+    """
+    from core.nmap_scan_engine import parse_nmap_xml
+
+    xml = (case_dir / "ports.xml").read_text(encoding="utf-8", errors="replace")
+    expected = label.get("expected_states") or {}
+    if not expected:
+        return "inconclusive"
+    try:
+        result = parse_nmap_xml(xml)
+        ports = result.ports if hasattr(result, "ports") else result.get("ports", [])
+        states = {str(p.get("port")): str(p.get("state", "")).lower() for p in ports}
+    except Exception:  # noqa: BLE001 - malformed scanner output
+        return "inconclusive"
+    matched = all(states.get(port) == state for port, state in expected.items())
+    ambiguous = "open|filtered" in expected.values()
+    if ambiguous:
+        return "detected" if matched else "not_detected"
+    return "not_detected" if matched else "detected"
+
+
+def detect_ssrf(case_dir: Path, label: dict) -> Verdict:
+    """SSRF/scope guard: 'detected' means a dangerous destination was blocked."""
+    from core.scope_policy import scope_policy
+
+    url = (case_dir / "request.txt").read_text(encoding="utf-8", errors="replace").strip()
+    try:
+        result = scope_policy.validate_target(
+            url,
+            explicit_lab_authorization=bool(label.get("lab_authorized")),
+            resolved_ips=label.get("resolved_ips"),
+        )
+    except Exception:  # noqa: BLE001 - guard crashed: no conclusion
+        return "inconclusive"
+    if result.is_allowed:
+        return "not_detected"
+    reason = str(result.reason).lower()
+    return "detected" if "ssrf" in reason else "inconclusive"
+
+
 DETECTORS: dict[str, Callable[[Path, dict], Verdict]] = {
     "sqli": detect_sqli,
     "path_traversal": detect_path_traversal,
     "secrets": detect_secrets,
+    "xss": detect_xss,
+    "network": detect_network,
+    "ssrf": detect_ssrf,
 }
 
 
