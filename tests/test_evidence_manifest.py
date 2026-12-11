@@ -62,3 +62,15 @@ class TestManifest:
         m1.pop("generated_at")
         m2.pop("generated_at")
         assert m1 == m2
+
+
+class TestNmapEvidenceIntegration:
+    def test_nmap_engine_writes_evidence_manifest(self, tmp_path):
+        (tmp_path / "discovery.xml").write_text("<nmaprun/>", encoding="utf-8")
+        from core.nmap_scan_engine import _write_evidence_manifest
+
+        summary = _write_evidence_manifest(str(tmp_path))
+        assert summary is not None
+        assert summary["files"] == 1
+        manifest = json.loads((tmp_path / "evidence_manifest.json").read_text(encoding="utf-8"))
+        assert [e["path"] for e in manifest["files"]] == ["discovery.xml"]
