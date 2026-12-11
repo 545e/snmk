@@ -1,0 +1,10 @@
+{
+  "id": "network-inconclusive-001",
+  "class": "network",
+  "case": "inconclusive",
+  "expected": "inconclusive",
+  "expected_states": {},
+  "ground_truth": "Malformed scanner output: parsing cannot establish anything.",
+  "prerequisites": "none - static Nmap XML fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class network"
+}

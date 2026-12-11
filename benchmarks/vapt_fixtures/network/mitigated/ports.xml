@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nmaprun scanner="nmap" args="nmap -sT 10.0.0.5" version="7.95"><host starttime="1" endtime="2"><status state="up"/><address addr="10.0.0.5" addrtype="ipv4"/><ports><port protocol="tcp" portid="25"><state state="filtered" reason="syn-ack"/><service name="svc25"/></port></ports><runstats><finished time="2" timestr="now"/></runstats></host></nmaprun>

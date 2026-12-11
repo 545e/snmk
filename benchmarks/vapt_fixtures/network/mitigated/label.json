@@ -1,0 +1,12 @@
+{
+  "id": "network-mitigated-001",
+  "class": "network",
+  "case": "mitigated",
+  "expected": "not_detected",
+  "expected_states": {
+    "25": "filtered"
+  },
+  "ground_truth": "A filtered port must not become open or closed.",
+  "prerequisites": "none - static Nmap XML fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class network"
+}
