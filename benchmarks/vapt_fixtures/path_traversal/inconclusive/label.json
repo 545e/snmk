@@ -1,0 +1,10 @@
+{
+  "id": "path_traversal-inconclusive-001",
+  "class": "path_traversal",
+  "case": "inconclusive",
+  "expected": "inconclusive",
+  "ground_truth": "Empty input: a validation error, not a traversal attempt.",
+  "prerequisites": "none - static fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class path_traversal",
+  "base": "sandbox"
+}

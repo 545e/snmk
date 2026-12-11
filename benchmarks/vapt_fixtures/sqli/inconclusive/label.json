@@ -1,0 +1,9 @@
+{
+  "id": "sqli-inconclusive-001",
+  "class": "sqli",
+  "case": "inconclusive",
+  "expected": "inconclusive",
+  "ground_truth": "Empty response body: nothing can be concluded either way.",
+  "prerequisites": "none - static fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class sqli"
+}
