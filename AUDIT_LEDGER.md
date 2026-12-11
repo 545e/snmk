@@ -73,11 +73,5 @@ Status values: TODO / IN PROGRESS / FIXED / VERIFIED / NOT TESTED / REJECTED
 - Pre-existing failures are baseline, not regressions.
 - No destructive changes, migrations or dependency upgrades without approval.
 - Verified batches only: fix -> targeted tests -> commit -> push.
-
-
-
-
-
-
-
+| SNMK-008 | P2 | Native (C++) acceleration of the secret scanner | NOT TESTED | Baseline measured: 1.15 MB/s (867 ms/MB, benchmarks/secret_scan_perf.py) [EXECUTED TEST]; blocked - no C++ compiler or CMake on the host, no prebuilt native binary, and std::regex is not a genuine speedup; needs a DFA engine (RE2/Hyperscan) or a toolchain install | benchmarks/secret_scan_perf.py |
 
