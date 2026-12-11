@@ -1,0 +1,13 @@
+{
+  "id": "network-secure-001",
+  "class": "network",
+  "case": "secure",
+  "expected": "not_detected",
+  "expected_states": {
+    "443": "open",
+    "22": "closed"
+  },
+  "ground_truth": "Unambiguous states must be preserved exactly.",
+  "prerequisites": "none - static Nmap XML fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class network"
+}

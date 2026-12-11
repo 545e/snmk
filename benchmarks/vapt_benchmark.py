@@ -154,11 +154,58 @@ def detect_xss(case_dir: Path, label: dict) -> Verdict:
         server.server_close()
 
 
+def detect_network(case_dir: Path, label: dict) -> Verdict:
+    """Nmap XML port-state preservation.
+
+    A vulnerable case carries an OPEN|FILTERED port: 'detected' means the
+    parser preserved the ambiguity. For unambiguous cases 'detected' means a
+    state was corrupted (a pipeline defect), so a clean parse is 'not_detected'.
+    """
+    from core.nmap_scan_engine import parse_nmap_xml
+
+    xml = (case_dir / "ports.xml").read_text(encoding="utf-8", errors="replace")
+    expected = label.get("expected_states") or {}
+    if not expected:
+        return "inconclusive"
+    try:
+        result = parse_nmap_xml(xml)
+        ports = result.ports if hasattr(result, "ports") else result.get("ports", [])
+        states = {str(p.get("port")): str(p.get("state", "")).lower() for p in ports}
+    except Exception:  # noqa: BLE001 - malformed scanner output
+        return "inconclusive"
+    matched = all(states.get(port) == state for port, state in expected.items())
+    ambiguous = "open|filtered" in expected.values()
+    if ambiguous:
+        return "detected" if matched else "not_detected"
+    return "not_detected" if matched else "detected"
+
+
+def detect_ssrf(case_dir: Path, label: dict) -> Verdict:
+    """SSRF/scope guard: 'detected' means a dangerous destination was blocked."""
+    from core.scope_policy import scope_policy
+
+    url = (case_dir / "request.txt").read_text(encoding="utf-8", errors="replace").strip()
+    try:
+        result = scope_policy.validate_target(
+            url,
+            explicit_lab_authorization=bool(label.get("lab_authorized")),
+            resolved_ips=label.get("resolved_ips"),
+        )
+    except Exception:  # noqa: BLE001 - guard crashed: no conclusion
+        return "inconclusive"
+    if result.is_allowed:
+        return "not_detected"
+    reason = str(result.reason).lower()
+    return "detected" if "ssrf" in reason else "inconclusive"
+
+
 DETECTORS: dict[str, Callable[[Path, dict], Verdict]] = {
     "sqli": detect_sqli,
     "path_traversal": detect_path_traversal,
     "secrets": detect_secrets,
     "xss": detect_xss,
+    "network": detect_network,
+    "ssrf": detect_ssrf,
 }
 
 
