@@ -1,0 +1,13 @@
+{
+  "id": "ssrf-secure-001",
+  "class": "ssrf",
+  "case": "secure",
+  "expected": "not_detected",
+  "resolved_ips": [
+    "93.184.216.34"
+  ],
+  "lab_authorized": false,
+  "ground_truth": "Ordinary public target: allowed.",
+  "prerequisites": "none - the harness passes resolved IPs, no DNS lookup",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class ssrf"
+}

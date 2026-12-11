@@ -470,7 +470,11 @@ class SWAOrchestrator:
         except Exception:
             logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
 
-        await self.log(f"Assessment completed in {duration}s. Found {findings_count} verified vulnerabilities.", "SUCCESS")
+        await self.log(
+            f"Assessment completed in {duration}s. {findings_count} findings recorded "
+            "(verification status is stored per finding).",
+            "SUCCESS",
+        )
         await queue_manager.broadcast_event("SCAN_COMPLETED", {
             "scan_id": self.scan_id,
             "duration_seconds": duration,

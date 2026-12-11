@@ -1431,7 +1431,7 @@ class ReportGenerator:
             [Paragraph("<b>Assessment ID:</b>", body_style), Paragraph(f"<font color='#6366f1'><b>{s.id}</b></font>", body_style)],
             [Paragraph("<b>Scan Profile:</b>", body_style), Paragraph(s.profile.value.upper(), body_style)],
             [Paragraph("<b>Security Posture Score:</b>", body_style), Paragraph(f"<b>Grade {posture['grade']} ({posture['score']}/100)</b> — {posture['risk']}", body_style)],
-            [Paragraph("<b>Total Findings:</b>", body_style), Paragraph(f"<b>{len(self.findings)} verified vulnerabilities</b>", body_style)]
+            [Paragraph("<b>Total Findings:</b>", body_style), Paragraph(f"<b>{len(self.findings)} findings</b>", body_style)]
         ]
         ov_table = Table(overview_data, colWidths=[150, 390])
         ov_table.setStyle(TableStyle([
