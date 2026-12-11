@@ -76,9 +76,21 @@ def detect_path_traversal(case_dir: Path, label: dict) -> Verdict:
     return "not_detected"
 
 
+def detect_secrets(case_dir: Path, label: dict) -> Verdict:
+    """GhostJS secret scanner (150+ patterns + entropy suppression)."""
+    from core.js_intelligence import JavaScriptSecretScanner
+
+    text = (case_dir / "input.js").read_text(encoding="utf-8", errors="replace")
+    if not text.strip():
+        return "inconclusive"
+    findings = JavaScriptSecretScanner().scan(text)
+    return "detected" if findings else "not_detected"
+
+
 DETECTORS: dict[str, Callable[[Path, dict], Verdict]] = {
     "sqli": detect_sqli,
     "path_traversal": detect_path_traversal,
+    "secrets": detect_secrets,
 }
 
 

@@ -1,0 +1,1 @@
+const awsId = "AKIAZ7XK2QW9LMN4PQR5";
