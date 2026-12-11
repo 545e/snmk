@@ -1,0 +1,9 @@
+{
+  "id": "sqli-secure-001",
+  "class": "sqli",
+  "case": "secure",
+  "expected": "not_detected",
+  "ground_truth": "Parameterized query; the page contains no database error text.",
+  "prerequisites": "none - static fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class sqli"
+}
