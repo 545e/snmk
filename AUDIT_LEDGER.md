@@ -58,7 +58,7 @@ future recurrence is compared against this baseline.
 | ID | Priority | Problem | Status | Evidence | Files |
 |---|---|---|---|---|---|
 | SNMK-001 | P0 | Central finding-verification states not yet audited end-to-end | FIXED | `core/finding_verification.py` + 16 passing tests (states, transitions, evidence requirements, scan-outcome mapping); registration of every agent through it still TODO | core/finding_verification.py, tests/test_finding_verification.py |
-| SNMK-002 | P0 | VAPT detection accuracy per vulnerability class not yet benchmarked | TODO | baseline | TBD |
+| SNMK-002 | P0 | VAPT detection accuracy per vulnerability class not yet benchmarked | IN PROGRESS | `benchmarks/vapt_benchmark.py` + fixtures for sqli and path_traversal (precision=1.0, recall=1.0, 2 inconclusive counted) [EXECUTED TEST]; other 7 classes have no fixtures yet - NOT TESTED | benchmarks/vapt_benchmark.py, benchmarks/vapt_fixtures/, tests/test_vapt_benchmark.py |
 | SNMK-003 | P1 | Network port-state pipeline (raw -> export) not yet reconciled | TODO | baseline | TBD |
 | SNMK-004 | P1 | Evidence integrity manifest not yet verified | TODO | baseline | TBD |
 | SNMK-005 | P2 | Snyk triage: ~121 remaining findings, many analyzer limitations/test fixtures | IN PROGRESS | local Snyk scans attached to session | various |

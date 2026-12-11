@@ -1,0 +1,9 @@
+{
+  "id": "sqli-vulnerable-001",
+  "class": "sqli",
+  "case": "vulnerable",
+  "expected": "detected",
+  "ground_truth": "Response leaks a MySQL syntax error: the query was built from user input.",
+  "prerequisites": "none - static fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class sqli"
+}
