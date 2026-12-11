@@ -27,6 +27,14 @@ Started: 2026-12-11T10:54:58Z
 
 These are **pre-existing** and must never be reported as regressions.
 
+### Baseline full-suite result (2026-12-11, after installing the missing `defusedxml` requirement locally)
+
+`python -m pytest -q` -> **1018 passed, 3 skipped, 0 failed** in 732.07 s [EXECUTED TEST]
+
+The two failures listed above did not reproduce in the clean full run: they are
+environment-dependent/flaky, not consistent defects. They remain recorded so that a
+future recurrence is compared against this baseline.
+
 ### Tool availability (this environment)
 
 | Tool | State |
