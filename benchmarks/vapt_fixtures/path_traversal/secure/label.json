@@ -1,0 +1,10 @@
+{
+  "id": "path_traversal-secure-001",
+  "class": "path_traversal",
+  "case": "secure",
+  "expected": "not_detected",
+  "ground_truth": "Plain file name inside the sandbox directory.",
+  "prerequisites": "none - static fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class path_traversal",
+  "base": "sandbox"
+}
