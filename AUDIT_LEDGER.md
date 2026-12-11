@@ -63,6 +63,7 @@ future recurrence is compared against this baseline.
 | SNMK-004 | P1 | Evidence integrity manifest not yet verified | TODO | baseline | TBD |
 | SNMK-005 | P2 | Snyk triage: ~121 remaining findings, many analyzer limitations/test fixtures | IN PROGRESS | local Snyk scans attached to session | various |
 | SNMK-006 | P2 | AI guardrails / dedup / risk scoring audit | TODO | baseline | TBD |
+| SNMK-007 | P0 | Validation summaries claimed confirmed/verified for heuristically classified findings (live scan_5b14e06301: 4 findings with verified=0, log said 'Found 4 verified vulnerabilities') | FIXED | [LIVE AUTHORIZED] DB read of the running installation + [EXECUTED TEST] tests/test_validation_summary.py | agents/exploit_validator_agent.py, agents/orchestrator.py, reports/generator.py |
 
 Status values: TODO / IN PROGRESS / FIXED / VERIFIED / NOT TESTED / REJECTED
 
@@ -72,6 +73,7 @@ Status values: TODO / IN PROGRESS / FIXED / VERIFIED / NOT TESTED / REJECTED
 - Pre-existing failures are baseline, not regressions.
 - No destructive changes, migrations or dependency upgrades without approval.
 - Verified batches only: fix -> targeted tests -> commit -> push.
+
 
 
 
