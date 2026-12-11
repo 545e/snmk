@@ -62,7 +62,7 @@ future recurrence is compared against this baseline.
 | SNMK-003 | P1 | Network port-state pipeline (raw -> export) not yet reconciled | TODO | baseline | TBD |
 | SNMK-004 | P1 | Evidence integrity manifest not yet verified | FIXED (tool) | tools/evidence_manifest.py + 6 tests [EXECUTED TEST]; verified on live evidence of scan_5b14e06301: 2 files, 2 OK, 0 problems [LIVE AUTHORIZED]; automatic integration into the evidence pipeline still TODO | tools/evidence_manifest.py, tests/test_evidence_manifest.py |
 | SNMK-005 | P2 | Snyk triage: ~121 remaining findings, many analyzer limitations/test fixtures | IN PROGRESS | local Snyk scans attached to session | various |
-| SNMK-006 | P2 | AI guardrails / dedup / risk scoring audit | IN PROGRESS | AI output now schema-validated (core/ai_output_schema.py, 9 tests) [EXECUTED TEST]; dedup and risk scoring still TODO | core/ai_output_schema.py, core/llm_client.py, tests/test_ai_output_schema.py |
+| SNMK-006 | P2 | AI guardrails / dedup / risk scoring audit | FIXED | AI output schema-validated (9 tests) [EXECUTED TEST]; finding fingerprint v2 includes parameter/method/asset (7 comparison tests) [EXECUTED TEST]; severity/confidence/validation are separate model fields [SOURCE INSPECTION] | core/ai_output_schema.py, core/llm_client.py, core/assessment_comparison.py, tests/test_ai_output_schema.py, tests/test_assessment_comparison.py |
 | SNMK-007 | P0 | Validation summaries claimed confirmed/verified for heuristically classified findings (live scan_5b14e06301: 4 findings with verified=0, log said 'Found 4 verified vulnerabilities') | FIXED | [LIVE AUTHORIZED] DB read of the running installation + [EXECUTED TEST] tests/test_validation_summary.py | agents/exploit_validator_agent.py, agents/orchestrator.py, reports/generator.py |
 
 Status values: TODO / IN PROGRESS / FIXED / VERIFIED / NOT TESTED / REJECTED
@@ -73,6 +73,7 @@ Status values: TODO / IN PROGRESS / FIXED / VERIFIED / NOT TESTED / REJECTED
 - Pre-existing failures are baseline, not regressions.
 - No destructive changes, migrations or dependency upgrades without approval.
 - Verified batches only: fix -> targeted tests -> commit -> push.
+
 
 
 
