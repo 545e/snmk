@@ -238,10 +238,10 @@ async def get_security_posture(scan_id: Optional[str] = None):
     never mask open critical/high findings from the rest of the history.
     """
     if scan_id and scan_id != "ALL":
-        findings = db.list_findings(scan_id=scan_id)
+        findings = db.list_findings_for_scoring(scan_id=scan_id)
         scope = scan_id
     else:
-        findings = db.list_findings()
+        findings = db.list_findings_for_scoring()
         scope = "ALL"
     deduped = deduplicate_findings(findings)
     posture = compute_posture(deduped)

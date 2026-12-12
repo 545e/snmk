@@ -17,6 +17,7 @@ import uuid
 from typing import Any
 
 from core.database import db
+from core.scoring import compute_posture
 
 EXPORT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "exports")
 os.makedirs(EXPORT_DIR, exist_ok=True)
@@ -172,23 +173,17 @@ class CyberExportEngine:
                 cursor.execute(query, tuple(params))
                 raw_findings = [dict(r) for r in cursor.fetchall()]
 
-                # Count statistics
-                stats = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "INFO": 0, "TOTAL": len(raw_findings)}
-                for f in raw_findings:
-                    sev = (f.get("severity") or "INFO").upper()
-                    if sev in stats:
-                        stats[sev] += 1
-
-                # Calculate security score & posture
-                score = 100 - (stats["CRITICAL"] * 25 + stats["HIGH"] * 15 + stats["MEDIUM"] * 5 + stats["LOW"] * 2)
-                score = max(0, min(100, score))
-                grade = "A" if score >= 90 else "B" if score >= 75 else "C" if score >= 60 else "D" if score >= 40 else "F"
+                # Count statistics and posture from the canonical scorer so an
+                # exported report can never show a different grade than the
+                # dashboard for the same findings.
+                posture = compute_posture(raw_findings)
+                stats = {**posture["counts"], "TOTAL": posture["total"]}
 
                 return {
                     "findings": raw_findings,
                     "stats": stats,
-                    "score": score,
-                    "grade": grade,
+                    "score": posture["score"],
+                    "grade": posture["grade"],
                     "scan_id": scan_id or "ALL"
                 }
 
