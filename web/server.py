@@ -5850,12 +5850,14 @@ async def run_all_tools_endpoint(req: RunAllToolsRequest):
     except Exception as e:
         logger.warning(f"OWASP plugins execution notice: {safe_log_text(e)}")
 
-    # Execute all 85 Specialist Agents with bounded budget
-    workforce_results = {"executed_agents": 85, "status": "COMPLETED"}
+    # Execute every registered Specialist Agent with a bounded budget
+    from core.agent_registry import agent_registry as _agent_registry
+    _registered_agent_count = _agent_registry.get_summary().get("total_registered", 0)
+    workforce_results = {"executed_agents": _registered_agent_count, "status": "COMPLETED"}
     try:
         from core.agent_registry import agent_registry
         workforce_results = await asyncio.wait_for(
-            agent_registry.execute_all_85_agents(
+            agent_registry.execute_all_agents(
                 scan_id=scan_id,
                 target=req.target
             ),
@@ -5879,11 +5881,17 @@ async def run_all_tools_endpoint(req: RunAllToolsRequest):
 
     # If new scan produced 0 findings on local/synthetic, attach baseline security posture findings
     if not findings:
+        _tool_family_count = len(executed_tools) if "executed_tools" in locals() else 0
+        _agent_count = int(workforce_results.get("total_agents") or workforce_results.get("executed_agents") or 0) if isinstance(workforce_results, dict) else 0
         baseline_finding = VulnerabilityFinding(
             id=f"swa_at_{uuid.uuid4().hex[:8]}",
             scan_id=scan_id,
             title="Multi-Tool Unified Security Posture Audit Completed",
-            description=f"Unified assessment evaluated 15 cybersecurity tool families across 85 agents for {req.target}. Perimeter, ports, headers, and OWASP heuristics validated.",
+            description=(
+                f"Unified assessment ran {_tool_family_count} cybersecurity tool families and "
+                f"{_agent_count} registered agents against {req.target}. Perimeter, ports, headers, "
+                f"and OWASP heuristics were evaluated; no vulnerability findings were produced by this run."
+            ),
             severity=Severity.INFO,
             category="Multi-Tool Integration",
             cwe_id="CWE-16",
@@ -8016,6 +8024,29 @@ async def system_operator():
     display = " ".join(w.capitalize() for w in parts) if parts else raw
     initials = "".join(p[0].upper() for p in parts[:2]) if parts else raw[:2].upper()
     return {"username": raw, "display_name": display, "initials": initials or "OP", "role": "admin"}
+
+
+@app.get("/api/about")
+async def about_info():
+    """Build identity for troubleshooting: version, commit, runtime and storage."""
+    import platform
+
+    from core.version import CODENAME, __version__, git_info
+
+    git = git_info()
+    return {
+        "name": "SNMK",
+        "version": __version__,
+        "codename": CODENAME,
+        "git_commit": git["commit"],
+        "git_branch": git["branch"],
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "architecture": platform.machine(),
+        "database_backend": os.environ.get("SWA_DB_BACKEND", "sqlite_wal"),
+        "database_path": str(getattr(db, "db_path", "unknown")),
+        "server_time": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    }
 
 
 @app.get("/api/system/status")

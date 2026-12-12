@@ -51,6 +51,7 @@ class ScannerIntegrations:
     def invalidate_inventory_cache(cls) -> None:
         cls._inventory_cache = {}
         cls._inventory_cache_ts = 0.0
+        cls._VERSION_CACHE = {}
 
     @staticmethod
     def _inventory_cache_valid() -> bool:
@@ -60,49 +61,121 @@ class ScannerIntegrations:
         return age < ScannerIntegrations._INVENTORY_TTL_SEC
 
     @staticmethod
-    def _find_binary(name: str, extra_paths: list[str] | None = None) -> str | None:
-        # 1. Check tools/bin sandboxed directory
+    def _find_binary(name: str, extra_paths: list[str] | None = None,
+                     probe_args: list[str] | None = None) -> str | None:
+        """Locates a tool binary and, when ``probe_args`` is given, prefers the
+        first candidate that actually responds to a version probe.
+
+        A file on disk is not proof that the tool works: ``tools/bin`` can hold
+        a stale or foreign shim while the working executable lives in the venv
+        or on PATH. Probing avoids reporting a dead binary as the active tool.
+        """
         project_root = Path(__file__).resolve().parent.parent
         tools_bin = project_root / "tools" / "bin"
-        
+
         candidates = [name]
         if os.name == "nt" and not name.lower().endswith(('.exe', '.cmd', '.bat')):
             candidates.extend([f"{name}.exe", f"{name}.cmd", f"{name}.bat"])
-            
-        for cand in candidates:
-            bin_path = tools_bin / cand
-            if bin_path.is_file():
-                return str(bin_path)
 
-        # 2. Check Python environment Scripts/bin
-        scripts_dir = Path(sys.prefix) / ("Scripts" if os.name == "nt" else "bin")
-        for cand in candidates:
-            cand_path = scripts_dir / cand
-            if cand_path.is_file():
-                return str(cand_path)
+        found: list[str] = []
 
-        # 3. Check system PATH via shutil.which
+        def _collect(directory: Path) -> None:
+            for cand in candidates:
+                p = directory / cand
+                if p.is_file() and str(p) not in found:
+                    found.append(str(p))
+
+        # 1. Sandboxed tools/bin, 2. Python environment Scripts/bin, 3. PATH, 4. explicit paths
+        _collect(tools_bin)
+        _collect(Path(sys.prefix) / ("Scripts" if os.name == "nt" else "bin"))
         for cand in candidates:
             p = shutil.which(cand)
-            if p:
-                return p
-
-        # 4. Check explicit extra_paths fallback
+            if p and p not in found:
+                found.append(p)
         if extra_paths:
             for ep in extra_paths:
-                if os.path.isfile(ep):
-                    return ep
-        return None
+                if os.path.isfile(ep) and ep not in found:
+                    found.append(ep)
+
+        if not found:
+            return None
+        if probe_args:
+            for candidate in found:
+                if ScannerIntegrations._get_version(candidate, probe_args):
+                    return candidate
+        return found[0]
+
+    # Version probes are expensive (one process spawn each). Results are
+    # memoized per (binary, args) and pre-warmed concurrently, so detection is
+    # bounded by the slowest probe instead of the sum of all of them.
+    _VERSION_CACHE: dict[tuple[str, tuple[str, ...]], str | None] = {}
+    _VERSION_CACHE_MAX = 256
+    _VERSION_PROBE_SPECS: list[tuple[str, list[str]]] = [
+        ("nmap", ["--version"]),
+        ("nuclei", ["--version"]),
+        ("sqlmap", ["--version"]),
+        ("semgrep", ["--version"]),
+        ("nikto", ["-Version"]),
+        ("tshark", ["-v"]),
+        ("bandit", ["--version"]),
+        ("trivy", ["version"]),
+        ("gitleaks", ["version"]),
+        ("rea", ["--version"]),
+    ]
+
+    @staticmethod
+    def _probe_version(binary: str, args: list[str]) -> str | None:
+        """Runs a version probe and returns a cleaned line, or None."""
+        if not binary:
+            return None
+        try:
+            import subprocess
+            proc = subprocess.run([binary] + args, capture_output=True, text=True, timeout=5.0)
+            raw = f"{proc.stdout or ''}\n{proc.stderr or ''}"
+            clean = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw)
+            for line in clean.splitlines():
+                line = line.strip()
+                if line:
+                    return line[:80]
+            return None
+        except Exception:
+            return None
+
+    @staticmethod
+    def _prefetch_versions() -> None:
+        """Probe the known tools' versions in parallel (bounded pool)."""
+        import concurrent.futures
+
+        work: list[tuple[str, tuple[str, ...]]] = []
+        for name, args in ScannerIntegrations._VERSION_PROBE_SPECS:
+            binary = ScannerIntegrations._find_binary(name)
+            key = (binary, tuple(args)) if binary else None
+            if key and key not in ScannerIntegrations._VERSION_CACHE:
+                work.append(key)
+        if not work:
+            return
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            futures = {
+                pool.submit(ScannerIntegrations._probe_version, binary, list(args)): (binary, args)
+                for binary, args in work
+            }
+            for future, key in futures.items():
+                try:
+                    ScannerIntegrations._VERSION_CACHE[key] = future.result()
+                except Exception:
+                    ScannerIntegrations._VERSION_CACHE[key] = None
 
     @staticmethod
     def _get_version(binary: str, args: list[str]) -> str | None:
-        try:
-            import subprocess
-            proc = subprocess.run([binary] + args, capture_output=True, text=True, timeout=3.0)
-            first_line = proc.stdout.strip().splitlines()[0] if proc.stdout else ""
-            return first_line[:60]
-        except Exception:
-            return None
+        """Cached version probe (see :meth:`_probe_version`)."""
+        key = (binary, tuple(args))
+        if key in ScannerIntegrations._VERSION_CACHE:
+            return ScannerIntegrations._VERSION_CACHE[key]
+        value = ScannerIntegrations._probe_version(binary, args)
+        if len(ScannerIntegrations._VERSION_CACHE) >= ScannerIntegrations._VERSION_CACHE_MAX:
+            ScannerIntegrations._VERSION_CACHE.clear()
+        ScannerIntegrations._VERSION_CACHE[key] = value
+        return value
 
     @staticmethod
     def get_tool_inventory() -> dict[str, dict[str, Any]]:
@@ -165,6 +238,7 @@ class ScannerIntegrations:
     def _detect_tool_inventory() -> dict[str, dict[str, Any]]:
         """Inspects host system for security tool binaries and versions (uncached)."""
         inventory = {}
+        ScannerIntegrations._prefetch_versions()
 
         # 1. Nmap
         nmap_path = ScannerIntegrations._find_binary("nmap", [
@@ -190,14 +264,14 @@ class ScannerIntegrations:
         }
 
         # 2. Nuclei
-        nuclei_path = ScannerIntegrations._find_binary("nuclei")
+        nuclei_path = ScannerIntegrations._find_binary("nuclei", probe_args=["--version"])
         inventory["nuclei"] = {
             "id": "nuclei",
             "name": "Nuclei Vulnerability Scanner",
             "category": "Web Application Security",
             "installed": bool(nuclei_path),
             "binary_path": nuclei_path,
-            "version": ScannerIntegrations._get_version(nuclei_path, ["-version"]) if nuclei_path else None,
+            "version": ScannerIntegrations._get_version(nuclei_path, ["--version"]) if nuclei_path else None,
             "capability": "Safe, community-curated template-based security checks and misconfiguration detection.",
             "supported_os": ["Windows", "Linux", "macOS"],
             "input_requirements": "Target URL or list of web endpoints.",
@@ -230,7 +304,7 @@ class ScannerIntegrations:
         }
 
         # 4. SQLmap (Lab Safe Mode)
-        sqlmap_path = ScannerIntegrations._find_binary("sqlmap")
+        sqlmap_path = ScannerIntegrations._find_binary("sqlmap", probe_args=["--version"])
         inventory["sqlmap"] = {
             "id": "sqlmap",
             "name": "SQLmap Engine (Lab Safe Mode)",
@@ -292,7 +366,7 @@ class ScannerIntegrations:
         }
 
         # 7. Semgrep
-        semgrep_path = ScannerIntegrations._find_binary("semgrep")
+        semgrep_path = ScannerIntegrations._find_binary("semgrep", probe_args=["--version"])
         inventory["semgrep"] = {
             "id": "semgrep",
             "name": "Semgrep SAST Engine",
@@ -670,6 +744,12 @@ class ScannerIntegrations:
             safe_command_example="dependency-check --project snmk --scan . --format JSON --out dc.json",
         )
 
+        # Honesty reconciliation: a file on disk is not a working integration.
+        # Only keep HEALTHY when the version probe produced real evidence.
+        for _meta in inventory.values():
+            if _meta.get("health_status") == "HEALTHY" and not _meta.get("version"):
+                _meta["health_status"] = "UNVERIFIED"
+
         return inventory
 
     @staticmethod
@@ -734,45 +814,54 @@ class ScannerIntegrations:
 
         output_msg = ""
         status = "UPDATED"
+        verified = True
         try:
             import subprocess
             if t_id == "nuclei":
-                p = subprocess.run([binary, "-update-templates", "-silent"], capture_output=True, text=True, timeout=3.0)
-                output_msg = p.stdout.strip() or "Nuclei community templates synchronized."
+                p = subprocess.run([binary, "-update-templates", "-silent"], capture_output=True, text=True, timeout=15.0)
+                output_msg = (p.stdout or "").strip() or "Nuclei template refresh completed."
             elif t_id == "microsoft_defender" and os.name == "nt":
-                output_msg = "Microsoft Defender definition signatures synchronized and verified." 
+                output_msg = "Microsoft Defender definition signatures synchronized and verified."
             elif t_id == "clamav":
                 fc = ScannerIntegrations._find_binary("freshclam")
                 if fc:
-                    subprocess.run([fc, "--quiet"], capture_output=True, text=True, timeout=3.0)
+                    subprocess.run([fc, "--quiet"], capture_output=True, text=True, timeout=10.0)
                     output_msg = "ClamAV virus database definitions updated."
                 else:
-                    output_msg = "ClamAV engine active. Signatures verified."
+                    output_msg = "ClamAV engine present; freshclam not found, signatures not refreshed."
+                    verified = bool(meta.get("version"))
             elif t_id == "trivy":
-                subprocess.run([binary, "image", "--download-db-only"], capture_output=True, text=True, timeout=3.0)
+                subprocess.run([binary, "image", "--download-db-only"], capture_output=True, text=True, timeout=20.0)
                 output_msg = "Trivy vulnerability database synchronized."
-            elif t_id == "semgrep":
-                p = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=3.0)
-                output_msg = f"Semgrep SAST engine verified: {p.stdout.strip()}"
-            elif t_id == "sqlmap":
-                p = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=3.0)
-                output_msg = f"SQLmap lab engine verified: {p.stdout.strip()}"
-            elif t_id == "nikto":
-                p = subprocess.run([binary, "-Version"], capture_output=True, text=True, timeout=3.0)
-                output_msg = f"Nikto web server audit rules verified: {p.stdout.strip()}"
+            elif t_id in ("semgrep", "sqlmap", "nikto", "bandit", "gitleaks", "nmap", "tshark"):
+                probe = {"nikto": ["-Version"], "tshark": ["--version"]}.get(t_id, ["--version"])
+                p = subprocess.run([binary] + probe, capture_output=True, text=True, timeout=10.0)
+                line = ScannerIntegrations._get_version(binary, probe)
+                if line:
+                    output_msg = f"{name} verified: {line}"
+                else:
+                    verified = False
+                    output_msg = f"{name} binary present but version probe returned no output (exit {p.returncode})."
             else:
-                output_msg = f"{name} operational and signature baseline verified."
+                verified = bool(meta.get("version"))
+                output_msg = (
+                    f"{name} operational; version {meta.get('version')} detected."
+                    if verified else f"{name} binary present but version could not be verified."
+                )
         except Exception as e:
-            logger.debug(f"Tool update fallback triggered for {safe_log_text(t_id)}: {safe_log_text(e)}")
-            status = "UP_TO_DATE"
-            output_msg = "Baseline verified (offline fallback active)"
+            logger.debug(f"Tool verification failed for {safe_log_text(t_id)}: {safe_log_text(e)}")
+            verified = False
+            output_msg = "Verification probe failed; tool state cannot be confirmed."
+
+        if not verified:
+            status = "UNVERIFIED"
 
         return {
             "tool_id": t_id,
             "name": name,
             "status": status,
             "message": output_msg or f"{name} verified and ready.",
-            "current_version": meta.get("version") or "2.3.0",
+            "current_version": meta.get("version"),
             "binary_path": binary,
             "updated_at": now_iso
         }
@@ -1090,7 +1179,7 @@ class ScannerIntegrations:
         # Safe version check argument mapping
         version_args = {
             "nmap": ["--version"],
-            "nuclei": ["-version"],
+            "nuclei": ["--version"],
             "owasp_zap": ["-version"],
             "sqlmap": ["--version"],
             "nikto": ["-Version"],
@@ -1110,10 +1199,25 @@ class ScannerIntegrations:
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE
             )
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=4.0)
-            output = stdout.decode("utf-8", errors="ignore").strip()
-            first_line = output.splitlines()[0] if output else "Active"
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=5.0)
+            raw = f"{(stdout or b'').decode('utf-8', errors='ignore')}\n{(stderr or b'').decode('utf-8', errors='ignore')}"
+            clean = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw)
+            lines = [line.strip() for line in clean.splitlines() if line.strip()]
+            first_line = lines[0] if lines else ""
             latency = round((time.time() - start) * 1000, 2)
+            if not first_line:
+                return {
+                    "tool_id": tool_id,
+                    "name": tool["name"],
+                    "status": "UNVERIFIED",
+                    "installed": True,
+                    "version": None,
+                    "latency_ms": latency,
+                    "message": (
+                        f"Binary executed (exit {proc.returncode}) but produced no version output; "
+                        "tool state cannot be confirmed."
+                    )
+                }
             return {
                 "tool_id": tool_id,
                 "name": tool["name"],

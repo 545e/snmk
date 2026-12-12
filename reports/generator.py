@@ -47,38 +47,15 @@ class ReportGenerator:
                 self.likely_false_positive_ids.add(f.id)
 
     def _compute_posture(self) -> Dict[str, Any]:
-        """Compute realistic security grade and score based on findings."""
-        score = 100
-        for f in self.findings:
-            sev = f.severity
-            if sev == Severity.CRITICAL:
-                score -= 30
-            elif sev == Severity.HIGH:
-                score -= 18
-            elif sev == Severity.MEDIUM:
-                score -= 8
-            elif sev == Severity.LOW:
-                score -= 3
-            elif sev == Severity.INFO:
-                score -= 1
-        score = max(0, min(100, score))
+        """Compute the canonical security grade and score for these findings."""
+        from core.scoring import compute_posture
 
-        if score >= 90:
-            grade, grade_color, risk = "A", "#10b981", "LOW RISK - Strong Security Posture"
-        elif score >= 75:
-            grade, grade_color, risk = "B", "#3b82f6", "MODERATE RISK - Standard Defenses Active"
-        elif score >= 60:
-            grade, grade_color, risk = "C", "#eab308", "ELEVATED RISK - Remediation Recommended"
-        elif score >= 40:
-            grade, grade_color, risk = "D", "#f97316", "HIGH RISK - Multiple Exposures Detected"
-        else:
-            grade, grade_color, risk = "F", "#ef4444", "CRITICAL RISK - Immediate Triage Required"
-
+        posture = compute_posture(self.findings)
         return {
-            "score": score,
-            "grade": grade,
-            "grade_color": grade_color,
-            "risk": risk
+            "score": posture["score"],
+            "grade": posture["grade"],
+            "grade_color": posture["grade_color"],
+            "risk": posture["risk"],
         }
 
     REPORT_SCHEMA_VERSION = "1.1"

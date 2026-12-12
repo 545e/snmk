@@ -6,11 +6,11 @@ _Generated from the live FastAPI route table and the shipped JavaScript bundles.
 
 | Metric | Value |
 |---|---|
-| Backend routes | 552 |
-| Frontend API calls | 288 |
-| Matched calls | 288 |
+| Backend routes | 554 |
+| Frontend API calls | 287 |
+| Matched calls | 287 |
 | **Broken calls** | **0** |
-| Routes without a frontend caller | 319 |
+| Routes without a frontend caller | 324 |
 
 ## Broken frontend calls
 
@@ -46,180 +46,180 @@ None - every frontend call resolves to a registered route.
 | app.js:2153 | `/api/findings/metrics` | `GET /api/findings/metrics`, `GET /api/findings/{finding_id}` |
 | app.js:2163 | `/api/assets?limit=1` | `GET /api/assets` |
 | app.js:2722 | `/api/findings/${findingId}` | `GET /api/findings/metrics`, `GET /api/findings/export`, `GET /api/findings/{finding_id}` |
-| app.js:2924 | `/api/findings/${vfCurrentDrawerFinding.id}/transition` | `POST /api/findings/{finding_id}/transition` |
-| app.js:2984 | `/api/findings/${vfTargetFpFindingId}/false-positive` | `POST /api/findings/{finding_id}/false-positive` |
-| app.js:3060 | `/api/scans` | `GET /api/scans` |
-| app.js:3140 | `/api/reports/vulnerability-assessment/history?limit=50` | `GET /api/reports/vulnerability-assessment/history` |
-| app.js:3147 | `/api/reports/archive?limit=50` | `GET /api/reports/archive` |
-| app.js:3332 | `/api/reports/vulnerability-assessment/preview` | `POST /api/reports/vulnerability-assessment/preview`, `DELETE /api/reports/vulnerability-assessment/{report_id}` |
-| app.js:3449 | `/api/reports/vulnerability-assessment/generate` | `POST /api/reports/vulnerability-assessment/generate`, `DELETE /api/reports/vulnerability-assessment/{report_id}` |
-| app.js:3509 | `/api/reports/vulnerability-assessment/import/nessus` | `POST /api/reports/vulnerability-assessment/import/nessus` |
-| app.js:3531 | `/api/reports/vulnerability-assessment/${encodeURIComponent(reportId)}` | `GET /api/reports/vulnerability-assessment/templates`, `GET /api/reports/vulnerability-assessment/types`, `GET /api/reports/vulnerability-assessment/history` |
-| app.js:3544 | `/api/reports/archive/${encodeURIComponent(reportId)}` | `GET /api/reports/archive/{report_id}` |
-| app.js:3744 | `/api/cyber/audit-logs?limit=50` | `GET /api/cyber/audit-logs` |
-| app.js:3846 | `/api/scans/${currentScanId}/cancel` | `POST /api/scans/{scan_id}/cancel` |
-| app.js:3858 | `/api/scans/${scanId}` | `GET /api/scans/{scan_id}` |
-| app.js:3890 | `/api/settings` | `GET /api/settings` |
-| app.js:3917 | `/api/settings` | `GET /api/settings` |
-| app.js:3935 | `/api/plugins` | `GET /api/plugins` |
-| app.js:4010 | `/api/plugins/${pluginId}/toggle?enabled=${isChecked}` | `POST /api/plugins/{plugin_id}/toggle` |
-| app.js:4046 | `/api/plugins/${pluginId}/run` | `POST /api/plugins/{plugin_id}/run` |
-| app.js:4120 | `/api/plugins/run` | `GET /api/plugins/{plugin_id}` |
-| app.js:4246 | `/api/api-security/openapi/analyze` | `POST /api/api-security/openapi/analyze` |
-| app.js:4300 | `/api/auto-fix/proposals` | `GET /api/auto-fix/proposals` |
-| app.js:4344 | `/api/auto-fix/proposals` | `GET /api/auto-fix/proposals` |
-| app.js:4363 | `/api/auto-fix/proposals/${encodeURIComponent(id)}/approve` | `POST /api/auto-fix/proposals/{proposal_id}/approve` |
-| app.js:4379 | `/api/auto-fix/proposals/${encodeURIComponent(id)}/rollback` | `POST /api/auto-fix/proposals/{proposal_id}/rollback` |
-| app.js:4410 | `/api/auth/login` | `POST /api/auth/login` |
-| app.js:4463 | `/api/scans/${encodeURIComponent(scanId)}` | `GET /api/scans/{scan_id}` |
-| app.js:4464 | `/api/reports/risk-heatmap?scan_id=${encodeURIComponent(scanId)}&limit=5000` | `GET /api/reports/risk-heatmap` |
-| app.js:4465 | `/api/http-transactions?scan_id=${encodeURIComponent(scanId)}&limit=1` | `GET /api/http-transactions` |
-| app.js:4466 | `/api/evidence?scan_id=${encodeURIComponent(scanId)}&limit=1` | `GET /api/evidence` |
-| app.js:4505 | `/api/evidence${query}` | `GET /api/evidence` |
-| app.js:4534 | `/api/evidence/${encodeURIComponent(id)}` | `GET /api/evidence/{evidence_id}` |
-| app.js:4564 | `/api/reports/risk-heatmap?limit=5000${scanParam}` | `GET /api/reports/risk-heatmap` |
-| app.js:4617 | `/api/api-monitoring/failures?limit=20` | `GET /api/api-monitoring/failures` |
-| app.js:4649 | `/api/api-monitoring/failures/${encodeURIComponent(failureId)}/replay` | `POST /api/api-monitoring/failures/{failure_id}/replay` |
-| app.js:4679 | `/api/scans/${currentScanId}/defenses` | `GET /api/scans/{scan_id}/defenses` |
-| app.js:4832 | `/api/forensics/samples` | `GET /api/forensics/samples` |
-| app.js:4908 | `/api/forensics/analyze` | `POST /api/forensics/analyze` |
-| app.js:5160 | `/api/scans/${currentScanId}/forensics` | `GET /api/scans/{scan_id}/forensics` |
-| app.js:5266 | `/api/system/operator` | `GET /api/system/operator` |
-| app.js:5442 | `/api/scans` | `GET /api/scans` |
-| app.js:5474 | `/api/scans/` | `GET /api/scans` |
-| app.js:5517 | `/api/scans/` | `GET /api/scans` |
-| app.js:5518 | `/api/scans/` | `GET /api/scans` |
-| app.js:5519 | `/api/scans/` | `GET /api/scans` |
-| app.js:6252 | `/api/defense/generate` | `POST /api/defense/generate` |
-| app.js:6438 | `/api/tools/dns` | `POST /api/tools/dns` |
-| app.js:6475 | `/api/tools/headers` | `POST /api/tools/headers` |
-| app.js:6521 | `/api/tools/ssl` | `POST /api/tools/ssl` |
-| app.js:6565 | `/api/tools/probe` | `POST /api/tools/probe` |
-| app.js:6593 | `/api/tools/hashes` | `POST /api/tools/hashes` |
-| app.js:6616 | `/api/tools/jwt` | `POST /api/tools/jwt` |
-| app.js:6655 | `/api/tools/crypto` | `POST /api/tools/crypto` |
-| app.js:6679 | `/api/tools/subnet` | `POST /api/tools/subnet` |
-| app.js:6707 | `/api/tools/revshell` | `POST /api/tools/revshell` |
-| app.js:6761 | `/api/tools/subdomains` | `POST /api/tools/subdomains` |
-| app.js:6876 | `/api/tools/js-scan` | `POST /api/tools/js-scan` |
-| app.js:6897 | `/api/tools/js-scan` | `POST /api/tools/js-scan` |
-| app.js:7144 | `/api/tools/subdomains` | `POST /api/tools/subdomains` |
-| app.js:7321 | `/api/bounty/programs` | `GET /api/bounty/programs` |
-| app.js:7436 | `/api/tools/waf-check` | `POST /api/tools/waf-check` |
-| app.js:7553 | `/api/tools/scan-file` | `POST /api/tools/scan-file` |
-| app.js:7627 | `/api/findings/${findingId}/triage` | `POST /api/findings/{finding_id}/triage` |
-| app.js:7684 | `/api/tools/status` | `GET /api/tools/status` |
-| app.js:7751 | `/api/tools/status` | `GET /api/tools/status` |
-| app.js:7841 | `/api/tools/${toolId}/health-check` | `GET /api/tools/registry/{tool_id}`, `GET /api/tools/health/{tool_id}` |
-| app.js:7901 | `/api/tools/reference` | `GET /api/tools/reference` |
-| app.js:8045 | `/api/rea/status` | `GET /api/rea/status` |
-| app.js:8159 | `/api/rea/upload-analyze` | `POST /api/rea/upload-analyze` |
-| app.js:8164 | `/api/rea/analyze` | `POST /api/rea/analyze` |
-| app.js:8279 | `/api/assets?limit=500` | `GET /api/assets` |
-| app.js:8378 | `/api/scans` | `GET /api/scans` |
-| app.js:8415 | `/api/assessments/compare` | `POST /api/assessments/compare` |
-| app.js:8487 | `/api/datasets` | `GET /api/datasets` |
-| app.js:8550 | `/api/datasets/upload` | `GET /api/datasets/{dataset_id}` |
-| app.js:8582 | `/api/datasets/${id}` | `GET /api/datasets/{dataset_id}` |
-| app.js:8592 | `/api/ai/hardware` | `GET /api/ai/hardware` |
-| app.js:8616 | `/api/ai/training/start` | `POST /api/ai/training/start` |
-| app.js:8643 | `/api/ai/training/jobs` | `GET /api/ai/training/jobs` |
-| app.js:8687 | `/api/ai/evaluation/run` | `POST /api/ai/evaluation/run` |
-| app.js:8731 | `/api/ai/redteam/test-cases` | `GET /api/ai/redteam/test-cases` |
-| app.js:8777 | `/api/ai/redteam/run` | `POST /api/ai/redteam/run` |
-| app.js:8896 | `/api/scope/targets` | `GET /api/scope/targets` |
-| app.js:8934 | `/api/cyber/export/generate` | `POST /api/cyber/export/generate` |
-| app.js:8970 | `/api/cyber/export/history?limit=30` | `GET /api/cyber/export/history` |
-| app.js:9009 | `/api/cyber/test/run` | `POST /api/cyber/test/run` |
-| app.js:9078 | `/api/cyber/test/runs?limit=1` | `GET /api/cyber/test/runs` |
-| app.js:9081 | `/api/cyber/test/runs/${runs[0].id}` | `GET /api/cyber/test/runs/{run_id}` |
-| app.js:9107 | `/api/cyber/deploy/initiate` | `GET /api/cyber/deploy/{deployment_id}` |
-| app.js:9128 | `/api/cyber/deploy/${currentActiveDeploymentId}/approve` | `POST /api/cyber/deploy/{deployment_id}/approve` |
-| app.js:9144 | `/api/cyber/deploy/${currentActiveDeploymentId}/rollback` | `POST /api/cyber/deploy/{deployment_id}/rollback` |
-| app.js:9200 | `/api/cyber/deploy/history?limit=20` | `GET /api/cyber/deploy/history`, `GET /api/cyber/deploy/{deployment_id}` |
-| app.js:9232 | `/api/cyber/audit-logs?limit=50` | `GET /api/cyber/audit-logs` |
-| app.js:9312 | `/api/agents` | `GET /api/agents` |
-| app.js:11698 | `/api/agents?${cacheBuster}` | `GET /api/agents` |
-| app.js:11699 | `/api/agents/summary?${cacheBuster}` | `GET /api/agents/summary`, `GET /api/agents/{agent_id}` |
-| app.js:11760 | `/api/agents?${cacheBuster}` | `GET /api/agents` |
-| app.js:11764 | `/api/agents/summary?${cacheBuster}` | `GET /api/agents/summary`, `GET /api/agents/{agent_id}` |
-| app.js:12052 | `/api/ai/llm-status` | `GET /api/ai/llm-status` |
-| app.js:12133 | `/api/agents/${encodeURIComponent(role)}/task` | `POST /api/agents/{agent_role}/task` |
-| app.js:12224 | `/api/graph` | `GET /api/graph` |
-| app.js:12225 | `/api/graph/exposed-assets` | `GET /api/graph/exposed-assets` |
-| app.js:12226 | `/api/graph/shared-vulnerabilities` | `GET /api/graph/shared-vulnerabilities` |
-| app.js:12322 | `/api/remediation/summary` | `GET /api/remediation/summary` |
-| app.js:12350 | `/api/remediation/tickets` | `GET /api/remediation/tickets` |
-| app.js:12452 | `/api/remediation/tickets/${encodeURIComponent(ticketId)}/retest` | `POST /api/remediation/tickets/{ticket_id}/retest` |
-| app.js:12465 | `/api/remediation/tickets/${encodeURIComponent(ticketId)}/transition` | `POST /api/remediation/tickets/{ticket_id}/transition` |
-| app.js:12488 | `/api/approvals` | `GET /api/approvals` |
-| app.js:12582 | `/api/approvals/${encodeURIComponent(requestId)}/decide` | `POST /api/approvals/{request_id}/decide` |
-| app.js:12607 | `/api/easm/drift` | `GET /api/easm/drift` |
-| app.js:12674 | `/api/cyber/audit/logs?limit=8` | `GET /api/cyber/audit/logs` |
-| app.js:12722 | `/api/health/diagnostics` | `GET /api/health/diagnostics` |
-| app.js:13010 | `/api/waf/overview` | `GET /api/waf/overview` |
-| app.js:13038 | `/api/waf/modsecurity/analyze` | `POST /api/waf/modsecurity/analyze` |
-| app.js:13062 | `/api/infrastructure/security` | `GET /api/infrastructure/security` |
-| app.js:13088 | `/api/infrastructure/snapshot` | `POST /api/infrastructure/snapshot` |
-| app.js:13106 | `/api/integrations` | `GET /api/integrations` |
-| app.js:13107 | `/api/integrations/providers` | `GET /api/integrations/providers`, `GET /api/integrations/{integration_id}` |
-| app.js:13138 | `/api/integrations/health-center` | `GET /api/integrations/health-center`, `GET /api/integrations/{integration_id}` |
-| app.js:13258 | `/api/integrations/${id}/test` | `POST /api/integrations/{integration_id}/test` |
-| app.js:13274 | `/api/integrations/${id}/toggle?enabled=${!currentEnabled}` | `POST /api/integrations/{integration_id}/toggle` |
-| app.js:13284 | `/api/integrations/${id}` | `GET /api/integrations/providers`, `GET /api/integrations/summary`, `GET /api/integrations/health-center`, `GET /api/integrations/{integration_id}` |
-| app.js:13382 | `/api/integrations` | `GET /api/integrations` |
-| app.js:13409 | `/api/ai/models` | `GET /api/ai/models` |
-| app.js:13462 | `/api/ai/models/${id}/test` | `POST /api/ai/models/{model_id}/test` |
-| app.js:13473 | `/api/ai/models/${id}/default` | `POST /api/ai/models/{model_id}/default` |
-| app.js:13483 | `/api/ai/models/${id}` | `GET /api/ai/models/catalog`, `GET /api/ai/models/{model_id}` |
-| app.js:13495 | `/api/ai/models/catalog` | `GET /api/ai/models/catalog`, `GET /api/ai/models/{model_id}` |
-| app.js:13572 | `/api/ai/models` | `GET /api/ai/models` |
-| app.js:13598 | `/api/integrations/summary` | `GET /api/integrations/summary`, `GET /api/integrations/{integration_id}` |
-| app.js:13611 | `/api/scope` | `GET /api/scope` |
-| app.js:13628 | `/api/system/status` | `GET /api/system/status` |
-| app.js:13668 | `/api/ai/redteam/run` | `POST /api/ai/redteam/run` |
-| app.js:13703 | `/api/ai/redteam/run` | `POST /api/ai/redteam/run` |
-| app.js:13784 | `/api/ai/redteam/runs` | `GET /api/ai/redteam/runs` |
-| app.js:13817 | `/api/automation/workflows` | `GET /api/automation/workflows` |
-| app.js:13907 | `/api/automation/workflows/${encodeURIComponent(wfId)}/run` | `POST /api/automation/workflows/{wf_id}/run` |
-| app.js:13966 | `/api/automation/workflows/${encodeURIComponent(wfId)}/duplicate` | `POST /api/automation/workflows/{wf_id}/duplicate` |
-| app.js:13977 | `/api/automation/workflows/${encodeURIComponent(wfId)}/toggle` | `POST /api/automation/workflows/{wf_id}/toggle` |
-| app.js:13985 | `/api/automation/workflows/${encodeURIComponent(wfId)}` | `GET /api/automation/workflows/{wf_id}` |
-| app.js:13994 | `/api/automation/executions` | `GET /api/automation/executions` |
-| app.js:14028 | `/api/automation/executions/${encodeURIComponent(execId)}` | `GET /api/automation/executions/{exec_id}` |
-| app.js:14046 | `/api/automation/workflows` | `GET /api/automation/workflows` |
-| app.js:14085 | `/api/scans` | `GET /api/scans` |
-| app.js:14111 | `/api/cyber/deploy/latest/acceptance-checklist` | `GET /api/cyber/deploy/{deployment_id}/acceptance-checklist`, `GET /api/cyber/deploy/latest/acceptance-checklist` |
-| app.js:14164 | `/api/cyber/deploy/initiate` | `GET /api/cyber/deploy/{deployment_id}` |
-| app.js:14181 | `/api/cyber/test/runs` | `GET /api/cyber/test/runs` |
-| app.js:14208 | `/api/cyber/test/run` | `POST /api/cyber/test/run` |
-| app.js:14430 | `/api/findings?paged=true&limit=200&offset=0` | `GET /api/findings` |
-| app.js:14503 | `/api/scans/` | `GET /api/scans` |
-| app.js:14504 | `/api/scans/` | `GET /api/scans` |
-| app.js:14639 | `/api/tools/update-all` | `POST /api/tools/update-all` |
-| app.js:14764 | `/api/scans/${encId}` | `GET /api/scans/{scan_id}` |
-| app.js:14784 | `/api/scans/${encId}/findings` | `GET /api/scans/{scan_id}/findings` |
-| app.js:14846 | `/api/scans/${encId}/logs?limit=40` | `GET /api/scans/{scan_id}/logs` |
-| app.js:15312 | `/api/scope` | `GET /api/scope` |
-| app.js:15418 | `/api/posture` | `GET /api/posture` |
-| app.js:15467 | `/api/scope/targets` | `GET /api/scope/targets` |
-| app.js:15519 | `/api/tools/all-tools/inventory` | `GET /api/tools/all-tools/inventory` |
-| app.js:15622 | `/api/tools/run-all` | `POST /api/tools/run-all` |
-| app.js:15639 | `/api/scope/targets` | `GET /api/scope/targets` |
-| app.js:15646 | `/api/tools/run-all` | `POST /api/tools/run-all` |
-| app.js:15964 | `/api/tools/run/${toolKey}` | `POST /api/tools/{tool_id}/health-check`, `POST /api/tools/run/{tool_id}`, `POST /api/tools/{tool_id}/execute`, `POST /api/tools/{tool_id}/update` |
-| app.js:16051 | `/api/kill-chain/overview` | `GET /api/kill-chain/overview` |
-| app.js:16242 | `/api/kill-chain/stages/${stageId}` | `GET /api/kill-chain/stages/{stage_id}` |
-| app.js:16324 | `/api/kill-chain/findings?limit=250` | `GET /api/kill-chain/findings` |
-| app.js:16421 | `/api/kill-chain/intelligence` | `GET /api/kill-chain/intelligence` |
-| app.js:16488 | `/api/kill-chain/intelligence/lookup` | `POST /api/kill-chain/intelligence/lookup` |
-| app.js:16524 | `/api/kill-chain/controls` | `GET /api/kill-chain/controls` |
-| app.js:16616 | `/api/kill-chain/timeline` | `GET /api/kill-chain/timeline` |
-| app.js:16661 | `/api/kill-chain/evidence?limit=150` | `GET /api/kill-chain/evidence` |
-| app.js:16718 | `/api/kill-chain/evidence` | `GET /api/kill-chain/evidence` |
-| app.js:16779 | `/api/kill-chain/ai/analyze?finding_id=${encodeURIComponent(findingId)}` | `POST /api/kill-chain/ai/analyze` |
-| app.js:16853 | `/api/kill-chain/incidents?status=${filter}` | `GET /api/kill-chain/incidents` |
-| app.js:16946 | `/api/kill-chain/incidents` | `GET /api/kill-chain/incidents` |
+| app.js:2960 | `/api/findings/${vfCurrentDrawerFinding.id}/transition` | `POST /api/findings/{finding_id}/transition` |
+| app.js:3020 | `/api/findings/${vfTargetFpFindingId}/false-positive` | `POST /api/findings/{finding_id}/false-positive` |
+| app.js:3096 | `/api/scans` | `GET /api/scans` |
+| app.js:3176 | `/api/reports/vulnerability-assessment/history?limit=50` | `GET /api/reports/vulnerability-assessment/history` |
+| app.js:3183 | `/api/reports/archive?limit=50` | `GET /api/reports/archive` |
+| app.js:3368 | `/api/reports/vulnerability-assessment/preview` | `POST /api/reports/vulnerability-assessment/preview`, `DELETE /api/reports/vulnerability-assessment/{report_id}` |
+| app.js:3485 | `/api/reports/vulnerability-assessment/generate` | `POST /api/reports/vulnerability-assessment/generate`, `DELETE /api/reports/vulnerability-assessment/{report_id}` |
+| app.js:3545 | `/api/reports/vulnerability-assessment/import/nessus` | `POST /api/reports/vulnerability-assessment/import/nessus` |
+| app.js:3567 | `/api/reports/vulnerability-assessment/${encodeURIComponent(reportId)}` | `GET /api/reports/vulnerability-assessment/templates`, `GET /api/reports/vulnerability-assessment/types`, `GET /api/reports/vulnerability-assessment/history` |
+| app.js:3580 | `/api/reports/archive/${encodeURIComponent(reportId)}` | `GET /api/reports/archive/{report_id}` |
+| app.js:3780 | `/api/cyber/audit-logs?limit=50` | `GET /api/cyber/audit-logs` |
+| app.js:3882 | `/api/scans/${currentScanId}/cancel` | `POST /api/scans/{scan_id}/cancel` |
+| app.js:3894 | `/api/scans/${scanId}` | `GET /api/scans/{scan_id}` |
+| app.js:3926 | `/api/settings` | `GET /api/settings` |
+| app.js:3953 | `/api/settings` | `GET /api/settings` |
+| app.js:3971 | `/api/plugins` | `GET /api/plugins` |
+| app.js:4046 | `/api/plugins/${pluginId}/toggle?enabled=${isChecked}` | `POST /api/plugins/{plugin_id}/toggle` |
+| app.js:4082 | `/api/plugins/${pluginId}/run` | `POST /api/plugins/{plugin_id}/run` |
+| app.js:4156 | `/api/plugins/run` | `GET /api/plugins/{plugin_id}` |
+| app.js:4282 | `/api/api-security/openapi/analyze` | `POST /api/api-security/openapi/analyze` |
+| app.js:4336 | `/api/auto-fix/proposals` | `GET /api/auto-fix/proposals` |
+| app.js:4380 | `/api/auto-fix/proposals` | `GET /api/auto-fix/proposals` |
+| app.js:4399 | `/api/auto-fix/proposals/${encodeURIComponent(id)}/approve` | `POST /api/auto-fix/proposals/{proposal_id}/approve` |
+| app.js:4415 | `/api/auto-fix/proposals/${encodeURIComponent(id)}/rollback` | `POST /api/auto-fix/proposals/{proposal_id}/rollback` |
+| app.js:4446 | `/api/auth/login` | `POST /api/auth/login` |
+| app.js:4499 | `/api/scans/${encodeURIComponent(scanId)}` | `GET /api/scans/{scan_id}` |
+| app.js:4500 | `/api/reports/risk-heatmap?scan_id=${encodeURIComponent(scanId)}&limit=5000` | `GET /api/reports/risk-heatmap` |
+| app.js:4501 | `/api/http-transactions?scan_id=${encodeURIComponent(scanId)}&limit=1` | `GET /api/http-transactions` |
+| app.js:4502 | `/api/evidence?scan_id=${encodeURIComponent(scanId)}&limit=1` | `GET /api/evidence` |
+| app.js:4548 | `/api/http-transactions?${params.toString()}` | `GET /api/http-transactions` |
+| app.js:4583 | `/api/http-transactions/${encodeURIComponent(transactionId)}` | `GET /api/http-transactions/{transaction_id}` |
+| app.js:4618 | `/api/evidence${query}` | `GET /api/evidence` |
+| app.js:4647 | `/api/evidence/${encodeURIComponent(id)}` | `GET /api/evidence/{evidence_id}` |
+| app.js:4677 | `/api/reports/risk-heatmap?limit=5000${scanParam}` | `GET /api/reports/risk-heatmap` |
+| app.js:4730 | `/api/api-monitoring/failures?limit=20` | `GET /api/api-monitoring/failures` |
+| app.js:4762 | `/api/api-monitoring/failures/${encodeURIComponent(failureId)}/replay` | `POST /api/api-monitoring/failures/{failure_id}/replay` |
+| app.js:4792 | `/api/scans/${currentScanId}/defenses` | `GET /api/scans/{scan_id}/defenses` |
+| app.js:4945 | `/api/forensics/samples` | `GET /api/forensics/samples` |
+| app.js:5021 | `/api/forensics/analyze` | `POST /api/forensics/analyze` |
+| app.js:5273 | `/api/scans/${currentScanId}/forensics` | `GET /api/scans/{scan_id}/forensics` |
+| app.js:5379 | `/api/system/operator` | `GET /api/system/operator` |
+| app.js:5555 | `/api/scans` | `GET /api/scans` |
+| app.js:5587 | `/api/scans/` | `GET /api/scans` |
+| app.js:5630 | `/api/scans/` | `GET /api/scans` |
+| app.js:5631 | `/api/scans/` | `GET /api/scans` |
+| app.js:5632 | `/api/scans/` | `GET /api/scans` |
+| app.js:6365 | `/api/defense/generate` | `POST /api/defense/generate` |
+| app.js:6551 | `/api/tools/dns` | `POST /api/tools/dns` |
+| app.js:6588 | `/api/tools/headers` | `POST /api/tools/headers` |
+| app.js:6634 | `/api/tools/ssl` | `POST /api/tools/ssl` |
+| app.js:6678 | `/api/tools/probe` | `POST /api/tools/probe` |
+| app.js:6706 | `/api/tools/hashes` | `POST /api/tools/hashes` |
+| app.js:6729 | `/api/tools/jwt` | `POST /api/tools/jwt` |
+| app.js:6768 | `/api/tools/crypto` | `POST /api/tools/crypto` |
+| app.js:6792 | `/api/tools/subnet` | `POST /api/tools/subnet` |
+| app.js:6820 | `/api/tools/revshell` | `POST /api/tools/revshell` |
+| app.js:6874 | `/api/tools/subdomains` | `POST /api/tools/subdomains` |
+| app.js:6989 | `/api/tools/js-scan` | `POST /api/tools/js-scan` |
+| app.js:7010 | `/api/tools/js-scan` | `POST /api/tools/js-scan` |
+| app.js:7257 | `/api/tools/subdomains` | `POST /api/tools/subdomains` |
+| app.js:7434 | `/api/bounty/programs` | `GET /api/bounty/programs` |
+| app.js:7549 | `/api/tools/waf-check` | `POST /api/tools/waf-check` |
+| app.js:7666 | `/api/tools/scan-file` | `POST /api/tools/scan-file` |
+| app.js:7740 | `/api/findings/${findingId}/triage` | `POST /api/findings/{finding_id}/triage` |
+| app.js:7797 | `/api/tools/status` | `GET /api/tools/status` |
+| app.js:7864 | `/api/tools/status` | `GET /api/tools/status` |
+| app.js:7954 | `/api/tools/${toolId}/health-check` | `GET /api/tools/registry/{tool_id}`, `GET /api/tools/health/{tool_id}` |
+| app.js:8014 | `/api/tools/reference` | `GET /api/tools/reference` |
+| app.js:8158 | `/api/rea/status` | `GET /api/rea/status` |
+| app.js:8272 | `/api/rea/upload-analyze` | `POST /api/rea/upload-analyze` |
+| app.js:8277 | `/api/rea/analyze` | `POST /api/rea/analyze` |
+| app.js:8392 | `/api/assets?limit=500` | `GET /api/assets` |
+| app.js:8491 | `/api/scans` | `GET /api/scans` |
+| app.js:8528 | `/api/assessments/compare` | `POST /api/assessments/compare` |
+| app.js:8600 | `/api/datasets` | `GET /api/datasets` |
+| app.js:8663 | `/api/datasets/upload` | `GET /api/datasets/{dataset_id}` |
+| app.js:8695 | `/api/datasets/${id}` | `GET /api/datasets/{dataset_id}` |
+| app.js:8705 | `/api/ai/hardware` | `GET /api/ai/hardware` |
+| app.js:8729 | `/api/ai/training/start` | `POST /api/ai/training/start` |
+| app.js:8756 | `/api/ai/training/jobs` | `GET /api/ai/training/jobs` |
+| app.js:8800 | `/api/ai/evaluation/run` | `POST /api/ai/evaluation/run` |
+| app.js:8844 | `/api/ai/redteam/test-cases` | `GET /api/ai/redteam/test-cases` |
+| app.js:8890 | `/api/ai/redteam/run` | `POST /api/ai/redteam/run` |
+| app.js:9009 | `/api/scope/targets` | `GET /api/scope/targets` |
+| app.js:9047 | `/api/cyber/export/generate` | `POST /api/cyber/export/generate` |
+| app.js:9083 | `/api/cyber/export/history?limit=30` | `GET /api/cyber/export/history` |
+| app.js:9122 | `/api/cyber/test/run` | `POST /api/cyber/test/run` |
+| app.js:9191 | `/api/cyber/test/runs?limit=1` | `GET /api/cyber/test/runs` |
+| app.js:9194 | `/api/cyber/test/runs/${runs[0].id}` | `GET /api/cyber/test/runs/{run_id}` |
+| app.js:9220 | `/api/cyber/deploy/initiate` | `GET /api/cyber/deploy/{deployment_id}` |
+| app.js:9241 | `/api/cyber/deploy/${currentActiveDeploymentId}/approve` | `POST /api/cyber/deploy/{deployment_id}/approve` |
+| app.js:9257 | `/api/cyber/deploy/${currentActiveDeploymentId}/rollback` | `POST /api/cyber/deploy/{deployment_id}/rollback` |
+| app.js:9313 | `/api/cyber/deploy/history?limit=20` | `GET /api/cyber/deploy/history`, `GET /api/cyber/deploy/{deployment_id}` |
+| app.js:9345 | `/api/cyber/audit-logs?limit=50` | `GET /api/cyber/audit-logs` |
+| app.js:9425 | `/api/agents` | `GET /api/agents` |
+| app.js:11811 | `/api/agents?${cacheBuster}` | `GET /api/agents` |
+| app.js:11812 | `/api/agents/summary?${cacheBuster}` | `GET /api/agents/summary`, `GET /api/agents/{agent_id}` |
+| app.js:11873 | `/api/agents?${cacheBuster}` | `GET /api/agents` |
+| app.js:11877 | `/api/agents/summary?${cacheBuster}` | `GET /api/agents/summary`, `GET /api/agents/{agent_id}` |
+| app.js:12165 | `/api/ai/llm-status` | `GET /api/ai/llm-status` |
+| app.js:12246 | `/api/agents/${encodeURIComponent(role)}/task` | `POST /api/agents/{agent_role}/task` |
+| app.js:12337 | `/api/graph` | `GET /api/graph` |
+| app.js:12338 | `/api/graph/exposed-assets` | `GET /api/graph/exposed-assets` |
+| app.js:12339 | `/api/graph/shared-vulnerabilities` | `GET /api/graph/shared-vulnerabilities` |
+| app.js:12435 | `/api/remediation/summary` | `GET /api/remediation/summary` |
+| app.js:12463 | `/api/remediation/tickets` | `GET /api/remediation/tickets` |
+| app.js:12565 | `/api/remediation/tickets/${encodeURIComponent(ticketId)}/retest` | `POST /api/remediation/tickets/{ticket_id}/retest` |
+| app.js:12578 | `/api/remediation/tickets/${encodeURIComponent(ticketId)}/transition` | `POST /api/remediation/tickets/{ticket_id}/transition` |
+| app.js:12601 | `/api/approvals` | `GET /api/approvals` |
+| app.js:12695 | `/api/approvals/${encodeURIComponent(requestId)}/decide` | `POST /api/approvals/{request_id}/decide` |
+| app.js:12720 | `/api/easm/drift` | `GET /api/easm/drift` |
+| app.js:12787 | `/api/cyber/audit/logs?limit=8` | `GET /api/cyber/audit/logs` |
+| app.js:12835 | `/api/health/diagnostics` | `GET /api/health/diagnostics` |
+| app.js:13123 | `/api/waf/overview` | `GET /api/waf/overview` |
+| app.js:13151 | `/api/waf/modsecurity/analyze` | `POST /api/waf/modsecurity/analyze` |
+| app.js:13175 | `/api/infrastructure/security` | `GET /api/infrastructure/security` |
+| app.js:13201 | `/api/infrastructure/snapshot` | `POST /api/infrastructure/snapshot` |
+| app.js:13219 | `/api/integrations` | `GET /api/integrations` |
+| app.js:13220 | `/api/integrations/providers` | `GET /api/integrations/providers`, `GET /api/integrations/{integration_id}` |
+| app.js:13251 | `/api/integrations/health-center` | `GET /api/integrations/health-center`, `GET /api/integrations/{integration_id}` |
+| app.js:13371 | `/api/integrations/${id}/test` | `POST /api/integrations/{integration_id}/test` |
+| app.js:13387 | `/api/integrations/${id}/toggle?enabled=${!currentEnabled}` | `POST /api/integrations/{integration_id}/toggle` |
+| app.js:13397 | `/api/integrations/${id}` | `GET /api/integrations/providers`, `GET /api/integrations/summary`, `GET /api/integrations/health-center`, `GET /api/integrations/{integration_id}` |
+| app.js:13495 | `/api/integrations` | `GET /api/integrations` |
+| app.js:13522 | `/api/ai/models` | `GET /api/ai/models` |
+| app.js:13575 | `/api/ai/models/${id}/test` | `POST /api/ai/models/{model_id}/test` |
+| app.js:13586 | `/api/ai/models/${id}/default` | `POST /api/ai/models/{model_id}/default` |
+| app.js:13596 | `/api/ai/models/${id}` | `GET /api/ai/models/catalog`, `GET /api/ai/models/{model_id}` |
+| app.js:13608 | `/api/ai/models/catalog` | `GET /api/ai/models/catalog`, `GET /api/ai/models/{model_id}` |
+| app.js:13685 | `/api/ai/models` | `GET /api/ai/models` |
+| app.js:13711 | `/api/integrations/summary` | `GET /api/integrations/summary`, `GET /api/integrations/{integration_id}` |
+| app.js:13724 | `/api/scope` | `GET /api/scope` |
+| app.js:13741 | `/api/system/status` | `GET /api/system/status` |
+| app.js:13781 | `/api/ai/redteam/run` | `POST /api/ai/redteam/run` |
+| app.js:13816 | `/api/ai/redteam/run` | `POST /api/ai/redteam/run` |
+| app.js:13897 | `/api/ai/redteam/runs` | `GET /api/ai/redteam/runs` |
+| app.js:13930 | `/api/automation/workflows` | `GET /api/automation/workflows` |
+| app.js:14020 | `/api/automation/workflows/${encodeURIComponent(wfId)}/run` | `POST /api/automation/workflows/{wf_id}/run` |
+| app.js:14079 | `/api/automation/workflows/${encodeURIComponent(wfId)}/duplicate` | `POST /api/automation/workflows/{wf_id}/duplicate` |
+| app.js:14090 | `/api/automation/workflows/${encodeURIComponent(wfId)}/toggle` | `POST /api/automation/workflows/{wf_id}/toggle` |
+| app.js:14098 | `/api/automation/workflows/${encodeURIComponent(wfId)}` | `GET /api/automation/workflows/{wf_id}` |
+| app.js:14107 | `/api/automation/executions` | `GET /api/automation/executions` |
+| app.js:14141 | `/api/automation/executions/${encodeURIComponent(execId)}` | `GET /api/automation/executions/{exec_id}` |
+| app.js:14159 | `/api/automation/workflows` | `GET /api/automation/workflows` |
+| app.js:14198 | `/api/scans` | `GET /api/scans` |
+| app.js:14224 | `/api/cyber/deploy/latest/acceptance-checklist` | `GET /api/cyber/deploy/{deployment_id}/acceptance-checklist`, `GET /api/cyber/deploy/latest/acceptance-checklist` |
+| app.js:14277 | `/api/cyber/deploy/initiate` | `GET /api/cyber/deploy/{deployment_id}` |
+| app.js:14294 | `/api/cyber/test/runs` | `GET /api/cyber/test/runs` |
+| app.js:14321 | `/api/cyber/test/run` | `POST /api/cyber/test/run` |
+| app.js:14543 | `/api/findings?paged=true&limit=200&offset=0` | `GET /api/findings` |
+| app.js:14616 | `/api/scans/` | `GET /api/scans` |
+| app.js:14617 | `/api/scans/` | `GET /api/scans` |
+| app.js:14752 | `/api/tools/update-all` | `POST /api/tools/update-all` |
+| app.js:14877 | `/api/scans/${encId}` | `GET /api/scans/{scan_id}` |
+| app.js:14897 | `/api/scans/${encId}/findings` | `GET /api/scans/{scan_id}/findings` |
+| app.js:14959 | `/api/scans/${encId}/logs?limit=40` | `GET /api/scans/{scan_id}/logs` |
+| app.js:15148 | `/api/findings/metrics` | `GET /api/findings/metrics`, `GET /api/findings/{finding_id}` |
+| app.js:15436 | `/api/scope` | `GET /api/scope` |
+| app.js:15542 | `/api/posture` | `GET /api/posture` |
+| app.js:15591 | `/api/scope/targets` | `GET /api/scope/targets` |
+| app.js:15643 | `/api/tools/all-tools/inventory` | `GET /api/tools/all-tools/inventory` |
+| app.js:15746 | `/api/tools/run-all` | `POST /api/tools/run-all` |
+| app.js:15763 | `/api/scope/targets` | `GET /api/scope/targets` |
+| app.js:15770 | `/api/tools/run-all` | `POST /api/tools/run-all` |
+| app.js:16088 | `/api/tools/run/${toolKey}` | `POST /api/tools/{tool_id}/health-check`, `POST /api/tools/run/{tool_id}`, `POST /api/tools/{tool_id}/execute`, `POST /api/tools/{tool_id}/update` |
+| app.js:16175 | `/api/kill-chain/overview` | `GET /api/kill-chain/overview` |
+| app.js:16366 | `/api/kill-chain/stages/${stageId}` | `GET /api/kill-chain/stages/{stage_id}` |
+| app.js:16448 | `/api/kill-chain/findings?limit=250` | `GET /api/kill-chain/findings` |
+| app.js:16545 | `/api/kill-chain/intelligence` | `GET /api/kill-chain/intelligence` |
+| app.js:16612 | `/api/kill-chain/intelligence/lookup` | `POST /api/kill-chain/intelligence/lookup` |
+| app.js:16648 | `/api/kill-chain/controls` | `GET /api/kill-chain/controls` |
+| app.js:16740 | `/api/kill-chain/timeline` | `GET /api/kill-chain/timeline` |
+| app.js:16785 | `/api/kill-chain/evidence?limit=150` | `GET /api/kill-chain/evidence` |
+| app.js:16842 | `/api/kill-chain/evidence` | `GET /api/kill-chain/evidence` |
 
 ## Routes without a frontend caller
 
@@ -281,7 +281,6 @@ None - every frontend call resolves to a registered route.
 - `GET /api/health/live`
 - `GET /api/health/ready`
 - `GET /api/healthz`
-- `GET /api/http-transactions/{transaction_id}`
 - `GET /api/incidents`
 - `GET /api/incidents/{incident_id}`
 - `GET /api/infrastructure/inventory`
@@ -297,9 +296,13 @@ None - every frontend call resolves to a registered route.
 - `GET /api/network/asn`
 - `GET /api/network/bgp`
 - `GET /api/network/capture/packets`
+- `GET /api/network/capture/status`
 - `GET /api/network/geolocation`
+- `GET /api/network/ip-intelligence`
 - `GET /api/network/isp`
+- `GET /api/network/local-info`
 - `GET /api/network/overview`
+- `GET /api/network/public-ip`
 - `GET /api/network/report/{report_id}/download`
 - `GET /api/network/reports`
 - `GET /api/network/speed-test/history`
@@ -370,7 +373,4 @@ None - every frontend call resolves to a registered route.
 - `GET /api/v1/findings/{finding_id}`
 - `GET /api/v1/flags`
 - `GET /api/v1/flags/catalog`
-- `GET /api/v1/flags/summary`
-- `GET /api/v1/incidents`
-- `GET /api/v1/integrations`
-- ... and 169 more (API/CLI/agent consumers)
+- ... and 174 more (API/CLI/agent consumers)

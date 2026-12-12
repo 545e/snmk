@@ -398,6 +398,10 @@ ps aux | grep run.py
 
 Comprehensive documentation is available in the `docs/` directory:
 - [Master API Inventory & Endpoints](docs/API_INVENTORY.md)
+- [Complete Architecture](docs/SNMK_COMPLETE_ARCHITECTURE.md)
+- [Tool Inventory](docs/SNMK_TOOL_INVENTORY.md)
+- [Integration Status](docs/SNMK_INTEGRATION_STATUS.md)
+- [Implementation Roadmap](docs/SNMK_IMPLEMENTATION_ROADMAP.md)
 - [API Architecture & Subsystems](docs/API_ARCHITECTURE.md)
 - [API Authentication & RBAC](docs/API_AUTHENTICATION.md)
 - [API Security & SSRF Defense](docs/API_SECURITY.md)

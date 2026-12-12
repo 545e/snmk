@@ -5,6 +5,7 @@ Generates OASIS SARIF 2.1.0, HTML executive briefs, PDF, JSON, CSV, and Markdown
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any, Optional
 from fastapi import APIRouter, HTTPException, Response
@@ -39,31 +40,34 @@ async def export_latest_report(format: str = "json", scan_id: Optional[str] = No
     if scan is not None:
         generator = ReportGenerator(scan, findings)
         safe_id = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in sid)
+        # Rendering is CPU-bound (HTML templating, SARIF/XML serialisation, PDF
+        # layout). Keep it off the event loop so the rest of the API stays
+        # responsive while a large report is produced.
         if fmt == "sarif":
             return Response(
-                content=generator.generate_sarif(),
+                content=await asyncio.to_thread(generator.generate_sarif),
                 media_type="application/sarif+json",
                 headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.sarif"},
             )
         if fmt == "xml":
             return Response(
-                content=generator.generate_xml(),
+                content=await asyncio.to_thread(generator.generate_xml),
                 media_type="application/xml",
                 headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.xml"},
             )
         if fmt == "html":
             return HTMLResponse(
-                content=generator.generate_html(),
+                content=await asyncio.to_thread(generator.generate_html),
                 headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.html"},
             )
         if fmt in ("markdown", "md"):
             return PlainTextResponse(
-                content=generator.generate_markdown(),
+                content=await asyncio.to_thread(generator.generate_markdown),
                 media_type="text/markdown",
                 headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.md"},
             )
         if fmt == "pdf":
-            pdf_bytes = generator.generate_pdf()
+            pdf_bytes = await asyncio.to_thread(generator.generate_pdf)
             if not pdf_bytes:
                 raise HTTPException(status_code=503, detail="PDF generator unavailable")
             return Response(
@@ -71,17 +75,19 @@ async def export_latest_report(format: str = "json", scan_id: Optional[str] = No
                 media_type="application/pdf",
                 headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}_audit_report.pdf"},
             )
+        if fmt == "csv":
+            return Response(
+                content=await asyncio.to_thread(generator.generate_csv),
+                media_type="text/csv",
+                headers={"Content-Disposition": f"attachment; filename=snmk_{sid}.csv"},
+            )
 
+    # Only the persistent-store fallback and the JSON envelope need these
+    # records; loading them for every format was wasted work.
     p_findings = persistent_store.get_findings(sid)
     subdomains = persistent_store.get_subdomains(sid)
 
     if fmt == "csv":
-        if scan is not None:
-            return Response(
-                content=ReportGenerator(scan, findings).generate_csv(),
-                media_type="text/csv",
-                headers={"Content-Disposition": f"attachment; filename=snmk_{sid}.csv"},
-            )
         lines = ["scan_id,title,severity,scanner,evidence"]
         for f in p_findings:
             cells = [sid, f.get("finding_title", ""), f.get("severity", ""), f.get("scanner_name", ""), f.get("evidence", "")]
