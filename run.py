@@ -35,10 +35,10 @@ def is_port_in_use(port: int, host: str = "127.0.0.1") -> bool:
         return False
 
 def find_available_port(start_port: int = 8000, max_attempts: int = 10, host: str = "127.0.0.1") -> int:
-    for p in range(start_port, start_port + max_attempts):
+    for p in range(start_port, min(65536, start_port + max_attempts)):
         if not is_port_in_use(p, host):
             return p
-    return start_port
+    raise RuntimeError(f"No free port found from {start_port} to {min(65535, start_port + max_attempts - 1)}. Set SWA_PORT to a free port.")
 
 def find_running_instance(start_port: int = 8000, max_attempts: int = 10, host: str = "127.0.0.1") -> int | None:
     """Returns the port of an already-running SNMK server, if any.
@@ -49,7 +49,7 @@ def find_running_instance(start_port: int = 8000, max_attempts: int = 10, host: 
     import json
     import urllib.request
 
-    for p in range(start_port, start_port + max_attempts):
+    for p in range(start_port, min(65536, start_port + max_attempts)):
         if not is_port_in_use(p, host):
             continue
         try:
@@ -80,14 +80,19 @@ def open_browser(url: str, delay: float = 1.2):
 if __name__ == "__main__":
     banner = """
   ==============================================
-   SNMK — Autonomous Cybersecurity Platform v2.2
+   SNMK — Autonomous Cybersecurity Platform
    Autonomous Multi-Agent Pentesting Platform
   ==============================================
     """
     print(banner)
 
     host = os.environ.get("SWA_HOST", "127.0.0.1")
-    target_port = int(os.environ.get("SWA_PORT", "8000"))
+    try:
+        target_port = int(os.environ.get("SWA_PORT", "8000"))
+        if not 1 <= target_port <= 65535:
+            raise ValueError
+    except ValueError:
+        raise SystemExit("SWA_PORT must be an integer from 1 to 65535.") from None
 
     # Single-instance guard: reuse the running server instead of starting a
     # second copy on the next free port and opening another dashboard window.
@@ -108,7 +113,10 @@ if __name__ == "__main__":
         raise SystemExit(0)
 
     # Check if port is occupied
-    actual_port = find_available_port(target_port, host="127.0.0.1")
+    try:
+        actual_port = find_available_port(target_port, host="127.0.0.1")
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from None
     if actual_port != target_port:
         print(f"[!] Notice: Port {target_port} is currently in use by another process.")
         print(f"[+] Automatically switching to available port: {actual_port}")
@@ -122,7 +130,7 @@ if __name__ == "__main__":
     if not os.environ.get("DOCKER_CONTAINER") and not os.environ.get("HEADLESS"):
         print(f"[+] Opening browser automatically at {server_url} ...")
         open_browser(server_url)
-    print("[i] Keep this terminal window open while using SWA.\n")
+    print("[i] Keep this terminal window open while using SNMK.\n")
 
     pid_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".swa.pid")
     try:
