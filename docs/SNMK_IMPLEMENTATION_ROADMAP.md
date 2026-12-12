@@ -31,9 +31,8 @@ Priority: **P0** correctness/security/honesty, **P1** operational reliability,
 | # | Item | Why | Status |
 |---|---|---|---|
 | 8 | Run the suite under Docker / Linux / macOS in CI | Only Windows was verified here | Blocked: no Docker on host; CI covers it on push |
-| 9 | Add a Playwright E2E run for the SPA | Current coverage is HTTP + JS unit level | Open |
+| 9 | Add a Playwright E2E run for the SPA | Current coverage is HTTP + JS unit level | Partial: the MAP view E2E (`tests/e2e_map_browser_test.py`) now passes 16/16 in Chromium; the rest of the SPA is not yet covered |
 | 10 | Clean the remaining pre-existing ruff findings in `web/server.py` | Maintainability; no new ones were introduced | Open (large, cosmetic) |
-
 ## P2 — coverage
 
 | # | Item | Why | Status |

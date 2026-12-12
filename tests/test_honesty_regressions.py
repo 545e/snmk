@@ -98,3 +98,22 @@ def test_posture_defaults_to_all_persisted_findings():
     assert calls[1] == "scan_x"
     assert scoped_res["scope"] == "single_scan"
     assert scoped_res["scan_id"] == "scan_x"
+
+
+def test_application_version_is_consistent_across_sources():
+    """core.version is the single source of truth; setup.py and README must match."""
+    import pathlib
+    import re
+
+    from core.version import __version__
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    setup_text = (root / "setup.py").read_text(encoding="utf-8")
+    match = re.search(r'version\s*=\s*"([0-9][^"]*)"', setup_text)
+    assert match, "setup.py must declare a version"
+    assert match.group(1) == __version__, "setup.py and core.version disagree"
+
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    badge = re.search(r"Version-([0-9][0-9.]*)--", readme)
+    assert badge, "README version badge not found"
+    assert badge.group(1) == __version__, "README badge and core.version disagree"

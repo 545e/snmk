@@ -78,6 +78,7 @@ Full evidence-based inventory: `docs/SNMK_TOOL_INVENTORY.md`.
 | 2 | Health check returns `UNVERIFIED` (no fabricated version) when there is no output; reads stderr and return code | `core/scanner_integrations.py` |
 | 3 | `execute_all_agents` is the canonical API (registry-driven); `execute_all_85_agents` kept as a deprecated alias; callers and scan summary updated; `active_agents_count` read from the registry | `core/agent_registry.py`, `agents/orchestrator.py`, `web/server.py`, `web/enterprise_api.py` |
 | 4 | `/api/posture` aggregates all persisted findings by default, returns an explicit `scope`, and stays scan-scoped when `scan_id` is supplied | `web/enterprise_api.py` |
+| 5 | Runtime version aligned with setup.py/package metadata/README (`core/version.py` was the stale 2.3.0 outlier), with a drift-guard test | `core/version.py`, `tests/test_honesty_regressions.py` |
 
 Regression tests: `tests/test_honesty_regressions.py` (5 tests).
 
@@ -93,7 +94,21 @@ Already present: `web/network_api.py` (interfaces, capture, packets, PCAP
 upload, flows, devices, discovery, DNS, route analysis, BGP, Wi-Fi, speed test,
 origin/threat investigation, reports), `core/network/packet_engine.py`,
 `web/static/map.js`. Verified live against the running server; 17 map tests
-pass. Live packet capture was not exercised (requires privileges).
+pass.
+
+**Real-browser verification:** `tests/e2e_map_browser_test.py` was executed with
+Playwright + Chromium against a local server. All 16 checks passed
+(`page_load`, `map_nav_button`, `view_map_active`, `12_cards_data`,
+`wireshark_packet_analyzer`, `traffic_flows`, `network_origin`,
+`geolocation_coordinates`, `device_discovery`, `network_topology`,
+`dns_intelligence`, `wifi_intelligence`, `performance_speed`,
+`ai_investigation`, `reports_export`, `back_to_dashboard`), exit code 0, with
+13 screenshots captured. DNS returned 30 records, Wi-Fi reported the host SSID,
+and the report export produced a 20 KB JSON preview. The log contains one
+benign asyncio proactor `ConnectionResetError` during server shutdown, after the
+tests completed.
+
+Live packet capture was not exercised (requires privileges).
 
 ## H. Digital forensics implementation
 
@@ -153,7 +168,8 @@ now have a 5 s timeout and the inventory is memoized for 60 s.
 |---|---|---|
 | Baseline (before changes) | `pytest -q` | **902 passed**, 0 failed, 5 warnings, 766.98 s |
 | Targeted after fixes | `pytest tests/test_honesty_regressions.py tests/test_scanner_integrations.py tests/test_all_85_agents.py tests/test_auth_consistency_and_responsiveness.py tests/test_enterprise_platform.py tests/test_platform_engineering.py` | **49 passed** |
-| Final full suite (after changes) | `pytest -q` | **907 passed**, 0 failed, 5 warnings, 784.73 s |
+| MAP real-browser E2E | `python tests/e2e_map_browser_test.py` (Playwright + Chromium) | **16/16 checks passed**, exit 0 |
+| Final full suite (after all changes) | `pytest -q` | **908 passed**, 0 failed, 5 warnings, 805.17 s |
 
 ## P. Failed and skipped tests
 
@@ -181,7 +197,6 @@ returned 200 with real payloads (`/health`, `/ready`, `/api/system/status`,
 - Forensic binary toolchains not installed.
 - Docker/Linux/macOS runtime not verified on this Windows host.
 - Legacy `vulnerability_findings` table still coexists with `findings`.
-- README markets version 2.4.0 while the runtime reports 2.3.0.
 - Pre-existing ruff findings in `web/server.py` remain.
 
 ## T. Recommended next steps
@@ -196,4 +211,4 @@ returned 200 with real payloads (`/health`, `/ready`, `/api/system/status`,
 
 ---
 
-**Verification line:** Full suite after all changes: **907 passed, 0 failed** (784.73 s) on Windows 11, Python 3.12. Baseline was 902 passed; the 5 additional tests are the new honesty regressions. No test was skipped or disabled to obtain this result.
+**Verification line:** Full suite after all changes: **908 passed, 0 failed** (805.17 s) on Windows 11, Python 3.12. Baseline was 902 passed; the 6 additional tests are the new honesty/version regressions. The MAP real-browser E2E passed 16/16 checks in Chromium. No test was skipped or disabled to obtain this result.
