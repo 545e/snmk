@@ -37,6 +37,7 @@ from core.app_security import require_role
 from core.scoring import compute_posture, deduplicate_findings
 
 from core.approval_engine import approval_engine
+from core.agent_registry import agent_registry
 from core.attack_surface_intel import attack_surface_intel
 from core.database import db
 from core.intelligence_models import (
@@ -207,7 +208,7 @@ async def get_global_context(scan_id: Optional[str] = None):
 
 
         active_tasks_count=len(db.get_agent_tasks()),
-        active_agents_count=85,
+        active_agents_count=agent_registry.get_summary().get("total_registered", 0),
 
 
 
@@ -230,15 +231,18 @@ async def get_global_context(scan_id: Optional[str] = None):
 
 @router.get("/posture")
 async def get_security_posture(scan_id: Optional[str] = None):
-    """Retrieve canonical security posture score, grade, risk, and deduplicated breakdown."""
+    """Retrieve canonical security posture score, grade, risk, and deduplicated breakdown.
+
+    With an explicit ``scan_id`` the score is scoped to that scan. Without one,
+    every persisted finding is aggregated: an empty or clean latest scan must
+    never mask open critical/high findings from the rest of the history.
+    """
     if scan_id and scan_id != "ALL":
         findings = db.list_findings(scan_id=scan_id)
-    elif scan_id == "ALL":
-        findings = db.list_findings()
+        scope = scan_id
     else:
-        recent_scans = db.get_scans(limit=1)
-        active_scan = recent_scans[0] if recent_scans else None
-        findings = db.list_findings(scan_id=active_scan.id) if active_scan else []
+        findings = db.list_findings()
+        scope = "ALL"
     deduped = deduplicate_findings(findings)
     posture = compute_posture(deduped)
     return {
@@ -251,7 +255,8 @@ async def get_security_posture(scan_id: Optional[str] = None):
         "total": posture["total"],
         "raw_total": len(findings),
         "deduplicated_total": len(deduped),
-        "scan_id": scan_id,
+        "scan_id": scope,
+        "scope": "single_scan" if scope != "ALL" else "all_persisted_findings",
     }
 
 

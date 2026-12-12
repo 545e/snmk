@@ -332,11 +332,11 @@ class SWAOrchestrator:
                 )
                 candidate_findings.extend(sqlmap_findings)
 
-            # Phase 5.5: Unified 85-Agent Multi-Tier Workforce Execution
+            # Phase 5.5: Unified Multi-Tier Workforce Execution (registry-driven count)
             if self.job.profile in [ScanProfile.ALL_TOOLS, ScanProfile.FULL_RED_TEAM] or getattr(self.job, "profile", "") == "all_tools":
                 await queue_manager.emit_progress(self.scan_id, 78, "Executing All Registered Autonomous Cybersecurity Agents Across 6 Tiers")
                 from core.agent_registry import agent_registry
-                workforce_res = await agent_registry.execute_all_85_agents(
+                workforce_res = await agent_registry.execute_all_agents(
                     scan_id=self.scan_id,
                     target=self.job.target_url,
                     recon_data=recon_data.__dict__ if hasattr(recon_data, "__dict__") else recon_data,
