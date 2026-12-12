@@ -1,0 +1,13 @@
+# Snyk policy.
+#
+# The VAPT benchmark fixtures deliberately contain fake credentials and
+# vulnerable code snippets so the harness can prove that detectors fire on
+# genuine patterns and stay quiet on secure look-alikes. They are never
+# executed by the application and never shipped in a release artifact.
+#
+# Excluding them keeps the dashboard meaningful without suppressing any
+# finding in production code.
+version: v1.2
+exclude:
+  global:
+    - benchmarks/vapt_fixtures/**

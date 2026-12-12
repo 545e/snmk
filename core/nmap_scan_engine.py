@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as _dt
+import json
 import logging
 import os
 import re
@@ -39,6 +40,25 @@ logger = logging.getLogger("snmk.nmap_scan_engine")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_EVIDENCE_DIR = REPO_ROOT / "data" / "scan_evidence"
+
+
+def _write_evidence_manifest(evidence_dir: str) -> dict[str, Any] | None:
+    """Writes a SHA-256 manifest of ``evidence_dir``.
+
+    Returns ``{"path", "files"}`` on success or ``None`` when the manifest
+    cannot be produced (recorded by the caller, never fatal).
+    """
+    try:
+        from tools.evidence_manifest import build_manifest
+
+        manifest_path = os.path.join(evidence_dir, "evidence_manifest.json")
+        manifest = build_manifest(evidence_dir, exclude=[manifest_path])
+        with open(manifest_path, "w", encoding="utf-8") as handle:
+            json.dump(manifest, handle, indent=2)
+        return {"path": manifest_path, "files": len(manifest["files"])}
+    except Exception as exc:  # noqa: BLE001 - integrity metadata is best-effort
+        logging.getLogger(__name__).debug("Evidence manifest skipped: %s", safe_log_text(exc))
+        return None
 
 # Canonical states.  ``open|filtered`` and ``closed|filtered`` are *not*
 # confirmed open states and are flagged accordingly.
@@ -789,6 +809,13 @@ class NmapScanEngine:
             f"Nmap discovered {len(result['ports'])} ports "
             f"({open_count} open) on {target} via {protocol.upper()}."
         )
+
+        # Evidence integrity: record a SHA-256 manifest of everything this
+        # scan wrote, so later tampering is detectable.
+        manifest = _write_evidence_manifest(evidence_str)
+        if manifest:
+            result["evidence"]["manifest"] = manifest["path"]
+            result["evidence"]["manifest_files"] = manifest["files"]
         return result
 
 

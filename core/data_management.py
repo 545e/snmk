@@ -84,7 +84,11 @@ class DataManagementEngine:
 
         dataset_id = f"ds_{uuid.uuid4().hex[:10]}"
         storage_filename = f"{dataset_id}_{clean_filename}"
-        storage_path = os.path.join(self.storage_dir, storage_filename)
+        storage_root = os.path.normpath(os.path.realpath(self.storage_dir))
+        storage_path = os.path.normpath(os.path.realpath(os.path.join(storage_root, os.path.basename(storage_filename))))
+        if not storage_path.startswith(storage_root):
+            raise ValueError("Invalid dataset storage path.")
+        os.makedirs(storage_root, exist_ok=True)
 
         with open(storage_path, "w", encoding="utf-8") as f:
             f.write(content)
@@ -236,7 +240,12 @@ class DataManagementEngine:
         if not meta:
             return [], 0
 
-        storage_path = os.path.join(self.storage_dir, meta.filename)
+        # Treat the stored name as a bare file name and re-check containment
+        # before touching the filesystem.
+        storage_root = os.path.normpath(os.path.realpath(self.storage_dir))
+        storage_path = os.path.normpath(os.path.realpath(os.path.join(storage_root, os.path.basename(meta.filename))))
+        if not storage_path.startswith(storage_root):
+            return [], 0
         if not os.path.exists(storage_path):
             return [], 0
 
@@ -288,8 +297,9 @@ class DataManagementEngine:
         if not meta:
             return False
 
-        storage_path = os.path.join(self.storage_dir, meta.filename)
-        if os.path.exists(storage_path):
+        storage_root = os.path.normpath(os.path.realpath(self.storage_dir))
+        storage_path = os.path.normpath(os.path.realpath(os.path.join(storage_root, os.path.basename(meta.filename))))
+        if storage_path.startswith(storage_root) and os.path.exists(storage_path):
             try:
                 os.remove(storage_path)
             except Exception:

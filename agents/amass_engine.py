@@ -251,6 +251,19 @@ DEFAULT_HEADERS = {
 PUBLIC_RESOLVERS = ["1.1.1.1", "8.8.8.8", "9.9.9.9", "208.67.222.222"]
 
 
+def is_in_zone(host: str, base_domain: str) -> bool:
+    """True when ``host`` is the apex or a subdomain of ``base_domain``.
+
+    Compares whole DNS labels: ``notexample.com`` is NOT in the zone of
+    ``example.com`` even though the string suffix matches.
+    """
+    host = (host or "").strip().lower().rstrip(".")
+    base = (base_domain or "").strip().lower().rstrip(".")
+    if not host or not base:
+        return False
+    return host == base or host.endswith("." + base)
+
+
 class AmassSubdomainEngine:
     """
     OWASP Amass-Grade Autonomous Subdomain Discovery & Asset Mapping Engine.
@@ -797,7 +810,7 @@ class AmassSubdomainEngine:
             lines = stdout.decode("utf-8", errors="ignore").splitlines()
             for line in lines:
                 h = line.strip().lower()
-                if h.endswith(self.base_domain):
+                if is_in_zone(h, self.base_domain):
                     self._register(h, "AmassCLI")
             await self.log(f"[OWASP Amass CLI] Harvested {len(lines)} discovered assets.", "SUCCESS")
         except Exception as e:
@@ -825,7 +838,7 @@ class AmassSubdomainEngine:
             lines = stdout.decode("utf-8", errors="ignore").splitlines()
             for line in lines:
                 h = line.strip().lower()
-                if h.endswith(self.base_domain):
+                if is_in_zone(h, self.base_domain):
                     self._register(h, "SubfinderCLI")
             await self.log(f"[Subfinder CLI] Harvested {len(lines)} discovered assets.", "SUCCESS")
         except Exception as e:

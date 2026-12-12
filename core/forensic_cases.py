@@ -139,19 +139,32 @@ def _sha256(path: Path) -> str:
 # Manual result import (Autopsy export + recovered files)
 # ---------------------------------------------------------------------------
 
+SOURCE_TOOL_LABELS = {
+    "autopsy": "Autopsy performs the ingest; SNMK only imports and validates its results.",
+    "dumpster": "Dumpster exposes no documented public API; files exported from the app are imported manually and re-hashed by SNMK.",
+    "photorec": "PhotoRec is signature-based; filenames and directory structure may not be preserved. SNMK re-hashes every recovered file.",
+    "manual": "Files were imported manually from an examiner-selected source.",
+}
+
+
 def import_recovered_files(
     case_id: str,
     upload_dir: Path,
     manifest_entries: list[dict[str, Any]],
     actor: str = "Forensic Examiner",
+    source_tool: str = "autopsy",
 ) -> dict[str, Any]:
     """Validates, hashes, analyzes and stores imported recovered files.
 
-    ``upload_dir`` holds the uploaded files; ``manifest_entries`` is the
-    Autopsy-side description of each one (never trusted blindly).
+    ``upload_dir`` holds the uploaded files; ``manifest_entries`` describes
+    each one (never trusted blindly). ``source_tool`` records provenance
+    (Autopsy export, Dumpster manual export, PhotoRec output or manual).
     """
     from core.database import db
     from core.metadata_engine import MetadataError, extract_metadata, validate_image
+
+    if source_tool not in SOURCE_TOOL_LABELS:
+        raise ValueError(f"Unsupported source tool '{source_tool}'.")
 
     case = db.get_forensic_case(case_id)
     if not case:
@@ -252,7 +265,7 @@ def import_recovered_files(
         }
         db.save_recovered_file(record)
         imported.append(record)
-        record_audit(case_id, "FILE_IMPORTED", actor, {"file": filename, "sha256": computed_hash, "recovery_status": recovery_status})
+        record_audit(case_id, "FILE_IMPORTED", actor, {"file": filename, "sha256": computed_hash, "recovery_status": recovery_status, "source_tool": source_tool})
 
     ingest_status = "IMPORTED" if imported and not errors else ("PARTIAL" if imported else "FAILED")
     db.update_forensic_case(case_id, {
@@ -271,7 +284,7 @@ def import_recovered_files(
             for item in imported
         ],
         "note": (
-            "Autopsy performs the ingest; SNMK only imports and validates its results. "
+            f"{SOURCE_TOOL_LABELS[source_tool]} "
             "Hashes are recomputed by SNMK, not trusted from the report."
         ),
     }

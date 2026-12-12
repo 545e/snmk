@@ -1,0 +1,9 @@
+{
+  "id": "xss-mitigated-001",
+  "class": "xss",
+  "case": "mitigated",
+  "expected": "not_detected",
+  "ground_truth": "Value reflected but served as text/plain, not executable HTML.",
+  "prerequisites": "none - the harness serves a local fixture on 127.0.0.1",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class xss"
+}

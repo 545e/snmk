@@ -1,0 +1,9 @@
+{
+  "id": "sqli-mitigated-001",
+  "class": "sqli",
+  "case": "mitigated",
+  "expected": "not_detected",
+  "ground_truth": "A generic error message is returned; no engine or query detail is leaked.",
+  "prerequisites": "none - static fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class sqli"
+}

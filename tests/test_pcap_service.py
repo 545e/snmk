@@ -8,6 +8,7 @@ and cleartext credential extraction using Scapy synthetic captures.
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -17,7 +18,7 @@ from scapy.layers.inet import ICMP, IP, TCP, UDP
 from scapy.packet import Raw
 from scapy.utils import wrpcap
 from services.pcap_service.engine import pcap_analyzer
-from services.pcap_service.main import app
+from services.pcap_service.main import UPLOAD_STORAGE_DIR, app
 
 
 class TestPcapAnalyzer(unittest.TestCase):
@@ -113,6 +114,30 @@ class TestPcapAnalyzer(unittest.TestCase):
         data = res_up.json()
         self.assertTrue(data["success"])
         self.assertIn("analysis_id", data)
+
+    def test_06_upload_filename_cannot_escape_job_directory(self):
+        pcap_path = self._create_synthetic_pcap()
+        traversal_names = [
+            "../../evil.pcap",
+            "..\\..\\evil.pcap",
+            "C:\\Windows\\evil.pcap",
+            "/etc/evil.pcap",
+        ]
+        for name in traversal_names:
+            with open(pcap_path, "rb") as fh:
+                res = self.client.post(
+                    "/api/v1/pcap/upload",
+                    files={"file": (name, fh, "application/vnd.tcpdump.pcap")},
+                )
+            self.assertEqual(res.status_code, 200, name)
+            data = res.json()
+            self.assertEqual(data["filename"], "evil.pcap", name)
+
+            job_dir = os.path.join(UPLOAD_STORAGE_DIR, data["analysis_id"])
+            self.assertTrue(os.path.exists(os.path.join(job_dir, "evil.pcap")), name)
+            # The upload must not land outside the per-analysis directory.
+            self.assertFalse(os.path.exists(os.path.join(UPLOAD_STORAGE_DIR, "evil.pcap")), name)
+            shutil.rmtree(job_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":
