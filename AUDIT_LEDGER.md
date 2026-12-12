@@ -73,5 +73,6 @@ Status values: TODO / IN PROGRESS / FIXED / VERIFIED / NOT TESTED / REJECTED
 - Pre-existing failures are baseline, not regressions.
 - No destructive changes, migrations or dependency upgrades without approval.
 - Verified batches only: fix -> targeted tests -> commit -> push.
-| SNMK-008 | P2 | Native (C++) acceleration of the secret scanner | NOT TESTED | Baseline measured: 1.15 MB/s (867 ms/MB, benchmarks/secret_scan_perf.py) [EXECUTED TEST]; blocked - no C++ compiler or CMake on the host, no prebuilt native binary, and std::regex is not a genuine speedup; needs a DFA engine (RE2/Hyperscan) or a toolchain install | benchmarks/secret_scan_perf.py |
+| SNMK-008 | P2 | Native (C++) acceleration | NOT TESTED | secret scan baseline 1.15 MB/s [EXECUTED TEST]; MinGW 16.2 + CMake installed, fast_scanner now builds statically and runs standalone in tools/bin (previously no binary existed) [EXECUTED TEST]; A/B port-scan benchmark: C++ 261 ms vs Python 221 ms = 0.85x, same open ports - NO speedup for this workload; a real win needs a DFA regex engine, not more sockets | benchmarks/secret_scan_perf.py, benchmarks/native_port_scan_perf.py, native/build.bat |
+
 
