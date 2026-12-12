@@ -34,10 +34,10 @@ function _secModStatusCard(label, value, tone) {
         info: { dot: '#818cf8', text: '#818cf8' }
     }[tone] || { dot: '#818cf8', text: '#818cf8' };
     return `<div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;">
-        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-bottom: 6px;">${label}</div>
+        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-bottom: 6px;">${_secModEscape(label)}</div>
         <div style="display: flex; align-items: center; gap: 8px;">
             <span style="width: 8px; height: 8px; border-radius: 50%; background: ${colors.dot}; display: inline-block;"></span>
-            <span style="font-size: 13px; font-weight: 700; color: ${colors.text};">${value}</span>
+            <span style="font-size: 13px; font-weight: 700; color: ${colors.text};">${_secModEscape(value)}</span>
         </div>
     </div>`;
 }
@@ -84,7 +84,7 @@ async function loadSecurityModules() {
         const select = document.getElementById('secModDorkTemplate');
         if (select) {
             select.innerHTML = (templates.templates || []).map(t =>
-                `<option value="${t.id}">${t.label}</option>`
+                `<option value="${_secModEscape(t.id)}">${_secModEscape(t.label)}</option>`
             ).join('');
         }
     } catch (e) { /* the builder still works without templates */ }
@@ -95,7 +95,7 @@ async function loadSecurityModules() {
         const select = document.getElementById('secModRuleEvent');
         if (select) {
             select.innerHTML = (events.events || []).map(ev =>
-                `<option value="${ev.type}">${ev.label}</option>`
+                `<option value="${_secModEscape(ev.type)}">${_secModEscape(ev.label)}</option>`
             ).join('');
         }
     } catch (e) { /* the rule form stays usable with an empty select */ }
