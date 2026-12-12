@@ -1713,7 +1713,7 @@ class AgentRegistry:
             self._persist_task_record(failed_record)
             return failed_record
 
-    async def execute_all_85_agents(
+    async def execute_all_agents(
         self,
         scan_id: str,
         target: str,
@@ -1722,12 +1722,11 @@ class AgentRegistry:
         log_fn: Any | None = None
     ) -> dict[str, Any]:
         """
-        Coordinates and executes all 85 cybersecurity agents across all 5 operational tiers:
-        - Tier 1: 17 Specialist Multi-Agent Workforce
-        - Tier 2: 9 Offensive Reconnaissance & OSINT Engines
-        - Tier 3: 10 Modular OWASP Top 10 Attack Plugins
-        - Tier 4: 32 Core Autonomous Security & Governance Engines
-        - Tier 5: 17 Integrated Tool Adapters
+        Coordinates and executes every agent currently in the runtime registry.
+
+        The count is never hardcoded: ``discover_all_agents()`` is the single source
+        of truth and the tier buckets are derived from each manifest's ``tier`` field,
+        so adding or retiring an agent needs no change here.
         """
         start_time = time.time()
         discovered = self.discover_all_agents()
@@ -1846,6 +1845,28 @@ class AgentRegistry:
             "tiers": tier_results,
             "timestamp": now_iso
         }
+
+    async def execute_all_85_agents(
+        self,
+        scan_id: str,
+        target: str,
+        recon_data: dict[str, Any] | None = None,
+        endpoints: list[Any] | None = None,
+        log_fn: Any | None = None
+    ) -> dict[str, Any]:
+        """Deprecated alias for :meth:`execute_all_agents`.
+
+        Kept for backward compatibility with external callers that used the old
+        name. The "85" in the name was a hardcoded count and is no longer accurate;
+        the registry decides how many agents run.
+        """
+        return await self.execute_all_agents(
+            scan_id=scan_id,
+            target=target,
+            recon_data=recon_data,
+            endpoints=endpoints,
+            log_fn=log_fn,
+        )
 
 
 agent_registry = AgentRegistry()
