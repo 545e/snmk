@@ -4574,6 +4574,22 @@ class Database:
             conn.commit()
             return cursor.rowcount
 
+    def list_findings_for_scoring(self, scan_id: str | None = None) -> list[dict[str, Any]]:
+        """Return only the columns the posture scorer reads, as plain dicts.
+
+        The full ``list_findings`` path hydrates every column (including the
+        evidence blobs) into Pydantic models. Posture scoring only needs
+        title/endpoint/parameter/severity/verified, so this projection avoids
+        both the large row payload and the model construction cost.
+        """
+        sql = "SELECT title, endpoint, parameter, severity, verified FROM findings"
+        params: tuple[Any, ...] = ()
+        if scan_id:
+            sql += " WHERE scan_id = ?"
+            params = (scan_id,)
+        with self.get_connection() as conn:
+            return [dict(row) for row in conn.execute(sql, params).fetchall()]
+
     def list_findings(self, scan_id: str | None = None,
                       limit: int | None = None,
                       offset: int = 0) -> list[VulnerabilityFinding]:

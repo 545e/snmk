@@ -51,6 +51,7 @@ class ScannerIntegrations:
     def invalidate_inventory_cache(cls) -> None:
         cls._inventory_cache = {}
         cls._inventory_cache_ts = 0.0
+        cls._VERSION_CACHE = {}
 
     @staticmethod
     def _inventory_cache_valid() -> bool:
@@ -104,14 +105,27 @@ class ScannerIntegrations:
                     return candidate
         return found[0]
 
-    @staticmethod
-    def _get_version(binary: str, args: list[str]) -> str | None:
-        """Runs a version probe and returns a cleaned line, or None when the
-        binary is not executable or produced no usable output.
+    # Version probes are expensive (one process spawn each). Results are
+    # memoized per (binary, args) and pre-warmed concurrently, so detection is
+    # bounded by the slowest probe instead of the sum of all of them.
+    _VERSION_CACHE: dict[tuple[str, tuple[str, ...]], str | None] = {}
+    _VERSION_CACHE_MAX = 256
+    _VERSION_PROBE_SPECS: list[tuple[str, list[str]]] = [
+        ("nmap", ["--version"]),
+        ("nuclei", ["--version"]),
+        ("sqlmap", ["--version"]),
+        ("semgrep", ["--version"]),
+        ("nikto", ["-Version"]),
+        ("tshark", ["-v"]),
+        ("bandit", ["--version"]),
+        ("trivy", ["version"]),
+        ("gitleaks", ["version"]),
+        ("rea", ["--version"]),
+    ]
 
-        Many tools (nuclei, for example) print their version to stderr and wrap
-        it in ANSI colour codes, so both streams are read and sanitised.
-        """
+    @staticmethod
+    def _probe_version(binary: str, args: list[str]) -> str | None:
+        """Runs a version probe and returns a cleaned line, or None."""
         if not binary:
             return None
         try:
@@ -126,6 +140,42 @@ class ScannerIntegrations:
             return None
         except Exception:
             return None
+
+    @staticmethod
+    def _prefetch_versions() -> None:
+        """Probe the known tools' versions in parallel (bounded pool)."""
+        import concurrent.futures
+
+        work: list[tuple[str, tuple[str, ...]]] = []
+        for name, args in ScannerIntegrations._VERSION_PROBE_SPECS:
+            binary = ScannerIntegrations._find_binary(name)
+            key = (binary, tuple(args)) if binary else None
+            if key and key not in ScannerIntegrations._VERSION_CACHE:
+                work.append(key)
+        if not work:
+            return
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            futures = {
+                pool.submit(ScannerIntegrations._probe_version, binary, list(args)): (binary, args)
+                for binary, args in work
+            }
+            for future, key in futures.items():
+                try:
+                    ScannerIntegrations._VERSION_CACHE[key] = future.result()
+                except Exception:
+                    ScannerIntegrations._VERSION_CACHE[key] = None
+
+    @staticmethod
+    def _get_version(binary: str, args: list[str]) -> str | None:
+        """Cached version probe (see :meth:`_probe_version`)."""
+        key = (binary, tuple(args))
+        if key in ScannerIntegrations._VERSION_CACHE:
+            return ScannerIntegrations._VERSION_CACHE[key]
+        value = ScannerIntegrations._probe_version(binary, args)
+        if len(ScannerIntegrations._VERSION_CACHE) >= ScannerIntegrations._VERSION_CACHE_MAX:
+            ScannerIntegrations._VERSION_CACHE.clear()
+        ScannerIntegrations._VERSION_CACHE[key] = value
+        return value
 
     @staticmethod
     def get_tool_inventory() -> dict[str, dict[str, Any]]:
@@ -146,6 +196,7 @@ class ScannerIntegrations:
     def _detect_tool_inventory() -> dict[str, dict[str, Any]]:
         """Inspects host system for security tool binaries and versions (uncached)."""
         inventory = {}
+        ScannerIntegrations._prefetch_versions()
 
         # 1. Nmap
         nmap_path = ScannerIntegrations._find_binary("nmap", [

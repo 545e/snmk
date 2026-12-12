@@ -221,8 +221,11 @@ class SecurityPluginManager:
                     if manifest.trust_level == "builtin" and ":" in manifest.entry_point:
                         inst = _load_builtin_instance(manifest)
                         self._instances[pid] = inst
-                        hc = inst.health_check()
-                        health_status = hc.status
+                        # Health is probed on demand through check_health()
+                        # (`GET /api/plugins/{id}/health`). Running it here
+                        # executed external-binary version probes during
+                        # import and added ~33 s to every process start.
+                        health_status = "UNKNOWN"
                         inst.initialize(
                             PluginContext(
                                 plugin_id=pid,
