@@ -7946,6 +7946,29 @@ async def system_operator():
     return {"username": raw, "display_name": display, "initials": initials or "OP", "role": "admin"}
 
 
+@app.get("/api/about")
+async def about_info():
+    """Build identity for troubleshooting: version, commit, runtime and storage."""
+    import platform
+
+    from core.version import CODENAME, __version__, git_info
+
+    git = git_info()
+    return {
+        "name": "SNMK",
+        "version": __version__,
+        "codename": CODENAME,
+        "git_commit": git["commit"],
+        "git_branch": git["branch"],
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "architecture": platform.machine(),
+        "database_backend": os.environ.get("SWA_DB_BACKEND", "sqlite_wal"),
+        "database_path": str(getattr(db, "db_path", "unknown")),
+        "server_time": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    }
+
+
 @app.get("/api/system/status")
 
 async def system_status():

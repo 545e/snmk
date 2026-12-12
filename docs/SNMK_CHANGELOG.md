@@ -2,7 +2,24 @@
 
 All notable changes made during this engineering pass (2026-12-12).
 Branches: `feat/honesty-and-inventory-pass`, `fix/pr16-flake8-lint`
-(pushed to PR #16), `perf/measured-optimization`.
+(pushed to PR #16), `perf/measured-optimization`,
+`feature/snmk-ui-api-plugin-upgrade`.
+
+## UI / API honesty (feature/snmk-ui-api-plugin-upgrade)
+
+- CVSS is never shown as `0.0` when missing and never invented from severity:
+  one `formatCvssScore()` helper (`Not Scored` / real `0.0`), applied across the
+  findings table, drawer, modal, SOC feeds and sample tables.
+- Fabricated EPSS, CVSS vector and progress percentages removed.
+- AI status banner now reads the fields the backend actually returns
+  (`provider`, `mode`, `has_api_key`) and only claims a live model when the
+  request path is genuinely LLM-assisted.
+- Hardcoded provider (23) and agent (94) fallbacks removed from the UI.
+- Posture score now shows its deduction breakdown.
+- "Agents Ready" renamed to "Agents Registered" (the registry flag is not a
+  readiness proof) with a provider note.
+- New **About SNMK** page and `GET /api/about` (version, git commit/branch,
+  Python, platform, database backend/path, server time).
 
 ## Performance
 

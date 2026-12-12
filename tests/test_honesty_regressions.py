@@ -114,6 +114,21 @@ def test_version_probe_is_cached():
     ScannerIntegrations._VERSION_CACHE.clear()
 
 
+def test_about_endpoint_reports_build_identity():
+    from fastapi.testclient import TestClient
+
+    from core.version import __version__
+    from web.server import app
+
+    response = TestClient(app).get("/api/about")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["version"] == __version__
+    assert data["git_commit"]
+    assert data["database_path"]
+    assert data["python"]
+
+
 def test_application_version_is_consistent_across_sources():
     """core.version is the single source of truth; setup.py and README must match."""
     import pathlib
