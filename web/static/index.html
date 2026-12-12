@@ -319,6 +319,10 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
                 <span>Documentation</span>
             </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemAbout" onclick="navToView('about')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                <span>About SNMK</span>
+            </button>
 
             </div>
             <!-- LEGACY DISPATCH ALIASES (Preserves backward compatibility for test_01_dashboard_html_and_soc_navigation) -->
@@ -522,7 +526,7 @@
                 </div>
             </button>
 
-            <!-- Card 2: 85 Autonomous AI Agents Workforce -->
+            <!-- Card 2: Autonomous AI Agents Workforce (count from the runtime registry) -->
             <button type="button" class="soc-kpi-card swa-plain swa-plain-block" onclick="navToView('agents')" style="cursor: pointer;" title="Click to inspect registered specialist agents">
                 <div class="soc-kpi-header">
                     <span class="soc-kpi-title">Autonomous AI Fleet</span>
@@ -5396,6 +5400,41 @@ Content-Type: application/json
         </div>
     </div>
 </div><!-- /viewDocs -->
+
+<div id="viewAbout" class="swa-view">
+    <div class="swa-view-header" style="margin-bottom: 16px;">
+        <h2 class="swa-view-title" style="font-size: 20px; font-weight: 800; color: var(--text-title); margin: 0 0 4px 0;">About SNMK</h2>
+        <p class="swa-view-subtitle" style="font-size: 13px; color: var(--text-muted); margin: 0;">Build identity and runtime environment for troubleshooting</p>
+    </div>
+    <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; max-width: 900px;">
+        <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 20px;">
+            <img src="/static/favicon.svg" alt="SNMK" width="42" height="42" onerror="this.style.display='none'">
+            <div>
+                <div style="font-size: 20px; font-weight: 800; color: var(--text-title);">
+                    SNMK <span id="aboutVersionBadge" style="font-family: var(--mono); font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(59,130,246,0.15); color: #60a5fa;">v…</span>
+                </div>
+                <div id="aboutCodename" style="font-size: 12.5px; color: var(--text-muted);"></div>
+            </div>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <tbody>
+                <tr><td style="padding: 8px 0; color: var(--text-muted); width: 220px;">Application version</td><td id="aboutVersion" style="font-family: var(--mono); color: var(--text-title);">loading…</td></tr>
+                <tr><td style="padding: 8px 0; color: var(--text-muted);">Git commit</td><td id="aboutCommit" style="font-family: var(--mono); color: var(--text-title);">loading…</td></tr>
+                <tr><td style="padding: 8px 0; color: var(--text-muted);">Git branch</td><td id="aboutBranch" style="font-family: var(--mono); color: var(--text-title);">loading…</td></tr>
+                <tr><td style="padding: 8px 0; color: var(--text-muted);">Python</td><td id="aboutPython" style="font-family: var(--mono); color: var(--text-title);">loading…</td></tr>
+                <tr><td style="padding: 8px 0; color: var(--text-muted);">Platform</td><td id="aboutPlatform" style="color: var(--text-title);">loading…</td></tr>
+                <tr><td style="padding: 8px 0; color: var(--text-muted);">Database backend</td><td id="aboutDbBackend" style="font-family: var(--mono); color: var(--text-title);">loading…</td></tr>
+                <tr><td style="padding: 8px 0; color: var(--text-muted);">Database path</td><td id="aboutDbPath" style="font-family: var(--mono); color: var(--text-title); word-break: break-all;">loading…</td></tr>
+                <tr><td style="padding: 8px 0; color: var(--text-muted);">Server time (UTC)</td><td id="aboutServerTime" style="font-family: var(--mono); color: var(--text-title);">loading…</td></tr>
+            </tbody>
+        </table>
+        <div id="aboutError" style="display: none; margin-top: 14px; color: #ef4444; font-size: 12.5px;"></div>
+        <div style="margin-top: 18px; display: flex; gap: 10px;">
+            <a href="https://github.com/545e/snmk" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration: none; font-size: 12.5px;">GitHub Repository</a>
+            <button class="btn btn-secondary" onclick="navToView('docs')" style="font-size: 12.5px;">Documentation</button>
+        </div>
+    </div>
+</div><!-- /viewAbout -->
 
 
 

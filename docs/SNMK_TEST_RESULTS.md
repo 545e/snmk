@@ -12,6 +12,7 @@
 | Targeted suites after performance changes | 43 passed (`test_honesty_regressions`, `test_scanner_integrations`, `test_expanded_cyber_coverage`, `test_plugin_system`), 28.36 s |
 | Targeted suites after posture projection | 16 passed (`test_honesty_regressions`, `test_enterprise_platform`), 23.54 s |
 | **Final full suite after all changes** | **909 passed**, 0 failed, 5 warnings, 721.24 s |
+| UI/API honesty pass (About page + CVSS/progress/AI-status fixes) | **910 passed**, 0 failed, 5 warnings, 812.07 s |
 
 No test was skipped or deselected to obtain a green result. The suite grew from
 902 to 909 because this pass added 7 regression tests in

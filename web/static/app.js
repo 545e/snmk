@@ -479,17 +479,15 @@ function pollScanStatus(scanId) {
                 statusPill.className = `badge-status status-${scan.status}`;
             }
 
-            // Prefer the server-computed progress; never invent progress.
-            let pct = (typeof scan.progress_percent === 'number') ? scan.progress_percent : 15;
-            if (typeof scan.progress_percent !== 'number') {
-                if (scan.status === 'RUNNING') {
-                    pct = Math.min(85, Math.max(25, (scan.findings_count || 0) * 10 + 30));
-                } else if (scan.status === 'COMPLETED') {
-                    pct = 100;
-                }
+            // Use the server-computed progress only; never invent progress.
+            let pct = null;
+            if (typeof scan.progress_percent === 'number') {
+                pct = scan.progress_percent;
+            } else if (scan.status === 'COMPLETED') {
+                pct = 100;
             }
-            if (bar) bar.style.width = pct + '%';
-            if (pctText) pctText.textContent = pct + '%';
+            if (bar) bar.style.width = (pct === null ? 0 : pct) + '%';
+            if (pctText) pctText.textContent = pct === null ? 'unknown' : pct + '%';
             if (pct !== lastProgress) { lastProgress = pct; lastProgressChangeAt = Date.now(); }
 
             if (phaseText && scan.current_phase) {
@@ -1824,6 +1822,7 @@ const VIEW_CONTAINER_MAP = {
     'api_keys': 'viewApiKeys',
     'settings': 'viewSettings',
     'docs': 'viewDocs',
+    'about': 'viewAbout',
     'ai_lab': 'viewAiLab',
     'cyber_export': 'viewCyberExport',
     'cyber_test': 'viewCyberTest',
@@ -1874,6 +1873,7 @@ const BREADCRUMB_MAP = {
     'plugins': 'Platform / Plugin & Extension Management',
     'settings': 'Platform / Settings & Scope Governance',
     'docs': 'Platform / Documentation & Architecture Reference',
+    'about': 'Administration / About SNMK',
     'recon': 'Security Tools / Network Security & Infrastructure Recon',
     'pentest': 'Security Operations / Vulnerabilities & Findings',
     'fuzzer': 'Security Tools / Web Application Security (OWASP Top 10)',
@@ -2023,6 +2023,8 @@ function navToView(view, updateHash = true) {
         loadCyberTestsHistory();
     } else if (targetContainerId === 'viewAiLab') {
         loadAILabRecentRuns();
+    } else if (targetContainerId === 'viewAbout') {
+        loadAboutInfo();
     }
 
     // Auto-switch tabs inside settings if sub-view targeted
@@ -2348,7 +2350,7 @@ function renderVulnTable(items) {
         const pocState = esc(f.poc_verification_state || (f.poc_curl ? 'POC VERIFIED' : 'SCANNER DETECTED'));
         const isPocVerified = pocState.toUpperCase() === 'POC VERIFIED';
         const isChecked = vfSelectedFindingIds.has(f.id) ? 'checked' : '';
-        const cvss = f.cvss_score !== undefined ? esc(Number(f.cvss_score).toFixed(1)) : '&mdash;';
+        const cvss = esc(formatCvssScore(f.cvss_score));
         const epss = f.epss_score !== undefined ? `${esc(Number(f.epss_score * 100).toFixed(1))}%` : '&mdash;';
 
         return `
@@ -2743,7 +2745,7 @@ async function openFindingDrawer(findingId) {
         }
 
         const scoreEl = document.getElementById('drawerCvssScore');
-        if (scoreEl) scoreEl.textContent = `CVSS ${f.cvss_score !== undefined ? f.cvss_score : '—'}`;
+        if (scoreEl) scoreEl.textContent = `CVSS ${formatCvssScore(f.cvss_score)}`;
 
         const titleEl = document.getElementById('drawerFindingTitle');
         if (titleEl) titleEl.textContent = f.title || 'Untitled';
@@ -2791,11 +2793,11 @@ async function openFindingDrawer(findingId) {
 
         // Tab 4: Scoring
         const cvssValEl = document.getElementById('drawerCvssScoreVal');
-        if (cvssValEl) cvssValEl.textContent = f.cvss_score !== undefined ? f.cvss_score : '—';
+        if (cvssValEl) cvssValEl.textContent = formatCvssScore(f.cvss_score);
         const vectorEl = document.getElementById('drawerCvssVector');
-        if (vectorEl) vectorEl.textContent = f.cvss_vector || 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N';
+        if (vectorEl) vectorEl.textContent = f.cvss_vector || 'N/A';
         const epssEl = document.getElementById('drawerEpssVal');
-        if (epssEl) epssEl.textContent = f.epss_score !== undefined ? `${(f.epss_score * 100).toFixed(2)}% (Percentile: 85%)` : '0.84% (Percentile: 82%)';
+        if (epssEl) epssEl.textContent = (f.epss_score !== undefined && f.epss_score !== null) ? `${(f.epss_score * 100).toFixed(2)}%` : 'N/A';
         const sirEl = document.getElementById('drawerCiscoSir');
         if (sirEl) sirEl.textContent = f.cisco_sir || (f.cvss_score >= 9 ? 'Critical' : (f.cvss_score >= 7 ? 'High' : 'Moderate'));
 
@@ -3396,7 +3398,7 @@ async function previewVulnAssessmentReport() {
                         <tr style="border-bottom: 1px solid var(--border);">
                             <td style="padding: 6px 8px;"><span class="badge" style="font-size: 10px; font-weight: 700; color: #fff; background: ${f.severity === 'CRITICAL' ? '#dc2626' : (f.severity === 'HIGH' ? '#ea580c' : (f.severity === 'MEDIUM' ? '#f59e0b' : '#10b981'))};">${escapeHtml(f.severity)}</span></td>
                             <td style="padding: 6px 8px; font-weight: 600; color: var(--text-title);">${escapeHtml(f.title || f.id)}</td>
-                            <td style="padding: 6px 8px; font-weight: 700;">${f.cvss_score || 0.0}</td>
+                            <td style="padding: 6px 8px; font-weight: 700;">${escapeHtml(formatCvssScore(f.cvss_score))}</td>
                             <td style="padding: 6px 8px; color: var(--text-muted);">${escapeHtml(f.cve_id || 'N/A')}</td>
                             <td style="padding: 6px 8px; font-family: monospace; font-size: 11.5px; color: var(--text-muted);">${escapeHtml((f.endpoint || '').substring(0, 32))}</td>
                         </tr>
@@ -3809,7 +3811,7 @@ function openFindingModal(findingId) {
 
     document.getElementById("modalSevBadge").className = `sev-tag tag-${f.severity}`;
     document.getElementById("modalSevBadge").textContent = f.severity;
-    document.getElementById("modalCvss").textContent = `CVSS ${f.cvss_score}`;
+    document.getElementById("modalCvss").textContent = `CVSS ${formatCvssScore(f.cvss_score)}`;
     document.getElementById("modalTitle").textContent = f.title;
     document.getElementById("modalEndpoint").textContent = `${f.method} ${f.endpoint}`;
     document.getElementById("modalOwasp").textContent = f.owasp_category || 'N/A';
@@ -4896,6 +4898,14 @@ function escapeHtml(text) {
         .replace(/'/g, "&#039;");
 }
 
+// Display helper for CVSS: a missing score is "Not Scored", never 0.0.
+// A legitimate numeric 0.0 is preserved. Never invent a score from severity.
+function formatCvssScore(value) {
+    if (value === null || value === undefined || value === "") return "Not Scored";
+    const num = Number(value);
+    return Number.isFinite(num) ? num.toFixed(1) : "Not Scored";
+}
+
 function setSafeContainerError(container, message) {
     if (!container) return;
     container.textContent = '';
@@ -5581,6 +5591,7 @@ async function runAllTools() {
         // 2. Poll for completion
         await new Promise((resolve, reject) => {
             let elapsed = 0;
+            let lastProgress = 12;
             atPollTimer = setInterval(async () => {
                 elapsed++;
                 try {
@@ -5588,12 +5599,13 @@ async function runAllTools() {
                     if (!pollRes.ok) { clearInterval(atPollTimer); reject(new Error('Poll failed')); return; }
                     const poll = await pollRes.json();
                     const scan = poll.scan || poll;
-                    const progress = scan.progress_percent || Math.min(elapsed * 4, 85);
+                    const hasProgress = typeof scan.progress_percent === 'number';
+                    if (hasProgress) lastProgress = Math.max(12, scan.progress_percent);
                     const status = (scan.status || '').toUpperCase();
 
-                    atSetProgress(Math.max(12, progress),
-                        status === 'RUNNING' ? '🔄 Scanning ' + rawTarget + '…' : '✅ Scan complete',
-                        'Status: ' + status + '  |  Progress: ' + Math.round(progress) + '%'
+                    atSetProgress(lastProgress,
+                        status === 'RUNNING' ? '🔄 Scanning ' + rawTarget + '…' : (status === 'COMPLETED' ? '✅ Scan complete' : '⏳ Waiting for server progress…'),
+                        'Status: ' + status + '  |  Progress: ' + (hasProgress ? Math.round(scan.progress_percent) + '%' : 'unknown')
                     );
 
                     // Update recon panel incrementally
@@ -11776,10 +11788,9 @@ function updateSocAgentFleetKpis(summary, registryLive) {
         ? summary.total_discovered
         : (Array.isArray(allDiscoveredAgents) ? allDiscoveredAgents.length : 0);
     agentRegistryTotal = totalAgents;
-    const readyAgents = typeof summary.available === 'number' ? summary.available : totalAgents;
 
     const socAgentsEl = document.getElementById('socKpiAgents');
-    if (socAgentsEl) socAgentsEl.innerHTML = `${readyAgents} <span class="soc-kpi-unit">Agents Ready</span>`;
+    if (socAgentsEl) socAgentsEl.innerHTML = `${totalAgents} <span class="soc-kpi-unit">Agents Registered</span>`;
 
     const allToolsBadge = document.getElementById('allToolsAgentsBadge');
     if (allToolsBadge) allToolsBadge.textContent = `${totalAgents} AGENTS SYNCED`;
@@ -11795,7 +11806,7 @@ function updateSocAgentFleetKpis(summary, registryLive) {
     const socStatusEl = document.getElementById('socKpiAgentStatus');
     if (socStatusEl) {
         socStatusEl.textContent = registryLive
-            ? `Runtime registry online · ${totalAgents} registered`
+            ? `Runtime registry online · ${totalAgents} registered · AI-backed agents need a configured provider`
             : 'Registry unreachable — showing cached manifest';
     }
 }
@@ -14938,7 +14949,7 @@ function openAssessmentDetailsModal(scanId) {
                         <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); background: ${i % 2 === 0 ? 'rgba(255,255,255,0.015)' : 'transparent'};">
                             <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;">
                                 <span class="sev-tag tag-${f.severity || 'LOW'}">${f.severity || 'LOW'}</span>
-                                <span style="font-size: 11px; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,0.06); font-family: var(--mono); color: var(--text-muted);">CVSS ${f.cvss_score || '0.0'}</span>
+                                <span style="font-size: 11px; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,0.06); font-family: var(--mono); color: var(--text-muted);">CVSS ${escapeHtml(formatCvssScore(f.cvss_score))}</span>
                                 <strong style="color: var(--text-title); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(f.title || 'Finding')}</strong>
                                 <code style="color: var(--brand); font-size: 11px; margin-left: 6px;">${escapeHtml(f.method || 'GET')} ${escapeHtml(f.endpoint || '')}</code>
                             </div>
@@ -15300,7 +15311,7 @@ function syncSocMetrics(targetScanId) {
                         const title = escapeHtml(f.title || f.name || 'Discovered Security Finding');
                         const url = escapeHtml(f.target_url || f.url || 'http://127.0.0.1:8000');
                         const cwe = escapeHtml(f.cwe || f.cwe_id || 'CWE-16');
-                        const cvss = f.cvss_score || (sev === 'HIGH' ? 7.5 : 3.5);
+                        const cvss = formatCvssScore(f.cvss_score);
                         const pocCurl = f.curl_poc || `curl -i -X GET "${url}"`;
 
                         return `
@@ -15510,7 +15521,7 @@ function renderFilteredFindings() {
         const title = escapeHtml(f.title || f.name || 'Discovered Security Finding');
         const url = escapeHtml(f.target_url || f.url || 'http://127.0.0.1:8000');
         const cwe = escapeHtml(f.cwe || f.cwe_id || 'CWE-16');
-        const cvss = f.cvss_score || (sev === 'HIGH' ? 7.5 : 3.5);
+        const cvss = formatCvssScore(f.cvss_score);
         const pocCurl = f.curl_poc || `curl -i -X GET "${url}"`;
 
         return `
@@ -15534,6 +15545,18 @@ function renderFilteredFindings() {
     }).join('');
 }
 
+function formatPostureBreakdown(posture) {
+    // Explain the score: the canonical scorer returns per-severity penalties
+    // and counts. Only non-zero deductions are shown.
+    const labels = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low', INFO: 'Info' };
+    const penalties = posture && posture.penalties ? posture.penalties : {};
+    const counts = posture && posture.counts ? posture.counts : {};
+    const parts = Object.entries(penalties)
+        .filter(([, value]) => Number(value) > 0)
+        .map(([sev, value]) => `${labels[sev] || sev} ${counts[sev] || 0}× (−${value})`);
+    return parts.length ? parts.join(', ') : 'no deductions';
+}
+
 async function recalculatePostureGrade() {
     const gradeEl = document.getElementById('socKpiGrade');
     if (gradeEl) gradeEl.innerHTML = `<span class="spin-anim" style="display:inline-block;">⚡</span> Calculating...`;
@@ -15545,10 +15568,12 @@ async function recalculatePostureGrade() {
         const score = posture.score;
         const grade = `Grade ${posture.grade || '—'}`;
         const color = posture.grade_color || '#10b981';
+        const breakdown = formatPostureBreakdown(posture);
 
         if (gradeEl) {
             gradeEl.innerHTML = `${grade} <span class="soc-kpi-unit">(${score}/100)</span>`;
             gradeEl.style.color = color;
+            gradeEl.title = `Score ${score}/100 = 100 − deductions (${breakdown}). Scope: ${posture.scope || 'all findings'}.`;
         }
 
         const postureEl = document.getElementById('ctxPostureGrade');
@@ -15556,12 +15581,44 @@ async function recalculatePostureGrade() {
             postureEl.textContent = `${grade} (${score}/100)`;
             postureEl.style.borderColor = color;
             postureEl.style.color = color;
+            postureEl.title = `Deductions: ${breakdown}`;
         }
 
-        showToast(`Security Posture Recalculated: ${grade} (${score}/100) — ${posture.risk || 'Live Posture'}`, "success");
+        showToast(`Security Posture: ${grade} (${score}/100) — ${breakdown}`, "success");
     } catch (e) {
         if (gradeEl) gradeEl.innerHTML = 'Posture unavailable';
         if (typeof showToast === 'function') showToast(`Could not recalculate posture: ${e.message}`, 'error');
+    }
+}
+
+async function loadAboutInfo() {
+    const set = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+    };
+    const errorEl = document.getElementById('aboutError');
+    if (errorEl) errorEl.style.display = 'none';
+    try {
+        const res = await apiFetch('/api/about');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const info = await res.json();
+        set('aboutVersion', info.version || 'unknown');
+        set('aboutCodename', info.codename ? `Codename ${info.codename}` : '');
+        set('aboutCommit', info.git_commit || 'unknown');
+        set('aboutBranch', info.git_branch || 'unknown');
+        set('aboutPython', info.python || 'unknown');
+        set('aboutPlatform', info.platform || 'unknown');
+        set('aboutDbBackend', info.database_backend || 'unknown');
+        set('aboutDbPath', info.database_path || 'unknown');
+        set('aboutServerTime', info.server_time || 'unknown');
+        const badge = document.getElementById('aboutVersionBadge');
+        if (badge) badge.textContent = `v${info.version} · ${info.git_commit}`;
+    } catch (e) {
+        set('aboutVersion', 'unavailable');
+        if (errorEl) {
+            errorEl.style.display = 'block';
+            errorEl.textContent = `Could not load build information: ${e.message}`;
+        }
     }
 }
 
@@ -16022,7 +16079,7 @@ function renderAllToolsFindingCards(findings) {
         const sev = (f.severity || 'INFO').toUpperCase();
         const sevBg = sev === 'CRITICAL' ? 'rgba(239, 68, 68, 0.2)' : (sev === 'HIGH' ? 'rgba(249, 115, 22, 0.2)' : (sev === 'MEDIUM' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(59, 130, 246, 0.2)'));
         const sevColor = sev === 'CRITICAL' ? '#ef4444' : (sev === 'HIGH' ? '#f97316' : (sev === 'MEDIUM' ? '#f59e0b' : '#3b82f6'));
-        const cvss = f.cvss_score || f.cvss || 'N/A';
+        const cvss = formatCvssScore(f.cvss_score !== undefined ? f.cvss_score : f.cvss);
         const cwe = f.cwe_id || f.cwe || 'CWE-200';
         const cve = f.cve_id || f.cve || '';
 
@@ -17380,8 +17437,8 @@ function updateApiKeyKPIs(sum) {
     const elAttention = document.getElementById('kpiAttentionCount');
     const elAttentionSub = document.getElementById('kpiAttentionSub');
 
-    if (elSupported) elSupported.textContent = sum.total_supported || 23;
-    if (elConfigured) elConfigured.textContent = sum.total_configured || 0;
+    if (elSupported) elSupported.textContent = sum.total_supported ?? '—';
+    if (elConfigured) elConfigured.textContent = sum.total_configured ?? 0;
     const topBadge = document.getElementById('topbarApiKeysBadge');
     if (topBadge) topBadge.textContent = sum.total_configured || 0;
     if (elConfigSub) {
@@ -17402,18 +17459,26 @@ function updateActiveAiBanner(llmData) {
     const desc = document.getElementById('activeAiEngineDesc');
     if (!badge || !desc) return;
 
-    if (llmData && llmData.active_provider && llmData.active_provider !== 'deterministic') {
-        const provName = llmData.active_provider.toUpperCase();
+    // The backend (/api/ai/llm-status) reports `provider`, `model`, `mode` and
+    // `has_api_key` - never `active_provider`. Only claim a live model when the
+    // backend says the request path is actually LLM-assisted.
+    const provider = llmData && llmData.provider;
+    const isLiveLlm = Boolean(llmData) && llmData.mode === 'llm_assisted' && provider && provider !== 'heuristic' && llmData.has_api_key;
+
+    if (isLiveLlm) {
+        const provName = String(provider).toUpperCase();
         const modelName = llmData.model || 'Default Model';
         badge.textContent = `${provName} — ${modelName}`;
         badge.style.background = 'rgba(34, 197, 94, 0.2)';
         badge.style.color = '#22c55e';
         desc.textContent = `Live multi-agent cybersecurity intelligence powered by ${provName} with real-time RAG grounding.`;
     } else {
-        badge.textContent = 'Deterministic Heuristic Engine v2.3';
+        badge.textContent = 'Deterministic Heuristic Engine';
         badge.style.background = 'rgba(56, 189, 248, 0.2)';
         badge.style.color = '#38bdf8';
-        desc.textContent = 'Configure an AI key (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, or Ollama) to enable deep multi-agent LLM reasoning.';
+        desc.textContent = llmData && provider && provider !== 'heuristic' && !llmData.has_api_key
+            ? `${String(provider).toUpperCase()} is selected but has no API key, so responses use the deterministic heuristic engine.`
+            : 'Configure an AI key (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, or Ollama) to enable deep multi-agent LLM reasoning.';
     }
 }
 
@@ -19023,7 +19088,7 @@ function renderUniversalFindings(findings) {
                     </div>
                     <div style="font-size: 12px; color: var(--text-muted); font-family: monospace;">
                         ${f.cwe_id ? `<span style="background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 4px; margin-right: 6px;">${escapeHtml(f.cwe_id)}</span>` : ''}
-                        ${f.cvss_score ? `<span style="color: #f59e0b; font-weight: 700;">CVSS ${f.cvss_score}</span>` : ''}
+                        ${(f.cvss_score !== null && f.cvss_score !== undefined) ? `<span style="color: #f59e0b; font-weight: 700;">CVSS ${escapeHtml(String(f.cvss_score))}</span>` : ''}
                     </div>
                 </div>
 
