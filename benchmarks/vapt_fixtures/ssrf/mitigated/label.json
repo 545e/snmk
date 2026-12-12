@@ -1,0 +1,13 @@
+{
+  "id": "ssrf-mitigated-001",
+  "class": "ssrf",
+  "case": "mitigated",
+  "expected": "not_detected",
+  "resolved_ips": [
+    "127.0.0.1"
+  ],
+  "lab_authorized": true,
+  "ground_truth": "Loopback under explicit lab authorization: allowed by policy.",
+  "prerequisites": "none - the harness passes resolved IPs, no DNS lookup",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class ssrf"
+}

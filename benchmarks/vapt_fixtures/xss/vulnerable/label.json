@@ -1,0 +1,9 @@
+{
+  "id": "xss-vulnerable-001",
+  "class": "xss",
+  "case": "vulnerable",
+  "expected": "detected",
+  "ground_truth": "Query parameter reflected unencoded into an HTML response.",
+  "prerequisites": "none - the harness serves a local fixture on 127.0.0.1",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class xss"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "path_traversal-mitigated-001",
+  "class": "path_traversal",
+  "case": "mitigated",
+  "expected": "not_detected",
+  "ground_truth": "Relative sub-path that stays inside the sandbox after normalization.",
+  "prerequisites": "none - static fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class path_traversal",
+  "base": "sandbox"
+}

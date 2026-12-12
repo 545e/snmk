@@ -1,0 +1,11 @@
+{
+  "id": "ssrf-inconclusive-001",
+  "class": "ssrf",
+  "case": "inconclusive",
+  "expected": "inconclusive",
+  "resolved_ips": null,
+  "lab_authorized": false,
+  "ground_truth": "Malformed input: refusal is about syntax, not SSRF.",
+  "prerequisites": "none - the harness passes resolved IPs, no DNS lookup",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class ssrf"
+}

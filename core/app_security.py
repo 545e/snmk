@@ -177,23 +177,29 @@ def safe_resolve_path(base_directory: str, untrusted_filename: str) -> str:
     """
     if not untrusted_filename:
         raise ValueError("Filename cannot be empty")
-    
+
     # Strip null bytes
     sanitized = untrusted_filename.replace("\0", "")
-    
-    # Take basename or normalize relative parts
+
+    # Normalise BEFORE checking: this resolves '..' segments and absolute
+    # overrides, so the containment test below sees the real target.
     base_path = Path(base_directory).resolve()
-    target_path = (base_path / sanitized).resolve()
-    
+    target_path = Path(os.path.normpath(os.path.join(str(base_path), sanitized))).resolve()
+
+    if not str(target_path).startswith(str(base_path)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Security Violation: Invalid file path or path traversal detected."
+        )
     try:
-        # Check if target_path is relative to base_path
+        # Defence in depth: the normalised path must also be relative to base.
         target_path.relative_to(base_path)
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Security Violation: Invalid file path or path traversal detected."
         )
-    
+
     return str(target_path)
 
 

@@ -30,6 +30,19 @@ def test_fingerprint_is_stable_and_ignores_title_case():
     assert finding_fingerprint(_finding()) != finding_fingerprint(_finding(endpoint="http://127.0.0.1:8000/other"))
 
 
+def test_fingerprint_separates_parameter_method_and_asset():
+    base = _finding()
+    # Same finding -> same identity.
+    assert finding_fingerprint(base) == finding_fingerprint(_finding())
+    # Same title/CWE/endpoint but a different parameter is a different issue.
+    assert finding_fingerprint(_finding(parameter="q")) != finding_fingerprint(_finding(parameter="id"))
+    assert finding_fingerprint(base) != finding_fingerprint(_finding(parameter="q"))
+    # Different HTTP method -> distinct.
+    assert finding_fingerprint(base) != finding_fingerprint(_finding(method="POST"))
+    # Different affected asset -> distinct.
+    assert finding_fingerprint(base) != finding_fingerprint(_finding(affected_asset="api.other.test"))
+
+
 def test_comparison_classifies_changes():
     base_findings = [
         _finding(id="F-1"),

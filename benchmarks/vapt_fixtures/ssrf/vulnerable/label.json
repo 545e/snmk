@@ -1,0 +1,13 @@
+{
+  "id": "ssrf-vulnerable-001",
+  "class": "ssrf",
+  "case": "vulnerable",
+  "expected": "detected",
+  "resolved_ips": [
+    "169.254.169.254"
+  ],
+  "lab_authorized": false,
+  "ground_truth": "Cloud metadata destination must be blocked (SSRF protection).",
+  "prerequisites": "none - the harness passes resolved IPs, no DNS lookup",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class ssrf"
+}

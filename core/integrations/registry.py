@@ -45,6 +45,15 @@ from core.integrations.threat_intel import (
     URLhausAdapter,
     VirusTotalAdapter,
 )
+from core.integrations.security_tooling import (
+    BettercapAdapter,
+    IP2LocationAdapter,
+    IPInfoDBAdapter,
+    SecurityHeadersAdapter,
+    SlackAdapter,
+    SnykAdapter,
+    ZapAdapter,
+)
 from core.error_sanitizer import safe_error
 
 logger = logging.getLogger("swa.integrations")
@@ -79,6 +88,14 @@ class IntegrationRegistry:
             URLhausAdapter(),
             CisaKevAdapter(),
             FirstEpssAdapter(),
+            # Security tooling & services
+            IP2LocationAdapter(),
+            IPInfoDBAdapter(),
+            SlackAdapter(),
+            BettercapAdapter(),
+            SecurityHeadersAdapter(),
+            SnykAdapter(),
+            ZapAdapter(),
             # SIEM / EDR / Vuln Mgmt
             WazuhAdapter(),
             SplunkAdapter(),

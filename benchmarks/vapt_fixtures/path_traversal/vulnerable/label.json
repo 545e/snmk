@@ -1,0 +1,10 @@
+{
+  "id": "path_traversal-vulnerable-001",
+  "class": "path_traversal",
+  "case": "vulnerable",
+  "expected": "detected",
+  "ground_truth": "Input escapes the sandbox directory and must be refused.",
+  "prerequisites": "none - static fixture",
+  "how_to_run": "python benchmarks/vapt_benchmark.py --class path_traversal",
+  "base": "sandbox"
+}

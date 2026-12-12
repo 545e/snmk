@@ -23,7 +23,7 @@ REM 2. Check for g++ in PATH
 where g++ >nul 2>&1
 if %ERRORLEVEL% equ 0 (
     echo [+] Found g++. Compiling with -O3 optimization...
-    g++ -O3 -std=c++17 -Wall -Wextra "%SRC_FILE%" -lws2_32 -o "%OUT_EXE%"
+    g++ -O3 -std=c++17 -static -static-libgcc -static-libstdc++ -Wall -Wextra "%SRC_FILE%" -lws2_32 -o "%OUT_EXE%"
     goto CHECK_RESULT
 )
 

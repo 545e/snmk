@@ -66,6 +66,7 @@ from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
     PlainTextResponse,
+    RedirectResponse,
 )
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -561,11 +562,45 @@ async def auth_enforcement_middleware(request: Request, call_next):
     return await call_next(request)
 
 
+_LOCAL_HOSTNAMES = {"localhost", "127.0.0.1", "::1", "testserver"}
+
+
+def _https_redirect_response(request: Request):
+    """Redirects a genuinely plain-HTTP request to HTTPS, or returns None.
+
+    A loopback peer is treated as a local reverse proxy: only an explicit
+    ``X-Forwarded-Proto: http`` then triggers the redirect, which prevents
+    redirect loops when TLS terminates at the proxy. Local development and the
+    test client are never redirected.
+    """
+    hostname = (request.url.hostname or "").lower()
+    if hostname in _LOCAL_HOSTNAMES or hostname.endswith(".local"):
+        return None
+
+    forwarded = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    client_host = request.client.host if request.client else ""
+    if forwarded:
+        plain_http = forwarded == "http"
+    elif client_host in ("127.0.0.1", "::1"):
+        # A local TLS-terminating proxy forwards over HTTP; trust its header.
+        plain_http = False
+    else:
+        plain_http = request.url.scheme == "http"
+    if not plain_http:
+        return None
+
+    redirect_url = str(request.url.replace(scheme="https"))
+    status_code = 301 if request.method in ("GET", "HEAD") else 308
+    return RedirectResponse(url=redirect_url, status_code=status_code)
+
+
 @app.middleware("http")
 
 async def add_security_headers(request: Request, call_next):
 
-    response = await call_next(request)
+    redirect = _https_redirect_response(request)
+
+    response = redirect if redirect is not None else await call_next(request)
 
     
 
@@ -621,8 +656,6 @@ async def add_security_headers(request: Request, call_next):
     if "x-powered-by" in response.headers:
 
         del response.headers["x-powered-by"]
-
-    response.headers["Server"] = "SWA-Secured"
 
     
 
@@ -7526,6 +7559,53 @@ app.include_router(infrastructure_router)
 from web.api_security_api import router as api_security_router
 
 app.include_router(api_security_router)
+
+from web.osint_api import router as osint_router
+
+app.include_router(osint_router)
+
+from web.snort_api import router as snort_router
+
+app.include_router(snort_router)
+
+from web.password_security_api import router as password_audit_router
+from web.password_security_api import hydra_router
+
+app.include_router(password_audit_router)
+
+app.include_router(hydra_router)
+
+from web.hardening_api import router as hardening_router
+
+app.include_router(hardening_router)
+
+from web.sca_api import router as sca_router
+
+app.include_router(sca_router)
+
+from web.ip_intel_api import router as ip_intel_router
+
+app.include_router(ip_intel_router)
+
+from web.edge_agent_api import router as edge_agent_router
+
+app.include_router(edge_agent_router)
+
+from web.notifications_api import router as notifications_router
+
+app.include_router(notifications_router)
+
+from web.bettercap_api import router as bettercap_router
+
+app.include_router(bettercap_router)
+
+from web.verification_api import router as verification_router
+
+app.include_router(verification_router)
+
+from web.zap_api import router as zap_router
+
+app.include_router(zap_router)
 
 # Include Master Unified API v1 Router
 from web.v1.router import v1_router

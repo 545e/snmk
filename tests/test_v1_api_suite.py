@@ -127,7 +127,7 @@ def test_v1_integrations_hub():
     assert res_prov.status_code == 200
     providers = res_prov.json()["data"]
     prov_ids = [p["provider_id"] for p in providers]
-    assert len(providers) == 23
+    assert len(providers) >= 23
     assert "openai" in prov_ids
     assert "gemini" in prov_ids
     assert "virustotal" in prov_ids

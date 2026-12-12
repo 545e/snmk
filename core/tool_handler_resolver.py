@@ -104,7 +104,25 @@ def _split_handler(handler_str: str) -> Tuple[str, List[str]]:
     return module_path, [part for part in attr_path.split(".") if part]
 
 
+# Backend handlers are declared in project code only; restrict imports to
+# these top-level packages so a malformed or injected handler string can never
+# import an arbitrary module.
+_ALLOWED_HANDLER_PACKAGES = (
+    "agents.",
+    "core.",
+    "plugins.",
+    "reports.",
+    "services.",
+    "tools.",
+    "web.",
+)
+
+
 def _import_module(module_path: str):
+    if not module_path.startswith(_ALLOWED_HANDLER_PACKAGES):
+        raise HandlerNotResolvable(
+            f"Handler module '{module_path}' is outside the allowed project packages."
+        )
     try:
         return importlib.import_module(module_path)
     except Exception as exc:

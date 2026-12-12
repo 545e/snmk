@@ -15,6 +15,7 @@ import httpx
 
 logger = logging.getLogger("swa.llm_client")
 from typing import Any
+from core.ai_output_schema import PocAnalysis, RemediationSuggestion
 from core.error_sanitizer import safe_log_text
 
 
@@ -156,7 +157,10 @@ Return ONLY valid JSON with keys:
                 parsed.setdefault("source", "llm")
                 parsed.setdefault("provider", self.provider)
                 parsed.setdefault("model", self.model)
-            return parsed
+                # AI output is untrusted input: validate before use. An
+                # invalid payload falls through to the heuristic path.
+                return PocAnalysis.model_validate(parsed).model_dump()
+            return self._heuristic_poc_analysis(finding_title, endpoint, request_data, response_data)
         except Exception:
             return self._heuristic_poc_analysis(finding_title, endpoint, request_data, response_data)
 
@@ -180,7 +184,7 @@ Return ONLY valid JSON with:
                 res_text = res_text.split("```json")[1].split("```")[0].strip()
             elif "```" in res_text:
                 res_text = res_text.split("```")[1].split("```")[0].strip()
-            return json.loads(res_text)
+            return RemediationSuggestion.model_validate(json.loads(res_text)).model_dump()
         except Exception:
             return self._heuristic_remediation(finding_title, tech_stack)
 

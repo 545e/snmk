@@ -8,7 +8,7 @@ def test_all_tools_inventory():
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "READY"
-    assert data["total_tools"] in (15, 16)
+    assert data["total_tools"] >= 15
     assert "nmap" in data["tools"]
     assert "nuclei" in data["tools"]
     assert "semgrep" in data["tools"]

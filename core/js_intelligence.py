@@ -25,6 +25,7 @@ import httpx
 
 from core import tls_policy
 from core.pattern_gating import GateFilter
+from core.secret_validation import classify_secret
 from core.scope_policy import scope_policy
 from core.url_utils import host_matches, safe_hostname
 from core.error_sanitizer import safe_error
@@ -1941,6 +1942,10 @@ class JavaScriptSecretScanner:
 
                     seen_matches.add(key)
 
+                    # Offline identity check: recognises the provider from the
+                    # value's shape and records what can(not) be verified.
+                    validation = classify_secret(meta["name"], val)
+
                     # Resolve line number via the prebuilt line index.
                     start_pos = match.start()
                     line_idx = bisect_right(line_offsets, start_pos) - 1
@@ -1965,6 +1970,8 @@ class JavaScriptSecretScanner:
                         "line": line_num,
                         "snippet": snippet,
                         "entropy": round(ShannonEntropyFilter.shannon_entropy(val), 2),
+                        "secret_kind": validation["kind"],
+                        "format_valid": validation["format_valid"],
                         "impact": meta["impact"],
                         "remediation": meta["remediation"]
                     })
