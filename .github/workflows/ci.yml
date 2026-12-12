@@ -51,8 +51,11 @@ jobs:
 
       - name: Lint with flake8
         run: |
-          flake8 . --count --select=E9,F63,F7,F82,F401,F811,F821,F823 --show-source --statistics --exclude=venv,.git,SWA
+          # Non-blocking style pass first; the strict gate runs LAST so its exit
+          # code is what the step reports on every shell (bash -e aborts early,
+          # but PowerShell/pwsh returns the last command's exit code).
           flake8 . --count --exit-zero --max-complexity=15 --max-line-length=127 --statistics --exclude=venv,.git,SWA
+          flake8 . --count --select=E9,F63,F7,F82,F401,F811,F821,F823 --show-source --statistics --exclude=venv,.git,SWA
 
       - name: Run Pytest Test Suite
         env:
