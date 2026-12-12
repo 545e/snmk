@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Any
 from urllib.parse import urlparse
 
@@ -42,8 +42,15 @@ _SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 
 
+def _field(finding: Any, name: str, default: Any = None) -> Any:
+    """Read a field from an object or a plain mapping row."""
+    if isinstance(finding, Mapping):
+        return finding.get(name, default)
+    return getattr(finding, name, default)
+
+
 def _severity_of(finding: Any) -> str:
-    sev = getattr(finding, "severity", finding)
+    sev = _field(finding, "severity", finding)
     return str(getattr(sev, "value", sev) or "").strip().upper()
 
 
@@ -101,9 +108,9 @@ def normalize_endpoint(endpoint: str | None) -> str:
 
 def canonical_finding_key(finding: Any) -> tuple[str, str, str]:
     """Cross-source deduplication key: normalized title + endpoint + parameter."""
-    title = _NON_ALNUM_RE.sub(" ", str(getattr(finding, "title", "") or "").lower()).strip()
-    parameter = str(getattr(finding, "parameter", "") or "").lower().strip()
-    return title, normalize_endpoint(getattr(finding, "endpoint", "")), parameter
+    title = _NON_ALNUM_RE.sub(" ", str(_field(finding, "title", "") or "").lower()).strip()
+    parameter = str(_field(finding, "parameter", "") or "").lower().strip()
+    return title, normalize_endpoint(_field(finding, "endpoint", "")), parameter
 
 
 def finding_evidence_hash(finding: Any) -> str:
@@ -121,7 +128,8 @@ def deduplicate_findings(findings: Iterable[Any]) -> list[Any]:
     """Keep the highest-confidence/first occurrence of each logical finding."""
     seen: dict[tuple[str, str, str], Any] = {}
     for finding in findings:
-        if getattr(finding, "verified", True) is False:
+        # SQLite returns 0/1 for the boolean column; Pydantic models return bool.
+        if _field(finding, "verified", True) in (False, 0):
             continue
         key = canonical_finding_key(finding)
         if key not in seen:

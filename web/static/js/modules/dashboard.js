@@ -14,8 +14,8 @@ export function renderDashboardCards(metrics, containerId = "dashboard-metrics")
     { title: "High Severity", val: metrics.high || 0, color: "var(--orange)" },
     { title: "Medium Severity", val: metrics.medium || 0, color: "var(--yellow)" },
     { title: "Discovered Subdomains", val: metrics.subdomains_count || 0, color: "var(--cyan)" },
-    { title: "Active Autonomous Agents", val: metrics.agents_active || 94, color: "var(--purple)" },
-    { title: "Integrations Operational", val: metrics.integrations_healthy || 23, color: "var(--green)" },
+    { title: "Active Autonomous Agents", val: metrics.agents_active ?? "—", color: "var(--purple)" },
+    { title: "Integrations Operational", val: metrics.integrations_healthy ?? "—", color: "var(--green)" },
   ];
 
   container.innerHTML = cards
