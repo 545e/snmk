@@ -157,6 +157,11 @@ shows (grade now reflects persisted findings); the frontend already consumes
 `score`/`grade`/`grade_color` and needed no change. JS syntax verified for all
 four main bundles.
 
+A new real-browser navigation E2E (`tests/e2e_navigation_browser_test.py`) clicks
+every visible sidebar item and asserts that exactly one `.swa-view` becomes
+active, that it matches `VIEW_CONTAINER_MAP`, and that no uncaught JS exception
+occurs: 48 items checked, 0 failures, 0 JS errors, back-to-dashboard passed.
+
 ## N. Performance comparison
 
 No performance claim is made. The only added cost is bounded: version probes
@@ -169,6 +174,7 @@ now have a 5 s timeout and the inventory is memoized for 60 s.
 | Baseline (before changes) | `pytest -q` | **902 passed**, 0 failed, 5 warnings, 766.98 s |
 | Targeted after fixes | `pytest tests/test_honesty_regressions.py tests/test_scanner_integrations.py tests/test_all_85_agents.py tests/test_auth_consistency_and_responsiveness.py tests/test_enterprise_platform.py tests/test_platform_engineering.py` | **49 passed** |
 | MAP real-browser E2E | `python tests/e2e_map_browser_test.py` (Playwright + Chromium) | **16/16 checks passed**, exit 0 |
+| Navigation real-browser E2E | `python tests/e2e_navigation_browser_test.py` (Playwright + Chromium) | **48/48 nav items passed**, 0 JS errors, exit 0 |
 | Final full suite (after all changes) | `pytest -q` | **908 passed**, 0 failed, 5 warnings, 805.17 s |
 
 ## P. Failed and skipped tests
@@ -211,4 +217,4 @@ returned 200 with real payloads (`/health`, `/ready`, `/api/system/status`,
 
 ---
 
-**Verification line:** Full suite after all changes: **908 passed, 0 failed** (805.17 s) on Windows 11, Python 3.12. Baseline was 902 passed; the 6 additional tests are the new honesty/version regressions. The MAP real-browser E2E passed 16/16 checks in Chromium. No test was skipped or disabled to obtain this result.
+**Verification line:** Full suite after all changes: **908 passed, 0 failed** (805.17 s) on Windows 11, Python 3.12. Baseline was 902 passed; the 6 additional tests are the new honesty/version regressions. Real-browser E2E in Chromium: MAP 16/16 checks, navigation 48/48 items with 0 uncaught JS errors. No test was skipped or disabled to obtain this result.
