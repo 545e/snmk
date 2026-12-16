@@ -74,7 +74,12 @@ def run_e2e_test():
     with sync_playwright() as p:
         print("[E2E] Launching Chromium browser...")
         browser = p.chromium.launch(headless=True)
-        context = browser.new_context(viewport={"width": 1440, "height": 900})
+        context = browser.new_context(
+            viewport={"width": 1440, "height": 900},
+            # Granted so the device-GPS path can be exercised for real.
+            geolocation={"latitude": 12.9716, "longitude": 77.5946, "accuracy": 25},
+            permissions=["geolocation"],
+        )
         page = context.new_page()
         # Automatically accept browser alerts (e.g. from Report Generation or GPS requests)
         page.on("dialog", lambda dialog: dialog.accept())
@@ -195,6 +200,12 @@ def run_e2e_test():
         print("[E2E] Navigating to Geolocation & Coordinates Tab...")
         page.click("#tabBtn_geolocation")
         page.wait_for_timeout(1000)
+        # The browser grants geolocation in this context: the button must work.
+        page.get_by_role("button", name="Request Device GPS").click()
+        page.wait_for_timeout(1200)
+        gps_coords = page.locator("#geoDecimalCoords").inner_text()
+        print(f"[E2E] Device GPS coordinates: {gps_coords}")
+        assert "12.9716" in gps_coords and "77.5946" in gps_coords, f"GPS coordinates not acquired: {gps_coords}"
         geo_shot = os.path.join(SCREENSHOT_DIR, "06_map_geolocation_coordinates.png")
         page.screenshot(path=geo_shot)
         screenshots["geolocation"] = geo_shot
