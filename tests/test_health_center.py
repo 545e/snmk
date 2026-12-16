@@ -44,11 +44,12 @@ def _by_name(result, name):
 
 def test_tool_status_reflects_installation():
     result = _collect()
-    assert _by_name(result, "Nmap")["status"] == HEALTHY
+    assert _by_name(result, "Nmap")["status"] == NOT_TESTED
     assert _by_name(result, "Nmap")["version"] == "7.80"
     assert _by_name(result, "OWASP ZAP")["status"] == NOT_INSTALLED
 
     inventory = {c["name"]: c for c in result["components"]}
+    assert inventory["Nmap"]["executable"] is None
     assert inventory["Nmap"]["valid_output"] is None, "presence is not proof of valid output"
 
 
@@ -107,3 +108,30 @@ def test_health_center_endpoint(monkeypatch):
     response = TestClient(app).get("/api/integrations/health-center")
     assert response.status_code == 200
     assert response.json()["success"] is True
+
+
+def test_provider_failures_do_not_expose_secrets_or_claim_success():
+    secret = "synthetic-provider-secret"
+    result = _collect(configured_integrations=lambda: [
+        {"display_name": "Unreachable", "status": "UNREACHABLE", "last_error": secret,
+         "last_tested_at": "2026-01-01T12:00:00+00:00"},
+        {"display_name": "Disabled", "enabled": 0, "status": "CONNECTED"},
+    ], ai_agents=lambda: [{"name": "Disabled AI", "enabled": 0, "connection_status": "CONNECTED"}])
+    item = _by_name(result, "Unreachable")
+    assert item["status"] == FAILED
+    assert item["last_success"] is None
+    assert item["last_tested"] == "2026-01-01T12:00:00+00:00"
+    assert item["reachable"] is False and item["authenticated"] is None
+    assert secret not in str(result)
+    assert _by_name(result, "Disabled")["status"] == NOT_TESTED
+    assert _by_name(result, "Disabled AI")["status"] == NOT_TESTED
+
+
+def test_liveness_does_not_claim_full_database_integrity():
+    result = _collect(database_health=lambda: {"status": "healthy", "integrity": "ok",
+                                                "integrity_checked": False})
+    assert _by_name(result, "SQLite database")["valid_output"] is None
+    assert _by_name(result, "AI agent workforce")["status"] == NOT_TESTED
+    deep = _collect(database_health=lambda: {"status": "healthy", "integrity": "ok",
+                                              "integrity_checked": True})
+    assert _by_name(deep, "SQLite database")["valid_output"] is True
