@@ -23,6 +23,16 @@ function escapeHtml(str) {
 
 // Initialize MAP View when navigated to
 async function initMapView() {
+    // Local, permission-based location helper. No coordinates enter the network map.
+    const localLocationMap = document.getElementById("mapLeafletContainer");
+    if (localLocationMap && !document.getElementById("mapLocalLocationLink")) {
+        const link = document.createElement("a");
+        link.id = "mapLocalLocationLink";
+        link.href = "/static/map-location.html";
+        link.className = "btn btn-secondary";
+        link.textContent = "Local Location & Calling Codes";
+        localLocationMap.before(link);
+    }
     console.log("[MAP] Initializing Enterprise Network Intelligence Workspace...");
     const tsEl = document.getElementById("mapLastUpdated");
     if (tsEl) tsEl.textContent = new Date().toLocaleTimeString();
