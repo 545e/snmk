@@ -1,9 +1,9 @@
-﻿# Contributing to SWA AI
+﻿# Contributing to SNMK
 
-Thank you for your interest in contributing to SWA AI!
+Thank you for your interest in contributing to SNMK!
 
 ## Code of Conduct & Responsible Disclosure
-- SWA AI is strictly an **authorized cybersecurity platform**. All tools and probe plugins must incorporate scope policies, authorization boundaries, and non-destructive defaults.
+- SNMK is strictly an **authorized cybersecurity platform**. All tools and probe plugins must incorporate scope policies, authorization boundaries, and non-destructive defaults.
 - Never commit credentials, private API tokens, or exploit payloads designed to cause unrecoverable harm to target hosts.
 
 ## Development Workflow
