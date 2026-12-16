@@ -1,0 +1,19 @@
+{
+  "id": "/static/assessment-review.html",
+  "name": "SNMK Assessment Review",
+  "short_name": "SNMK Review",
+  "description": "Local manual assessment review and remediation tracking.",
+  "start_url": "/static/assessment-review.html",
+  "scope": "/static/assessment-review.html",
+  "display": "standalone",
+  "background_color": "#091321",
+  "theme_color": "#091321",
+  "icons": [
+    {
+      "src": "/static/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
