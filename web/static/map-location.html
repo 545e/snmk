@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SNMK | Local location</title>
+<link rel="icon" href="/static/favicon.svg">
+<style>
+:root{color-scheme:dark;--bg:#091321;--panel:#122236;--edge:#314662;--text:#edf5ff;--muted:#aac0d8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+header,main{max-width:1050px;margin:auto;padding:18px 20px}header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+main{padding-bottom:max(24px,env(safe-area-inset-bottom))}
+a{color:#9bcaff}h1{font-size:30px;line-height:1.2;margin:0}h2{font-size:18px;margin:0 0 12px}p{color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:14px}
+section{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:16px;min-width:0}
+button,select{background:var(--bg);color:inherit;font:inherit;border:1px solid var(--edge);border-radius:8px;padding:10px;min-height:44px}
+button{cursor:pointer}button.primary{background:#2261ca;color:#fff}button:disabled{opacity:.6;cursor:default}
+.actions{display:flex;gap:8px;flex-wrap:wrap}label{display:block;margin:10px 0 4px}select{width:100%;font-size:16px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px}dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}dt{color:var(--muted)}
+svg{display:block;width:100%;height:auto;background:#091321;border:1px solid var(--edge);border-radius:10px}
+:focus-visible{outline:3px solid #91c6ff;outline-offset:2px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}header,main{padding-inline:14px}.actions button{flex:1}}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f1f6ff;--panel:white;--edge:#c2d2e4;--text:#12243b;--muted:#405a76}a{color:#174f9d}}
+</style>
+<script defer src="/static/map-location.js"></script>
+</head>
+<body>
+<header><strong>SNMK / MAP / Local location</strong><a href="/">Return to dashboard</a></header>
+<main>
+<h1>Local location and calling codes</h1>
+<p>Check this device’s coordinates with your browser’s permission. Coordinates stay on this page and are cleared when you leave. Calling codes indicate numbering regions only.</p>
+<div class="grid">
+<section>
+<h2>This device</h2>
+<div class="actions"><button type="button" class="primary" id="locate">Use my location</button><button type="button" id="clear">Clear location</button></div>
+<p role="status" aria-live="polite" id="location-status">Location permission has not been requested.</p>
+<dl><dt>Latitude</dt><dd id="latitude">—</dd><dt>Longitude</dt><dd id="longitude">—</dd><dt>Reported accuracy</dt><dd id="accuracy">—</dd></dl>
+<svg viewBox="0 0 360 180" role="img" aria-label="Offline latitude and longitude coordinate grid">
+<g stroke="#344861" stroke-width=".6">
+<path d="M60 0V180 M120 0V180 M240 0V180 M300 0V180 M0 45H360 M0 135H360"/>
+<path d="M180 0V180 M0 90H360" stroke="#83a3c5" stroke-width="1"/>
+</g>
+<g fill="#a6bed9" font-size="7"><text x="3" y="10">90° N</text><text x="3" y="174">90° S</text><text x="6" y="87">180° W</text><text x="327" y="87">180° E</text><text x="184" y="87">0°</text></g>
+<circle id="pin" r="4" fill="#3bd7aa" stroke="white" stroke-width="1" visibility="hidden"/>
+</svg>
+<p>Offline coordinate grid without geographic boundaries. Browser location estimates can be approximate.</p>
+</section>
+<section>
+<h2>Mobile calling code</h2>
+<p>Select a country calling code. This panel does not accept or look up full phone numbers.</p>
+<label for="calling-code">International prefix</label>
+<select id="calling-code"><option value="">Choose a code</option><option value="+91">+91</option><option value="+1">+1</option><option value="+44">+44</option><option value="+61">+61</option><option value="+971">+971</option></select>
+<dl><dt>Numbering region</dt><dd id="region">—</dd></dl>
+<p>A calling code cannot establish the number owner's location, identity, or current carrier.</p>
+</section>
+</div>
+</main>
+</body>
+</html>
