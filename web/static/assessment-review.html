@@ -69,6 +69,11 @@ a:focus-visible{outline-offset:4px}
   #notice{color:#854c06}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+.cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.review-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.review-filters > div{min-width:0}
+@media(max-width:800px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.review-filters{grid-template-columns:1fr}}
 </style>
 <script defer src="assessment-review.js"></script>
 </head>
@@ -82,6 +87,8 @@ a:focus-visible{outline-offset:4px}
 <div class="card">Needs review<strong id="pending">0</strong></div>
 <div class="card">Accepted by reviewer<strong id="accepted">0</strong></div>
 <div class="card">Remediation pending<strong id="remediation">0</strong></div>
+<div class="card">Overdue follow-up<strong id="overdue">0</strong></div>
+<div class="card">Needs owner<strong id="unassigned">0</strong></div>
 </div>
 <div class="layout">
 <section>
@@ -95,6 +102,7 @@ a:focus-visible{outline-offset:4px}
 <label for="reason">Review rationale</label><textarea id="reason" maxlength="600" rows="3"></textarea>
 <label for="owner">Remediation owner</label><input id="owner" maxlength="120">
 <label for="action">Remediation action</label><textarea id="action" maxlength="600" rows="3"></textarea>
+<label for="dueDate">Remediation due date (optional)</label><input type="date" id="dueDate" min="0001-01-01" max="9999-12-31">
 <label for="status">Remediation status</label><select id="status"><option>Open</option><option>In progress</option><option>Resolved</option></select>
 <div class="actions"><button class="primary" type="submit">Save record</button><button type="button" id="cancel">Clear form</button></div>
 </form>
@@ -104,7 +112,13 @@ a:focus-visible{outline-offset:4px}
 <p>Keep only redacted references. Review decisions are recorded manually and are not proof of a vulnerability.</p>
 <div class="actions"><button type="button" id="export">Export review JSON</button><button type="button" id="import">Import review JSON</button><input type="file" accept=".json,application/json" id="file" hidden></div>
 <div id="notice" role="status" aria-live="polite"></div>
-<label for="filter">Review status</label><select id="filter"><option>All</option><option>Needs review</option><option>Accepted</option><option>Dismissed</option></select>
+<div class="review-filters">
+<div><label for="search">Search records</label><input type="search" id="search" placeholder="Finding, asset or owner" maxlength="160"></div>
+<div><label for="filter">Review status</label><select id="filter"><option>All</option><option>Needs review</option><option>Accepted</option><option>Dismissed</option></select></div>
+<div><label for="queue">Follow-up queue</label><select id="queue"><option value="all">All records</option><option value="overdue">Overdue</option><option value="unassigned">Needs owner</option><option value="open">Open accepted findings</option></select></div>
+<div><label for="sort">Sort records</label><select id="sort"><option value="recorded">Recorded order</option><option value="deadline">Earliest due date</option><option value="severity">Reported severity</option></select></div>
+</div>
+<p id="result-count" aria-live="polite"></p>
 <p id="empty">No matching records.</p>
 <div class="table-wrap"><table><thead><tr><th>Finding / asset</th><th>Severity / review</th><th>Remediation</th><th>Actions</th></tr></thead><tbody id="records"></tbody></table></div>
 </section>

@@ -1,15 +1,16 @@
 'use strict';
-const fields = Object.freeze({title:160,asset:160,severity:20,evidence:240,review:20,reason:600,owner:120,action:600,status:20});
+const fields = Object.freeze({title:160,asset:160,severity:20,evidence:240,review:20,reason:600,owner:120,action:600,dueDate:10,status:20});
 const allowed = Object.freeze({severity:['Unknown','Info','Low','Medium','High','Critical'],review:['Needs review','Accepted','Dismissed'],status:['Open','In progress','Resolved']});
 function validateRecord(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid record.');
     const record = {};
     for (const [key,max] of Object.entries(fields)) {
-        const value = raw[key];
+        const value = key === 'dueDate' && raw[key] === undefined ? '' : raw[key];
         if (typeof value !== 'string' || value.length > max) throw Error('Invalid field: '+key);
         record[key] = value.trim();
         if (allowed[key] && !allowed[key].includes(record[key])) throw Error('Invalid selection: '+key);
     }
+    if (record.dueDate && !validDueDate(record.dueDate)) throw Error('Use a valid calendar date for remediation.');
     if (!record.title || !record.asset) throw Error('Title and asset label are required.');
     if (record.review !== 'Needs review' && (!record.evidence || !record.reason)) throw Error('Review decisions require an evidence reference and rationale.');
     if (record.status === 'Resolved' && (!record.owner || !record.action)) throw Error('Resolved status requires an owner and remediation action.');
@@ -21,10 +22,31 @@ function parseReview(text) {
     if (!input || input.format !== 'snmk-manual-review-v1' || !Array.isArray(input.records) || input.records.length > 500) throw Error('Invalid review file format or too many records.');
     return input.records.map(validateRecord);
 }
-function summarize(records) {
-    return {total:records.length,pending:records.filter(r=>r.review==='Needs review').length,accepted:records.filter(r=>r.review==='Accepted').length,remediation:records.filter(r=>r.review==='Accepted'&&r.status!=='Resolved').length};
+function validDueDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
+    const date = new Date(value + 'T00:00:00Z');
+    return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0,10) === value;
 }
-if (typeof module !== 'undefined') module.exports = {validateRecord,parseReview,summarize};
+function localToday(now = new Date()) {
+    return [String(now.getFullYear()).padStart(4,'0'),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+}
+function openAccepted(r) { return r.review==='Accepted' && r.status!=='Resolved'; }
+function isOverdue(r,today) { return openAccepted(r) && Boolean(r.dueDate) && r.dueDate < today; }
+function needsOwner(r) { return openAccepted(r) && !r.owner; }
+function summarize(records,today=localToday()) {
+    return {total:records.length,pending:records.filter(r=>r.review==='Needs review').length,accepted:records.filter(r=>r.review==='Accepted').length,remediation:records.filter(openAccepted).length,overdue:records.filter(r=>isOverdue(r,today)).length,unassigned:records.filter(needsOwner).length};
+}
+function selectRecords(records,{review='All',query='',queue='all',sort='recorded',today=localToday()}={}) {
+    const normalized=String(query).trim().toLowerCase();
+    const selected=records.map((record,index)=>({record,index})).filter(({record:r})=>
+        (review==='All'||r.review===review) &&
+        (!normalized||[r.title,r.asset,r.owner].some(value=>value.toLowerCase().includes(normalized))) &&
+        (queue==='all'||queue==='overdue'&&isOverdue(r,today)||queue==='unassigned'&&needsOwner(r)||queue==='open'&&openAccepted(r)));
+    if(sort==='deadline') selected.sort((a,b)=>(a.record.dueDate||'9999-99-99').localeCompare(b.record.dueDate||'9999-99-99')||a.index-b.index);
+    if(sort==='severity') selected.sort((a,b)=>allowed.severity.indexOf(b.record.severity)-allowed.severity.indexOf(a.record.severity)||a.index-b.index);
+    return selected;
+}
+if (typeof module !== 'undefined') module.exports = {validateRecord,parseReview,summarize,selectRecords,validDueDate};
 if (typeof document !== 'undefined') {
     const el=id=>document.getElementById(id);
     let records=[], editing=null;
@@ -33,11 +55,11 @@ if (typeof document !== 'undefined') {
     function render() {
         for(const [id,count] of Object.entries(summarize(records))) el(id).textContent=count;
         const tbody=el('records');tbody.replaceChildren();
-        const filter=el('filter').value;
-        records.forEach((r,i)=>{
-            if(filter!=='All'&&r.review!==filter)return;
+        const selected=selectRecords(records,{review:el('filter').value,queue:el('queue').value,sort:el('sort').value,query:el('search').value});
+        el('result-count').textContent=selected.length+' of '+records.length+' records';
+        selected.forEach(({record:r,index:i})=>{
             const tr=document.createElement('tr');
-            for(const text of [r.title+' / '+r.asset,r.severity+' / '+r.review,r.status+(r.owner?' / '+r.owner:'')]){
+            for(const text of [r.title+' / '+r.asset,r.severity+' / '+r.review,r.status+(r.owner?' / '+r.owner:' / Unassigned')+(r.dueDate?' / Due '+r.dueDate:'')]){
                 const td=document.createElement('td');td.textContent=text;tr.append(td);
             }
             const cell=document.createElement('td');
@@ -61,7 +83,8 @@ if (typeof document !== 'undefined') {
         }catch(error){notify(error.message);}
     });
     el('cancel').addEventListener('click',clear);
-    el('filter').addEventListener('change',render);
+    for(const id of ['filter','queue','sort']) el(id).addEventListener('change',render);
+    el('search').addEventListener('input',render);
     el('export').addEventListener('click',()=>{
         const blob=new Blob([JSON.stringify({format:'snmk-manual-review-v1',records},null,2)],{type:'application/json'});
         const url=URL.createObjectURL(blob);
