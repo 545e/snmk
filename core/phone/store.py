@@ -191,7 +191,9 @@ class PhoneStore:
                 try:
                     data[key] = json.loads(data[key])
                 except ValueError:
-                    pass
+                    # Do not expose malformed stored data or sensitive raw values.
+                    data[key] = None
+                    logger.warning("Stored structured phone result is invalid; field omitted.")
         return data
 
     def list_history(self, limit: int = 50, offset: int = 0, search: str | None = None) -> tuple[list[dict[str, Any]], int]:
