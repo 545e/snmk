@@ -40,6 +40,12 @@ def test_security_headers_present():
     # controlled has been removed, and CSP is the actual mitigation.
     assert headers.get("X-XSS-Protection") is None
     assert headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+    # Powerful browser features stay disabled; geolocation is limited to this
+    # origin because the MAP location panel legitimately requests it.
+    policy = headers.get("Permissions-Policy", "")
+    assert "geolocation=(self)" in policy
+    assert "camera=()" in policy
+    assert "microphone=()" in policy
     csp = headers.get("Content-Security-Policy", "")
     assert "default-src" in csp
     # The MAP basemap is requested from the bare host; a wildcard subdomain

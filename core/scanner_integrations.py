@@ -27,6 +27,7 @@ import os
 import re
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -46,6 +47,9 @@ class ScannerIntegrations:
     _INVENTORY_TTL_SEC = 60.0
     _inventory_cache: dict[str, Any] = {}
     _inventory_cache_ts: float = 0.0
+    # Serializes cold-cache detection so concurrent API/dispatch callers do not
+    # each spawn the full set of version probes.
+    _inventory_lock = threading.Lock()
 
     @classmethod
     def invalidate_inventory_cache(cls) -> None:
@@ -155,10 +159,15 @@ class ScannerIntegrations:
         if not work:
             return
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-            futures = {
-                pool.submit(ScannerIntegrations._probe_version, binary, list(args)): (binary, args)
-                for binary, args in work
-            }
+            futures = {}
+            for binary, args in work:
+                try:
+                    futures[pool.submit(ScannerIntegrations._probe_version, binary, list(args))] = (binary, args)
+                except RuntimeError:
+                    # The interpreter is shutting down and refuses new work.
+                    # Leave the remaining probes uncached; _get_version() probes
+                    # them synchronously on demand instead.
+                    break
             for future, key in futures.items():
                 try:
                     ScannerIntegrations._VERSION_CACHE[key] = future.result()
@@ -187,10 +196,16 @@ class ScannerIntegrations:
         """
         if ScannerIntegrations._inventory_cache_valid():
             return {k: dict(v) for k, v in ScannerIntegrations._inventory_cache.items()}
-        inventory = ScannerIntegrations._detect_tool_inventory()
-        ScannerIntegrations._inventory_cache = inventory
-        ScannerIntegrations._inventory_cache_ts = time.time()
-        return {k: dict(v) for k, v in inventory.items()}
+        # Double-checked: a cold cache used to let every concurrent caller run
+        # full detection in parallel. The first one detects; the rest wait and
+        # read the cache it fills.
+        with ScannerIntegrations._inventory_lock:
+            if ScannerIntegrations._inventory_cache_valid():
+                return {k: dict(v) for k, v in ScannerIntegrations._inventory_cache.items()}
+            inventory = ScannerIntegrations._detect_tool_inventory()
+            ScannerIntegrations._inventory_cache = inventory
+            ScannerIntegrations._inventory_cache_ts = time.time()
+            return {k: dict(v) for k, v in inventory.items()}
 
     @staticmethod
     def _inventory_entry(
