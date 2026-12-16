@@ -28,3 +28,33 @@ The default SNMK server may bind only to `127.0.0.1`; a phone cannot reach that 
 Future phases: authenticated session handling with secure device storage, mobile-friendly read-only dashboard and reports, then authorized scan job submission and progress monitoring. Keep privileged scan execution on the server.
 
 For production, validate plugin behavior and Android requirements against the selected Capacitor major version and test on a physical device.
+
+## Verified status and limits
+
+The debug APK build for commit `acf1e8ae1fbce121ed858c2ce0e110faac5b850e` succeeded in [Actions run 49794765469](https://github.com/545e/snmk/actions/runs/49794765469). This verifies compilation and artifact creation, not operation on a physical phone.
+
+| Capability | Status |
+| --- | --- |
+| HTTPS connection check and dashboard launcher | Implemented; physical-device verification pending |
+| Debug APK build | Passed for the commit linked above |
+| Backend account access | Depends on the backend's authentication configuration |
+| Local encrypted findings storage / AES-256-GCM vault | Not implemented in this starter |
+| Passphrase protection and application locking | Not implemented in this starter |
+| Encrypted backup and restore | Not implemented in this starter |
+| Automatic desktop synchronization | Not implemented |
+| Offline backend access | Unavailable; backend connectivity is required |
+| Physical Android testing | Pending |
+
+There is no **Enable storage** control in this starter. Chrome's **Add to Home screen** is not the installation method for this APK. No claim of “16/16 security tests passed” applies to this starter.
+
+## Install and test on a physical phone
+
+1. Open the successful Actions run above and download the `snmk-android-debug-apk` artifact.
+2. Extract the ZIP and transfer `app-debug.apk` to a test phone. Install only the artifact from your trusted repository; allow installation from the chosen source if Android requests it, then disable that permission afterward.
+3. Launch SNMK and enter the root HTTPS URL of a backend you administer.
+4. Tap **Check connection**. Confirm a reachable backend succeeds and an invalid or unreachable address fails clearly.
+5. Tap **Open dashboard** and confirm the expected dashboard opens and its account authentication works.
+6. Confirm changing the server address disables **Open dashboard** until the new connection is checked.
+7. Repeat after closing and reopening the app. Record the phone model, Android version, artifact commit, and pass/fail results before marking the PR ready.
+
+Use only authorized accounts and systems. Do not put passwords, API keys, or tokens in findings or URLs. Keep the PR in draft until device testing is recorded.
