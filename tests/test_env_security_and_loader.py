@@ -79,3 +79,21 @@ def test_validate_environment():
     assert "warnings" in val
     assert "config_summary" in val
     assert val["config_summary"]["port"] >= 1
+
+
+def test_diagnostics_redact_url_credentials_and_query_tokens(monkeypatch):
+    monkeypatch.setenv("SNMK_DATABASE_URL", "mongodb://user:synthetic-password@localhost/db")
+    monkeypatch.setenv("SNMK_AI_BASE_URL", "https://example.test/v1?token=synthetic-token")
+    monkeypatch.setenv("SNMK_WEBHOOK_URL", "https://example.test/synthetic-webhook-path")
+    monkeypatch.setenv("SNMK_PROVIDER_URL", "https://example.test/synthetic-path-secret")
+    masked = get_masked_config()
+    for key in ("SNMK_DATABASE_URL", "SNMK_AI_BASE_URL", "SNMK_WEBHOOK_URL", "SNMK_PROVIDER_URL"):
+        assert masked[key] == "********"
+
+
+def test_malformed_ai_url_does_not_leak_or_crash(monkeypatch):
+    for url in ("ftp://user:synthetic-secret@example.test", "http://[synthetic-secret"):
+        monkeypatch.setenv("SNMK_AI_BASE_URL", url)
+        result = validate_environment()
+        assert result["warnings"]
+        assert "synthetic-secret" not in str(result)

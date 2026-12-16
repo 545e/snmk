@@ -896,11 +896,12 @@ function updateCopilotActiveAgentBanner() {
     const dot = document.getElementById("copilotActiveStatusDot");
     if (!select) return;
     const agentId = select.value;
-    const agent = configuredAiAgents.find(a => a.id === agentId) || configuredAiAgents[0];
+    const agent = configuredAiAgents.find(a => a.id === agentId);
     if (dot) {
-        const status = (agent && agent.connection_status) ? agent.connection_status : "CONNECTED";
+        const status = agent && (agent.enabled === false || agent.enabled === 0)
+            ? "DISABLED" : (agent?.connection_status || "NOT TESTED");
         dot.className = `status-dot status-dot-${status === "CONNECTED" ? "connected" : (status === "INVALID_KEY" ? "error" : "disconnected")}`;
-        dot.title = `Status: ${status} (${agent ? agent.provider : "heuristic"})`;
+        dot.title = `Status: ${status} (${agent ? agent.provider : "unverified"})`;
     }
 }
 
@@ -1251,7 +1252,7 @@ async function renderManageAgentsDashboard() {
 
             const sub = document.createElement("div");
             sub.style.cssText = "font-size: 12px; color: var(--text-muted); display: flex; gap: 14px; flex-wrap: wrap;";
-            sub.innerHTML = `<span><strong>Role:</strong> ${escapeHtml(agent.role || 'Specialist')}</span> <span><strong>Model:</strong> <code>${escapeHtml(agent.model)}</code></span> <span><strong>Key:</strong> <code>${agent.api_key_masked || 'built-in'}</code></span>`;
+            sub.innerHTML = `<span><strong>Role:</strong> ${escapeHtml(agent.role || 'Specialist')}</span> <span><strong>Model:</strong> <code>${escapeHtml(agent.model)}</code></span> <span><strong>Key:</strong> <code>${escapeHtml(agent.api_key_masked || 'built-in')}</code></span>`;
             info.appendChild(sub);
 
             left.appendChild(info);
