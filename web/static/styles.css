@@ -6353,7 +6353,10 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
-    color: var(--sec, var(--text-muted));
+    /* The raw accent is too dark for 10px text on the dark sidebar (~3.9:1).
+       Lighten the label only; the ::before bar keeps the pure section colour.
+       The light theme overrides this colour further below. */
+    color: color-mix(in srgb, var(--sec, var(--text-muted)) 60%, #ffffff);
     font-weight: 800;
     opacity: 0.98;
 }

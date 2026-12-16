@@ -373,19 +373,19 @@
             <div class="swa-topbar-right">
                 <div class="swa-topbar-select-wrap" title="Selected Workspace">
                     <span class="topbar-select-icon">🏢</span>
-                    <select id="topbarWorkspaceSelect" class="swa-topbar-select" onchange="switchWorkspace(this.value)">
+                    <select id="topbarWorkspaceSelect" class="swa-topbar-select" aria-label="Workspace" onchange="switchWorkspace(this.value)">
                         <option value="ws_default">Default Enterprise</option>
                     </select>
                 </div>
                 <div class="swa-topbar-select-wrap" title="Selected Security Project">
                     <span class="topbar-select-icon">📁</span>
-                    <select id="topbarProjectSelect" class="swa-topbar-select" onchange="switchProject(this.value)">
+                    <select id="topbarProjectSelect" class="swa-topbar-select" aria-label="Security project" onchange="switchProject(this.value)">
                         <option value="proj_default">Core Infrastructure</option>
                     </select>
                 </div>
                 <div class="swa-topbar-select-wrap" title="Active Assessment Context">
                     <span class="topbar-select-icon">🎯</span>
-                    <select id="topbarAssessmentSelect" class="swa-topbar-select" onchange="selectScan(this.value)">
+                    <select id="topbarAssessmentSelect" class="swa-topbar-select" aria-label="Assessment context" onchange="selectScan(this.value)">
                         <option value="">Recent Assessment...</option>
                     </select>
                 </div>
@@ -1141,7 +1141,7 @@
                     </div>
                     <span style="font-size: 11px; color: var(--text-muted); font-family: var(--mono);">LIVE FEED</span>
                 </div>
-                <div id="recentActivityList" style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--text-body); max-height: 200px; overflow-y: auto;">
+                <div id="recentActivityList" tabindex="0" role="log" aria-label="Recent platform activity" style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--text-body); max-height: 200px; overflow-y: auto;">
                     <div style="padding: 12px; text-align: center; color: var(--text-muted);">
                         Loading platform activity stream...
                     </div>
@@ -2943,7 +2943,7 @@
             Showing <strong id="vfPageRange" style="color: #f8fafc;">&mdash;</strong> of <strong id="vfTotalRecords" style="color: #f8fafc;">&mdash;</strong> findings
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
-            <select id="vfPageSize" class="vuln-filter-select" onchange="onPageSizeChange(this.value)" style="padding: 4px 8px; font-size: 12px;">
+            <select id="vfPageSize" class="vuln-filter-select" aria-label="Findings per page" onchange="onPageSizeChange(this.value)" style="padding: 4px 8px; font-size: 12px;">
                 <option value="25">25 per page</option>
                 <option value="50" selected>50 per page</option>
                 <option value="100">100 per page</option>
@@ -4178,7 +4178,7 @@ Content-Type: application/json
                 </div>
             </div>
             <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
-                <select id="reportScanSelect" onchange="onReportAssessmentChange()" style="background: var(--bg-card); color: var(--text-body); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 13px; min-width: 380px;">
+                <select id="reportScanSelect" aria-label="Assessment for report" onchange="onReportAssessmentChange()" style="background: var(--bg-card); color: var(--text-body); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 13px; min-width: 380px;">
                     <option value="">Loading assessments...</option>
                 </select>
                 <span id="reportScanMeta" style="font-size: 12.5px; color: var(--text-muted);"></span>
@@ -6760,7 +6760,7 @@ Content-Type: application/json
         <div class="copilot-active-agent-bar">
             <div style="display: flex; align-items: center; gap: 6px; width: 100%;">
                 <span style="font-size: 11px; color: var(--text-muted); font-weight: 600; white-space: nowrap;">AGENT:</span>
-                <select id="copilotActiveAgentSelect" class="copilot-agent-dropdown" onchange="onCopilotAgentChange(this.value)" style="flex: 1;">
+                <select id="copilotActiveAgentSelect" class="copilot-agent-dropdown" aria-label="Active Copilot agent" onchange="onCopilotAgentChange(this.value)" style="flex: 1;">
                     <option value="agent_default_swa">SNMK Autonomous Cyber Copilot (Default)</option>
                 </select>
                 <span id="copilotActiveStatusDot" class="status-dot status-dot-connected" title="Agent Status: Connected"></span>
