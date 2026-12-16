@@ -19,3 +19,7 @@ Run mobile asset checks from the repository root:
 ```sh
 node --test tests/assessment-review-mobile.test.cjs
 ```
+
+## Follow-up queues
+
+Accepted findings can be assigned an owner and optional remediation deadline. Overdue counts use the current local calendar date and include only unresolved accepted findings with a due date before today. The unassigned count flags unresolved accepted findings with no owner. Search by title, asset label or owner and filter by review status or follow-up queue. Sort by reported severity or deadline. Older review exports without deadlines remain compatible. Counts reflect manually entered records, and the workspace does not assess targets or independently verify findings.
