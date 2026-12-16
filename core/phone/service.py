@@ -256,7 +256,7 @@ class PhoneIntelligenceService:
             if not provider or not provider.is_configured():
                 continue
             if self._circuit_open(pid):
-                logger.info("Skipping phone provider %s: circuit open", pid)
+                logger.info("Skipping phone provider: circuit open")
                 continue
             plan.append(pid)
             if len(plan) >= 3:  # local + primary + one fallback

@@ -58,9 +58,11 @@ def test_lookup_lifecycle(store):
     assert job.status_code == 200
     assert job.json()["status"] == "COMPLETED"
 
-    assert client.delete(f"/api/phone/results/{lookup_id}").status_code == 200
+    deleted = client.delete(f"/api/phone/results/{lookup_id}")
+    assert deleted.status_code == 200
     assert client.get(f"/api/phone/results/{lookup_id}").status_code == 404
-    assert client.delete(f"/api/phone/results/{lookup_id}").status_code == 404
+    missing = client.delete(f"/api/phone/results/{lookup_id}")
+    assert missing.status_code == 404
 
 
 def test_providers_never_expose_credentials(store, monkeypatch):
