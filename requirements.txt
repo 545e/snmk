@@ -30,3 +30,4 @@ pymysql>=1.1.1
 pillow>=10.0.0
 lxml>=6.1.0
 soupsieve>=2.8.4
+phonenumbers>=8.13.0

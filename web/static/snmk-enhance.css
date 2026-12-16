@@ -693,3 +693,45 @@ button:disabled,
 [data-theme="light"] .swa-global-context-bar .ctx-item { background: white; border-color: #cddbea; }
 [data-theme="light"] .swa-global-context-bar .ctx-value { color: #214779 !important; }
 [data-theme="light"] #viewDashboard .owasp-matrix-row { background-color: var(--field); border-color: var(--edge); }
+
+/* ==========================================================================
+   AI Mobile Intelligence Center
+   ========================================================================== */
+.mi-notice {
+    background: rgba(56, 189, 248, .08); border: 1px solid rgba(56, 189, 248, .25);
+    color: var(--text-body); border-radius: 10px; padding: 10px 14px; font-size: 12.5px; margin-bottom: 16px;
+}
+.mi-notice-small { font-size: 11.5px; margin-top: 10px; margin-bottom: 0; }
+.mi-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 18px; margin-bottom: 16px;
+}
+.mi-card-title { font-weight: 700; font-size: 14px; color: var(--text-title); margin-bottom: 12px; }
+.mi-form-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px; }
+.mi-field { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--text-muted); }
+.mi-field-grow { flex: 1 1 260px; }
+.mi-input {
+    background: var(--bg-input); border: 1px solid var(--border); color: var(--text-body);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 0; max-width: 100%;
+}
+.mi-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-body); }
+.mi-actions { display: flex; gap: 8px; margin-left: auto; }
+.mi-status { font-size: 12.5px; margin-top: 6px; min-height: 18px; color: var(--text-muted); }
+.mi-status-success { color: #10b981; }
+.mi-status-error { color: #ef4444; }
+.mi-status-info { color: #38bdf8; }
+.mi-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.mi-stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.mi-stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.mi-stat-value { font-size: 14px; font-weight: 700; color: var(--text-title); overflow-wrap: anywhere; }
+.mi-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 1100px) { .mi-two-col { grid-template-columns: 1fr; } }
+.mi-map { height: 340px; border-radius: 10px; border: 1px solid var(--border); overflow: hidden; }
+.mi-map-fullscreen { position: fixed; inset: 12px; height: auto; z-index: 2000; }
+.mi-map-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9); }
+.mi-table-wrap { overflow-x: auto; }
+.mi-muted { color: var(--text-muted); font-size: 12px; }
+.mi-ok { color: #10b981; font-weight: 700; }
+.mi-list { margin: 4px 0 10px 18px; font-size: 12px; color: var(--text-body); }
+.mi-subtitle { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin: 12px 0 4px; }
+.mi-pill { display: inline-block; background: var(--bg-subtle); border-radius: 999px; padding: 2px 8px; font-size: 11px; margin: 2px; }
