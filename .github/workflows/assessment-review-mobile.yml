@@ -1,0 +1,38 @@
+name: Assessment review mobile browser tests
+on:
+  pull_request:
+    paths:
+      - 'web/static/assessment-review*'
+      - 'web/static/favicon.svg'
+      - 'tests/assessment-review*'
+      - '.github/workflows/assessment-review-mobile.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'web/static/assessment-review*'
+      - 'web/static/favicon.svg'
+      - 'tests/assessment-review*'
+      - '.github/workflows/assessment-review-mobile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run review unit and manifest checks
+        run: node --test tests/assessment-review.test.cjs tests/assessment-review-mobile.test.cjs
+      - name: Install isolated browser test dependencies
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium webkit
+      - name: Test local static review page
+        run: python tests/assessment-review-browser.py
