@@ -1,0 +1,13 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {validateRecord,parseReview,summarize}=require('../web/static/assessment-review.js');
+const record={title:'Configuration review',asset:'Example system',severity:'Low',evidence:'',review:'Needs review',reason:'',owner:'',action:'',status:'Open'};
+test('unreviewed records are counted as pending',()=>assert.equal(summarize([validateRecord(record)]).pending,1));
+test('accepting requires evidence and rationale',()=>assert.throws(()=>validateRecord({...record,review:'Accepted'})));
+test('resolution requires owner and action',()=>assert.throws(()=>validateRecord({...record,status:'Resolved'})));
+test('accepted record with open remediation counts accurately',()=>assert.equal(summarize([validateRecord({...record,review:'Accepted',evidence:'TICKET-01',reason:'Reviewed by operator'})]).remediation,1));
+test('exported format round trips',()=>assert.deepEqual(parseReview(JSON.stringify({format:'snmk-manual-review-v1',records:[record]})),[record]));
+test('unknown import formats are rejected',()=>assert.throws(()=>parseReview('{"records":[]}')));
+test('invalid severity is rejected',()=>assert.throws(()=>parseReview(JSON.stringify({format:'snmk-manual-review-v1',records:[{...record,severity:'Invalid'}]}))));
+test('oversized imports are rejected',()=>assert.throws(()=>parseReview(' '.repeat(1000001))));
+test('unknown fields are discarded',()=>assert.deepEqual(validateRecord({...record,extraneous:'discard'}),record));
