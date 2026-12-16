@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {validateRecord,parseReview,summarize}=require('../web/static/assessment-review.js');
-const record={title:'Configuration review',asset:'Example system',severity:'Low',evidence:'',review:'Needs review',reason:'',owner:'',action:'',status:'Open'};
+const {validateRecord,parseReview,summarize,selectRecords,validDueDate}=require('../web/static/assessment-review.js');
+const record={title:'Configuration review',asset:'Example system',severity:'Low',evidence:'',review:'Needs review',reason:'',owner:'',action:'',dueDate:'',status:'Open'};
 test('unreviewed records are counted as pending',()=>assert.equal(summarize([validateRecord(record)]).pending,1));
 test('accepting requires evidence and rationale',()=>assert.throws(()=>validateRecord({...record,review:'Accepted'})));
 test('resolution requires owner and action',()=>assert.throws(()=>validateRecord({...record,status:'Resolved'})));
@@ -11,3 +11,11 @@ test('unknown import formats are rejected',()=>assert.throws(()=>parseReview('{"
 test('invalid severity is rejected',()=>assert.throws(()=>parseReview(JSON.stringify({format:'snmk-manual-review-v1',records:[{...record,severity:'Invalid'}]}))));
 test('oversized imports are rejected',()=>assert.throws(()=>parseReview(' '.repeat(1000001))));
 test('unknown fields are discarded',()=>assert.deepEqual(validateRecord({...record,extraneous:'discard'}),record));
+
+const reviewed={...record,title:'Review TLS configuration',review:'Accepted',evidence:'TICKET-01',reason:'Reviewed manually',dueDate:'2026-01-05'};
+test('legacy review import accepts missing due date',()=>{const legacy={...record};delete legacy.dueDate;assert.equal(parseReview(JSON.stringify({format:'snmk-manual-review-v1',records:[legacy]}))[0].dueDate,'')});
+test('invalid dates rejected including impossible dates',()=>{assert.equal(validDueDate('2026-02-29'),false);assert.equal(validDueDate('2024-02-29'),true);assert.throws(()=>validateRecord({...record,dueDate:'2026-02-31'}))});
+test('only open accepted records are counted as overdue',()=>{const items=[reviewed,{...reviewed,status:'Resolved'},{...reviewed,review:'Needs review'},{...reviewed,dueDate:'2026-01-06'}];assert.equal(summarize(items,'2026-01-06').overdue,1)});
+test('unassigned queue excludes dismissed and resolved',()=>assert.equal(summarize([reviewed,{...reviewed,owner:'Team'},{...reviewed,review:'Dismissed'},{...reviewed,status:'Resolved'}]).unassigned,1));
+test('search and queue filters operate together',()=>{const result=selectRecords([reviewed,{...reviewed,title:'Headers',dueDate:'2026-01-02'}],{query:'tls',queue:'overdue',today:'2026-01-07'});assert.equal(result.length,1);assert.equal(result[0].index,0)});
+test('sorting preserves original record index for edit and delete',()=>{const items=[record,{...reviewed,owner:'Team',severity:'High'}];assert.deepEqual(selectRecords(items,{sort:'severity'}).map(x=>x.index),[1,0]);assert.deepEqual(selectRecords(items,{sort:'deadline'}).map(x=>x.index),[1,0])});
