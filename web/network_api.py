@@ -28,7 +28,7 @@ from fastapi import (
 )
 from fastapi.responses import HTMLResponse
 
-from core.app_security import authenticate_request
+from core.app_security import authenticate_request, require_role
 from core.network.ai_assistant import map_ai_assistant
 from core.network.discovery import discovery_engine
 from core.network.dns_engine import dns_engine
@@ -57,10 +57,12 @@ from core.network.routing_engine import route_engine
 from core.network.threat_engine import threat_engine
 from core.network.wifi_engine import wifi_engine
 from core.error_sanitizer import safe_error, safe_log_text
+from web.location_help_api import create_location_help_router
 
 logger = logging.getLogger("snmk.map.api")
 
 router = APIRouter(prefix="/api/network", tags=["Network Intelligence (MAP)"])
+router.include_router(create_location_help_router(require_role(["admin", "operator"])))
 
 # In-memory storage for generated reports
 _saved_reports: dict[str, dict[str, Any]] = {}
