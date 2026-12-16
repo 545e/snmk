@@ -164,6 +164,44 @@ class TestMapSubsystem:
         assert len(ans["response"]) > 20
         assert len(ans["evidence_citations"]) > 0
 
+    @pytest.mark.anyio
+    async def test_14a_ai_assistant_labels_local_answers_honestly(self):
+        """A deterministic answer must never be attributed to a provider/model."""
+        ans = await map_ai_assistant.answer_query("Is this traffic suspicious?")
+        if ans["ai_status"] != "provider_answer":
+            assert ans["provider_used"] == "Local expert engine"
+            assert ans["model_used"] == "Deterministic rules"
+            assert ans["fallback_reason"]
+
+    @pytest.mark.anyio
+    async def test_14b_ai_assistant_does_not_claim_unperformed_checks(self):
+        """The local engine must not assert a clean posture it never verified."""
+        ans = await map_ai_assistant.answer_query("Are there anomalies or threats?")
+        if ans["ai_status"] != "provider_answer":
+            text = ans["response"]
+            assert "Not performed" in text
+            assert "clean bill of health" in text or "not evidence of a clean network" in text
+            assert "No high-entropy DNS tunneling" not in text
+            assert "cleartext credential leaks detected" not in text
+
+    def test_14c_flow_analysis_uses_real_flow_data(self):
+        from core.network.models import FlowSummary
+
+        def flow(dst_port, proto="TCP", sent=10, recv=5, bsent=1000, brecv=500, dst="10.0.0.9"):
+            return FlowSummary(
+                flow_id=f"f{dst_port}", source_ip="10.0.0.5", destination_ip=dst,
+                source_port=50000, destination_port=dst_port, protocol=proto,
+                packets_sent=sent, packets_received=recv,
+                bytes_sent=bsent, bytes_received=brecv,
+                first_seen="2026-01-01T00:00:00Z", last_seen="2026-01-01T00:00:01Z",
+            )
+
+        analysis = map_ai_assistant._analyze_flows([flow(443), flow(443, proto="UDP"), flow(4444)])
+        assert analysis["protocol_mix"] == {"TCP": 2, "UDP": 1}
+        assert analysis["total_packets"] == 45
+        assert any("4444" in s and "Metasploit" in s for s in analysis["sensitive"])
+        assert not any("443" in s for s in analysis["sensitive"])
+
     # 10. Multi-format Report Generation
     def test_15_report_generation(self):
         local_info = get_local_network_info().dict()

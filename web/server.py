@@ -617,7 +617,10 @@ async def add_security_headers(request: Request, call_next):
 
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
-    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    # geolocation is allowed for this origin only: the MAP location panel and
+    # "Request Device GPS" need it, and the browser still asks the user. Every
+    # other powerful feature stays disabled for all origins.
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(self), payment=(), usb=()"
 
     
 
@@ -7621,6 +7624,14 @@ app.include_router(kill_chain_router)
 from web.network_api import router as network_router
 
 app.include_router(network_router)
+
+# Include the AI Mobile Intelligence Center and the separate consent-based
+# location-sharing module (disabled by default).
+from web.phone_api import router as phone_router, location_router
+
+app.include_router(phone_router)
+
+app.include_router(location_router)
 
 # Include Digital Forensics & Data Recovery Router
 from web.forensics_api import forensics_router

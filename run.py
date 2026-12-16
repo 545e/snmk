@@ -16,8 +16,11 @@ import uvicorn
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
+        # Line buffering keeps the startup banner and the "Listening on ..."
+        # line visible to supervisors/harnesses that read stdout through a
+        # pipe (piped stdout is block-buffered by default and may never flush).
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+        sys.stderr.reconfigure(encoding="utf-8", line_buffering=True)
     except Exception:
         logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
 

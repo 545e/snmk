@@ -184,6 +184,10 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                 <span>Specialist Agents</span>
             </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemMobileIntel" onclick="navToView('mobile_intel')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="3"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line><path d="M9 6h6"></path></svg>
+                <span>AI Mobile Intelligence</span>
+            </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemPlatform" onclick="navToView('platform')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"></rect><rect x="2" y="15" width="20" height="6" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
                 <span>Platform Engineering</span>
@@ -373,19 +377,19 @@
             <div class="swa-topbar-right">
                 <div class="swa-topbar-select-wrap" title="Selected Workspace">
                     <span class="topbar-select-icon">🏢</span>
-                    <select id="topbarWorkspaceSelect" class="swa-topbar-select" onchange="switchWorkspace(this.value)">
+                    <select id="topbarWorkspaceSelect" class="swa-topbar-select" aria-label="Workspace" onchange="switchWorkspace(this.value)">
                         <option value="ws_default">Default Enterprise</option>
                     </select>
                 </div>
                 <div class="swa-topbar-select-wrap" title="Selected Security Project">
                     <span class="topbar-select-icon">📁</span>
-                    <select id="topbarProjectSelect" class="swa-topbar-select" onchange="switchProject(this.value)">
+                    <select id="topbarProjectSelect" class="swa-topbar-select" aria-label="Security project" onchange="switchProject(this.value)">
                         <option value="proj_default">Core Infrastructure</option>
                     </select>
                 </div>
                 <div class="swa-topbar-select-wrap" title="Active Assessment Context">
                     <span class="topbar-select-icon">🎯</span>
-                    <select id="topbarAssessmentSelect" class="swa-topbar-select" onchange="selectScan(this.value)">
+                    <select id="topbarAssessmentSelect" class="swa-topbar-select" aria-label="Assessment context" onchange="selectScan(this.value)">
                         <option value="">Recent Assessment...</option>
                     </select>
                 </div>
@@ -1141,7 +1145,7 @@
                     </div>
                     <span style="font-size: 11px; color: var(--text-muted); font-family: var(--mono);">LIVE FEED</span>
                 </div>
-                <div id="recentActivityList" style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--text-body); max-height: 200px; overflow-y: auto;">
+                <div id="recentActivityList" tabindex="0" role="log" aria-label="Recent platform activity" style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--text-body); max-height: 200px; overflow-y: auto;">
                     <div style="padding: 12px; text-align: center; color: var(--text-muted);">
                         Loading platform activity stream...
                     </div>
@@ -1629,8 +1633,8 @@
                     </div>
                     <div class="map-info-card">
                         <div class="map-card-head"><span>12. Network Health</span><span class="map-badge-pill badge-online">STATUS</span></div>
-                        <div class="map-card-value" id="cardNetworkHealth" style="color:#34d399;">OPTIMAL</div>
-                        <div class="map-card-sub">0% Packet loss observed</div>
+                        <div class="map-card-value" id="cardNetworkHealth" style="color: var(--text-muted);">NOT MEASURED</div>
+                        <div class="map-card-sub" id="cardNetworkHealthSub">Run a speed test to measure loss</div>
                     </div>
                 </div>
 
@@ -2224,6 +2228,176 @@
 
             </div>
         </div><!-- /viewMap -->
+
+        <!-- AI MOBILE INTELLIGENCE VIEW -->
+        <div id="viewMobileIntel" class="swa-view">
+            <div class="swa-view-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div>
+                    <h2 class="swa-view-title" style="font-size: 22px; font-weight: 800; color: var(--text-title); margin: 0 0 6px 0; display: flex; align-items: center; gap: 10px;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.5"><rect x="5" y="2" width="14" height="20" rx="3"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line><path d="M9 6h6"></path></svg>
+                        AI Mobile Intelligence
+                        <span class="nav-badge" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-size: 10px; padding: 2px 8px; border-radius: 6px; font-weight:700;">AUTHORIZED LOOKUPS</span>
+                    </h2>
+                    <p class="swa-view-subtitle" style="font-size: 13.5px; color: var(--text-muted); margin: 0;">Validated telecom metadata, provider comparison, AI analysis and numbering-plan geography. No subscriber identity or device location is derived.</p>
+                </div>
+                <div class="swa-view-actions" style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary" onclick="miLoadProviders()" style="padding: 7px 14px; font-size: 12.5px;">Provider Health</button>
+                    <button class="btn btn-secondary" onclick="miLoadHistory()" style="padding: 7px 14px; font-size: 12.5px;">Refresh History</button>
+                </div>
+            </div>
+
+            <div class="mi-notice">
+                <strong>Authorized use only.</strong> Lookups require an authorization reference and are audited. Results never include a person's identity, address, call records or live location. Numbering-plan geography is approximate and does not represent the current location of the mobile device or its owner.
+            </div>
+
+            <!-- Search panel -->
+            <div class="mi-card">
+                <div class="mi-card-title">Number Lookup</div>
+                <div class="mi-form-row">
+                    <label class="mi-field">
+                        <span>Country / region</span>
+                        <select id="miRegionSelect" class="mi-input">
+                            <option value="">Default (server region)</option>
+                            <option value="IN">India (IN)</option>
+                            <option value="US">United States (US)</option>
+                            <option value="GB">United Kingdom (GB)</option>
+                            <option value="DE">Germany (DE)</option>
+                            <option value="FR">France (FR)</option>
+                            <option value="AU">Australia (AU)</option>
+                            <option value="BR">Brazil (BR)</option>
+                            <option value="JP">Japan (JP)</option>
+                            <option value="SG">Singapore (SG)</option>
+                            <option value="AE">United Arab Emirates (AE)</option>
+                            <option value="CA">Canada (CA)</option>
+                        </select>
+                    </label>
+                    <label class="mi-field mi-field-grow">
+                        <span>Phone number (international format preferred)</span>
+                        <input id="miNumberInput" class="mi-input" type="tel" inputmode="tel" autocomplete="off" placeholder="+91 98765 43210" maxlength="32">
+                    </label>
+                    <label class="mi-field">
+                        <span>Provider</span>
+                        <select id="miProviderSelect" class="mi-input">
+                            <option value="">Auto (local first, then configured)</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="mi-form-row">
+                    <label class="mi-field mi-field-grow">
+                        <span>Authorization reference (required)</span>
+                        <input id="miAuthRef" class="mi-input" type="text" placeholder="e.g. ENGAGEMENT-2026-014" maxlength="200">
+                    </label>
+                    <label class="mi-check">
+                        <input type="checkbox" id="miAuthConfirm">
+                        I confirm I am authorized to look up this number.
+                    </label>
+                    <div class="mi-actions">
+                        <button class="btn btn-secondary" id="miValidateBtn" onclick="miValidate()">Validate</button>
+                        <button class="btn btn-primary" id="miAnalyzeBtn" onclick="miLookup()">Analyze</button>
+                        <button class="btn btn-secondary" id="miCancelBtn" onclick="miCancel()" disabled>Cancel</button>
+                    </div>
+                </div>
+                <div id="miStatus" class="mi-status" role="status" aria-live="polite"></div>
+            </div>
+
+            <!-- Result cards -->
+            <div class="mi-cards" id="miResultCards">
+                <div class="mi-stat"><div class="mi-stat-label">Valid</div><div class="mi-stat-value" id="miValid">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Country</div><div class="mi-stat-value" id="miCountry">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Number type</div><div class="mi-stat-value" id="miType">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Original carrier</div><div class="mi-stat-value" id="miCarrierOriginal">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Current carrier</div><div class="mi-stat-value" id="miCarrierCurrent">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Timezone</div><div class="mi-stat-value" id="miTimezone">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Confidence</div><div class="mi-stat-value" id="miConfidence">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Risk</div><div class="mi-stat-value" id="miRisk">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">AI status</div><div class="mi-stat-value" id="miAiStatus">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Verification</div><div class="mi-stat-value" id="miVerification">&mdash;</div></div>
+            </div>
+
+            <div class="mi-two-col">
+                <!-- AI analysis -->
+                <div class="mi-card">
+                    <div class="mi-card-title">AI Analysis &amp; Confidence</div>
+                    <div id="miAiSummary" class="mi-muted">No lookup yet.</div>
+                    <div class="mi-subtitle">Confidence factors</div>
+                    <ul id="miConfidenceReasons" class="mi-list"></ul>
+                    <div class="mi-subtitle">Risk indicators</div>
+                    <ul id="miRiskIndicators" class="mi-list"></ul>
+                    <div class="mi-subtitle">Agent execution</div>
+                    <div id="miAgentTasks" class="mi-muted">No tasks recorded.</div>
+                </div>
+
+                <!-- Map -->
+                <div class="mi-card">
+                    <div class="mi-card-title" style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>Numbering-plan Geography</span>
+                        <span style="display:flex; gap:6px;">
+                            <button class="btn btn-secondary" onclick="miResetMap()" style="font-size:11px; padding:3px 8px;">Reset</button>
+                            <button class="btn btn-secondary" onclick="miToggleMapFullscreen()" style="font-size:11px; padding:3px 8px;">Fullscreen</button>
+                            <button class="btn btn-secondary" onclick="miToggleMapTheme()" style="font-size:11px; padding:3px 8px;">Theme</button>
+                        </span>
+                    </div>
+                    <div class="mi-form-row" style="margin-bottom:8px;">
+                        <label class="mi-field">
+                            <span>Map provider</span>
+                            <select id="miMapProvider" class="mi-input" onchange="miResetMap()">
+                                <option value="osm">OpenStreetMap (default)</option>
+                                <option value="google" disabled>Google Maps (not configured)</option>
+                                <option value="mapbox" disabled>Mapbox (not configured)</option>
+                            </select>
+                        </label>
+                        <div class="mi-muted" id="miGeoSource" style="align-self:flex-end;">Geographic source: &mdash;</div>
+                    </div>
+                    <div id="miMap" class="mi-map"></div>
+                    <div class="mi-notice mi-notice-small">
+                        Numbering-plan geography is approximate and does not represent the current location of the mobile device or its owner. The highlighted area is a country reference, not a position.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Providers -->
+            <div class="mi-card">
+                <div class="mi-card-title">API Providers &amp; Usage</div>
+                <div class="mi-table-wrap">
+                    <table class="custom-table">
+                        <thead><tr><th>Provider</th><th>Configured</th><th>Health</th><th>Capabilities</th><th>Cost / lookup</th><th>Action</th></tr></thead>
+                        <tbody id="miProvidersBody"><tr><td colspan="6" class="mi-muted">Loading providers...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- History -->
+            <div class="mi-card">
+                <div class="mi-card-title" style="display:flex; justify-content:space-between; align-items:center;">
+                    <span>Lookup History</span>
+                    <input id="miHistorySearch" class="mi-input" style="max-width:260px;" placeholder="Search masked number, country or region" onkeydown="if(event.key==='Enter') miLoadHistory()">
+                </div>
+                <div class="mi-table-wrap">
+                    <table class="custom-table">
+                        <thead><tr><th>Masked number</th><th>Country</th><th>Type</th><th>Carrier</th><th>Confidence</th><th>Risk</th><th>Created</th><th>Actions</th></tr></thead>
+                        <tbody id="miHistoryBody"><tr><td colspan="8" class="mi-muted">No lookups yet.</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Consent-based location sharing -->
+            <div class="mi-card">
+                <div class="mi-card-title">Consent-based Location Sharing (separate module)</div>
+                <div class="mi-muted" style="margin-bottom:10px;">Optional and disabled by default. A consenting participant shares one temporary device reading; it is never linked to a phone-number lookup.</div>
+                <div class="mi-form-row">
+                    <label class="mi-field mi-field-grow">
+                        <span>Consent subject</span>
+                        <input id="miConsentSubject" class="mi-input" placeholder="Who is consenting (name or role)" maxlength="200">
+                    </label>
+                    <div class="mi-actions">
+                        <button class="btn btn-secondary" onclick="miCreateConsent()">Create consent</button>
+                        <button class="btn btn-primary" onclick="miShareLocation()">Share my location</button>
+                        <button class="btn btn-secondary" onclick="miRevokeSharing()">Stop sharing</button>
+                    </div>
+                </div>
+                <div id="miConsentStatus" class="mi-status" role="status" aria-live="polite"></div>
+            </div>
+        </div><!-- /viewMobileIntel -->
 
         <!-- UNIVERSAL VULNERABILITY SCANNER VIEW -->
         <div id="viewUniversalScanner" class="swa-view">
@@ -2943,7 +3117,7 @@
             Showing <strong id="vfPageRange" style="color: #f8fafc;">&mdash;</strong> of <strong id="vfTotalRecords" style="color: #f8fafc;">&mdash;</strong> findings
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
-            <select id="vfPageSize" class="vuln-filter-select" onchange="onPageSizeChange(this.value)" style="padding: 4px 8px; font-size: 12px;">
+            <select id="vfPageSize" class="vuln-filter-select" aria-label="Findings per page" onchange="onPageSizeChange(this.value)" style="padding: 4px 8px; font-size: 12px;">
                 <option value="25">25 per page</option>
                 <option value="50" selected>50 per page</option>
                 <option value="100">100 per page</option>
@@ -4178,7 +4352,7 @@ Content-Type: application/json
                 </div>
             </div>
             <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
-                <select id="reportScanSelect" onchange="onReportAssessmentChange()" style="background: var(--bg-card); color: var(--text-body); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 13px; min-width: 380px;">
+                <select id="reportScanSelect" aria-label="Assessment for report" onchange="onReportAssessmentChange()" style="background: var(--bg-card); color: var(--text-body); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 13px; min-width: 380px;">
                     <option value="">Loading assessments...</option>
                 </select>
                 <span id="reportScanMeta" style="font-size: 12.5px; color: var(--text-muted);"></span>
@@ -6760,7 +6934,7 @@ Content-Type: application/json
         <div class="copilot-active-agent-bar">
             <div style="display: flex; align-items: center; gap: 6px; width: 100%;">
                 <span style="font-size: 11px; color: var(--text-muted); font-weight: 600; white-space: nowrap;">AGENT:</span>
-                <select id="copilotActiveAgentSelect" class="copilot-agent-dropdown" onchange="onCopilotAgentChange(this.value)" style="flex: 1;">
+                <select id="copilotActiveAgentSelect" class="copilot-agent-dropdown" aria-label="Active Copilot agent" onchange="onCopilotAgentChange(this.value)" style="flex: 1;">
                     <option value="agent_default_swa">SNMK Autonomous Cyber Copilot (Default)</option>
                 </select>
                 <span id="copilotActiveStatusDot" class="status-dot status-dot-connected" title="Agent Status: Connected"></span>
@@ -8426,6 +8600,7 @@ Content-Type: application/json
     <script src="plugins.js?v=1.0.0"></script>
     <script src="digital_forensics.js"></script>
 <script src="security_modules.js?v=1.0.0"></script>
+<script src="phone.js?v=1.0.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
 <div id="apiKeyModal" class="modal-custom-overlay" style="display: none;">

@@ -84,3 +84,31 @@ DEFECTDOJO_API_KEY=Token your_defectdojo_api_key
 
 - **Rotation**: In **Settings → API Keys & Integrations**, click **Rotate** or **Edit** on any configured integration card. Enter the new token and save. SWA generates a fresh cryptographic salt, re-encrypts the secret, and tests connectivity.
 - **Revocation**: Click **Delete** on any integration card. SWA immediately deletes both the integration entry and the associated row from `encrypted_credentials`, ensuring no cached secrets remain in storage.
+
+---
+
+## 5. Mobile Intelligence Provider Keys
+
+The AI Mobile Intelligence Center reads its credentials from the environment
+(see `.env.example`, section "SNMK MOBILE INTELLIGENCE"). Unlike the integration
+vault above, these are not entered through the UI; the provider panel shows only
+`configured`/`missing` per variable.
+
+| Variable(s) | Provider |
+|---|---|
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Twilio Lookup v2 |
+| `NUMVERIFY_API_KEY` | Numverify |
+| `IPQUALITYSCORE_API_KEY` | IPQualityScore |
+| `VONAGE_API_KEY`, `VONAGE_API_SECRET` | Vonage Number Insight |
+| `TELNYX_API_KEY` | Telnyx |
+| `TELESIGN_CUSTOMER_ID`, `TELESIGN_API_KEY` | Telesign Phone ID |
+| `ABSTRACT_PHONE_API_KEY` | Abstract Phone Validation |
+
+Guidelines:
+
+- Keep keys in `.env` (gitignored) or your secret manager; never commit them.
+- The REST API never returns key values, and logs never include them.
+- Rotate by editing `.env` and restarting; health and usage are visible at
+  `GET /api/phone/providers`.
+- Without any key the module still works with the offline libphonenumber
+  validator, and every paid provider reports `Not configured`.

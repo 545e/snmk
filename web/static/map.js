@@ -152,10 +152,21 @@ async function loadMapHeaderAndCards() {
                 if (geo.latitude && geo.longitude && mapLeafletInstance) {
                     updateMapVantagePoint(geo.latitude, geo.longitude, publicIp, isp.isp, geo.city);
                 }
+            } else {
+                setTxt("cardIsp", "Unavailable");
+                setTxt("cardLocation", "Unavailable");
             }
+        } else {
+            // Offline or no public address: do not leave the cards at "Resolving...".
+            setTxt("cardIsp", "Unavailable (offline)");
+            setTxt("cardLocation", "Unavailable (offline)");
         }
     } catch (err) {
         console.error("[MAP] Error loading posture:", err);
+        // Never leave the cards stuck on "Resolving..." after a failed lookup.
+        const setFallback = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        setFallback("cardIsp", "Unavailable");
+        setFallback("cardLocation", "Unavailable");
     }
 }
 
@@ -208,6 +219,9 @@ function connectMapWebSocket() {
                         if (st.is_running) {
                             statusPill.className = "map-badge-pill badge-active";
                             statusPill.textContent = "CAPTURE ACTIVE (" + st.packet_count + " PKTS)";
+                        } else {
+                            statusPill.className = "map-badge-pill";
+                            statusPill.textContent = "CAPTURE IDLE";
                         }
                     }
                 }
@@ -707,6 +721,16 @@ async function runSpeedBenchmark() {
             if (cardUl) cardUl.textContent = `${r.upload_mbps} Mbps`;
             const cardPing = document.getElementById("cardPingLatency");
             if (cardPing) cardPing.textContent = `${r.ping_ms} ms`;
+
+            // Network health reflects the measurement that just ran.
+            const loss = Number(r.packet_loss_pct ?? 0);
+            const healthEl = document.getElementById("cardNetworkHealth");
+            const healthSub = document.getElementById("cardNetworkHealthSub");
+            if (healthEl) {
+                healthEl.textContent = loss === 0 ? "OPTIMAL" : (loss < 5 ? "DEGRADED" : "POOR");
+                healthEl.style.color = loss === 0 ? "#34d399" : (loss < 5 ? "#f59e0b" : "#ef4444");
+            }
+            if (healthSub) healthSub.textContent = `${loss}% packet loss · ${r.ping_ms} ms RTT · jitter ${r.jitter_ms} ms (just measured)`;
         }
     } catch (err) {
         alert(`Speed benchmark error: ${err.message}`);

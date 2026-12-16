@@ -127,5 +127,53 @@ class TestScannerIntegrations(unittest.TestCase):
         )
         self.assertEqual(len(findings), 0)
 
+    def test_concurrent_inventory_calls_detect_once(self):
+        """A cold cache must not let every concurrent caller run full detection."""
+        import threading
+        from unittest.mock import patch
+
+        ScannerIntegrations.invalidate_inventory_cache()
+        calls = []
+        real_detect = ScannerIntegrations._detect_tool_inventory
+
+        def counting_detect():
+            calls.append(1)
+            # Widen the window so a missing lock would be observable.
+            import time as _time
+            _time.sleep(0.2)
+            return real_detect()
+
+        results = []
+        barrier = threading.Barrier(6)
+        with patch.object(ScannerIntegrations, "_detect_tool_inventory", side_effect=counting_detect):
+            def worker():
+                barrier.wait()
+                results.append(ScannerIntegrations.get_tool_inventory())
+
+            threads = [threading.Thread(target=worker) for _ in range(6)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(len(calls), 1, "detection ran more than once for a cold cache")
+        self.assertEqual(len(results), 6)
+        self.assertTrue(all(r == results[0] for r in results))
+        ScannerIntegrations.invalidate_inventory_cache()
+
+    def test_prefetch_survives_shutdown_refusing_new_work(self):
+        """Submitting to a shut-down pool must not raise out of detection."""
+        from unittest.mock import patch
+
+        ScannerIntegrations._VERSION_CACHE.clear()
+        with patch.object(ScannerIntegrations, "_find_binary", return_value="fake-binary"), \
+             patch("concurrent.futures.ThreadPoolExecutor") as pool_cls:
+            def refuse(*args, **kwargs):
+                raise RuntimeError("cannot schedule new futures after interpreter shutdown")
+
+            pool = pool_cls.return_value.__enter__.return_value
+            pool.submit.side_effect = refuse
+            # Must not raise.
+            ScannerIntegrations._prefetch_versions()
+
 if __name__ == "__main__":
     unittest.main()

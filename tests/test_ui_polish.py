@@ -207,6 +207,27 @@ def test_accessible_interactions():
     assert "cursor: not-allowed" in ENHANCE_CSS
 
 
+def test_axe_audited_controls_have_accessible_names():
+    """Regression for the axe-core run: unnamed selects and a scrollable region.
+
+    These elements were flagged by axe (select-name critical,
+    scrollable-region-focusable serious) and fixed; keep them named.
+    """
+    for select_id, label in (
+        ("topbarWorkspaceSelect", "Workspace"),
+        ("topbarProjectSelect", "Security project"),
+        ("topbarAssessmentSelect", "Assessment context"),
+        ("copilotActiveAgentSelect", "Active Copilot agent"),
+        ("vfPageSize", "Findings per page"),
+        ("reportScanSelect", "Assessment for report"),
+    ):
+        assert f'id="{select_id}"' in INDEX, select_id
+        assert f'aria-label="{label}"' in INDEX, f"{select_id} must keep its accessible name"
+    assert 'id="recentActivityList" tabindex="0"' in INDEX
+    assert 'role="log"' in INDEX
+
+
+
 def test_metadata_internal_navigation():
     assert INDEX.count("metadata-subtab-btn") == 5
     for name in ("viewer", "gps", "removal", "forensic", "evidence"):
