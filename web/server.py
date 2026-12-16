@@ -617,7 +617,10 @@ async def add_security_headers(request: Request, call_next):
 
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
-    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    # geolocation is allowed for this origin only: the MAP location panel and
+    # "Request Device GPS" need it, and the browser still asks the user. Every
+    # other powerful feature stays disabled for all origins.
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(self), payment=(), usb=()"
 
     
 
