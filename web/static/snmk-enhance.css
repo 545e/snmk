@@ -518,3 +518,175 @@ button:disabled,
 .plug-badge-err { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
 .plug-badge-muted { background: rgba(148, 163, 184, 0.14); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.25); }
 
+
+/* Executive dashboard. Breakpoints follow the content width after sidebar changes. */
+#viewDashboard {
+    container: overview / inline-size;
+    --surface: #111d30;
+    --edge: #2a3b53;
+    --ink: #f1f6ff;
+    --caption: #adc0d8;
+    --accent: #77bbff;
+    --tint: #192e4b;
+    --field: #091322;
+}
+[data-theme="light"] #viewDashboard {
+    --surface: #fff;
+    --edge: #cddbea;
+    --ink: #112641;
+    --caption: #455f7a;
+    --accent: #1557ac;
+    --tint: #eaf3ff;
+    --field: #f7faff;
+}
+.swa-main-shell > .swa-topbar { flex-shrink: 0; z-index: 95; }
+.swa-sidebar-nav .swa-sidebar-link { min-height: 37px; font-size: 14px; }
+.swa-sidebar-nav .swa-sidebar-link.active {
+    background: #214779 !important;
+    color: white !important;
+    border-left: 3px solid #6ecaff !important;
+}
+.swa-global-context-bar {
+    gap: 8px;
+    padding: 12px clamp(14px, 2vw, 28px) !important;
+    flex-shrink: 0;
+}
+.swa-global-context-bar .ctx-item {
+    max-width: 100%;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 4px;
+}
+.swa-global-context-bar .ctx-label { color: var(--text-muted); font-size: 11px; }
+.swa-global-context-bar .ctx-value { font-size: 13px; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+#viewDashboard .swa-soc-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+}
+#viewDashboard :is(.soc-kpi-card, .soc-launch-bar-container, .soc-panel-card) {
+    min-width: 0;
+    background: var(--surface) !important;
+    border: 1px solid var(--edge) !important;
+    box-shadow: 0 4px 14px #0413290d;
+    border-radius: 16px;
+    padding: clamp(16px, 1.5vw, 22px);
+    text-align: left;
+    color: var(--ink);
+    backdrop-filter: none;
+}
+#viewDashboard .soc-kpi-card {
+    --stripe: #ff9866;
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 14px;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--stripe) 9%, var(--surface)), var(--surface) 68%) !important;
+}
+#viewDashboard .soc-kpi-card:nth-child(2) { --stripe: #46c8ef; }
+#viewDashboard .soc-kpi-card:nth-child(3) { --stripe: #39d6a9; }
+#viewDashboard .soc-kpi-card:nth-child(4) { --stripe: #aa95ff; }
+#viewDashboard .soc-kpi-card::before { background: var(--stripe); height: 3px; }
+#viewDashboard .soc-kpi-card::after { display: none; }
+#viewDashboard .soc-kpi-card:hover { border-color: var(--stripe) !important; transform: translateY(-2px); }
+#viewDashboard .soc-kpi-header { margin: 0; gap: 8px; min-height: 38px; }
+#viewDashboard .soc-kpi-title {
+    color: var(--caption);
+    text-transform: none;
+    font-size: 14px;
+    line-height: 1.35;
+    letter-spacing: 0;
+}
+#viewDashboard .soc-kpi-icon-disc { flex-shrink: 0; color: var(--stripe); }
+#viewDashboard .soc-kpi-body { display: flex; flex-direction: column; flex: 1; gap: 10px; min-width: 0; }
+#viewDashboard .soc-kpi-number {
+    font: 750 clamp(26px, 2.1vw, 34px)/1.2 var(--font, system-ui);
+    font-variant-numeric: tabular-nums;
+    margin: 0;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+#viewDashboard #socKpiTarget { font-size: 17px !important; line-height: 1.5; color: var(--accent) !important; }
+#viewDashboard :is(.soc-kpi-status-row, .soc-posture-progress, .soc-kpi-bar-track) { margin-top: auto; }
+#viewDashboard :is(.soc-kpi-unit, .soc-status-text, .owasp-cwe-sub, .soc-finding-meta, .soc-profile-lbl) {
+    color: var(--caption);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+#viewDashboard .soc-launch-bar-container { margin-bottom: 16px; }
+#viewDashboard :is(.soc-launch-title, .soc-panel-title) { color: var(--ink); font-size: 17px; line-height: 1.35; }
+#viewDashboard :is(.soc-launch-bar-top, .soc-launch-badges, .soc-panel-header, .soc-finding-top, .soc-finding-meta, .soc-finding-actions, .owasp-matrix-row) {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+#viewDashboard .soc-launch-input-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; gap: 10px; }
+#viewDashboard .soc-launch-input-row > * { min-width: 0; min-height: 46px; justify-content: center; }
+#viewDashboard .soc-target-input-wrap { background: var(--field) !important; border-color: var(--edge) !important; }
+#viewDashboard .soc-target-input { min-width: 0; color: var(--ink); }
+#viewDashboard .soc-btn-launch { color: white; background: #215fd3 !important; box-shadow: none; }
+#viewDashboard .soc-btn-launch:hover { background: #174db1 !important; }
+#viewDashboard :is(.soc-btn-collaborate, .btn-soc-action, .pill-item, .soc-badge-pill) {
+    border: 1px solid var(--edge) !important;
+    background: var(--field) !important;
+    color: var(--ink) !important;
+    white-space: normal;
+}
+#viewDashboard :is(.soc-btn-collaborate:hover, .btn-soc-action:hover, .pill-item:hover, .pill-item.active) {
+    color: var(--accent) !important;
+    background: var(--tint) !important;
+    border-color: var(--accent) !important;
+    box-shadow: none !important;
+}
+#viewDashboard .profile-pills { flex-wrap: wrap; gap: 8px; }
+#viewDashboard .pill-item { min-height: 38px; font-size: 13px; }
+#viewDashboard .soc-core-panels-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+#viewDashboard :is(.owasp-row-left, .soc-finding-title, .soc-finding-meta > *) { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+#viewDashboard :is(.owasp-row-title, .soc-finding-title) { color: var(--ink); font-size: 15px; }
+:is(.swa-topbar, .swa-sidebar, #viewDashboard) :focus-visible {
+    outline: 3px solid #509aff !important;
+    outline-offset: 2px;
+}
+@container overview (max-width: 1080px) {
+    #viewDashboard .swa-soc-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    #viewDashboard .soc-launch-input-row { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    #viewDashboard .soc-target-input-wrap { grid-column: 1/-1; }
+    #viewDashboard .soc-profile-selector { flex-direction: column; align-items: flex-start; }
+}
+@container overview (max-width: 880px) {
+    #viewDashboard .soc-core-panels-grid { grid-template-columns: minmax(0,1fr); }
+}
+@container overview (max-width: 690px) {
+    #viewDashboard .soc-launch-input-row { grid-template-columns: minmax(0,1fr); }
+    #viewDashboard .soc-target-input { font-size: 16px; }
+    #viewDashboard .profile-pills { display: grid; width: 100%; grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); }
+    #viewDashboard .pill-item { justify-content: center; min-height: 44px; }
+}
+@container overview (max-width: 550px) {
+    #viewDashboard .swa-soc-kpi-grid { grid-template-columns: minmax(0,1fr); }
+    #viewDashboard .soc-kpi-card { gap: 8px; }
+}
+@media (max-width: 1250px) {
+    .swa-main-shell .swa-topbar { height: auto; min-height: 56px; flex-wrap: wrap; padding-block: 8px; }
+    .swa-topbar .swa-topbar-right { flex-wrap: wrap; max-width: 100%; }
+}
+@media (max-width: 768px) {
+    .swa-main-shell > .swa-topbar { position: relative; }
+    .swa-global-context-bar { flex-wrap: nowrap; overflow-x: auto; }
+    .swa-global-context-bar .ctx-item { flex: 0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #viewDashboard .soc-kpi-card:hover { transform: none; }
+    #viewDashboard *, #viewDashboard *::after { animation: none !important; transition: none !important; }
+}
+#viewDashboard .soc-kpi-number { background: none; -webkit-text-fill-color: currentColor; }
+#viewDashboard .soc-finding-feed-item {
+    background: var(--field) !important;
+    border-color: var(--edge) !important;
+}
+#viewDashboard .soc-finding-feed-item:hover { border-color: var(--accent) !important; }
+[data-theme="light"] .swa-global-context-bar { background: #f3f7fc !important; box-shadow: none !important; }
+[data-theme="light"] .swa-global-context-bar .ctx-item { background: white; border-color: #cddbea; }
+[data-theme="light"] .swa-global-context-bar .ctx-value { color: #214779 !important; }
+[data-theme="light"] #viewDashboard .owasp-matrix-row { background-color: var(--field); border-color: var(--edge); }
