@@ -12094,7 +12094,7 @@ function renderFilteredAgents() {
         const sub = document.createElement('div');
         sub.style.cssText = 'font-size: 11px; color: var(--text-muted); margin-top: 2px;';
         const idSpan = document.createElement('span');
-        idSpan.style.cssText = 'font-family: var(--mono); color: var(--brand); font-weight: 600;';
+        idSpan.style.cssText = 'font-family: var(--mono); color: var(--brand-text); font-weight: 600;';
         idSpan.textContent = a.id || '';
         sub.appendChild(idSpan);
         sub.appendChild(document.createTextNode(` • v${a.version || '3.0.0'} (2025 Edition)`));
