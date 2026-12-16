@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#091321">
+<link rel="manifest" href="/static/assessment-review.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SNMK | Assessment Review</title>
 <style>
@@ -29,6 +32,43 @@ th,td{padding:10px;border-bottom:1px solid var(--edge);vertical-align:top;overfl
 th{font-size:13px;color:var(--muted)}.table-wrap{overflow-x:auto}td button{margin:2px;font-size:13px}
 #notice{min-height:24px;color:#ffd38b}#empty{color:var(--muted)}
 @media(max-width:800px){.layout{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}main,header{padding:14px}}
+
+/* Phone and tablet adjustments, including safe areas in standalone mode. */
+body{min-height:100vh;min-height:100dvh}
+main,header{padding-left:max(clamp(14px, 2vw, 24px),env(safe-area-inset-left));padding-right:max(clamp(14px, 2vw, 24px),env(safe-area-inset-right))}
+main{padding-bottom:max(24px,env(safe-area-inset-bottom))}
+header{padding-top:max(16px,env(safe-area-inset-top))}
+button,input,select{min-height:44px}textarea{min-height:88px;resize:vertical}
+a,button{-webkit-tap-highlight-color:transparent}
+a:focus-visible{outline-offset:4px}
+@media(max-width:560px){
+  h1{font-size:25px;line-height:1.25}
+  header{align-items:flex-start}
+  header a{display:inline-flex;align-items:center;min-height:44px}
+  .card,section{padding:14px}
+  .cards{gap:8px}
+  .card strong{font-size:24px}
+  input,select,textarea{font-size:16px}
+  .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .actions button{width:100%;overflow-wrap:anywhere;white-space:normal}
+  .table-wrap{overflow-x:visible}
+  table,tbody,tr,td{display:block;width:100%}
+  thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  tbody tr{border:1px solid var(--edge);border-radius:12px;margin-bottom:12px;padding:10px}
+  td{padding:7px 4px;border:none}
+  td:nth-child(1)::before{content:"Finding / asset"}
+  td:nth-child(2)::before{content:"Severity / review"}
+  td:nth-child(3)::before{content:"Remediation"}
+  td:nth-child(-n+3)::before{display:block;color:var(--muted);font-size:12px;font-weight:650}
+  td:last-child{display:flex;gap:8px}
+  td button{flex:1;margin:0}
+}
+@media(prefers-color-scheme:light){
+  :root{color-scheme:light;--bg:#f3f7fc;--panel:#fff;--edge:#c4d4e7;--text:#12243b;--muted:#435b75;--primary:#215ac0}
+  a{color:#174f9d}button{background:#e8f0fa}button.primary{color:#fff}
+  #notice{color:#854c06}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>
 <script defer src="assessment-review.js"></script>
 </head>
@@ -36,7 +76,7 @@ th{font-size:13px;color:var(--muted)}.table-wrap{overflow-x:auto}td button{margi
 <header><strong>SNMK / Assessment Review</strong><a href="/">Return to dashboard</a></header>
 <main>
 <h1>Evidence &amp; remediation review</h1>
-<p>Record human-reviewed findings and follow-up actions. This workspace runs locally in your browser and does not contact assessment targets. Export your work before leaving the page.</p>
+<p>Record human-reviewed findings and follow-up actions. This workspace runs locally in your browser and does not contact assessment targets. Export your work before leaving the page. On a phone, use your browser’s installation or Add to Home Screen option when available.</p>
 <div class="cards" aria-label="Review summary">
 <div class="card">Recorded<strong id="total">0</strong></div>
 <div class="card">Needs review<strong id="pending">0</strong></div>
