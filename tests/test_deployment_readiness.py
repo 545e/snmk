@@ -27,6 +27,8 @@ class TestDeploymentReadiness(unittest.TestCase):
         self.assertEqual(h["status"], "healthy")
         self.assertEqual(h.get("journal_mode"), "WAL")
         self.assertEqual(h.get("integrity"), "ok")
+        self.assertIs(h["integrity_checked"], False)
+        self.assertIs(db.check_health(deep=True)["integrity_checked"], True)
         self.assertIsInstance(h.get("scans_count"), int)
         self.assertIsInstance(h.get("findings_count"), int)
 

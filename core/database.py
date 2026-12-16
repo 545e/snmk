@@ -590,7 +590,8 @@ class Database:
 
                     "journal_mode": str(journal_mode).upper(),
 
-                    "integrity": quick_check
+                    "integrity": quick_check,
+                    "integrity_checked": deep
 
                 }
 
