@@ -2434,6 +2434,17 @@ input, select, textarea, button {
         width: 100vw;
         right: -100vw;
     }
+    /* Touch targets: these topbar controls measured 26-30px tall on a phone,
+       below the 44px guideline. Width is only raised for icon-only buttons. */
+    .swa-topbar .swa-action-btn,
+    .tool-health-nav-btn,
+    .swa-mobile-menu-btn {
+        min-height: 44px;
+        min-width: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
 }
 
 

@@ -77,3 +77,19 @@ py -3.12 -m unittest discover -s tests -p "test_*.py"
 - **`tests/test_cyber_export.py`**: Multi-format enterprise data export, selective filtering, sensitive redaction, and audit logging.
 - **`tests/test_cyber_test.py`**: Application, security, infrastructure, performance, functional, and reliability automated testing.
 - **`tests/test_cyber_deploy.py`**: 11-stage deployment lifecycle, approval gates, prechecks, docker/local runtimes, and health validation.
+
+---
+
+## 3. Real-Browser Tests (Playwright)
+
+These scripts are not collected by pytest (their names start with `e2e_` or are not `test_*.py`) because they launch a real server and browser. Install the browsers once with `python -m playwright install chromium webkit`.
+
+| Script | Engines / viewports | What it verifies |
+|---|---|---|
+| `tests/e2e_navigation_browser_test.py` | Desktop Chromium 1440x900 | Every sidebar item activates exactly its declared view with no uncaught JS errors. |
+| `tests/e2e_map_browser_test.py` | Desktop Chromium | MAP workspace panels (packets, flows, topology, DNS, Wi-Fi, performance, AI, reports) and captures screenshots. |
+| `tests/e2e_mobile_browser_test.py` | Pixel 7 (Chromium), iPhone 13 (WebKit) | No horizontal overflow, the mobile drawer opens, view routing stays isolated, topbar touch targets are at least 36px tall, and no uncaught JS errors. |
+| `tests/assessment-review-browser.py` | Desktop Chromium, Pixel 7, iPhone 13 (WebKit) | The standalone manual-review workspace renders and stays usable across engines and viewports. |
+
+Browser emulation is not a substitute for a physical device; the viewport, user agent and touch behaviour are approximated by the engine.
+
