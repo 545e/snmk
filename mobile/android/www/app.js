@@ -5,6 +5,8 @@
   const open = document.getElementById("open");
   const status = document.getElementById("status");
   let connectedUrl = "";
+  let requestGeneration = 0;
+  let activeController = null;
 
   function normalize(value) {
     const url = new URL(String(value).trim());
@@ -23,6 +25,9 @@
   }
 
   input.addEventListener("input", function () {
+    requestGeneration += 1;
+    if (activeController) activeController.abort();
+    activeController = null;
     connectedUrl = "";
     open.disabled = true;
     status.textContent = "Not connected.";
@@ -37,7 +42,9 @@
     catch (error) { show(error.message, true); return; }
     check.disabled = true;
     show("Checking server connection…", false);
+    const generation = ++requestGeneration;
     const controller = new AbortController();
+    activeController = controller;
     const timeout = setTimeout(function () { controller.abort(); }, 10000);
     try {
       const response = await fetch(url + "/api/health/live", {
@@ -46,6 +53,7 @@
       });
       if (!response.ok) throw new Error("Server returned HTTP " + response.status);
       const result = await response.json();
+      if (generation !== requestGeneration) return;
       if (!result || typeof result !== "object" || !("status" in result)) {
         throw new Error("The endpoint did not return SNMK health data.");
       }
@@ -53,8 +61,13 @@
       open.disabled = false;
       show("SNMK server responded. You can open its dashboard.", false);
     } catch (error) {
+      if (generation !== requestGeneration) return;
       show("Connection not verified: " + error.message + ". Check server availability, TLS and CORS.", true);
-    } finally { clearTimeout(timeout); check.disabled = false; }
+    } finally {
+      clearTimeout(timeout);
+      if (generation === requestGeneration) check.disabled = false;
+      if (activeController === controller) activeController = null;
+    }
   });
 
   open.addEventListener("click", async function () {
