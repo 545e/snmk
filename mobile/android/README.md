@@ -61,7 +61,7 @@ Use only authorized accounts and systems. Do not put passwords, API keys, or tok
 
 ## Automated behavior test results — 2026-12-16
 
-Tested `www/app.js` blob `759d69b40bc4a98ed56afd6ec389aded291b5674` using Node.js 24.24.0's test runner and VM, with mocked DOM elements, fetch responses, timers, and browser-launch APIs. **15 passed, 1 failed.** These are JavaScript behavior checks, not Android instrumentation tests or a security certification.
+Tested `www/app.js` commit `973998348a22a7cee727c0e7c1c7580b230a542f` using Node.js 24.24.0's test runner and VM, with mocked DOM elements, fetch responses, timers, and browser-launch APIs. **16 passed, 0 failed.** These are JavaScript behavior checks, not Android instrumentation tests or a security certification.
 
 | Checks | Result |
 | --- | --- |
@@ -71,10 +71,10 @@ Tested `www/app.js` blob `759d69b40bc4a98ed56afd6ec389aded291b5674` using Node.j
 | Timeout abort leaves dashboard disabled | Passed |
 | Editing address after success invalidates connection | Passed |
 | Mock Capacitor launcher and browser fallback (2 cases) | Passed |
-| Editing address during pending request invalidates old response | **Failed** |
+| Editing address during pending request invalidates old response | Passed |
 
-### Known blocker: stale connection response
+### Regression fixed: stale connection response
 
-Reproduction: begin checking server A, change the address to server B before A responds, then let A return a successful health response. The app enables **Open dashboard** and retains A as the destination even though the input displays B. Expected: the old response is ignored and the dashboard stays disabled until B has been checked. A request-generation check or equivalent cancellation/invalidation is needed before this case can pass.
+The connection check now aborts the previous request and uses a request-generation guard. If the server address changes while a check is pending, the old response is ignored and **Open dashboard** remains disabled until the new address is checked.
 
 These tests did not contact a real backend or verify TLS, actual CORS enforcement, Android WebView behavior, native plugin integration, installation, device lifecycle, or backend authentication. No Android emulator or connected device was available in the test environment. Physical-device testing and this regression fix remain required before marking the PR ready.
