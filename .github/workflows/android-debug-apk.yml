@@ -1,0 +1,40 @@
+name: SNMK Android debug APK
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'mobile/android/**'
+      - '.github/workflows/android-debug-apk.yml'
+permissions:
+  contents: read
+jobs:
+  build-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Install Capacitor dependencies
+        working-directory: mobile/android
+        run: npm install --no-audit --no-fund
+      - name: Generate native Android project
+        working-directory: mobile/android
+        run: npx cap add android
+      - name: Sync web assets and plugins
+        working-directory: mobile/android
+        run: npx cap sync android
+      - name: Build debug APK
+        working-directory: mobile/android/android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Publish debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: snmk-android-debug-apk
+          path: mobile/android/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
