@@ -143,8 +143,7 @@ def main():
     finally:
         server.stop()
         time.sleep(1)
-    print(f"
-{'ALL PASSED' if failures == 0 else str(failures) + ' FAILED'}")
+    print(f"\n{'ALL PASSED' if failures == 0 else str(failures) + ' FAILED'}")
     return 1 if failures else 0
 
 
