@@ -195,37 +195,53 @@ def _severity_rank(severity: str) -> int:
         return -1
 
 
-def _matches(finding: Any, matcher: dict[str, Any]) -> bool:
+def _prepare(finding: Any) -> dict[str, Any]:
+    """Computes a finding's mapping attributes once (not once per control)."""
+    return {
+        "ref": finding,
+        "id": _finding_id(finding),
+        "codes": _owasp_codes(finding),
+        "cwe": _cwe(finding),
+        "severity": _severity(finding),
+        "closed": _is_closed(finding),
+    }
+
+
+def _matches_prepared(entry: dict[str, Any], matcher: dict[str, Any]) -> bool:
     if matcher.get("any"):
         return True
-    codes = _owasp_codes(finding)
     wanted = set(matcher.get("owasp") or [])
-    if wanted & codes:
+    if wanted and wanted & entry["codes"]:
         return True
-    cwe = _cwe(finding)
+    cwe = entry["cwe"]
     if cwe and cwe in (matcher.get("cwe") or []):
         return True
     exact = matcher.get("severity")
-    if exact and _severity(finding) in exact:
+    if exact and entry["severity"] in exact:
         return True
     minimum = matcher.get("severity_min")
-    if minimum and _severity_rank(_severity(finding)) >= _severity_rank(minimum):
+    if minimum and _severity_rank(entry["severity"]) >= _severity_rank(minimum):
         return True
     return False
 
 
-def _status(findings: list[Any]) -> str:
-    if not findings:
+def _status_prepared(entries: list[dict[str, Any]]) -> str:
+    if not entries:
         return "NOT_ASSESSED"
-    closed = [f for f in findings if _is_closed(f)]
-    if len(closed) == len(findings):
+    closed = [e for e in entries if e["closed"]]
+    if len(closed) == len(entries):
         return "ADDRESSED"
     if closed:
         return "PARTIALLY_ADDRESSED"
     return "OPEN_ISSUES"
 
 
-def _catalog_for(framework: str, findings: Iterable[Any], custom: dict[str, tuple[str, str]] | None = None):
+def _matches(finding: Any, matcher: dict[str, Any]) -> bool:
+    return _matches_prepared(_prepare(finding), matcher)
+
+
+def _catalog_for(framework: str, findings: Iterable[Any],
+                 custom: dict[str, tuple[str, str, dict[str, Any] | None]] | None = None):
     """Returns {control_id: (title, description, matcher_or_None)} for a framework."""
     findings = list(findings)
     if framework == "OWASP_WEB_2021":
@@ -249,24 +265,24 @@ def _catalog_for(framework: str, findings: Iterable[Any], custom: dict[str, tupl
 
 
 def assess_framework(framework: str, findings: list[Any],
-                     custom: dict[str, tuple[str, str]] | None = None) -> dict[str, Any]:
+                     custom: dict[str, tuple[str, str, dict[str, Any] | None]] | None = None) -> dict[str, Any]:
     catalog = _catalog_for(framework, findings, custom)
+    # Attributes are computed once per finding, then matched against every control.
+    prepared = [_prepare(f) for f in findings]
     controls = []
     for control_id, (title, description, matcher) in sorted(catalog.items()):
-        related = [f for f in findings if matcher is None or _matches(f, matcher)] if matcher else []
-        # Custom controls have no automatic matcher: they are linked explicitly
-        # through finding_compliance rows (see ComplianceStore).
-        status = _status(related)
+        related = [e for e in prepared if _matches_prepared(e, matcher)] if matcher else []
+        status = _status_prepared(related)
         controls.append({
             "framework": framework,
             "control_id": control_id,
             "title": title,
             "description": description,
             "status": status,
-            "related_findings": [_finding_id(f) for f in related],
+            "related_findings": [e["id"] for e in related],
             "related_count": len(related),
-            "open_count": sum(1 for f in related if not _is_closed(f)),
-            "severities": _severity_counts(related),
+            "open_count": sum(1 for e in related if not e["closed"]),
+            "severities": _severity_counts([e["ref"] for e in related]),
         })
     assessed = [c for c in controls if c["status"] != "NOT_ASSESSED"]
     addressed = [c for c in controls if c["status"] == "ADDRESSED"]
