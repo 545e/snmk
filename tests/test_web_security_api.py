@@ -124,7 +124,8 @@ def test_headers_scan_lifecycle(target):
     deleted = client.delete(f"/api/v1/security-scans/{scan_id}")
     assert deleted.status_code == 200
     assert client.get(f"/api/v1/security-headers/scans/{scan_id}").status_code == 404
-    assert client.delete(f"/api/v1/security-scans/{scan_id}").status_code == 404
+    deleted_again = client.delete(f"/api/v1/security-scans/{scan_id}")
+    assert deleted_again.status_code == 404
 
 
 def test_idempotency_returns_the_same_scan(target):
