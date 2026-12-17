@@ -139,17 +139,12 @@ body::before {
 
 /* --- Inputs: soft focus ring --- */
 input:focus-visible, select:focus-visible, textarea:focus-visible, .cyber-search-input:focus {
-    outline: none;
     border-color: var(--brand) !important;
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent);
 }
 
 /* --- Text selection + focus rings --- */
 ::selection { background: color-mix(in srgb, var(--brand) 35%, transparent); color: var(--text-title); }
-button:focus-visible, a:focus-visible, .swa-sidebar-link:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--brand) 60%, transparent);
-    outline-offset: 2px;
-}
 
 /* --- Avatar + profile --- */
 .cyber-user-profile { transition: background .2s ease, transform .2s ease; border-radius: 12px; }
@@ -647,10 +642,6 @@ button:disabled,
 #viewDashboard .soc-core-panels-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 #viewDashboard :is(.owasp-row-left, .soc-finding-title, .soc-finding-meta > *) { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 #viewDashboard :is(.owasp-row-title, .soc-finding-title) { color: var(--ink); font-size: 15px; }
-:is(.swa-topbar, .swa-sidebar, #viewDashboard) :focus-visible {
-    outline: 3px solid #509aff !important;
-    outline-offset: 2px;
-}
 @container overview (max-width: 1080px) {
     #viewDashboard .swa-soc-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
     #viewDashboard .soc-launch-input-row { grid-template-columns: repeat(3,minmax(0,1fr)); }
@@ -757,7 +748,8 @@ button:disabled,
 }
 [data-theme="light"] {
     --bg-main: #F4F7FB;
-    --bg-sidebar: #0D1B33;
+    --bg-sidebar: #FFFFFF;
+    --vapt-focus: #1D4ED8;
     --bg-card: #FFFFFF;
     --bg-subtle: #F4F7FB;
     --border: #D9E2F0;
@@ -765,7 +757,7 @@ button:disabled,
     --border-active: #2563EB;
     --text-title: #0F172A;
     --text-body: #334155;
-    --text-muted: #64748B;
+    --text-muted: #52647A;
     --brand: #2563EB;
     --brand-hover: #1D4ED8;
     --brand-light: rgba(37, 99, 235, .12);
@@ -785,8 +777,9 @@ button:disabled,
     --brand-hover: #1D4ED8;
     --brand-light: rgba(37, 99, 235, .18);
 }
-:where(button, a, input, select, textarea):focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--vapt-focus) 75%, transparent);
+/* Keep keyboard focus visible over component-level outline resets. */
+:focus-visible {
+    outline: 3px solid var(--vapt-focus) !important;
     outline-offset: 2px;
 }
 .soc-kpi-card, .soc-panel-card, .dashboard-card, .stat-card {
