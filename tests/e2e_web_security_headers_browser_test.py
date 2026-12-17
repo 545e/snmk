@@ -21,8 +21,6 @@ _REPO_ROOT = os.getcwd()
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-_TMP = tempfile.mkdtemp(prefix="snmk_wsh_e2e_")
-
 
 class _Target(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
@@ -41,31 +39,22 @@ class _Target(BaseHTTPRequestHandler):
         pass
 
 
-TARGET = ThreadingHTTPServer(("127.0.0.1", 0), _Target)
-threading.Thread(target=TARGET.serve_forever, daemon=True).start()
-TARGET_PORT = TARGET.server_port
-os.environ["SNMK_DB_PATH"] = os.path.join(_TMP, "wsh.db")
-os.environ["HEADLESS"] = "1"
-os.environ["WEBSEC_ALLOW_LAB_MODE"] = "true"
-os.environ["WEBSEC_ALLOWED_PORTS"] = str(TARGET_PORT)
-os.environ["WEBSEC_RATE_LIMIT"] = "1000"
-
-import uvicorn
-from playwright.sync_api import sync_playwright
-
-from web.server import app
+import uvicorn  # noqa: E402
+from playwright.sync_api import sync_playwright  # noqa: E402
 
 PORT = 8777
+TARGET_PORT = None
 
 
 class ServerThread(threading.Thread):
-    def __init__(self, port=PORT):
+    def __init__(self, application, port=PORT):
         super().__init__(daemon=True)
+        self.application = application
         self.port = port
         self.server = None
 
     def run(self):
-        self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="error"))
+        self.server = uvicorn.Server(uvicorn.Config(self.application, host="127.0.0.1", port=self.port, log_level="error"))
         self.server.run()
 
     def stop(self):
@@ -151,7 +140,20 @@ def run(device=None):
 
 
 def main():
-    server = ServerThread()
+    global TARGET_PORT
+    tmp = tempfile.mkdtemp(prefix="snmk_wsh_e2e_")
+    target = ThreadingHTTPServer(("127.0.0.1", 0), _Target)
+    threading.Thread(target=target.serve_forever, daemon=True).start()
+    TARGET_PORT = target.server_port
+    os.environ["SNMK_DB_PATH"] = os.path.join(tmp, "wsh.db")
+    os.environ["HEADLESS"] = "1"
+    os.environ["WEBSEC_ALLOW_LAB_MODE"] = "true"
+    os.environ["WEBSEC_ALLOWED_PORTS"] = str(TARGET_PORT)
+    os.environ["WEBSEC_RATE_LIMIT"] = "1000"
+
+    from web.server import app
+
+    server = ServerThread(app)
     server.start()
     if not wait_for_server():
         print("server failed to start")
@@ -172,7 +174,7 @@ def main():
                 print("  JS ERROR:", err[:200])
     finally:
         server.stop()
-        TARGET.shutdown()
+        target.shutdown()
         time.sleep(1)
     print(f"\n{'ALL PASSED' if failures == 0 else str(failures) + ' FAILED'}")
     return 1 if failures else 0

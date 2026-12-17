@@ -16,7 +16,7 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from core.app_security import (
     authenticate_request,
@@ -96,6 +96,31 @@ class V1ProjectCreatePayload(BaseModel):
     workspace_id: str
     name: str
     target_scope: str | None = None
+    description: str = ""
+    client_name: str | None = None
+    assessment_type: str = "VAPT"
+    status: str = "IN_PROGRESS"
+    start_date: str | None = None
+    end_date: str | None = None
+    owner: str = "Security Team"
+    business_criticality: str = "HIGH"
+    team: list[str] = Field(default_factory=list)
+
+
+class V1ProjectUpdatePayload(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    client_name: str | None = None
+    assessment_type: str | None = None
+    status: str | None = None
+    phase: str | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+    progress: int | None = Field(default=None, ge=0, le=100)
+    owner: str | None = None
+    business_criticality: str | None = None
+    authorized_domains: list[str] | None = None
+    team: list[str] | None = None
 
 class V1AssessmentLaunchPayload(BaseModel):
     target_url: str
@@ -308,22 +333,76 @@ async def v1_create_workspace(payload: V1WorkspaceCreatePayload):
 
 @v1_router.get("/projects")
 async def v1_list_projects(workspace_id: str | None = None):
-    """List security assessment projects."""
+    """List security assessment projects (soft-deleted ones excluded)."""
     from web.enterprise_api import list_projects
     data = await list_projects(workspace_id=workspace_id)
-    return v1_envelope(data=data)
+    return v1_envelope(data=[p for p in data if not p.get("deleted_at")])
 
 @v1_router.post("/projects")
 async def v1_create_project(payload: V1ProjectCreatePayload):
     """Create a security assessment project within a workspace."""
     from web.enterprise_api import Project, create_project
+    # target_scope used to be dropped silently because Project has no such
+    # field; it is the project's authorized scope, so map it explicitly.
+    domains = [payload.target_scope] if payload.target_scope else []
     data = await create_project(Project(
-        id=f"proj-{uuid.uuid4().hex[:8]}",
+        id=f"proj_{uuid.uuid4().hex[:6]}",
         workspace_id=payload.workspace_id,
         name=payload.name,
-        target_scope=payload.target_scope or "127.0.0.1:8000"
+        description=payload.description,
+        authorized_domains=domains,
+        client_name=payload.client_name,
+        assessment_type=payload.assessment_type,
+        status=payload.status,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        owner=payload.owner,
+        business_criticality=payload.business_criticality,
+        team=payload.team,
     ))
     return v1_envelope(data=data, message="Project created")
+
+
+def _project_out(row: dict[str, Any]) -> dict[str, Any]:
+    """Parses JSON-encoded columns so the API never returns raw JSON strings."""
+    import json as _json
+    out = dict(row)
+    for key in ("authorized_domains", "team", "risk_summary"):
+        if isinstance(out.get(key), str):
+            try:
+                out[key] = _json.loads(out[key])
+            except ValueError:
+                out[key] = [] if key != "risk_summary" else {}
+    return out
+
+
+@v1_router.get("/projects/{project_id}")
+async def v1_get_project(project_id: str):
+    """Fetch one project with its VAPT workspace fields."""
+    row = db.get_project(project_id)
+    if not row or row.get("deleted_at"):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return v1_envelope(data=_project_out(row))
+
+
+@v1_router.patch("/projects/{project_id}")
+async def v1_update_project(project_id: str, payload: V1ProjectUpdatePayload):
+    """Update the mutable VAPT fields of a project."""
+    existing = db.get_project(project_id)
+    if not existing or existing.get("deleted_at"):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    merged = _project_out(existing)
+    merged.update({k: v for k, v in payload.model_dump().items() if v is not None})
+    db.save_project(merged)
+    return v1_envelope(data=_project_out(db.get_project(project_id) or {}), message="Project updated")
+
+
+@v1_router.delete("/projects/{project_id}")
+async def v1_delete_project(project_id: str):
+    """Soft-deletes a project (its rows and related data are preserved)."""
+    if not db.soft_delete_project(project_id):
+        raise HTTPException(status_code=404, detail="Project not found or already deleted.")
+    return v1_envelope(data={"id": project_id, "deleted": True}, message="Project archived (soft delete)")
 
 
 # =====================================================================

@@ -150,6 +150,16 @@ class Project(BaseModel):
     business_criticality: str = "HIGH"  # CRITICAL, HIGH, MEDIUM, LOW
     owner: str = "Security Team"
     created_at: str = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
+    # VAPT workspace fields (additive; older rows keep defaults).
+    client_name: str | None = None
+    assessment_type: str = "VAPT"
+    status: str = "IN_PROGRESS"  # Draft, Planning, In Progress, Under Review, Completed, Archived
+    phase: str | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+    progress: int = 0
+    team: list[str] = Field(default_factory=list)
+    risk_summary: dict[str, Any] = Field(default_factory=dict)
 
 
 class GlobalSecurityContext(BaseModel):
