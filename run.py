@@ -66,9 +66,34 @@ def find_running_instance(start_port: int = 8000, max_attempts: int = 10, host: 
             continue
     return None
 
-def open_browser(url: str, delay: float = 1.2):
+def wait_for_ready(url: str, timeout: float = 45.0) -> bool:
+    """Wait for the actual server before opening a browser tab.
+
+    A fixed sleep is unreliable on cold Windows starts and can open a dead
+    localhost tab while imports or database setup are still running.
+    """
+    import urllib.request
+
+    deadline = time.monotonic() + timeout
+    probe_url = f"{url.rstrip('/')}/health/ready"
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(probe_url, timeout=1.5) as response:  # nosec B310 - URL is generated from local bind settings
+                if response.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.25)
+    return False
+
+
+def open_browser(url: str, delay: float = 0.1):
     def _open():
         time.sleep(delay)
+        if not wait_for_ready(url):
+            logging.getLogger(__name__).error(
+                "SNMK did not become ready within 45 seconds; browser was not opened. Check the server traceback above."
+            )
+            return
         try:
             # webbrowser.open uses the platform launcher without a shell, so
             # the URL can never be interpreted as shell syntax.
@@ -126,8 +151,10 @@ if __name__ == "__main__":
     
     display_host = "127.0.0.1" if host == "0.0.0.0" else host  # nosec B104 - comparison for display URL, not a bind address
     server_url = f"http://{display_host}:{actual_port}"
-    print("[+] Launching SNMK Security Operations Center Dashboard...")
-    print(f"[✓] Web Interface available at: {server_url} (Listening on {host}:{actual_port})")
+    os.environ["SWA_ACTIVE_HOST"] = host
+    os.environ["SWA_ACTIVE_PORT"] = str(actual_port)
+    print("[+] Launching SNMK Authorized VAPT Dashboard...")
+    print(f"[i] Web interface will be available at: {server_url} after /health/ready succeeds (binding {host}:{actual_port})")
     
     # Auto-open browser if not running in container or headless mode
     if not os.environ.get("DOCKER_CONTAINER") and not os.environ.get("HEADLESS"):
