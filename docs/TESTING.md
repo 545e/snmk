@@ -91,6 +91,9 @@ These scripts are not collected by pytest (their names start with `e2e_` or are 
 | `tests/e2e_mobile_browser_test.py` | Pixel 7 (Chromium), iPhone 13 (WebKit) | No horizontal overflow, the mobile drawer opens, view routing stays isolated, topbar touch targets are at least 36px tall, and no uncaught JS errors. |
 | `tests/e2e_mobile_intel_browser_test.py` | Desktop Chromium, Pixel 7 | AI Mobile Intelligence: providers, validation, authorized lookup, result cards, AI summary, agent pills, country reference on the map, masked history, no JS errors. |
 | `tests/e2e_web_security_headers_browser_test.py` | Desktop Chromium, Pixel 7 | Web Security Headers view: authorization gate, background scan, score/findings/observations, clickjacking panel, cookie redaction, exports, AI explanation, history. |
+| `tests/e2e_compliance_browser_test.py` | Desktop Chromium | Compliance view: framework cards, control table, custom control create/delete, no overflow, no JS errors. |
+| `tests/e2e_projects_browser_test.py` | Desktop Chromium | Projects page: create, table/KPIs, detail tabs, edit persistence, archive, no JS errors. |
+| `tests/e2e_evidence_browser_test.py` | Desktop Chromium | Evidence Explorer: seeded evidence listed, integrity re-verified, detail shows the stored hash and redacted content, no JS errors. |
 | `tests/assessment-review-browser.py` | Desktop Chromium, Pixel 7, iPhone 13 (WebKit) | The standalone manual-review workspace renders and stays usable across engines and viewports. |
 
 Browser emulation is not a substitute for a physical device; the viewport, user agent and touch behaviour are approximated by the engine.

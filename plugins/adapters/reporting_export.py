@@ -109,9 +109,11 @@ class ReportExporterPlugin(BasePlugin):
                 scan = scans[0]
                 findings = db.list_findings(scan.id)
             else:
+                _target = str(request.get("target") or "https://localhost")
                 scan = ScanJob(
                     id="plugin_verify_scan",
-                    config=ScanConfig(target=str(request.get("target") or "https://localhost"), profile=ScanProfile.QUICK),
+                    target_url=_target,
+                    config=ScanConfig(target_url=_target, profile=ScanProfile.QUICK),
                     status=ScanStatus.COMPLETED,
                     started_at=utc_iso(),
                 )

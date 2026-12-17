@@ -84,6 +84,36 @@ class Database:
         self._ensure_http_transactions_schema()
         self._ensure_evidence_schema()
         self._ensure_forensic_schema()
+        self._ensure_projects_vapt_schema()
+
+    # -- VAPT project fields ------------------------------------------------
+    #
+    # Additive columns for the VAPT project workspace (client, assessment
+    # type, phase, dates, progress, team). Existing rows keep their data and
+    # receive the column defaults; nothing is renamed or dropped.
+
+    PROJECT_VAPT_COLUMNS = (
+        ("client_name", "TEXT"),
+        ("assessment_type", "TEXT DEFAULT 'VAPT'"),
+        ("status", "TEXT DEFAULT 'IN_PROGRESS'"),
+        ("phase", "TEXT"),
+        ("start_date", "TEXT"),
+        ("end_date", "TEXT"),
+        ("progress", "INTEGER DEFAULT 0"),
+        ("team", "TEXT"),
+        ("risk_summary", "TEXT"),
+        ("updated_at", "TEXT"),
+        ("deleted_at", "TEXT"),
+    )
+
+    def _ensure_projects_vapt_schema(self):
+        with self.get_connection() as conn:
+            existing = {row[1] for row in conn.execute("PRAGMA table_info(projects)").fetchall()}
+            for column, ddl in self.PROJECT_VAPT_COLUMNS:
+                if column not in existing:
+                    conn.execute(f"ALTER TABLE projects ADD COLUMN {column} {ddl}")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_projects_status ON projects (status)")
+            conn.commit()
 
     # -- HTTP transaction observations --------------------------------------
     #
@@ -7386,6 +7416,16 @@ class Database:
 
 
 
+    def soft_delete_project(self, project_id: str) -> bool:
+        """Marks a project deleted without removing its row or related data."""
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        with self.get_connection() as conn:
+            cur = conn.execute(
+                "UPDATE projects SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+                (now, now, project_id))
+            conn.commit()
+        return (cur.rowcount or 0) > 0
+
     def get_projects(self, workspace_id: str | None = None) -> list[dict[str, Any]]:
 
 
@@ -7466,11 +7506,11 @@ class Database:
 
 
 
-            INSERT OR REPLACE INTO projects (id, workspace_id, name, description, authorized_domains, business_criticality, owner, created_at)
+            INSERT OR REPLACE INTO projects (id, workspace_id, name, description, authorized_domains, business_criticality, owner, created_at, client_name, assessment_type, status, phase, start_date, end_date, progress, team, risk_summary, updated_at, deleted_at)
 
 
 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 
 
 
@@ -7486,7 +7526,14 @@ class Database:
 
 
 
-                  project.get("created_at", datetime.datetime.now(datetime.timezone.utc).isoformat())))
+                  project.get("created_at", datetime.datetime.now(datetime.timezone.utc).isoformat()),
+                  project.get("client_name"), project.get("assessment_type", "VAPT"),
+                  project.get("status", "IN_PROGRESS"), project.get("phase"),
+                  project.get("start_date"), project.get("end_date"),
+                  int(project.get("progress") or 0),
+                  json.dumps(project["team"]) if isinstance(project.get("team"), (list, dict)) else project.get("team"),
+                  json.dumps(project["risk_summary"]) if isinstance(project.get("risk_summary"), (list, dict)) else project.get("risk_summary"),
+                  datetime.datetime.now(datetime.timezone.utc).isoformat(), project.get("deleted_at")))
 
 
 

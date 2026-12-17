@@ -816,3 +816,10 @@ button:disabled,
         scroll-behavior: auto !important;
     }
 }
+
+/* VAPT Projects detail tabs */
+.pj-tab.active {
+    background: color-mix(in srgb, var(--brand, #38bdf8) 85%, #000000) !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+}
