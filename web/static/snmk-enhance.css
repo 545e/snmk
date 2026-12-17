@@ -735,3 +735,78 @@ button:disabled,
 .mi-list { margin: 4px 0 10px 18px; font-size: 12px; color: var(--text-body); }
 .mi-subtitle { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin: 12px 0 4px; }
 .mi-pill { display: inline-block; background: var(--bg-subtle); border-radius: 999px; padding: 2px 8px; font-size: 11px; margin: 2px; }
+
+
+/* =====================================================================
+   SNMK VAPT visual refresh
+   Semantic colors and accessible hierarchy for authorized assessments.
+   Additive only: existing layout and behavior remain unchanged.
+   ===================================================================== */
+:root {
+    --vapt-navy: #081426;
+    --vapt-sidebar: #0D1B33;
+    --vapt-primary: #2563EB;
+    --vapt-primary-hover: #1D4ED8;
+    --vapt-focus: #60A5FA;
+    --vapt-verified: #16A34A;
+    --vapt-critical: #DC2626;
+    --vapt-high: #EA580C;
+    --vapt-medium: #D97706;
+    --vapt-low: #0891B2;
+    --vapt-info: #7C3AED;
+}
+[data-theme="light"] {
+    --bg-main: #F4F7FB;
+    --bg-sidebar: #0D1B33;
+    --bg-card: #FFFFFF;
+    --bg-subtle: #F4F7FB;
+    --border: #D9E2F0;
+    --border-hover: #B8C7DB;
+    --border-active: #2563EB;
+    --text-title: #0F172A;
+    --text-body: #334155;
+    --text-muted: #64748B;
+    --brand: #2563EB;
+    --brand-hover: #1D4ED8;
+    --brand-light: rgba(37, 99, 235, .12);
+}
+[data-theme="dark"] {
+    --bg-main: #081426;
+    --bg-sidebar: #0D1B33;
+    --bg-card: #111C2E;
+    --bg-subtle: #17243A;
+    --border: #263753;
+    --border-hover: #3B5275;
+    --border-active: #60A5FA;
+    --text-title: #F8FAFC;
+    --text-body: #CBD5E1;
+    --text-muted: #94A3B8;
+    --brand: #2563EB;
+    --brand-hover: #1D4ED8;
+    --brand-light: rgba(37, 99, 235, .18);
+}
+:where(button, a, input, select, textarea):focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--vapt-focus) 75%, transparent);
+    outline-offset: 2px;
+}
+.soc-kpi-card, .soc-panel-card, .dashboard-card, .stat-card {
+    border-color: var(--border);
+    box-shadow: 0 8px 24px rgba(8, 20, 38, .08);
+}
+.sev-tag.sev-crit, .severity-critical { color: #991B1B; background: #FEE2E2; border-color: #FCA5A5; }
+.sev-tag.sev-high, .severity-high { color: #9A3412; background: #FFEDD5; border-color: #FDBA74; }
+.sev-tag.sev-medium, .severity-medium { color: #92400E; background: #FEF3C7; border-color: #FCD34D; }
+.sev-tag.sev-low, .severity-low { color: #155E75; background: #CFFAFE; border-color: #67E8F9; }
+.sev-tag.sev-info, .severity-info, .severity-informational { color: #5B21B6; background: #EDE9FE; border-color: #C4B5FD; }
+.swa-sidebar-link.active, .swa-sidebar-link[aria-current="page"] {
+    background: linear-gradient(90deg, var(--vapt-primary), var(--vapt-primary-hover));
+    color: #FFFFFF;
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
