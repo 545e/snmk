@@ -70,10 +70,14 @@ def test_list_get_patch_delete_flow():
     data = patched.json()["data"]
     assert (data["status"], data["progress"], data["phase"]) == ("IN_PROGRESS", 40, "testing")
 
-    assert client.delete(f"/api/v1/projects/{pid}").status_code == 200
-    assert client.get(f"/api/v1/projects/{pid}").status_code == 404
-    assert client.patch(f"/api/v1/projects/{pid}", json={"status": "Completed"}).status_code == 404
-    assert client.delete(f"/api/v1/projects/{pid}").status_code == 404
+    deleted = client.delete(f"/api/v1/projects/{pid}")
+    assert deleted.status_code == 200
+    missing = client.get(f"/api/v1/projects/{pid}")
+    assert missing.status_code == 404
+    update_missing = client.patch(f"/api/v1/projects/{pid}", json={"status": "Completed"})
+    assert update_missing.status_code == 404
+    repeated = client.delete(f"/api/v1/projects/{pid}")
+    assert repeated.status_code == 404
     assert all(p["id"] != pid for p in client.get("/api/v1/projects").json()["data"])
 
 

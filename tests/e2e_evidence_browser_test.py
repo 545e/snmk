@@ -66,11 +66,8 @@ def main() -> int:
     db.save_finding(finding)
     seeded = 0
     for record in build_evidence_from_finding(finding):
-        try:
-            db.save_evidence(record.model_dump())
-            seeded += 1
-        except Exception:
-            pass
+        db.save_evidence(record.model_dump())
+        seeded += 1
     print("seeded evidence records:", seeded)
 
     class ServerThread(threading.Thread):

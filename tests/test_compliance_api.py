@@ -49,8 +49,10 @@ def test_custom_control_crud(compliance):
     assert listed["total"] == 1
     overview = client.get("/api/v1/compliance/overview").json()
     assert "CUSTOM" in overview["frameworks"]
-    assert client.delete("/api/v1/compliance/controls/CUST-1").status_code == 200
-    assert client.delete("/api/v1/compliance/controls/CUST-1").status_code == 404
+    deleted = client.delete("/api/v1/compliance/controls/CUST-1")
+    assert deleted.status_code == 200
+    repeated = client.delete("/api/v1/compliance/controls/CUST-1")
+    assert repeated.status_code == 404
 
 
 def test_assess_persists_mappings(compliance):
