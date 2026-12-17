@@ -8,7 +8,6 @@
     'use strict';
 
     let wsCurrentScan = null;
-    let wsPollTimer = null;
     let wsAbort = null;
 
     const $ = (id) => document.getElementById(id);
