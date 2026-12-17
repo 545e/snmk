@@ -131,6 +131,17 @@ def run(device=None):
         else:
             results.append(("ai answer rendered", False))
             print("[debug] status:", page.inner_text("#wsStatus"))
+
+        # A second scan of the same target makes the comparison available.
+        page.click("#wsStartBtn")
+        page.wait_for_function(
+            "() => /completed|failed|cancelled/i.test(document.getElementById('wsStatus').textContent)",
+            timeout=120000)
+        page.click("#wsCompareBtn")
+        page.wait_for_function(
+            "() => /Compared with|No previous/.test(document.getElementById('wsComparePanel').textContent)",
+            timeout=30000)
+        results.append(("comparison rendered", "Compared with" in page.inner_text("#wsComparePanel")))
         page.wait_for_timeout(500)
         results.append(("history row created", page.evaluate("() => document.querySelectorAll('#wsHistoryBody tr').length") >= 1))
         ctx.close()
