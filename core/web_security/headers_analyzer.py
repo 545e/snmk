@@ -71,8 +71,6 @@ HEADER_SPECS: dict[str, dict[str, str]] = {
     },
 }
 
-_SAFE_REFERRER = {"no-referrer", "strict-origin-when-cross-origin", "same-origin",
-                  "strict-origin", "no-referrer-when-downgrade"}
 _WEAK_REFERRER = {"unsafe-url", "origin-when-cross-origin", "origin"}
 
 
