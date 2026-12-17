@@ -369,6 +369,22 @@ pytest --cov=core --cov=web --cov=agents
 - `tests/test_integrations_and_ai_models.py`: API key encryption, secret masking, and model management.
 - `tests/test_gen3_navigation_acceptance.py`: View isolation and hash routing.
 - `tests/test_expanded_cyber_coverage.py`: Expanded SQLi, XSS, and multi-class injection coverage.
+- `tests/test_dsa_signatures.py`: Deterministic pattern gates and signature matching.
+- `tests/test_dsa_pass3.py`: DSA regression coverage for caching, ranking, pagination, and bounded queries.
+
+### Data Structures & Algorithms (DSA)
+
+DSA code stays with the subsystem it optimizes. The canonical repository layout and complexity rules are documented in [STRUCTURE.md](STRUCTURE.md).
+
+From the Windows installation path:
+
+```powershell
+cd E:\\SNMK
+.\\venv\\Scripts\\python.exe -m pytest -q tests/test_dsa_signatures.py tests/test_dsa_pass3.py
+.\\venv\\Scripts\\python.exe benchmarks\\dsa_transformation_bench.py
+```
+
+The benchmark reports measured results; it does not fabricate performance claims. Do not move `core/`, `web/`, `agents/`, `plugins/`, or `services/` solely to make the directory tree look cleaner.
 
 ---
 
@@ -398,6 +414,9 @@ ps aux | grep run.py
 
 Comprehensive documentation is available in the `docs/` directory:
 - [Master API Inventory & Endpoints](docs/API_INVENTORY.md)
+- [Repository Structure and DSA Map](STRUCTURE.md)
+- [DSA Engineering Report](docs/DSA_ENGINEERING_REPORT.md)
+- [DSA Optimization Report](docs/DSA_OPTIMIZATION_REPORT.md)
 - [Complete Architecture](docs/SNMK_COMPLETE_ARCHITECTURE.md)
 - [Tool Inventory](docs/SNMK_TOOL_INVENTORY.md)
 - [Integration Status](docs/SNMK_INTEGRATION_STATUS.md)

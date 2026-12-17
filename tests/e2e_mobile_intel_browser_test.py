@@ -22,15 +22,14 @@ _REPO_ROOT = os.getcwd()
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-# Isolated database so the check does not touch the development data.
-_TMP = tempfile.mkdtemp(prefix="snmk_mi_e2e_")
-os.environ["SNMK_DB_PATH"] = os.path.join(_TMP, "mi.db")
-os.environ["HEADLESS"] = "1"
+# The isolated database is configured only by main(), so importing this file
+# during the normal pytest suite cannot replace the suite database.
+_TMP = None
 
 import uvicorn
 from playwright.sync_api import sync_playwright
 
-from web.server import app
+app = None
 
 PORT = 8774
 
@@ -115,6 +114,13 @@ def run(device=None):
 
 
 def main():
+    global app, _TMP
+    # Configure the isolated E2E database before importing the application.
+    _TMP = tempfile.mkdtemp(prefix="snmk_mi_e2e_")
+    os.environ["SNMK_DB_PATH"] = os.path.join(_TMP, "mi.db")
+    os.environ["HEADLESS"] = "1"
+    from web.server import app as server_app
+    app = server_app
     server = ServerThread()
     server.start()
     if not wait_for_server():

@@ -15,7 +15,8 @@ from urllib.parse import urlparse
 # Sensitive keys whose values must ALWAYS be redacted in diagnostic logs
 SENSITIVE_KEY_NAMES = {
     "api_key", "secret", "password", "token", "private_key", "master_key",
-    "encryption_key", "auth", "passwd", "credential", "jwt_secret", "hec_token"
+    "encryption_key", "auth", "passwd", "credential", "jwt_secret", "hec_token",
+    "database_url", "database_uri", "mongodb_uri", "redis_url", "dsn", "webhook"
 }
 
 # Known placeholder values that indicate unconfigured keys
@@ -114,7 +115,11 @@ def get_masked_config() -> dict[str, Any]:
     masked: dict[str, Any] = {}
     for k, v in sorted(os.environ.items()):
         if k.startswith(("SWA_", "SNMK_")) or "API_KEY" in k or "TOKEN" in k:
-            if is_sensitive_key(k):
+            if k.upper().endswith(("_URL", "_URI", "_DSN")) or "WEBHOOK" in k.upper():
+                # Connection strings, including URL path segments, can embed
+                # credentials. Neither a prefix nor a suffix is safe here.
+                masked[k] = "********" if v else ""
+            elif is_sensitive_key(k):
                 masked[k] = mask_secret(v)
             else:
                 masked[k] = v
@@ -155,9 +160,12 @@ def validate_environment(strict_production: bool = False) -> dict[str, Any]:
     ai_provider = os.environ.get("SNMK_AI_PROVIDER") or get_str("SWA_AI_PROVIDER", "auto")
     base_url = os.environ.get("SNMK_AI_BASE_URL") or get_str("SWA_AI_BASE_URL", "")
     if base_url:
-        parsed = urlparse(base_url)
-        if parsed.scheme not in ("http", "https"):
-            warnings.append(f"AI Base URL should use http or https scheme: {base_url}")
+        try:
+            parsed = urlparse(base_url)
+            if parsed.scheme not in ("http", "https") or not parsed.hostname:
+                warnings.append("AI Base URL should use http or https and include a hostname.")
+        except ValueError:
+            warnings.append("AI Base URL is malformed.")
 
     return {
         "valid": len(issues) == 0,
