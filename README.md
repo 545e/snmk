@@ -330,7 +330,7 @@ Once started, SNMK exposes the following endpoints:
 
 SNMK integrates 14 primary navigation views:
 
-1. **Dashboard**: Real-time SOC overview, threat velocity, security posture grade, and recent scans.
+1. **Dashboard**: Real-time VAPT overview, threat velocity, security posture grade, and recent scans.
 2. **Assessments**: Start new scans, configure scan profiles (Passive, Standard, Lab, Aggressive), and monitor active tasks.
 3. **Assets**: Live asset inventory with IP mappings, HTTP status, TLS certificates, and parent domains.
 4. **Vulnerabilities**: Finding explorer with severity badges, CVE references, verifiable cURL PoCs, and CVSS scores.
@@ -369,7 +369,7 @@ pytest --cov=core --cov=web --cov=agents
 ```
 
 ### Key Test Suites
-- `tests/test_api_and_dashboard.py`: Core REST APIs and SOC navigation dispatches.
+- `tests/test_api_and_dashboard.py`: Core REST APIs and VAPT navigation dispatches.
 - `tests/test_system_status.py`: Honest component health diagnostics and reachability.
 - `tests/test_deployment_readiness.py`: Database integrity, WAL mode, and online zero-downtime backup.
 - `tests/test_integrations_and_ai_models.py`: API key encryption, secret masking, and model management.
