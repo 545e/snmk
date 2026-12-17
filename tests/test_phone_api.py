@@ -20,7 +20,7 @@ def store(tmp_path, monkeypatch):
     monkeypatch.setenv("PHONE_LOOKUP_RATE_LIMIT", "1000")
     monkeypatch.setenv("PHONE_LOOKUP_REQUIRE_AUTHORIZATION", "true")
     yield isolated
-    monkeypatch.undo()
+
 
 
 def _lookup(auth="AUTH-API-1"):

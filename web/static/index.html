@@ -163,6 +163,11 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
                 <span>Web Security</span>
             </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemWebSecurityHeaders" onclick="navToView('web_security_headers')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><line x1="8" y1="11" x2="16" y2="11"></line><line x1="8" y1="15" x2="13" y2="15"></line></svg>
+                <span>Headers &amp; Clickjacking</span>
+                <span class="nav-badge" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-size: 9px; padding: 1px 5px; border-radius: 4px; margin-left: auto;">NEW</span>
+            </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemNetworkSecurity" onclick="navToView('network_security')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                 <span>Network Security</span>
@@ -2398,6 +2403,162 @@
                 <div id="miConsentStatus" class="mi-status" role="status" aria-live="polite"></div>
             </div>
         </div><!-- /viewMobileIntel -->
+
+        <!-- WEB SECURITY HEADERS & CLICKJACKING ANALYZER VIEW -->
+        <div id="viewWebSecurityHeaders" class="swa-view">
+            <div class="swa-view-header" style="margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div>
+                    <h2 class="swa-view-title" style="font-size: 22px; font-weight: 800; color: var(--text-title); margin: 0 0 6px 0; display: flex; align-items: center; gap: 10px;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><line x1="8" y1="11" x2="16" y2="11"></line><line x1="8" y1="15" x2="13" y2="15"></line></svg>
+                        Web Security Headers &amp; Clickjacking
+                        <span class="nav-badge" style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-size: 10px; padding: 2px 8px; border-radius: 6px; font-weight:700;">AUTHORIZED</span>
+                    </h2>
+                    <p class="swa-view-subtitle" style="font-size: 13.5px; color: var(--text-muted); margin: 0;">Passive header analysis with SSRF-guarded fetching, evidence hashing and honest verification states.</p>
+                </div>
+                <div class="swa-view-actions" style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary" onclick="wsLoadHistory()" style="padding: 7px 14px; font-size: 12.5px;">Refresh History</button>
+                </div>
+            </div>
+
+            <div class="mi-notice">
+                <strong>Authorized use only.</strong> Only scan systems you are permitted to test. The scanner performs one GET request per redirect hop, stores redacted evidence, and never claims a site is secure because headers are present. Clickjacking results are header-based; no overlay is built and no browser rendering is attempted.
+            </div>
+
+            <!-- Scan form -->
+            <div class="mi-card">
+                <div class="mi-card-title">Target &amp; Authorization</div>
+                <div class="mi-form-row">
+                    <label class="mi-field mi-field-grow">
+                        <span>Target URL (http/https)</span>
+                        <input id="wsTargetInput" class="mi-input" placeholder="https://example.com/" maxlength="2048" autocomplete="off">
+                    </label>
+                    <label class="mi-field">
+                        <span>Scan profile</span>
+                        <select id="wsProfileSelect" class="mi-input">
+                            <option value="quick">Quick (headers)</option>
+                            <option value="standard" selected>Standard (headers + clickjacking)</option>
+                            <option value="deep">Deep (standard + AI explanation)</option>
+                        </select>
+                    </label>
+                    <label class="mi-field">
+                        <span>Assessment ID (optional)</span>
+                        <input id="wsAssessmentId" class="mi-input" placeholder="ASSESS-2026-001" maxlength="120">
+                    </label>
+                </div>
+                <div class="mi-form-row">
+                    <label class="mi-check"><input type="checkbox" id="wsAuthConfirm"> I confirm I am authorized to test this target.</label>
+                    <label class="mi-check"><input type="checkbox" id="wsLabMode"> Lab mode (private/loopback targets)</label>
+                    <span id="wsLabIndicator" class="mi-pill">Lab mode: off</span>
+                    <div class="mi-actions">
+                        <button class="btn btn-primary" id="wsStartBtn" onclick="wsStartScan('headers')">Start Header Scan</button>
+                        <button class="btn btn-secondary" id="wsClickjackBtn" onclick="wsStartScan('clickjacking')">Test Clickjacking</button>
+                        <button class="btn btn-secondary" id="wsCancelBtn" onclick="wsCancelScan()" disabled>Cancel</button>
+                    </div>
+                </div>
+                <div id="wsStatus" class="mi-status" role="status" aria-live="polite"></div>
+                <div class="ws-progress"><div id="wsProgressBar" class="ws-progress-bar" style="width:0%"></div></div>
+            </div>
+
+            <!-- Summary -->
+            <div class="mi-cards">
+                <div class="mi-stat"><div class="mi-stat-label">Score</div><div class="mi-stat-value" id="wsScore">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Grade</div><div class="mi-stat-value" id="wsGrade">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">HTTP status</div><div class="mi-stat-value" id="wsHttpStatus">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Final URL</div><div class="mi-stat-value" id="wsFinalUrl" style="font-size:11px;">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Evidence SHA-256</div><div class="mi-stat-value" id="wsEvidenceHash" style="font-size:10px; font-family:var(--mono);">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Scanner</div><div class="mi-stat-value" id="wsScannerVersion" style="font-size:11px;">&mdash;</div></div>
+            </div>
+
+            <div class="mi-two-col">
+                <!-- Findings -->
+                <div class="mi-card">
+                    <div class="mi-card-title" style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>Findings</span>
+                        <select id="wsSeverityFilter" class="mi-input" style="max-width:170px;" onchange="wsRenderFindings()">
+                            <option value="">All severities</option>
+                            <option>Critical</option><option>High</option><option>Medium</option><option>Low</option><option>Informational</option>
+                        </select>
+                    </div>
+                    <div class="mi-table-wrap">
+                        <table class="custom-table">
+                            <thead><tr><th>Severity</th><th>Title</th><th>Verification</th></tr></thead>
+                            <tbody id="wsFindingsBody"><tr><td colspan="3" class="mi-muted">No scan yet.</td></tr></tbody>
+                        </table>
+                    </div>
+                    <div class="mi-subtitle">Remediation guidance</div>
+                    <ul id="wsRemediationList" class="mi-list"><li class="mi-muted">Run a scan to see remediation.</li></ul>
+                </div>
+
+                <!-- Clickjacking + redirects -->
+                <div class="mi-card">
+                    <div class="mi-card-title">Clickjacking Protection</div>
+                    <div id="wsClickjackingPanel" class="mi-muted">No scan yet.</div>
+                    <div class="mi-subtitle">Redirect chain</div>
+                    <ol id="wsRedirectChain" class="mi-list"><li class="mi-muted">None observed.</li></ol>
+                </div>
+            </div>
+
+            <!-- Header observations -->
+            <div class="mi-card">
+                <div class="mi-card-title">Header Observations</div>
+                <div class="mi-table-wrap">
+                    <table class="custom-table">
+                        <thead><tr><th>Header</th><th>Status</th><th>Risk</th><th>Observed value</th><th>CWE</th><th>Verification</th></tr></thead>
+                        <tbody id="wsObservationsBody"><tr><td colspan="6" class="mi-muted">No scan yet.</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Response metadata -->
+            <div class="mi-card">
+                <div class="mi-card-title">Response Metadata (redacted)</div>
+                <details>
+                    <summary class="mi-muted" style="cursor:pointer;">Show raw header evidence</summary>
+                    <pre id="wsMetadataPre" class="ws-pre">No evidence yet.</pre>
+                </details>
+            </div>
+
+            <!-- AI explanation -->
+            <div class="mi-card">
+                <div class="mi-card-title">AI Assistant (explains stored evidence only)</div>
+                <div class="mi-form-row">
+                    <label class="mi-field mi-field-grow">
+                        <span>Question</span>
+                        <input id="wsAiQuestion" class="mi-input" placeholder="What should I fix first?" maxlength="500">
+                    </label>
+                    <div class="mi-actions"><button class="btn btn-secondary" id="wsAiBtn" onclick="wsExplain()" disabled>Explain</button></div>
+                </div>
+                <div id="wsAiAnswer" class="mi-muted">Run a scan, then ask for an explanation.</div>
+            </div>
+
+            <!-- Exports / compare -->
+            <div class="mi-card">
+                <div class="mi-card-title">Reports</div>
+                <div class="mi-form-row">
+                    <div class="mi-actions" style="margin-left:0;">
+                        <button class="btn btn-secondary" onclick="wsExport('json')" id="wsExportJson" disabled>JSON</button>
+                        <button class="btn btn-secondary" onclick="wsExport('csv')" id="wsExportCsv" disabled>CSV</button>
+                        <button class="btn btn-secondary" onclick="wsExport('html')" id="wsExportHtml" disabled>HTML</button>
+                        <button class="btn btn-secondary" onclick="wsExport('pdf')" id="wsExportPdf" disabled>PDF</button>
+                        <button class="btn btn-secondary" onclick="wsPrint()" id="wsPrintBtn" disabled>Print-friendly</button>
+                        <button class="btn btn-secondary" onclick="wsRetest()" id="wsRetestBtn" disabled>Retest</button>
+                        <button class="btn btn-secondary" onclick="wsCompare()" id="wsCompareBtn" disabled>Compare with previous</button>
+                    </div>
+                </div>
+                <div id="wsComparePanel" class="mi-muted">No comparison yet.</div>
+            </div>
+
+            <!-- History -->
+            <div class="mi-card">
+                <div class="mi-card-title">Scan History</div>
+                <div class="mi-table-wrap">
+                    <table class="custom-table">
+                        <thead><tr><th>Scan</th><th>Type</th><th>Target</th><th>Status</th><th>Score</th><th>Created</th><th>Actions</th></tr></thead>
+                        <tbody id="wsHistoryBody"><tr><td colspan="7" class="mi-muted">No scans yet.</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div><!-- /viewWebSecurityHeaders -->
 
         <!-- UNIVERSAL VULNERABILITY SCANNER VIEW -->
         <div id="viewUniversalScanner" class="swa-view">
@@ -8601,6 +8762,7 @@ Content-Type: application/json
     <script src="digital_forensics.js"></script>
 <script src="security_modules.js?v=1.0.0"></script>
 <script src="phone.js?v=1.0.0"></script>
+<script src="web_security_headers.js?v=1.0.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
 <div id="apiKeyModal" class="modal-custom-overlay" style="display: none;">

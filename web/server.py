@@ -7633,6 +7633,11 @@ app.include_router(phone_router)
 
 app.include_router(location_router)
 
+# Include Web Security Headers analysis and Clickjacking assessment (v1 API)
+from web.web_security_api import router as websec_router
+
+app.include_router(websec_router)
+
 # Include Digital Forensics & Data Recovery Router
 from web.forensics_api import forensics_router
 app.include_router(forensics_router)
