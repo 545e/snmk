@@ -15334,10 +15334,11 @@ function syncSocMetrics(targetScanId) {
                         const sev = (f.severity || 'LOW').toUpperCase();
                         const sevClass = sev === 'CRITICAL' ? 'sev-crit' : (sev === 'HIGH' ? 'sev-high' : (sev === 'MEDIUM' ? 'sev-med' : 'sev-low'));
                         const title = escapeHtml(f.title || f.name || 'Discovered Security Finding');
-                        const url = escapeHtml(f.target_url || f.url || 'http://127.0.0.1:8000');
-                        const cwe = escapeHtml(f.cwe || f.cwe_id || 'CWE-16');
+                        const url = escapeHtml(f.target_url || f.url || 'Target not recorded');
+                        const cwe = escapeHtml(f.cwe || f.cwe_id || 'Mapping pending');
                         const cvss = formatCvssScore(f.cvss_score);
-                        const pocCurl = f.curl_poc || `curl -i -X GET "${url}"`;
+                        const evidenceLabel = f.verified || f.poc_verified || f.validation_status === 'verified' ? '✓ Evidence verified' : 'Evidence pending validation';
+                        const pocCurl = f.curl_poc || '';
 
                         return `
                             <div class="soc-finding-feed-item">
@@ -15348,10 +15349,10 @@ function syncSocMetrics(targetScanId) {
                                 <div class="soc-finding-meta">
                                     <span>${url}</span>
                                     <span>${cwe}</span>
-                                    <span style="color: #34D399;">✓ PoC Verified</span>
+                            <span style="color: ${f.verified || f.poc_verified || f.validation_status === 'verified' ? '#34D399' : '#fbbf24'};">${evidenceLabel}</span>
                                 </div>
                                 <div class="soc-finding-actions">
-                                    <button class="btn-soc-action" onclick="copyFindingCurl('${escapeHtml(pocCurl)}')">📋 Copy cURL PoC</button>
+                            ${pocCurl ? `<button class="btn-soc-action" onclick="copyFindingCurl('${escapeHtml(pocCurl)}')">📋 Copy evidence command</button>` : ''}
                                     <button class="btn-soc-action" onclick="triggerCopilotDefensivePatch()">🛡️ WAF Patch</button>
                                     <button class="btn-soc-action" onclick="navToView('vulnerabilities')">Inspect</button>
                                 </div>
@@ -15459,6 +15460,8 @@ function syncSocTargetScope() {
     const input = document.getElementById('targetInput');
     const ctx = document.getElementById('ctxTargetText');
     const target = String((input && input.value) || (ctx && ctx.textContent) || '').trim() || 'No target selected';
+    const vaptTarget = document.getElementById('vaptAuthorizedTarget');
+    if (vaptTarget) vaptTarget.textContent = target;
     const kpi = document.getElementById('socKpiTarget');
     if (kpi) kpi.textContent = target;
     const telemetry = document.getElementById('socKpiTargetTelemetry');
@@ -15484,9 +15487,48 @@ function syncSocTargetScope() {
         const state = inScope ? 'Authorized scope'
             : (scope.lab_mode_globally_enabled ? 'Lab mode enabled' : 'Scope not authorized');
         telemetry.textContent = `${state} · UI ${frontendOrigin} · API ${backendOrigin}`;
+        const scopeState = document.getElementById('vaptScopeStateText');
+        if (scopeState) scopeState.textContent = state;
+        const scopeDot = document.querySelector('.vapt-state-dot');
+        if (scopeDot) scopeDot.style.background = inScope || scope.lab_mode_globally_enabled ? '#22c55e' : '#fbbf24';
     }).catch(() => {
         telemetry.textContent = `API ${backendOrigin} unreachable`;
+        const scopeState = document.getElementById('vaptScopeStateText');
+        if (scopeState) scopeState.textContent = 'Scope status unavailable';
     });
+}
+
+// Keep the VAPT workspace summary tied to the existing global context and
+// assessment telemetry. These values are read-only UI mirrors; they never
+// invent scan state or evidence when the backend has not recorded it.
+function syncVaptWorkspaceContext() {
+    const mirror = (sourceId, targetId, fallback) => {
+        const source = document.getElementById(sourceId);
+        const target = document.getElementById(targetId);
+        if (!target) return;
+        const value = source && source.textContent ? source.textContent.trim() : '';
+        if (value && value !== '--') target.textContent = value;
+        else if (fallback) target.textContent = fallback;
+    };
+    mirror('ctxWorkspaceName', 'vaptWorkspaceName', 'Workspace unavailable');
+    mirror('ctxProjectName', 'vaptProjectName', 'Project unavailable');
+    mirror('ctxTargetText', 'vaptAuthorizedTarget', 'No target selected');
+    mirror('activeScanProfile', 'vaptAssessmentProfile', 'No assessment selected');
+    const date = document.getElementById('activeScanDate');
+    const last = document.getElementById('vaptLastAssessment');
+    if (last && date && date.textContent && date.textContent.trim() !== '--') last.textContent = date.textContent.trim();
+    const status = document.getElementById('activeScanStatusPill');
+    const evidence = document.getElementById('vaptEvidenceStatus');
+    if (evidence && status && status.textContent && status.textContent.trim() !== 'READY') {
+        evidence.textContent = status.textContent.trim() === 'COMPLETED' ? 'Assessment complete; evidence review required' : `Assessment ${status.textContent.trim().toLowerCase()}`;
+    }
+}
+
+function toggleVaptToolsPanel() {
+    const panel = document.getElementById('vaptToolsPanel');
+    if (!panel) return;
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 // Hook into initial page lifecycle
@@ -15495,11 +15537,13 @@ if (document.readyState === 'loading') {
         syncSocMetrics();
         syncSocAgentFleet();
         syncSocTargetScope();
+        syncVaptWorkspaceContext();
     });
 } else {
     syncSocMetrics();
     syncSocAgentFleet();
     syncSocTargetScope();
+    syncVaptWorkspaceContext();
 }
 
 
@@ -15544,10 +15588,11 @@ function renderFilteredFindings() {
         const sev = (f.severity || 'LOW').toUpperCase();
         const sevClass = sev === 'CRITICAL' ? 'sev-crit' : (sev === 'HIGH' ? 'sev-high' : (sev === 'MEDIUM' ? 'sev-med' : 'sev-low'));
         const title = escapeHtml(f.title || f.name || 'Discovered Security Finding');
-        const url = escapeHtml(f.target_url || f.url || 'http://127.0.0.1:8000');
-        const cwe = escapeHtml(f.cwe || f.cwe_id || 'CWE-16');
+        const url = escapeHtml(f.target_url || f.url || 'Target not recorded');
+        const cwe = escapeHtml(f.cwe || f.cwe_id || 'Mapping pending');
         const cvss = formatCvssScore(f.cvss_score);
-        const pocCurl = f.curl_poc || `curl -i -X GET "${url}"`;
+        const evidenceLabel = f.verified || f.poc_verified || f.validation_status === 'verified' ? '✓ Evidence verified' : 'Evidence pending validation';
+        const pocCurl = f.curl_poc || '';
 
         return `
             <div class="soc-finding-feed-item">
@@ -15558,10 +15603,10 @@ function renderFilteredFindings() {
                 <div class="soc-finding-meta">
                     <span>${url}</span>
                     <span>${cwe}</span>
-                    <span style="color: #34D399;">✓ PoC Verified</span>
+                    <span style="color: ${f.verified || f.poc_verified || f.validation_status === 'verified' ? '#34D399' : '#fbbf24'};">${evidenceLabel}</span>
                 </div>
                 <div class="soc-finding-actions">
-                    <button class="btn-soc-action" onclick="copyFindingCurl('${escapeHtml(pocCurl)}', '${escapeHtml(title)}')">📋 Copy cURL PoC</button>
+                    ${pocCurl ? `<button class="btn-soc-action" onclick="copyFindingCurl('${escapeHtml(pocCurl)}', '${escapeHtml(title)}')">📋 Copy evidence command</button>` : ''}
                     <button class="btn-soc-action" onclick="triggerCopilotDefensivePatch('${escapeHtml(f.id || '')}')">🛡️ WAF Patch</button>
                     <button class="btn-soc-action" onclick="navToView('vulnerabilities')">Inspect</button>
                 </div>
