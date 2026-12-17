@@ -73,7 +73,7 @@
                 </div>
                 <div>
                     <div class="brand-title brand-title-cyber" style="font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.3px;">SNMK <span style="font-size: 12px; color: #38BDF8; font-weight: 600;">VAPT</span></div>
-                    <div class="brand-badge" style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; font-size: 9.5px; padding: 2px 7px; border-radius: 4px; font-weight: 700; border: 1px solid rgba(56, 189, 248, 0.3);">Autonomous Cyber Hub</div>
+                    <div class="brand-badge" style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; font-size: 9.5px; padding: 2px 7px; border-radius: 4px; font-weight: 700; border: 1px solid rgba(56, 189, 248, 0.3);">Authorized Assessment Platform</div>
                 </div>
             </a>
             <button class="btn-sidebar-toggle" onclick="toggleSidebarCollapse()" title="Toggle Sidebar Collapse" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; padding:4px;">
@@ -83,10 +83,10 @@
 
         <!-- Sidebar Navigation (Maintains soc-nav-bar and all required view dispatches) -->
                 <!-- Sidebar Navigation (Maintains soc-nav-bar and all required view dispatches) -->
-        <nav class="swa-sidebar-nav soc-nav-bar" id="socTopNav" aria-label="Security operations navigation">
+        <nav class="swa-sidebar-nav soc-nav-bar" id="socTopNav" aria-label="VAPT navigation">
             <div class="nav-sec" style="--sec:#6366f1">
             <!-- OVERVIEW -->
-            <div class="swa-sidebar-group-title">OVERVIEW</div>
+            <div class="swa-sidebar-group-title">VAPT WORKSPACE</div>
             <button class="swa-sidebar-link soc-nav-item active" id="navItemDashboard" onclick="navToView('dashboard')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
                 <span>Dashboard</span>
@@ -99,8 +99,7 @@
 
             </div>
             <div class="nav-sec" style="--sec:#3b82f6">
-            <!-- VAPT OPERATIONS -->
-            <div class="swa-sidebar-group-title">VAPT OPERATIONS</div>
+            <div class="swa-sidebar-group-title">ASSESSMENT OPERATIONS</div>
             <button class="swa-sidebar-link soc-nav-item" id="navItemProjects" onclick="navToView('projects')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
                 <span>Projects</span>
@@ -444,10 +443,10 @@
             </div>
         </header>
 
-        <!-- Master Horizontal SOC Top Navigation Bar (Always Visible Across All Screen Sizes) -->
+        <!-- Master VAPT Top Navigation Bar (Always Visible Across All Screen Sizes) -->
         <nav class="soc-top-strip" id="socTopStrip" aria-label="Security operations quick navigation">
             <button class="soc-nav-item active" id="topNavDashboard" onclick="navToView('dashboard')">
-                <span>⚡ Dashboard</span>
+                <span>⚡ VAPT Dashboard</span>
             </button>
             <button class="soc-nav-item" id="topNavAssessments" onclick="navToView('assessments')">
                 <span>🎯 Assessments</span>
@@ -527,7 +526,7 @@
              CYBER AI EXECUTIVE COMMAND CENTER (Match Reference UI)
              ========================================================== -->
                 <!-- ==========================================================
-             SNMK AUTONOMOUS CYBERSECURITY SOC COMMAND CENTER
+             SNMK AUTHORIZED VAPT COMMAND CENTER
              ========================================================== -->
         <!-- 4 Enterprise Cybersecurity KPI Cards -->
         <div class="swa-soc-kpi-grid">
@@ -555,7 +554,7 @@
             <!-- Card 2: Autonomous AI Agents Workforce (count from the runtime registry) -->
             <button type="button" class="soc-kpi-card swa-plain swa-plain-block" onclick="navToView('agents')" style="cursor: pointer;" title="Click to inspect registered specialist agents">
                 <div class="soc-kpi-header">
-                    <span class="soc-kpi-title">Assessment Engine</span>
+                    <span class="soc-kpi-title">Assessment Agents</span>
                     <div class="soc-kpi-icon-disc disc-agents">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00D2FF" stroke-width="2.2"><rect x="3" y="11" width="18" height="10" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><path d="M12 7v4"></path><line x1="8" y1="16" x2="8" y2="16"></line><line x1="16" y1="16" x2="16" y2="16"></line></svg>
                     </div>
@@ -594,7 +593,7 @@
             <!-- Card 4: Target Scope & Perimeter Status -->
             <button type="button" class="soc-kpi-card swa-plain swa-plain-block" onclick="verifyCurrentTargetScope()" style="cursor: pointer;" title="Click to verify RFC-1918 loopback authorization & SSRF guard">
                 <div class="soc-kpi-header">
-                    <span class="soc-kpi-title">Audit Target Scope</span>
+                    <span class="soc-kpi-title">Authorized Target Scope</span>
                     <div class="soc-kpi-icon-disc disc-target">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6366F1" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
                     </div>
@@ -618,13 +617,13 @@
             <div class="soc-launch-bar-top">
                 <div class="soc-launch-title-wrap">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                    <span class="soc-launch-title">Launch Autonomous Security Assessment</span>
+                    <span class="soc-launch-title">Launch Authorized VAPT Assessment</span>
                 </div>
                 <div class="soc-launch-badges">
                     <span class="soc-badge-pill">Passive OSINT</span>
                     <span class="soc-badge-pill">OWASP Top 10</span>
-                    <span class="soc-badge-pill">Verified cURL PoC</span>
-                    <span class="soc-badge-pill">WAF Synthesis</span>
+                    <span class="soc-badge-pill">Evidence collection</span>
+                    <span class="soc-badge-pill">Remediation verification</span>
                 </div>
             </div>
 
@@ -654,7 +653,7 @@
 
             <!-- Profile Selector -->
             <div class="soc-profile-selector">
-                <span class="soc-profile-lbl">AUDIT PROFILE:</span>
+                    <span class="soc-profile-lbl">ASSESSMENT PROFILE:</span>
                 <div class="profile-pills">
                     <button type="button" class="pill-item active swa-plain swa-plain-block" data-profile="standard" onclick="selectProfile('standard', this)">
                         <span>⚡ Standard Assessment</span>
@@ -674,6 +673,11 @@
                         <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="all_tools" onclick="selectProfile('all_tools', this)">
                             <span>🛠️ All Tools Integrated Audit</span>
                         </button>
+                    <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="api_security" onclick="selectProfile('api_security', this)"><span>🔌 API Security</span></button>
+                    <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="web_security" onclick="selectProfile('web_security', this)"><span>🌐 Web Application Security</span></button>
+                    <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="network_assessment" onclick="selectProfile('network_assessment', this)"><span>🛰️ Network Assessment</span></button>
+                    <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="cloud_assessment" onclick="selectProfile('cloud_assessment', this)"><span>☁️ Cloud Security Assessment</span></button>
+                    <button type="button" class="pill-item swa-plain swa-plain-block" data-profile="auth_session" onclick="selectProfile('auth_session', this)"><span>🔐 Authentication &amp; Session Testing</span></button>
                 </div>
             </div>
 
@@ -718,6 +722,32 @@
             </div>
         </div>
 
+        <!-- VAPT control rail: labeled actions remain available on desktop and mobile. -->
+        <div class="vapt-control-rail" id="vaptControlRail" aria-label="Assessment controls">
+            <span class="vapt-control-label">Assessment Controls</span>
+            <button type="button" class="vapt-control-btn" onclick="verifyCurrentTargetScope()" title="Check the selected target against the authorized scope">◎ <span>Scope</span></button>
+            <button type="button" class="vapt-control-btn" onclick="toggleAdvancedOptions()" title="Open assessment options">⚙ <span>Options</span></button>
+            <button type="button" class="vapt-control-btn" onclick="toggleVaptToolsPanel()" title="Show available VAPT tools">▦ <span>Tools</span></button>
+            <button type="button" class="vapt-control-btn" onclick="navToView('vulnerabilities')" title="Review recorded findings">▣ <span>Findings</span></button>
+            <button type="button" class="vapt-control-btn" onclick="navToView('reports')" title="Generate or export assessment reports">▤ <span>Reports</span></button>
+            <button type="button" class="vapt-control-btn" onclick="navToView('forensics')" title="Review collected evidence">◈ <span>Evidence</span></button>
+        </div>
+
+        <section class="vapt-tools-panel" id="vaptToolsPanel" hidden aria-labelledby="vaptToolsTitle">
+            <div class="vapt-panel-heading">
+                <div><span class="vapt-eyebrow">AUTHORIZED TOOL CATALOG</span><h2 id="vaptToolsTitle">VAPT tools and execution status</h2><p>Availability and execution state are supplied by the backend; unavailable or out-of-scope tools remain disabled.</p></div>
+                <button type="button" class="vapt-control-btn" onclick="toggleVaptToolsPanel()" aria-label="Close tools panel">Close</button>
+            </div>
+            <div class="vapt-tool-grid">
+                <article class="vapt-tool-card"><strong>Asset discovery</strong><span>Subdomains, DNS, WHOIS and authorized assets</span><small>Availability: backend status</small><button type="button" disabled>Awaiting status</button></article>
+                <article class="vapt-tool-card"><strong>Service enumeration</strong><span>Ports, services, TLS and HTTP headers</span><small>Safety: non-destructive by default</small><button type="button" disabled>Awaiting status</button></article>
+                <article class="vapt-tool-card"><strong>Web and API assessment</strong><span>OWASP Top 10, crawler and API security checks</span><small>Requires: authorized target</small><button type="button" disabled>Awaiting status</button></article>
+                <article class="vapt-tool-card"><strong>Configuration and SCA</strong><span>Dependency, secret and configuration checks</span><small>Evidence: recorded results only</small><button type="button" disabled>Awaiting status</button></article>
+                <article class="vapt-tool-card"><strong>Validation and evidence</strong><span>Safe reproduction, screenshots and integrity hashes</span><small>Approval: required for active validation</small><button type="button" disabled>Awaiting status</button></article>
+                <article class="vapt-tool-card"><strong>Risk and reporting</strong><span>CVSS, remediation tracking and PDF/JSON/CSV export</span><small>State: no report generated</small><button type="button" disabled>Awaiting status</button></article>
+            </div>
+        </section>
+
         <!-- 2 Core Cybersecurity Panels (100% Real Application Data) -->
         <div class="soc-core-panels-grid">
             <!-- Left Panel: OWASP Top 10 Threat Intelligence & CWE Coverage -->
@@ -741,7 +771,7 @@
                             </div>
                         </div>
                         <div class="owasp-row-right">
-                            <span class="sev-tag sev-low">Passed (0 findings)</span>
+                            <span class="sev-tag sev-low">Not assessed</span>
                         </div>
                     </button>
 
@@ -755,7 +785,7 @@
                             </div>
                         </div>
                         <div class="owasp-row-right">
-                            <span class="sev-tag sev-low">Secure</span>
+                            <span class="sev-tag sev-low">Not assessed</span>
                         </div>
                     </button>
 
@@ -769,7 +799,7 @@
                             </div>
                         </div>
                         <div class="owasp-row-right">
-                            <span class="sev-tag sev-low">Clean (0 Injections)</span>
+                            <span class="sev-tag sev-low">Not assessed</span>
                         </div>
                     </button>
 
@@ -783,7 +813,7 @@
                             </div>
                         </div>
                         <div class="owasp-row-right">
-                            <span class="sev-tag sev-high">4 HIGH Findings</span>
+                            <span class="sev-tag sev-low">Awaiting assessment</span>
                         </div>
                     </button>
 
@@ -797,7 +827,7 @@
                             </div>
                         </div>
                         <div class="owasp-row-right">
-                            <span class="sev-tag sev-low">Verified</span>
+                            <span class="sev-tag sev-low">Not assessed</span>
                         </div>
                     </button>
 
@@ -811,7 +841,7 @@
                             </div>
                         </div>
                         <div class="owasp-row-right">
-                            <span class="sev-tag sev-low">Guarded</span>
+                            <span class="sev-tag sev-low">Not assessed</span>
                         </div>
                     </button>
                 </div>
@@ -822,63 +852,13 @@
                 <div class="soc-panel-header">
                     <div class="soc-panel-title">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                        <span>Live Discovered Findings Feed</span>
+                        <span>Verified Findings</span>
                     </div>
                     <button class="btn btn-xs btn-outline" onclick="navToView('vulnerabilities')" style="font-size: 11px;">View All Findings &rarr;</button>
                 </div>
 
                 <div class="soc-finding-feed-list" id="socFindingsFeedList">
-                    <!-- Item 1: CORS Policy -->
-                    <div class="soc-finding-feed-item">
-                        <div class="soc-finding-top">
-                            <div class="soc-finding-title">Insecure Cross-Origin Resource Sharing (CORS) Policy</div>
-                            <span class="sev-tag sev-high">HIGH &bull; CVSS 7.5</span>
-                        </div>
-                        <div class="soc-finding-meta">
-                            <span>GET http://127.0.0.1:8000</span>
-                            <span>CWE-942</span>
-                            <span style="color: #34D399;">✓ PoC Verified</span>
-                        </div>
-                        <div class="soc-finding-actions">
-                            <button class="btn-soc-action" onclick="triggerCopilotCurlPoc()">📋 Copy cURL PoC</button>
-                            <button class="btn-soc-action" onclick="triggerCopilotDefensivePatch()">🛡️ WAF Patch</button>
-                            <button class="btn-soc-action" onclick="navToView('vulnerabilities')">Inspect</button>
-                        </div>
-                    </div>
-
-                    <!-- Item 2: X-Content-Type-Options -->
-                    <div class="soc-finding-feed-item">
-                        <div class="soc-finding-top">
-                            <div class="soc-finding-title">Missing X-Content-Type-Options: nosniff Header</div>
-                            <span class="sev-tag sev-low">LOW &bull; CVSS 3.5</span>
-                        </div>
-                        <div class="soc-finding-meta">
-                            <span>A05: Security Misconfiguration</span>
-                            <span>CWE-16</span>
-                            <span style="color: #34D399;">✓ PoC Verified</span>
-                        </div>
-                        <div class="soc-finding-actions">
-                            <button class="btn-soc-action" onclick="triggerCopilotCurlPoc()">📋 Copy cURL PoC</button>
-                            <button class="btn-soc-action" onclick="triggerCopilotDefensivePatch()">🛡️ Defensive Patch</button>
-                        </div>
-                    </div>
-
-                    <!-- Item 3: Referrer-Policy -->
-                    <div class="soc-finding-feed-item">
-                        <div class="soc-finding-top">
-                            <div class="soc-finding-title">Missing Referrer-Policy Header</div>
-                            <span class="sev-tag sev-low">LOW &bull; CVSS 3.2</span>
-                        </div>
-                        <div class="soc-finding-meta">
-                            <span>GET https://shmtechnologies.com</span>
-                            <span>CWE-116</span>
-                            <span style="color: #34D399;">✓ PoC Verified</span>
-                        </div>
-                        <div class="soc-finding-actions">
-                            <button class="btn-soc-action" onclick="triggerCopilotCurlPoc()">📋 Copy cURL PoC</button>
-                            <button class="btn-soc-action" onclick="triggerCopilotDefensivePatch()">🛡️ Defensive Patch</button>
-                        </div>
-                    </div>
+                    <div class="vapt-empty-state">No verified findings are recorded for the selected assessment. Run an authorized assessment to populate this panel.</div>
                 </div>
             </div>
         </div>
@@ -913,7 +893,7 @@
                 </div>
                 <div>
                     <h2 style="font-size: 19px; font-weight: 800; color: var(--text-title); margin: 0 0 4px 0; letter-spacing: -0.01em;">
-                        SNMK &mdash; Autonomous Cybersecurity Platform
+                        SNMK &mdash; Authorized VAPT Platform
                     </h2>
                     <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-muted);">
                         <span>Workspace: <strong style="color: #38bdf8;" id="dashCurrentWorkspace">Default Enterprise</strong></span>
@@ -936,6 +916,38 @@
         </div>
 
         <!-- Duplicate swa-launch-card removed: unified into soc-launch-bar-container above so #targetInput and #btnLaunch are unique -->
+
+        <!-- VAPT workflow context. Values remain evidence-backed and are filled by the existing controllers. -->
+        <section class="vapt-workspace-panel" aria-labelledby="vaptWorkspaceTitle">
+            <div class="vapt-panel-heading">
+                <div>
+                    <span class="vapt-eyebrow">AUTHORIZED VAPT WORKSPACE</span>
+                    <h2 id="vaptWorkspaceTitle">Assessment lifecycle</h2>
+                    <p>Track scope, evidence and remediation from authorization through verified retest.</p>
+                </div>
+                <div class="vapt-scope-state" id="vaptScopeState" aria-live="polite">
+                    <span class="vapt-state-dot"></span>
+                    <span id="vaptScopeStateText">Scope status pending verification</span>
+                </div>
+            </div>
+            <div class="vapt-context-grid">
+                <div class="vapt-context-item"><span>Workspace</span><strong id="vaptWorkspaceName">Default Enterprise</strong></div>
+                <div class="vapt-context-item"><span>Project</span><strong id="vaptProjectName">Core Infrastructure</strong></div>
+                <div class="vapt-context-item"><span>Authorized target</span><strong id="vaptAuthorizedTarget">127.0.0.1:8000</strong></div>
+                <div class="vapt-context-item"><span>Assessment profile</span><strong id="vaptAssessmentProfile">Standard assessment</strong></div>
+                <div class="vapt-context-item"><span>Last assessment</span><strong id="vaptLastAssessment">Awaiting recorded assessment</strong></div>
+                <div class="vapt-context-item"><span>Evidence / report</span><strong id="vaptEvidenceStatus">No completed assessment</strong></div>
+            </div>
+            <div class="vapt-phase-track" id="vaptPhaseTrack" aria-label="VAPT assessment phases">
+                <div class="vapt-phase is-current"><span>1</span><strong>Authorization</strong><small>Scope required</small></div>
+                <div class="vapt-phase"><span>2</span><strong>Reconnaissance</strong><small>Not started</small></div>
+                <div class="vapt-phase"><span>3</span><strong>Discovery</strong><small>Not started</small></div>
+                <div class="vapt-phase"><span>4</span><strong>Detection</strong><small>Not started</small></div>
+                <div class="vapt-phase"><span>5</span><strong>Validation</strong><small>Evidence required</small></div>
+                <div class="vapt-phase"><span>6</span><strong>Reporting</strong><small>Not started</small></div>
+                <div class="vapt-phase"><span>7</span><strong>Retest</strong><small>Not started</small></div>
+            </div>
+        </section>
 
         <!-- Autonomous Multi-Agent Workforce Operational Registry -->
         <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 22px; margin-top: 18px; margin-bottom: 20px;">
@@ -994,22 +1006,22 @@
         <div class="swa-summary-grid kpi-row">
             <div class="swa-kpi-card kpi-card kpi-brand">
                 <div class="swa-kpi-top">
-                    <span class="kpi-label">Total Assets</span>
+                    <span class="kpi-label">Assets Discovered</span>
                     <div class="swa-kpi-icon box-brand">🌐</div>
                 </div>
                 <div class="swa-kpi-val kpi-number" id="statTotalScans">0</div>
-                <div class="swa-kpi-sub" id="statTotalAssetsSub">Discovered in Target Scope</div>
+                <div class="swa-kpi-sub" id="statTotalAssetsSub">Within authorized target scope</div>
                 <!-- Hidden sync mirror for statTotalAssets -->
                 <span id="statTotalAssets" style="display:none;">0</span>
             </div>
 
             <div class="swa-kpi-card kpi-card kpi-safe">
                 <div class="swa-kpi-top">
-                    <span class="kpi-label">Total Vulnerabilities</span>
+                    <span class="kpi-label">Open Vulnerabilities</span>
                     <div class="swa-kpi-icon box-safe">🛡️</div>
                 </div>
                 <div class="swa-kpi-val kpi-number" id="statVerifiedPoC" style="color: var(--text-title);">0</div>
-                <div class="swa-kpi-sub">Across All Assessments</div>
+                <div class="swa-kpi-sub">Recorded across assessments</div>
                 <!-- Hidden sync mirror for statTotalVulns -->
                 <span id="statTotalVulns" style="display:none;">0</span>
             </div>
@@ -1020,7 +1032,7 @@
                     <div class="swa-kpi-icon box-crit">🚨</div>
                 </div>
                 <div class="swa-kpi-val kpi-number" id="statCritical" style="color: var(--crit);">0</div>
-                <div class="swa-kpi-sub">P0 Immediate Remediation</div>
+                <div class="swa-kpi-sub">Evidence-backed priority</div>
             </div>
 
             <div class="swa-kpi-card kpi-card kpi-high">
@@ -1029,10 +1041,17 @@
                     <div class="swa-kpi-icon box-high">⚡</div>
                 </div>
                 <div class="swa-kpi-val kpi-number" id="statActiveScans" style="color: var(--high);">0</div>
-                <div class="swa-kpi-sub">Running Background Tasks</div>
+                <div class="swa-kpi-sub">Current VAPT jobs</div>
                 <!-- Hidden sync mirror for statHighMed -->
                 <span id="statHighMed" style="display:none;">0</span>
             </div>
+        </div>
+
+        <div class="vapt-secondary-kpis" aria-label="VAPT metrics">
+            <div class="vapt-mini-kpi"><span>Verified findings</span><strong id="vaptVerifiedFindings">—</strong><small>Awaiting validated evidence</small></div>
+            <div class="vapt-mini-kpi"><span>False positives</span><strong id="vaptFalsePositives">—</strong><small>Awaiting review decisions</small></div>
+            <div class="vapt-mini-kpi"><span>Remediation progress</span><strong id="vaptRemediationProgress">—</strong><small>Based on recorded tasks</small></div>
+            <div class="vapt-mini-kpi"><span>Scan coverage</span><strong id="vaptScanCoverage">—</strong><small>Calculated from discovered scope</small></div>
         </div>
 
         <!-- Recent Assessments Table & Analytics Grid (§16.4) -->
@@ -1040,7 +1059,7 @@
             <div class="swa-table-header">
                 <div style="font-size: 15px; font-weight: 700; color: var(--text-title); display: flex; align-items: center; gap: 8px;">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-                    <span>Recent Security Assessments</span>
+                    <span>Recent VAPT Assessments</span>
                 </div>
                 <div style="display: flex; gap: 10px;">
                     <button class="btn btn-xs btn-outline" id="refreshScansBtn" onclick="loadScans(this)" title="Refresh assessments">
@@ -1178,8 +1197,8 @@
                 <div>
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <h2 id="activeScanTarget" style="font-size: 20px; font-weight: 800; font-family: var(--mono); color: var(--text-title); margin: 0;">Target Domain</h2>
-                        <span id="activeScanStatusPill" class="badge-status status-RUNNING">RUNNING</span>
-                        <span id="activeScanScoreBadge" class="score-badge score-A">Score: 100/100 (Grade A)</span>
+                        <span id="activeScanStatusPill" class="badge-status status-READY">READY</span>
+                        <span id="activeScanScoreBadge" class="score-badge">Score unavailable</span>
                     </div>
                     <div style="color: var(--text-muted); font-size: 12.5px; margin-top: 6px;" id="activeScanSubMeta">
                         Assessment ID: <code id="activeScanId" style="color: var(--brand); font-weight: 700;">--</code> | Profile: <span id="activeScanProfile" style="font-weight: 600; color: var(--text-body);">--</span> | Started: <span id="activeScanDate" style="font-weight: 600; color: var(--text-body);">--</span>
@@ -1204,8 +1223,8 @@
             <div class="progress-card">
                 <div class="progress-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                     <div style="display: flex; align-items: center; gap: 8px;">
-                        <span id="activeScanPhase" class="progress-phase">Phase 1/6: Autonomous Reconnaissance</span>
-                        <span id="activeScanTasksCompleted" style="font-size: 11.5px; color: var(--text-muted); font-family: var(--mono);">(Tasks: 0/6 completed)</span>
+                        <span id="activeScanPhase" class="progress-phase">Awaiting authorized assessment</span>
+                        <span id="activeScanTasksCompleted" style="font-size: 11.5px; color: var(--text-muted); font-family: var(--mono);">(No assessment tasks recorded)</span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 12px;">
                         <span id="activeScanElapsedTimer" style="font-family: var(--mono); font-size: 12px; color: var(--brand); font-weight: 700; background: var(--bg-subtle); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border);">⏱️ 00:00</span>
@@ -1548,7 +1567,7 @@
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                             Refresh
                         </button>
-                        <button class="btn-map-secondary" onclick="navToView('dashboard')" title="Return to primary SNMK SOC dashboard">
+                        <button class="btn-map-secondary" onclick="navToView('dashboard')" title="Return to primary SNMK VAPT dashboard">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
                             Back to Dashboard
                         </button>
@@ -4811,7 +4830,7 @@ Content-Type: application/json
                 <button type="button" class="swa-rep-template-card active swa-plain swa-plain-block" data-template="template_b" onclick="selectReportTemplate('template_b')" style="background: var(--bg-card); border: 2px solid #6366f1; border-radius: 8px; padding: 14px; cursor: pointer; transition: all 0.2s;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                         <span style="font-weight: 700; font-size: 13.5px; color: var(--text-title);">Template B: Detailed Technical</span>
-                        <span class="badge" style="background: rgba(99, 102, 241, 0.2); color: #818cf8; font-size: 10px; padding: 2px 6px;">Security SOC</span>
+                        <span class="badge" style="background: rgba(99, 102, 241, 0.2); color: #818cf8; font-size: 10px; padding: 2px 6px;">VAPT</span>
                     </div>
                     <div style="font-size: 12px; color: var(--text-muted); line-height: 1.4;">
                         Complete technical dossier with host details, CVSS v3.1/v4.0 vectors, EPSS scores, evidence, and exact code patches.
@@ -5980,7 +5999,7 @@ Content-Type: application/json
         <p class="swa-view-subtitle" style="font-size: 13px; color: var(--text-muted); margin: 0;">Architecture specifications, CLI reference, and security operational runbooks</p>
     </div>
     <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
-        <h3 style="color: var(--text-title); font-size: 16px; margin-top: 0;">SNMK Cybersecurity Operating System</h3>
+        <h3 style="color: var(--text-title); font-size: 16px; margin-top: 0;">SNMK VAPT Platform</h3>
         <p style="color: var(--text-muted); font-size: 13px; line-height: 1.6;">
             SNMK is an enterprise-grade autonomous cybersecurity platform delivering attack surface discovery, multi-agent penetration testing, continuous drift detection, and automated remediation retesting.
         </p>
@@ -6082,7 +6101,7 @@ Content-Type: application/json
                                     <input type="text" id="toolSearchFilter" class="input-target" placeholder="Search tool by name or function..." style="max-width: 240px; padding: 6px 12px; font-size: 12px;" oninput="__debounced_filterToolCatalog()">
                                     <select id="toolCategorySelect" class="input-target" style="padding: 6px 12px; font-size: 12px;" onchange="loadToolRegistry(this.value)">
                                         <option value="">All Categories (34 Tools)</option>
-                                        <option value="soc">A. Security Operations Center (SOC)</option>
+                                        <option value="soc">A. VAPT Operations</option>
                                         <option value="recon">B. Reconnaissance & OSINT</option>
                                         <option value="websec">C. Web Application Security</option>
                                         <option value="blue_team">D. Blue-Team & Forensics</option>
@@ -6687,7 +6706,7 @@ Content-Type: application/json
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <h2 class="swa-view-title" style="font-size: 20px; font-weight: 800; color: var(--text-title); margin: 0;">Cyber Kill Chain Intelligence & Attack Lifecycle Analyzer</h2>
                     <span style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); font-size: 10.5px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">LOCKHEED MARTIN 7-STAGES</span>
-                    <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); font-size: 10.5px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">DEFENSIVE SOC 2.0</span>
+                    <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); font-size: 10.5px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">AUTHORIZED VAPT</span>
                 </div>
                 <p class="swa-view-subtitle" style="font-size: 13px; color: var(--text-muted); margin: 4px 0 0 0;">
                     Autonomous seven-stage intrusion correlation, MITRE ATT&CK mapping, defensive control coverage, and real-time incident playbooks.
@@ -6784,7 +6803,7 @@ Content-Type: application/json
             <div class="stat-card" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 8px; padding: 16px; border-top: 3px solid #eab308;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span style="font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Active Incidents</span>
-                    <span style="background: rgba(234, 179, 8, 0.2); color: #facc15; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px;">SOC WORKFLOW</span>
+                    <span style="background: rgba(234, 179, 8, 0.2); color: #facc15; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px;">VAPT WORKFLOW</span>
                 </div>
                 <div id="kcMetricIncidentCount" style="font-size: 30px; font-weight: 900; color: #eab308; margin: 8px 0 4px;">0</div>
                 <div style="font-size: 11.5px; color: var(--text-muted);">Under active investigation</div>
@@ -7007,8 +7026,8 @@ Content-Type: application/json
         <div style="background: rgba(15, 23, 42, 0.5); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
                 <div>
-                    <h3 style="font-size: 16px; font-weight: 800; color: var(--text-title); margin: 0;">AI Threat Analysis & SOC Investigation Assistant</h3>
-                    <p style="font-size: 12.5px; color: var(--text-muted); margin: 3px 0 0;">Answers the 7 mandatory SOC questions using configured SNMK with continuous deterministic expert fallback.</p>
+                    <h3 style="font-size: 16px; font-weight: 800; color: var(--text-title); margin: 0;">VAPT Findings Analysis Assistant</h3>
+                    <p style="font-size: 12.5px; color: var(--text-muted); margin: 3px 0 0;">Answers the VAPT assessment questions using configured SNMK with deterministic evidence-based analysis.</p>
                 </div>
                 <div id="kcAiProviderBadge" style="font-size: 11.5px; padding: 3px 8px; border-radius: 4px; background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); font-weight: 700;">
                     AI Engine: Active
@@ -7033,7 +7052,7 @@ Content-Type: application/json
     <div id="kcTabIncidents" class="kc-tab-pane" style="display: none;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
             <div>
-                <h3 style="font-size: 16px; font-weight: 800; color: var(--text-title); margin: 0;">SOC Incident Response Center</h3>
+                <h3 style="font-size: 16px; font-weight: 800; color: var(--text-title); margin: 0;">VAPT Case Management</h3>
                 <p style="font-size: 12.5px; color: var(--text-muted); margin: 3px 0 0;">Manage investigation cases, status transitions, containment playbooks, and audit trails.</p>
             </div>
             <div style="display: flex; gap: 8px;">
@@ -7175,7 +7194,7 @@ Content-Type: application/json
 <div id="kcIncidentModal" class="swa-modal" style="display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.85); z-index: 10000; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
     <div style="background: #0f172a; border: 1px solid var(--border); border-radius: 12px; width: 90%; max-width: 650px; padding: 24px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.7);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-            <h3 style="font-size: 18px; font-weight: 800; color: var(--text-title); margin: 0;">Create SOC Incident Case</h3>
+            <h3 style="font-size: 18px; font-weight: 800; color: var(--text-title); margin: 0;">Create VAPT Case</h3>
             <button onclick="closeKcIncidentModal()" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 20px;">&times;</button>
         </div>
         <div style="display: flex; flex-direction: column; gap: 12px;">
@@ -7195,7 +7214,7 @@ Content-Type: application/json
                 </div>
                 <div>
                     <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;" for="kcIncAnalystInput">Assigned Analyst</label>
-                    <input type="text" id="kcIncAnalystInput" value="SOC Lead" style="width: 100%; background: var(--card-bg); border: 1px solid var(--border); color: var(--text-title); padding: 8px 10px; border-radius: 6px; font-size: 13px;">
+                    <input type="text" id="kcIncAnalystInput" value="VAPT Lead" style="width: 100%; background: var(--card-bg); border: 1px solid var(--border); color: var(--text-title); padding: 8px 10px; border-radius: 6px; font-size: 13px;">
                 </div>
             </div>
             <div>
@@ -7476,7 +7495,7 @@ Content-Type: application/json
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px;">
                         <h2 id="modalScanTarget" style="font-size: 20px; font-weight: 800; font-family: var(--mono); color: var(--text-title); margin: 0;">Target URL</h2>
                         <span id="modalScanStatusBadge" class="badge-status status-COMPLETED">COMPLETED</span>
-                        <span id="modalScanScoreBadge" class="score-badge score-A">Score: 100/100 (Grade A)</span>
+                        <span id="modalScanScoreBadge" class="score-badge">Score unavailable</span>
                     </div>
                     <div style="color: var(--text-muted); font-size: 12.5px;">
                         Assessment ID: <code id="modalScanId" style="color: var(--brand); font-weight: 700;">--</code>
@@ -7769,7 +7788,7 @@ Content-Type: application/json
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
                 <div>
                     <h2 style="font-size: 19px; margin: 0; color: var(--text-title); display: flex; align-items: center; gap: 8px;">
-                        <span>🧩</span> SNMK Security Plugins & OWASP Top 10
+                        <span>🧩</span> SNMK VAPT Plugins & OWASP Top 10
                     </h2>
                     <p style="color: var(--text-muted); font-size: 12.5px; margin-top: 4px; margin-bottom: 0;">
                         Execute deterministic active security auditing across all 10 OWASP vulnerability categories or toggle plugins.
@@ -7947,7 +7966,7 @@ Content-Type: application/json
 
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 14px;">
 
-                <span style="font-size: 12px; color: var(--text-muted);">SNMK Blue Team Defense Engine • Automated Enterprise Hardening</span>
+                <span style="font-size: 12px; color: var(--text-muted);">SNMK VAPT Defense Engine • Automated Enterprise Hardening</span>
 
                 <button class="btn btn-primary" onclick="closeDefenseCenterModal()">Done</button>
 
@@ -8288,7 +8307,7 @@ Content-Type: application/json
                 <h2 style="font-size: 20px; margin: 0; color: var(--text-title); font-weight: 800;">SNMK Autonomous Security Auditor vs Industry Tools</h2>
             </div>
             <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.5;">
-                Engineered from the ground up as a Cognitive Autonomous Security Operations Center (ASOC). SNMK eliminates false positives, synthesizes dual-team defense, and outperforms legacy commercial scanners.
+                Engineered from the ground up as a Autonomous VAPT platform. SNMK eliminates false positives, synthesizes dual-team defense, and outperforms legacy commercial scanners.
             </p>
 
             <div class="table-responsive-wrapper" style="border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; margin-bottom: 20px;">
@@ -8355,7 +8374,7 @@ Content-Type: application/json
             </div>
             <div style="padding: 10px 18px; border-top: 1px solid var(--border); background: var(--bg-subtle); display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--text-muted);">
                 <span>Use <kbd>↑</kbd> <kbd>↓</kbd> to navigate, <kbd>Enter</kbd> to execute</span>
-                <span style="font-weight: 700; color: var(--brand);">SNMK Autonomous Security Operations</span>
+                <span style="font-weight: 700; color: var(--brand);">SNMK Authorized VAPT</span>
             </div>
         </div>
     </div>

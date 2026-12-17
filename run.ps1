@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 
 Write-Host "===================================================" -ForegroundColor Cyan
-Write-Host "  SWA AI - Security Operations Center and Cyber Hub" -ForegroundColor Cyan
+Write-Host "  SNMK - Authorized VAPT Platform" -ForegroundColor Cyan
 Write-Host "===================================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -39,7 +39,7 @@ if ($LASTEXITCODE -ne 0) {
 
 $configuredPort = if ($env:SWA_PORT) { $env:SWA_PORT } else { "8000" }
 Write-Host "[+] Starting SNMK Web Server (configured port: $configuredPort) ..." -ForegroundColor Green
-Write-Host "[+] run.py will pick the first free port and open the dashboard there." -ForegroundColor Cyan
+Write-Host "[+] The browser opens only after /health/ready confirms the server is ready." -ForegroundColor Cyan
 Write-Host ""
 
 # Do not open a hard-coded URL here: run.py may fall back to 8001 (or another

@@ -8077,6 +8077,12 @@ async def system_status():
     """Aggregate honest per-component health with full diagnostics."""
 
     components: list[dict] = []
+    runtime = {
+        "pid": os.getpid(),
+        "host": os.environ.get("SWA_ACTIVE_HOST") or os.environ.get("SWA_HOST", "127.0.0.1"),
+        "port": int(os.environ.get("SWA_ACTIVE_PORT") or os.environ.get("SWA_PORT", "8000")),
+        "startup_duration_sec": round(time.time() - _SERVER_START_TIME, 3),
+    }
 
 
 
@@ -8333,7 +8339,7 @@ async def system_status():
 
 
     return {
-
+        "runtime": runtime,
         "overall": overall,
 
         "checked_at": _now(),
