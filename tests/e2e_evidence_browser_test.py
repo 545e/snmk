@@ -92,38 +92,54 @@ def main() -> int:
         print("server failed to start")
         return 1
     failures = 0
-    errors = []
-    try:
+
+    def run(device):
+        checks = []
+        errors = []
+        is_mobile = device is not None
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
-            page = browser.new_context(viewport={"width": 1440, "height": 900}).new_page()
+            page = browser.new_context(**(device or {"viewport": {"width": 1440, "height": 900}})).new_page()
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{PORT}", wait_until="domcontentloaded")
             page.wait_for_selector("#appSidebar")
             page.wait_for_timeout(800)
+            if is_mobile:
+                page.locator(".swa-mobile-menu-btn").first.click()
+                page.wait_for_timeout(500)
             page.click("#navItemEvidence")
             page.wait_for_timeout(600)
             page.wait_for_function("() => !/Loading evidence/.test(document.getElementById('evTableBody').textContent)", timeout=60000)
 
-            checks = [
+            checks.extend([
                 ("view active", page.evaluate("() => document.getElementById('viewEvidence').classList.contains('active')")),
                 ("evidence rows", page.evaluate("() => document.querySelectorAll('#evTableBody tr').length") >= 1),
                 ("integrity verified", page.inner_text("#evVerified") != "0" and page.inner_text("#evVerified") != "\u2014"),
                 ("no horizontal overflow", page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1")),
-            ]
+            ])
             page.click("#evTableBody button:has-text('View')")
             page.wait_for_timeout(800)
             detail = page.inner_text("#evDetail")
             checks.append(("detail shows hash", "SHA-256" in detail or "sha256" in detail.lower()))
             checks.append(("detail shows content", "stored content" in detail.lower()))
             checks.append(("detail shows integrity", "VERIFIED" in detail))
+            browser.close()
+        return checks, errors
+
+    try:
+        for label, cfg in (("desktop", None), ("pixel-7", "phone")):
+            device = None
+            if cfg == "phone":
+                with sync_playwright() as p:
+                    device = dict(p.devices["Pixel 7"])
+            checks, errors = run(device)
+            print(f"--- {label} ---")
             for name, ok in checks:
                 print(f"  {name:28s}: {'PASSED' if ok else 'FAILED'}")
                 failures += 0 if ok else 1
             print(f"  {'no uncaught JS errors':28s}: {'PASSED' if not errors else 'FAILED ' + str(errors[:2])}")
             if errors:
                 failures += 1
-            browser.close()
     finally:
         server.stop()
         time.sleep(1)
