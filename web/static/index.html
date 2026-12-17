@@ -514,7 +514,7 @@
              CYBER AI EXECUTIVE COMMAND CENTER (Match Reference UI)
              ========================================================== -->
                 <!-- ==========================================================
-             SNMK AUTONOMOUS CYBERSECURITY SOC COMMAND CENTER
+             SNMK AUTHORIZED VAPT COMMAND CENTER
              ========================================================== -->
         <!-- 4 Enterprise Cybersecurity KPI Cards -->
         <div class="swa-soc-kpi-grid">
@@ -1555,7 +1555,7 @@
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                             Refresh
                         </button>
-                        <button class="btn-map-secondary" onclick="navToView('dashboard')" title="Return to primary SNMK SOC dashboard">
+                        <button class="btn-map-secondary" onclick="navToView('dashboard')" title="Return to primary SNMK VAPT dashboard">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
                             Back to Dashboard
                         </button>
@@ -4580,7 +4580,7 @@ Content-Type: application/json
                 <button type="button" class="swa-rep-template-card active swa-plain swa-plain-block" data-template="template_b" onclick="selectReportTemplate('template_b')" style="background: var(--bg-card); border: 2px solid #6366f1; border-radius: 8px; padding: 14px; cursor: pointer; transition: all 0.2s;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                         <span style="font-weight: 700; font-size: 13.5px; color: var(--text-title);">Template B: Detailed Technical</span>
-                        <span class="badge" style="background: rgba(99, 102, 241, 0.2); color: #818cf8; font-size: 10px; padding: 2px 6px;">Security SOC</span>
+                        <span class="badge" style="background: rgba(99, 102, 241, 0.2); color: #818cf8; font-size: 10px; padding: 2px 6px;">VAPT</span>
                     </div>
                     <div style="font-size: 12px; color: var(--text-muted); line-height: 1.4;">
                         Complete technical dossier with host details, CVSS v3.1/v4.0 vectors, EPSS scores, evidence, and exact code patches.
@@ -5851,7 +5851,7 @@ Content-Type: application/json
                                     <input type="text" id="toolSearchFilter" class="input-target" placeholder="Search tool by name or function..." style="max-width: 240px; padding: 6px 12px; font-size: 12px;" oninput="__debounced_filterToolCatalog()">
                                     <select id="toolCategorySelect" class="input-target" style="padding: 6px 12px; font-size: 12px;" onchange="loadToolRegistry(this.value)">
                                         <option value="">All Categories (34 Tools)</option>
-                                        <option value="soc">A. Security Operations Center (SOC)</option>
+                                        <option value="soc">A. VAPT Operations</option>
                                         <option value="recon">B. Reconnaissance & OSINT</option>
                                         <option value="websec">C. Web Application Security</option>
                                         <option value="blue_team">D. Blue-Team & Forensics</option>
@@ -6456,7 +6456,7 @@ Content-Type: application/json
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <h2 class="swa-view-title" style="font-size: 20px; font-weight: 800; color: var(--text-title); margin: 0;">Cyber Kill Chain Intelligence & Attack Lifecycle Analyzer</h2>
                     <span style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); font-size: 10.5px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">LOCKHEED MARTIN 7-STAGES</span>
-                    <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); font-size: 10.5px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">DEFENSIVE SOC 2.0</span>
+                    <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); font-size: 10.5px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">AUTHORIZED VAPT</span>
                 </div>
                 <p class="swa-view-subtitle" style="font-size: 13px; color: var(--text-muted); margin: 4px 0 0 0;">
                     Autonomous seven-stage intrusion correlation, MITRE ATT&CK mapping, defensive control coverage, and real-time incident playbooks.
@@ -6553,7 +6553,7 @@ Content-Type: application/json
             <div class="stat-card" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 8px; padding: 16px; border-top: 3px solid #eab308;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span style="font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Active Incidents</span>
-                    <span style="background: rgba(234, 179, 8, 0.2); color: #facc15; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px;">SOC WORKFLOW</span>
+                    <span style="background: rgba(234, 179, 8, 0.2); color: #facc15; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px;">VAPT WORKFLOW</span>
                 </div>
                 <div id="kcMetricIncidentCount" style="font-size: 30px; font-weight: 900; color: #eab308; margin: 8px 0 4px;">0</div>
                 <div style="font-size: 11.5px; color: var(--text-muted);">Under active investigation</div>
@@ -6776,8 +6776,8 @@ Content-Type: application/json
         <div style="background: rgba(15, 23, 42, 0.5); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
                 <div>
-                    <h3 style="font-size: 16px; font-weight: 800; color: var(--text-title); margin: 0;">AI Threat Analysis & SOC Investigation Assistant</h3>
-                    <p style="font-size: 12.5px; color: var(--text-muted); margin: 3px 0 0;">Answers the 7 mandatory SOC questions using configured SNMK with continuous deterministic expert fallback.</p>
+                    <h3 style="font-size: 16px; font-weight: 800; color: var(--text-title); margin: 0;">VAPT Findings Analysis Assistant</h3>
+                    <p style="font-size: 12.5px; color: var(--text-muted); margin: 3px 0 0;">Answers the VAPT assessment questions using configured SNMK with deterministic evidence-based analysis.</p>
                 </div>
                 <div id="kcAiProviderBadge" style="font-size: 11.5px; padding: 3px 8px; border-radius: 4px; background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); font-weight: 700;">
                     AI Engine: Active
@@ -6802,7 +6802,7 @@ Content-Type: application/json
     <div id="kcTabIncidents" class="kc-tab-pane" style="display: none;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
             <div>
-                <h3 style="font-size: 16px; font-weight: 800; color: var(--text-title); margin: 0;">SOC Incident Response Center</h3>
+                <h3 style="font-size: 16px; font-weight: 800; color: var(--text-title); margin: 0;">VAPT Case Management</h3>
                 <p style="font-size: 12.5px; color: var(--text-muted); margin: 3px 0 0;">Manage investigation cases, status transitions, containment playbooks, and audit trails.</p>
             </div>
             <div style="display: flex; gap: 8px;">
@@ -6944,7 +6944,7 @@ Content-Type: application/json
 <div id="kcIncidentModal" class="swa-modal" style="display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.85); z-index: 10000; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
     <div style="background: #0f172a; border: 1px solid var(--border); border-radius: 12px; width: 90%; max-width: 650px; padding: 24px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.7);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-            <h3 style="font-size: 18px; font-weight: 800; color: var(--text-title); margin: 0;">Create SOC Incident Case</h3>
+            <h3 style="font-size: 18px; font-weight: 800; color: var(--text-title); margin: 0;">Create VAPT Case</h3>
             <button onclick="closeKcIncidentModal()" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 20px;">&times;</button>
         </div>
         <div style="display: flex; flex-direction: column; gap: 12px;">
@@ -6964,7 +6964,7 @@ Content-Type: application/json
                 </div>
                 <div>
                     <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;" for="kcIncAnalystInput">Assigned Analyst</label>
-                    <input type="text" id="kcIncAnalystInput" value="SOC Lead" style="width: 100%; background: var(--card-bg); border: 1px solid var(--border); color: var(--text-title); padding: 8px 10px; border-radius: 6px; font-size: 13px;">
+                    <input type="text" id="kcIncAnalystInput" value="VAPT Lead" style="width: 100%; background: var(--card-bg); border: 1px solid var(--border); color: var(--text-title); padding: 8px 10px; border-radius: 6px; font-size: 13px;">
                 </div>
             </div>
             <div>
@@ -8057,7 +8057,7 @@ Content-Type: application/json
                 <h2 style="font-size: 20px; margin: 0; color: var(--text-title); font-weight: 800;">SNMK Autonomous Security Auditor vs Industry Tools</h2>
             </div>
             <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.5;">
-                Engineered from the ground up as a Cognitive Autonomous Security Operations Center (ASOC). SNMK eliminates false positives, synthesizes dual-team defense, and outperforms legacy commercial scanners.
+                Engineered from the ground up as a Autonomous VAPT platform. SNMK eliminates false positives, synthesizes dual-team defense, and outperforms legacy commercial scanners.
             </p>
 
             <div class="table-responsive-wrapper" style="border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; margin-bottom: 20px;">
