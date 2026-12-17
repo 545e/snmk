@@ -5,5 +5,10 @@
 ' console window.  Running python.exe behind a hidden console lets all
 ' children inherit that hidden console instead.
 Set shell = CreateObject("WScript.Shell")
-shell.CurrentDirectory = "E:\SNMK"
-shell.Run """E:\SNMK\venv\Scripts\python.exe"" ""E:\SNMK\start_server.pyw""", 0, False
+Set fso = CreateObject("Scripting.FileSystemObject")
+root = fso.GetParentFolderName(WScript.ScriptFullName)
+shell.CurrentDirectory = root
+pythonPath = root & "\venv\Scripts\python.exe"
+If Not fso.FileExists(pythonPath) Then pythonPath = "python"
+command = """" & pythonPath & """" & " " & """" & root & "\start_server.pyw" & """"
+shell.Run command, 0, False
