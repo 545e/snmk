@@ -12,8 +12,6 @@ import os
 import tempfile
 from typing import Any
 
-from scapy.all import rdpcap
-
 from core.network.models import FlowSummary, PacketDetail, PacketSummary
 from core.network.packet_engine import PacketDissector
 from core.error_sanitizer import safe_error, safe_log_text
@@ -59,18 +57,22 @@ class PcapForensicsEngine:
         sha256_hash = hashlib.sha256(file_content).hexdigest()
         file_size_bytes = len(file_content)
 
-        # 3. Write securely to temporary file for Scapy rdpcap
-        temp_dir = tempfile.gettempdir()
-        safe_name = os.path.basename(filename).replace("..", "")
-        temp_dir_real = os.path.normpath(os.path.realpath(temp_dir))
-        temp_path = os.path.normpath(os.path.realpath(os.path.join(temp_dir_real, f"snmk_forensics_{sha256_hash[:8]}_{safe_name}")))
-        if not temp_path.startswith(temp_dir_real):
-            return {"success": False, "error": "Invalid upload name."}
-        if os.path.commonpath([temp_dir_real, temp_path]) != temp_dir_real:
-            return {"success": False, "error": "Invalid upload name."}
-
+        # Scapy can initialize host networking at import time. Restricted
+        # containers may deny that initialization; it must not prevent the
+        # rest of SNMK from starting. Import only for an actual file analysis.
         try:
-            with open(temp_path, "wb") as f:
+            from scapy.all import rdpcap
+        except (ImportError, OSError) as exc:
+            return {"success": False, "error": safe_error(
+                "PCAP analysis is unavailable on this host.", exc
+            )}
+
+        # Exclusive, private temporary file, independent of upload filename.
+        # Concurrent uploads of identical files cannot overwrite each other.
+        temp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(prefix="snmk_forensics_", suffix=".pcap", delete=False) as f:
+                temp_path = f.name
                 f.write(file_content)
 
             pkts = rdpcap(temp_path, count=max_packets)
@@ -154,14 +156,16 @@ class PcapForensicsEngine:
             }
 
         except Exception as e:
-            logger.error(f"Error parsing PCAP file {safe_log_text(filename)}: {safe_log_text(e)}")
+            logger.warning("PCAP parsing failed (%s)", safe_log_text(type(e).__name__))
             return {"success": False, "error": safe_error("PCAP parsing failed.", e)}
         finally:
-            if os.path.exists(temp_path):
+            if temp_path is not None:
                 try:
                     os.remove(temp_path)
-                except Exception:
-                    logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
+                except FileNotFoundError:
+                    pass
+                except OSError as exc:
+                    logger.warning("PCAP temporary file cleanup failed (%s)", type(exc).__name__)
 
 
 pcap_engine = PcapForensicsEngine()

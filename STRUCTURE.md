@@ -116,7 +116,31 @@ Auth rollout: set `SNMK_AUTH_ENABLED=true` and a real `SNMK_API_KEY` in `.env` b
 
 ---
 
-## 7. Rule of thumb
+## 7. Data Structures & Algorithms (DSA)
+
+DSA work is kept next to the subsystem it optimizes; do not create a parallel `dsa/` runtime package.
+
+| DSA concern | Canonical location | Verification |
+|---|---|---|
+| Required-literal gates and signature matching | `core/pattern_gating.py`, `core/signature_matching.py` | `tests/test_dsa_signatures.py` |
+| RAG retrieval and tokenization | `core/rag_engine.py` | `benchmarks/dsa_bench.py` |
+| Graph traversal and adjacency indexes | `core/knowledge_graph.py` | `benchmarks/dsa_bench.py` |
+| Deterministic probe ranking and bounded backend queries | `plugins/`, `core/kill_chain/`, `web/` | `tests/test_dsa_pass3.py` |
+| Reproducible performance measurements | `benchmarks/dsa_*.py` | `python benchmarks/dsa_transformation_bench.py` |
+| Audit evidence and measured results | `docs/DSA_*.md`, `reports/DSA_*.md` | Review the corresponding report before changing an algorithm |
+
+Run the focused checks from `E:\\SNMK`:
+
+```powershell
+.\\venv\\Scripts\\python.exe -m pytest -q tests/test_dsa_signatures.py tests/test_dsa_pass3.py
+.\\venv\\Scripts\\python.exe benchmarks/dsa_transformation_bench.py
+```
+
+The DSA quality bar is: deterministic output, bounded memory/time, no unsafe recursion on attacker-controlled input, regression coverage, and measured before/after results. Generated databases, caches, and WAL files stay local and are never committed.
+
+---
+
+## 8. Rule of thumb
 
 - Changing what the operator **sees** → `web/static/`.
 - Changing what the platform **does** → `web/`, `core/`, `agents/`, `services/`, `plugins/`.
