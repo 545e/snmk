@@ -1,10 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title SWA AI - Cybersecurity Platform and Dashboard
+title SNMK - Authorized VAPT Platform
 
 echo ===================================================
-echo   SWA AI - Security Operations Center and Cyber Hub
+echo   SNMK - Authorized VAPT Platform
 echo ===================================================
 echo.
 
@@ -61,7 +61,7 @@ if %errorlevel% neq 0 (
 )
 
 echo [+] Starting SNMK Web Server...
-echo [+] run.py will select the first free port and open the dashboard there.
+echo [+] The browser opens only after /health/ready confirms the server is ready.
 echo [+] IMPORTANT: Keep this command prompt window OPEN while using SWA.
 echo.
 
