@@ -1813,6 +1813,7 @@ const VIEW_CONTAINER_MAP = {
     'mobile_intel': 'viewMobileIntel',
     'web_security_headers': 'viewWebSecurityHeaders',
     'compliance': 'viewCompliance',
+    'projects': 'viewProjects',
 
     'graph': 'viewInvestigation',
     'remediation': 'viewRemediation',
@@ -1871,6 +1872,7 @@ const BREADCRUMB_MAP = {
     'mobile_intel': 'Intelligence / AI Mobile Intelligence Center',
     'web_security_headers': 'Security Tools / Web Security Headers & Clickjacking Analyzer',
     'compliance': 'Intelligence / Compliance Mapping',
+    'projects': 'VAPT Operations / Projects',
     'investigation': 'Intelligence / Security Knowledge Graph & Investigation',
     'remediation': 'Intelligence / Remediation Lifecycle & Retesting',
     'drift': 'Intelligence / Continuous Attack Surface Drift (EASM)',
@@ -2042,6 +2044,8 @@ function navToView(view, updateHash = true) {
         if (typeof wsInit === 'function') wsInit();
     } else if (targetContainerId === 'viewCompliance') {
         if (typeof complianceInit === 'function') complianceInit();
+    } else if (targetContainerId === 'viewProjects') {
+        if (typeof pjInit === 'function') pjInit();
     }
 
     // Auto-switch tabs inside settings if sub-view targeted

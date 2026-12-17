@@ -101,6 +101,10 @@
             <div class="nav-sec" style="--sec:#3b82f6">
             <!-- VAPT OPERATIONS -->
             <div class="swa-sidebar-group-title">VAPT OPERATIONS</div>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemProjects" onclick="navToView('projects')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                <span>Projects</span>
+            </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemAssessments" onclick="navToView('assessments')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
                 <span>Assessments</span>
@@ -2630,6 +2634,117 @@
                 </div>
             </div>
         </div><!-- /viewCompliance -->
+
+        <!-- VAPT PROJECTS VIEW -->
+        <div id="viewProjects" class="swa-view">
+            <div class="swa-view-header" style="margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div>
+                    <h2 class="swa-view-title" style="font-size: 22px; font-weight: 800; color: var(--text-title); margin: 0 0 6px 0; display: flex; align-items: center; gap: 10px;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                        VAPT Projects
+                    </h2>
+                    <p class="swa-view-subtitle" style="font-size: 13.5px; color: var(--text-muted); margin: 0;">Assessment engagements with client, scope, phase, progress and ownership - persisted in the platform database.</p>
+                </div>
+                <div class="swa-view-actions" style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary" onclick="pjLoadProjects()" style="padding: 7px 14px; font-size: 12.5px;">Refresh</button>
+                    <button class="btn btn-primary" onclick="pjOpenCreate()" style="padding: 7px 14px; font-size: 12.5px;">+ New Project</button>
+                </div>
+            </div>
+
+            <div class="mi-cards">
+                <div class="mi-stat"><div class="mi-stat-label">Projects</div><div class="mi-stat-value" id="pjTotal">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Active</div><div class="mi-stat-value" id="pjActive">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Critical assets</div><div class="mi-stat-value" id="pjCritical">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Average progress</div><div class="mi-stat-value" id="pjAvgProgress">&mdash;</div></div>
+            </div>
+
+            <div class="mi-card">
+                <div class="mi-form-row" style="margin-bottom:0;">
+                    <label class="mi-field mi-field-grow"><span>Search</span>
+                        <input id="pjSearch" class="mi-input" placeholder="Project, client, owner or scope" oninput="pjApplyFilters()">
+                    </label>
+                    <label class="mi-field"><span>Status</span>
+                        <select id="pjStatusFilter" class="mi-input" onchange="pjApplyFilters()">
+                            <option value="">All statuses</option>
+                            <option value="DRAFT">Draft</option><option value="PLANNING">Planning</option>
+                            <option value="IN_PROGRESS">In Progress</option><option value="UNDER_REVIEW">Under Review</option>
+                            <option value="COMPLETED">Completed</option><option value="ARCHIVED">Archived</option>
+                        </select>
+                    </label>
+                    <label class="mi-field"><span>Criticality</span>
+                        <select id="pjCriticalityFilter" class="mi-input" onchange="pjApplyFilters()">
+                            <option value="">All</option><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option>
+                        </select>
+                    </label>
+                    <div class="mi-actions"><button class="btn btn-secondary" onclick="pjResetFilters()">Reset</button></div>
+                </div>
+            </div>
+
+            <!-- Create / edit form -->
+            <div class="mi-card" id="pjFormCard" style="display:none;">
+                <div class="mi-card-title" id="pjFormTitle">New Project</div>
+                <input type="hidden" id="pjEditId">
+                <div class="mi-form-row">
+                    <label class="mi-field mi-field-grow"><span>Project name *</span><input id="pjName" class="mi-input" maxlength="120"></label>
+                    <label class="mi-field"><span>Workspace</span><input id="pjWorkspace" class="mi-input" value="ws_default" maxlength="60"></label>
+                    <label class="mi-field"><span>Client</span><input id="pjClient" class="mi-input" maxlength="120"></label>
+                    <label class="mi-field"><span>Owner</span><input id="pjOwner" class="mi-input" value="Security Team" maxlength="80"></label>
+                </div>
+                <div class="mi-form-row">
+                    <label class="mi-field"><span>Assessment type</span>
+                        <select id="pjType" class="mi-input"><option>VAPT</option><option>External VAPT</option><option>Internal VAPT</option><option>Web Application</option><option>API Security</option><option>Mobile Application</option><option>Cloud Configuration</option><option>Compliance Audit</option></select>
+                    </label>
+                    <label class="mi-field"><span>Status</span>
+                        <select id="pjStatus" class="mi-input"><option>DRAFT</option><option>PLANNING</option><option selected>IN_PROGRESS</option><option>UNDER_REVIEW</option><option>COMPLETED</option><option>ARCHIVED</option></select>
+                    </label>
+                    <label class="mi-field"><span>Criticality</span>
+                        <select id="pjCriticality" class="mi-input"><option>CRITICAL</option><option selected>HIGH</option><option>MEDIUM</option><option>LOW</option></select>
+                    </label>
+                    <label class="mi-field"><span>Start date</span><input id="pjStart" class="mi-input" type="date"></label>
+                    <label class="mi-field"><span>End date</span><input id="pjEnd" class="mi-input" type="date"></label>
+                    <label class="mi-field"><span>Progress %</span><input id="pjProgress" class="mi-input" type="number" min="0" max="100" value="0"></label>
+                </div>
+                <div class="mi-form-row">
+                    <label class="mi-field mi-field-grow"><span>Authorized scope (domains / URLs, comma separated)</span><input id="pjScope" class="mi-input" placeholder="app.example.com, api.example.com" maxlength="500"></label>
+                    <label class="mi-field mi-field-grow"><span>Team (comma separated)</span><input id="pjTeam" class="mi-input" placeholder="priya, arun" maxlength="300"></label>
+                </div>
+                <div class="mi-form-row">
+                    <label class="mi-field mi-field-grow"><span>Description</span><input id="pjDescription" class="mi-input" maxlength="500"></label>
+                    <div class="mi-actions">
+                        <button class="btn btn-secondary" onclick="pjCloseForm()">Cancel</button>
+                        <button class="btn btn-primary" id="pjSaveBtn" onclick="pjSaveProject()">Save project</button>
+                    </div>
+                </div>
+                <div id="pjFormStatus" class="mi-status" role="status" aria-live="polite"></div>
+            </div>
+
+            <!-- Project table -->
+            <div class="mi-card">
+                <div class="mi-card-title">Engagements</div>
+                <div class="mi-table-wrap">
+                    <table class="custom-table">
+                        <thead><tr><th>Project</th><th>Client</th><th>Type</th><th>Status</th><th>Criticality</th><th>Owner</th><th>Progress</th><th>Dates</th><th>Actions</th></tr></thead>
+                        <tbody id="pjTableBody"><tr><td colspan="9" class="mi-muted">Loading projects...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Detail panel -->
+            <div class="mi-card" id="pjDetail" style="display:none;">
+                <div class="mi-card-title" style="display:flex; justify-content:space-between; align-items:center;">
+                    <span id="pjDetailTitle">Project</span>
+                    <button class="btn btn-secondary" style="font-size:11px;padding:3px 8px;" onclick="pjCloseDetail()">Close</button>
+                </div>
+                <div class="mi-form-row" style="gap:6px;">
+                    <button class="btn btn-secondary pj-tab active" data-tab="overview" onclick="pjDetailTab('overview')">Overview</button>
+                    <button class="btn btn-secondary pj-tab" data-tab="scope" onclick="pjDetailTab('scope')">Scope</button>
+                    <button class="btn btn-secondary pj-tab" data-tab="team" onclick="pjDetailTab('team')">Team</button>
+                    <button class="btn btn-secondary pj-tab" data-tab="linked" onclick="pjDetailTab('linked')">Assets &amp; Findings</button>
+                    <button class="btn btn-secondary pj-tab" data-tab="activity" onclick="pjDetailTab('activity')">Activity</button>
+                </div>
+                <div id="pjDetailBody" class="mi-muted">Select a project.</div>
+            </div>
+        </div><!-- /viewProjects -->
 
         <!-- UNIVERSAL VULNERABILITY SCANNER VIEW -->
         <div id="viewUniversalScanner" class="swa-view">
@@ -8835,6 +8950,7 @@ Content-Type: application/json
 <script src="phone.js?v=1.0.0"></script>
 <script src="web_security_headers.js?v=1.0.0"></script>
 <script src="compliance.js?v=1.0.0"></script>
+<script src="projects.js?v=1.0.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
 <div id="apiKeyModal" class="modal-custom-overlay" style="display: none;">
