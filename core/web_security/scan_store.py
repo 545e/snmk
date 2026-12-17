@@ -184,8 +184,9 @@ class WebSecurityStore:
             if scan.get("clickjacking") and scan["clickjacking"].get(key):
                 try:
                     scan["clickjacking"][key] = json.loads(scan["clickjacking"][key])
-                except ValueError:
-                    pass
+                except (TypeError, ValueError):
+                    # Keep malformed optional JSON from breaking scan history reads.
+                    scan["clickjacking"][key] = None
         return scan
 
     def list_history(self, scan_type: str | None = None, target: str | None = None,
