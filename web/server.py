@@ -7638,6 +7638,11 @@ from web.web_security_api import router as websec_router
 
 app.include_router(websec_router)
 
+# Include Compliance mapping API
+from web.compliance_api import router as compliance_router
+
+app.include_router(compliance_router)
+
 # Include Digital Forensics & Data Recovery Router
 from web.forensics_api import forensics_router
 app.include_router(forensics_router)
