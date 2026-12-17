@@ -193,6 +193,10 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="3"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line><path d="M9 6h6"></path></svg>
                 <span>AI Mobile Intelligence</span>
             </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemCompliance" onclick="navToView('compliance')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                <span>Compliance</span>
+            </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemPlatform" onclick="navToView('platform')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"></rect><rect x="2" y="15" width="20" height="6" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
                 <span>Platform Engineering</span>
@@ -2559,6 +2563,73 @@
                 </div>
             </div>
         </div><!-- /viewWebSecurityHeaders -->
+
+        <!-- COMPLIANCE MAPPING VIEW -->
+        <div id="viewCompliance" class="swa-view">
+            <div class="swa-view-header" style="margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div>
+                    <h2 class="swa-view-title" style="font-size: 22px; font-weight: 800; color: var(--text-title); margin: 0 0 6px 0; display: flex; align-items: center; gap: 10px;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2.5"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                        Compliance Mapping
+                    </h2>
+                    <p class="swa-view-subtitle" style="font-size: 13.5px; color: var(--text-muted); margin: 0;">Maps persisted findings to OWASP, CWE, CVSS, PCI DSS, ISO 27001, SOC 2, NIST CSF and custom controls.</p>
+                </div>
+                <div class="swa-view-actions" style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary" onclick="compliancePersist()" style="padding: 7px 14px; font-size: 12.5px;">Persist Mapping</button>
+                    <button class="btn btn-secondary" onclick="complianceExport('json')" style="padding: 7px 14px; font-size: 12.5px;">JSON</button>
+                    <button class="btn btn-secondary" onclick="complianceExport('csv')" style="padding: 7px 14px; font-size: 12.5px;">CSV</button>
+                    <button class="btn btn-secondary" onclick="complianceLoad()" style="padding: 7px 14px; font-size: 12.5px;">Refresh</button>
+                </div>
+            </div>
+
+            <div class="mi-notice">
+                Mappings are curated relations between finding attributes (OWASP category, CWE) and framework controls. <strong>ADDRESSED</strong> means every mapped finding is closed, verified, accepted or a false positive. It is <strong>not</strong> an audit conclusion and does not prove compliance.
+            </div>
+
+            <div class="mi-cards" id="complianceSummaryCards">
+                <div class="mi-stat"><div class="mi-stat-label">Findings assessed</div><div class="mi-stat-value" id="complianceTotalFindings">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Open findings</div><div class="mi-stat-value" id="complianceOpenFindings">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Frameworks</div><div class="mi-stat-value" id="complianceFrameworkCount">&mdash;</div></div>
+            </div>
+
+            <div class="mi-card">
+                <div class="mi-card-title">Framework Posture</div>
+                <div id="complianceFrameworkCards" class="mi-cards" style="margin-bottom:0;">
+                    <div class="mi-muted">Loading frameworks...</div>
+                </div>
+            </div>
+
+            <div class="mi-card">
+                <div class="mi-card-title" style="display:flex; justify-content:space-between; align-items:center;">
+                    <span id="complianceControlsTitle">Controls</span>
+                    <select id="complianceFrameworkSelect" class="mi-input" style="max-width:260px;" onchange="complianceSelectFramework(this.value)"></select>
+                </div>
+                <div class="mi-table-wrap">
+                    <table class="custom-table">
+                        <thead><tr><th>Control</th><th>Title</th><th>Status</th><th>Findings</th><th>Open</th><th>Severities</th></tr></thead>
+                        <tbody id="complianceControlsBody"><tr><td colspan="6" class="mi-muted">No assessment yet.</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="mi-card">
+                <div class="mi-card-title">Custom Controls</div>
+                <div class="mi-form-row">
+                    <label class="mi-field"><span>Control ID</span><input id="complianceControlId" class="mi-input" placeholder="CUST-1" maxlength="60"></label>
+                    <label class="mi-field mi-field-grow"><span>Title</span><input id="complianceControlTitle" class="mi-input" placeholder="Requirement title" maxlength="200"></label>
+                    <label class="mi-field"><span>Match CWE</span><input id="complianceControlCwe" class="mi-input" placeholder="CWE-89" maxlength="30"></label>
+                    <label class="mi-field"><span>Match OWASP</span><input id="complianceControlOwasp" class="mi-input" placeholder="A03,A01" maxlength="120"></label>
+                    <div class="mi-actions"><button class="btn btn-primary" onclick="complianceAddControl()">Add control</button></div>
+                </div>
+                <div id="complianceCustomStatus" class="mi-status" role="status" aria-live="polite"></div>
+                <div class="mi-table-wrap">
+                    <table class="custom-table">
+                        <thead><tr><th>ID</th><th>Title</th><th>Matchers</th><th>Actions</th></tr></thead>
+                        <tbody id="complianceCustomBody"><tr><td colspan="4" class="mi-muted">No custom controls.</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div><!-- /viewCompliance -->
 
         <!-- UNIVERSAL VULNERABILITY SCANNER VIEW -->
         <div id="viewUniversalScanner" class="swa-view">
@@ -8763,6 +8834,7 @@ Content-Type: application/json
 <script src="security_modules.js?v=1.0.0"></script>
 <script src="phone.js?v=1.0.0"></script>
 <script src="web_security_headers.js?v=1.0.0"></script>
+<script src="compliance.js?v=1.0.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
 <div id="apiKeyModal" class="modal-custom-overlay" style="display: none;">
