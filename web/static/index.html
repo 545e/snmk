@@ -117,6 +117,10 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
                 <span>Vulnerabilities</span>
             </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemEvidence" onclick="navToView('evidence')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                <span>Evidence</span>
+            </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemCompare" onclick="navToView('compare')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
                 <span>Scan Comparison</span>
@@ -2745,6 +2749,66 @@
                 <div id="pjDetailBody" class="mi-muted">Select a project.</div>
             </div>
         </div><!-- /viewProjects -->
+
+        <!-- EVIDENCE EXPLORER VIEW -->
+        <div id="viewEvidence" class="swa-view">
+            <div class="swa-view-header" style="margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div>
+                    <h2 class="swa-view-title" style="font-size: 22px; font-weight: 800; color: var(--text-title); margin: 0 0 6px 0; display: flex; align-items: center; gap: 10px;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                        Evidence Explorer
+                    </h2>
+                    <p class="swa-view-subtitle" style="font-size: 13.5px; color: var(--text-muted); margin: 0;">Redacted, hashed evidence attached to findings and scans. Integrity is re-verified on every read.</p>
+                </div>
+                <div class="swa-view-actions" style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary" onclick="evLoad()" style="padding: 7px 14px; font-size: 12.5px;">Refresh</button>
+                    <button class="btn btn-secondary" onclick="evExport()" style="padding: 7px 14px; font-size: 12.5px;">Export metadata (CSV)</button>
+                </div>
+            </div>
+
+            <div class="mi-cards">
+                <div class="mi-stat"><div class="mi-stat-label">Records loaded</div><div class="mi-stat-value" id="evTotal">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Integrity verified</div><div class="mi-stat-value" id="evVerified">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Integrity failed</div><div class="mi-stat-value" id="evFailed">&mdash;</div></div>
+                <div class="mi-stat"><div class="mi-stat-label">Types observed</div><div class="mi-stat-value" id="evTypes">&mdash;</div></div>
+            </div>
+
+            <div class="mi-card">
+                <div class="mi-form-row" style="margin-bottom:0;">
+                    <label class="mi-field"><span>Finding ID</span><input id="evFindingFilter" class="mi-input" placeholder="f_..."></label>
+                    <label class="mi-field"><span>Scan ID</span><input id="evScanFilter" class="mi-input" placeholder="scan_..."></label>
+                    <label class="mi-field"><span>Evidence type</span>
+                        <select id="evTypeFilter" class="mi-input">
+                            <option value="">All types</option><option>REQUEST</option><option>RESPONSE</option><option>POC</option><option>SCANNER_OUTPUT</option>
+                        </select>
+                    </label>
+                    <label class="mi-field"><span>Endpoint contains</span><input id="evEndpointFilter" class="mi-input" placeholder="/api/login"></label>
+                    <label class="mi-field"><span>HTTP status</span><input id="evStatusFilter" class="mi-input" type="number" min="100" max="599" placeholder="200"></label>
+                    <div class="mi-actions">
+                        <button class="btn btn-secondary" onclick="evResetFilters()">Reset</button>
+                        <button class="btn btn-primary" onclick="evLoad()">Search</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mi-card">
+                <div class="mi-card-title" style="display:flex; justify-content:space-between; align-items:center;">
+                    <span>Stored evidence</span>
+                    <span class="mi-muted" id="evRange"></span>
+                </div>
+                <div class="mi-table-wrap">
+                    <table class="custom-table">
+                        <thead><tr><th>Evidence</th><th>Finding</th><th>Endpoint</th><th>Status</th><th>Type</th><th>Source</th><th>Collected</th><th>Integrity</th><th>Actions</th></tr></thead>
+                        <tbody id="evTableBody"><tr><td colspan="9" class="mi-muted">Loading evidence...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="mi-card">
+                <div class="mi-card-title">Evidence detail</div>
+                <div id="evDetail" class="mi-muted">Select an evidence record.</div>
+            </div>
+        </div><!-- /viewEvidence -->
 
         <!-- UNIVERSAL VULNERABILITY SCANNER VIEW -->
         <div id="viewUniversalScanner" class="swa-view">
@@ -8951,6 +9015,7 @@ Content-Type: application/json
 <script src="web_security_headers.js?v=1.0.0"></script>
 <script src="compliance.js?v=1.0.0"></script>
 <script src="projects.js?v=1.0.0"></script>
+<script src="evidence.js?v=1.0.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
 <div id="apiKeyModal" class="modal-custom-overlay" style="display: none;">
