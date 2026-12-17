@@ -1,4 +1,4 @@
-# SNMK — Autonomous Cybersecurity Platform
+# SNMK — Authorized VAPT Platform
 
 <p align="center">
   <b>Generation 2 Autonomous Multi-Agent Cybersecurity Auditor & Operations Hub</b><br>
@@ -16,7 +16,13 @@
   <img src="https://img.shields.io/badge/License-MIT-purple?style=for-the-badge" alt="License">
 </p>
 
-> **New here?** See [STRUCTURE.md](STRUCTURE.md) for the client / server / database map and startup commands. The canonical installation path is `E:\SNMK`.
+> **New here?** See [STRUCTURE.md](STRUCTURE.md) for the client / server / database map and startup commands. SNMK is an authorized Vulnerability Assessment and Penetration Testing (VAPT) platform; run assessments only against explicitly approved targets.
+
+### Reliable local startup
+
+On Windows, use `.\run.ps1` (or `run.bat`). The launcher prefers `venv`, starts the API on `127.0.0.1:8000` by default, and opens the browser only after `/health/ready` responds. Configure `SWA_HOST` and `SWA_PORT` in `.env` when required. Optional integrations and API keys do not need to be configured for the core dashboard to start.
+
+Safe diagnostics are available at `/health`, `/health/ready`, and `/api/system/status`. Diagnostics report runtime and component state without returning credentials or raw environment values.
 
 ---
 
