@@ -344,7 +344,7 @@ export function mount(view, legacy, network) {
       manual
         ? "Enter decimal latitude and longitude."
         : "Preview this device only. No location history or automatic sharing.",
-      `<form>${manual ? '<input type="number" required min="-90" max="90" step="any" placeholder="Latitude" aria-label="Latitude"><input type="number" required min="-180" max="180" step="any" placeholder="Longitude" aria-label="Longitude">' : ""}<button class="primary">${manual ? "Preview" : "Use My Location"}</button><button type="reset">Clear</button></form><output></output><section hidden><button id="smCopy">Copy coordinates</button><button id="smTiles">Load OpenStreetMap tiles for this area</button><p>Loading tiles discloses the viewed area to OpenStreetMap.</p><div id="smMap"></div></section>`,
+      `<form>${manual ? '<input type="number" required min="-90" max="90" step="any" placeholder="Latitude" aria-label="Latitude"><input type="number" required min="-180" max="180" step="any" placeholder="Longitude" aria-label="Longitude">' : ""}<button class="primary">${manual ? "Preview" : "Use My Location"}</button><button type="reset">Clear</button></form><output></output><section hidden><button id="smCopy">Copy coordinates</button><button id="smTiles">Load OpenStreetMap tiles for this area</button><p>Loading tiles discloses the viewed area to OpenStreetMap.</p><div id="smMap" aria-label="Map preview"><div class="smMapEmpty">Map tiles are not loaded. Use “Load OpenStreetMap tiles for this area” after reviewing the privacy notice.</div></div></section>`,
     );
     function empty() {
       reset();
@@ -400,13 +400,20 @@ export function mount(view, legacy, network) {
             );
           if (!leaf) {
             $("#smMap").style.height = "340px";
+            $("#smMap").replaceChildren();
             leaf = L.map($("#smMap"));
             L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
               attribution: "© OpenStreetMap contributors",
               maxZoom: 19,
             })
               .on("tileerror", () => {
-                if (n === generation) status("Map tile unavailable");
+                if (n === generation) {
+                  status("Map tiles unavailable. Coordinates remain available.");
+                  const notice = document.createElement("div");
+                  notice.className = "smMapError";
+                  notice.textContent = "Map tiles could not be loaded. Check network access or use the coordinates above.";
+                  $("#smMap").append(notice);
+                }
               })
               .addTo(leaf);
             L.circleMarker(point).bindPopup(source).addTo(leaf);
