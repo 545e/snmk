@@ -398,3 +398,6 @@ body:has(#viewMap.active) #globalContextBar .ctx-item {
     display: inline-block;
   }
 }
+
+.smMapEmpty,.smMapError{display:grid;place-items:center;min-height:180px;padding:24px;text-align:center;color:var(--muted,#94a3b8);background:var(--surface,#101b2d);border:1px dashed var(--border,#2a405b);border-radius:10px;font-size:13px}
+.smMapError{position:absolute;inset:16px;min-height:0;background:rgba(7,17,31,.9);color:#fecaca;border-color:#7f1d1d;z-index:500}
