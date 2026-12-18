@@ -101,8 +101,11 @@ def main() -> int:
             checks.append(("no horizontal overflow",
                            page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1")))
 
-            # Analyze an Indian number.
+            # Analyze an Indian number, instrumenting every outgoing request.
+            requests = []
+            page.on("request", lambda r: requests.append(r.url))
             page.fill("#mmNumberInput", "9876543210")
+            marker = len(requests)
             page.click("#mmAnalyzeBtn")
             page.wait_for_function("() => document.getElementById('mmKpiStatus').textContent.includes('Valid')", timeout=30000)
             checks.append(("country KPI", "India" in page.inner_text("#mmKpiCountry")))
@@ -110,13 +113,28 @@ def main() -> int:
             checks.append(("carrier KPI", page.inner_text("#mmKpiCarrier") not in ("", "\u2014")))
             checks.append(("summary rows", page.evaluate("() => document.querySelectorAll('#mmSummary div').length") >= 8))
             checks.append(("limitations shown", "portability" in page.inner_text("#mmQuality").lower() or "does not" in page.inner_text("#mmQuality").lower()))
-            page.wait_for_timeout(600)
-            checks.append(("country reference drawn", page.evaluate("() => document.querySelectorAll('#mmMap path').length") > 0))
+            new_requests = requests[marker:]
+            base = f"http://127.0.0.1:{PORT}"
+            denied = ("tile.openstreetmap.org", "/api/telegram", "/api/breaches", "/api/network/",
+                      "/api/location", "/api/map/location", "/api/map/contacts", "ip-intelligence")
+            offending = [u for u in new_requests if any(pattern in u for pattern in denied)]
+            number_leaked = [u for u in new_requests if "9876543210" in u]
+            checks.append(("validation call made", any(u.startswith(base + "/api/map/mobile/") for u in new_requests)))
+            checks.append(("analysis isolation (no other calls)", not offending))
+            checks.append(("number never in a request URL", not number_leaked))
+            if offending:
+                print("    unexpected requests:", offending[:5])
+            checks.append(("no map beside number", page.evaluate(
+                "() => getComputedStyle(document.getElementById('mmMapCard')).display === 'none'"
+                " && document.querySelectorAll('#mmMap .leaflet-control-zoom').length === 0")))
 
-            # Device location (permission granted).
+            # Device location (permission granted): the map appears only now.
             page.click("text=Use My Location")
             page.wait_for_function("() => /acquired/i.test(document.getElementById('mmStatus').textContent)", timeout=20000)
             checks.append(("gps accuracy KPI", "25" in page.inner_text("#mmKpiAccuracy")))
+            checks.append(("map appears for GPS", page.evaluate(
+                "() => getComputedStyle(document.getElementById('mmMapCard')).display !== 'none'"
+                " && document.querySelectorAll('#mmMap .leaflet-control-zoom').length === 1")))
             checks.append(("gps marker drawn", page.evaluate("() => document.querySelectorAll('#mmMap path').length") > 1))
 
             # Consent sharing then stop.
@@ -139,6 +157,15 @@ def main() -> int:
             page.click("text=Authorized Record")
             page.wait_for_function("() => /loaded|No authorized/i.test(document.getElementById('mmStatus').textContent)", timeout=20000)
             checks.append(("authorized record masked", "E2E Contact" not in page.inner_text("#mmProfile")))
+
+            # Telegram controls explain their real state (no token/enable in this env).
+            page.click("text=Test Connection")
+            page.wait_for_function("() => /Test:/.test(document.getElementById('mmTelegramDetail').textContent)", timeout=20000)
+            checks.append(("telegram test honest", "Not configured" in page.inner_text("#mmTelegramDetail")))
+            page.click("text=Connect Telegram")
+            page.wait_for_function("() => /Connect failed|In a private chat/.test(document.getElementById('mmTelegramDetail').textContent)", timeout=20000)
+            checks.append(("telegram connect explains", "not enabled" in page.inner_text("#mmTelegramDetail").lower()
+                            or "In a private chat" in page.inner_text("#mmTelegramDetail")))
 
             # Tab switching must not duplicate the map instance.
             page.click("#tabBtn_overview")

@@ -1789,8 +1789,7 @@
                             </label>
                             <label class="mi-field"><span>Information mode</span>
                                 <select id="mmInfoMode" class="mi-input">
-                                    <option value="all">All Permitted Information</option>
-                                    <option value="number">Number Information</option>
+                                    <option value="number" selected>Number Information</option>
                                     <option value="record">Authorized Contact Record</option>
                                     <option value="verified">My Verified Number</option>
                                     <option value="shared">Shared Location</option>
@@ -1863,8 +1862,18 @@
                             </div>
                         </div>
                         <div>
-                            <!-- Section C -->
-                            <div class="mi-card">
+                            <!-- No phone location: explained, never mapped. -->
+                            <div class="mi-card" id="mmNoLocationCard">
+                                <div class="mi-card-title">Why no phone location?</div>
+                                <div class="mi-muted">
+                                    A phone number does not carry the device's location. Numbering-plan data can suggest a country or region, but it does not show where the phone or its owner is now, and SNMK never plots a pin for a number.
+                                </div>
+                                <div class="mi-form-row" style="margin-top:10px; margin-bottom:0;">
+                                    <button class="btn btn-secondary" onclick="mmSelectMode('gps')">Open GPS Location workspace</button>
+                                </div>
+                            </div>
+                            <!-- Section C: only shown for location workflows -->
+                            <div class="mi-card" id="mmMapCard" style="display:none;">
                                 <div class="mi-card-title">C. Geographic Information</div>
                                 <div id="mmGeoInfo" class="mi-muted">No geographic data yet.</div>
                                 <div id="mmMap" class="mi-map" style="margin-top:10px;"></div>
@@ -1931,6 +1940,23 @@
                                 <tbody id="mmContactsBody"><tr><td colspan="6" class="mi-muted">No records loaded.</td></tr></tbody>
                             </table>
                         </div>
+                    </div>
+
+                    <!-- Telegram linking -->
+                    <div class="mi-card" id="mmTelegramCard">
+                        <div class="mi-card-title">Telegram (optional, private bot chat)</div>
+                        <div class="mi-muted" style="margin-bottom:8px;">
+                            Linking proves control of a private bot chat for this interaction. It does not establish identity, number ownership or consent to location sharing. SNMK never messages a typed number.
+                        </div>
+                        <div id="mmTelegramStatus" class="mi-muted">Status: not checked.</div>
+                        <div class="mi-form-row" style="margin-top:8px; margin-bottom:0;">
+                            <button class="btn btn-secondary" onclick="mmTelegramStatus()">Check Status</button>
+                            <button class="btn btn-secondary" onclick="mmTelegramTest()">Test Connection</button>
+                            <button class="btn btn-primary" onclick="mmTelegramConnect()">Connect Telegram</button>
+                            <button class="btn btn-secondary" onclick="mmTelegramConfirm()" id="mmTelegramConfirmBtn" disabled>Confirm Link</button>
+                            <button class="btn btn-secondary" onclick="mmTelegramUnlink()">Disconnect</button>
+                        </div>
+                        <div id="mmTelegramDetail" class="mi-status" role="status" aria-live="polite"></div>
                     </div>
 
                     <!-- Authorized saved locations -->

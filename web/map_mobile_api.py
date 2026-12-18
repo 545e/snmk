@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from core.app_security import authenticate_request, require_role
 from core.map_mobile_store import (
@@ -35,9 +35,20 @@ from core.map_mobile_store import (
 from core.phone.providers import PROVIDERS
 from core.phone.store import phone_store
 from core.phone.validation import mask_number, validate_number
+from core.telegram_link import (
+    LINK_TTL_SECONDS,
+    telegram_enabled,
+    telegram_link_store,
+)
+
+def _no_store(response: Response) -> None:
+    """Sensitive personal/location responses must never be cached."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+
 
 router = APIRouter(prefix="/api/map", tags=["MAP Mobile Intelligence"],
-                   dependencies=[Depends(require_role(["admin", "operator"]))])
+                   dependencies=[Depends(require_role(["admin", "operator"])), Depends(_no_store)])
 
 
 class NumberRequest(BaseModel):
@@ -111,6 +122,146 @@ class SavedLocationRequest(BaseModel):
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     accuracy: float | None = Field(default=None, ge=0, le=100000)
+
+
+# ---- Telegram models ---------------------------------------------------
+# Strict schemas: no payload from one workflow is accepted by another.
+class TelegramConfirmRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    challenge_id: str = Field(min_length=3, max_length=80)
+
+
+class TelegramStartRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    purpose: str = Field(default="map_mobile_link", max_length=120)
+
+
+# Service-only callback router: no SNMK role dependency, but every request
+# must carry Telegram's secret header (validated below).
+telegram_service_router = APIRouter(prefix="/api/map/telegram", tags=["Telegram service callback"])
+
+
+def _workspace(request: Request) -> str:
+    return request.headers.get("X-Workspace-Id") or "ws_default"
+
+
+@router.post("/telegram/link/start")
+async def telegram_link_start(body: TelegramStartRequest, request: Request) -> dict[str, Any]:
+    """Creates an authenticated, single-use link challenge (digest persisted)."""
+    if not telegram_enabled():
+        raise HTTPException(status_code=503, detail="Telegram is not enabled (TELEGRAM_ENABLED=false).")
+    actor, _ = _actor(request)
+    challenge = telegram_link_store.create_challenge(actor, _workspace(request), body.purpose)
+    bot = os.environ.get("TELEGRAM_BOT_USERNAME", "")
+    challenge["bot_username_configured"] = bool(bot)
+    if bot:
+        challenge["deep_link"] = f"https://t.me/{bot}?start={challenge['start_parameter']}"
+    challenge["instructions"] = ("Open the SNMK bot in a private chat and send /connect "
+                                 f"{challenge['start_parameter'][:6]}... (the full parameter is shown once), "
+                                 "then confirm here.")
+    return challenge
+
+
+@router.get("/telegram/link/status")
+async def telegram_link_status(request: Request) -> dict[str, Any]:
+    actor, _ = _actor(request)
+    status = telegram_link_store.link_status(actor, _workspace(request))
+    status.update({
+        "enabled": telegram_enabled(),
+        "mode": os.environ.get("TELEGRAM_MODE", "polling"),
+        "webhook_configured": bool(os.environ.get("TELEGRAM_WEBHOOK_URL")),
+        "bot_token_configured": bool(os.environ.get("TELEGRAM_BOT_TOKEN")),
+        "link_ttl_seconds": LINK_TTL_SECONDS,
+        "note": "Linking proves control of the chat for this interaction; it is not identity or location consent.",
+    })
+    return status
+
+
+@router.post("/telegram/link/confirm")
+async def telegram_link_confirm(body: TelegramConfirmRequest, request: Request) -> dict[str, Any]:
+    """The original signed-in user confirms the chat that claimed the challenge."""
+    actor, _ = _actor(request)
+    result = telegram_link_store.confirm(body.challenge_id, actor, _workspace(request))
+    if not result["ok"]:
+        raise HTTPException(status_code=409, detail=f"Link confirmation refused: {result['reason']}.")
+    return result
+
+
+@router.delete("/telegram/link")
+async def telegram_link_delete(request: Request) -> dict[str, Any]:
+    actor, _ = _actor(request)
+    removed = telegram_link_store.unlink(actor, _workspace(request))
+    return {"unlinked": removed, "note": "Pending challenges were cleared. Dependent grants must be revoked separately."}
+
+
+@router.post("/telegram/test")
+async def telegram_test_connection() -> dict[str, Any]:
+    """Explicit getMe check. Never returns the token; no call when unconfigured."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    if not token:
+        return {"status": "Not configured", "detail": "TELEGRAM_BOT_TOKEN is not set."}
+    import httpx
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(f"https://api.telegram.org/bot{token}/getMe")
+        if resp.status_code != 200:
+            return {"status": "Failed", "detail": f"Telegram returned HTTP {resp.status_code}."}
+        data = resp.json()
+        if not data.get("ok"):
+            return {"status": "Failed", "detail": "Telegram rejected the token."}
+        bot = data.get("result") or {}
+        return {"status": "Connected", "bot_username": bot.get("username"), "bot_id": bot.get("id")}
+    except httpx.HTTPError as exc:
+        return {"status": "Unavailable", "detail": type(exc).__name__}
+
+
+@telegram_service_router.post("/webhook")
+async def telegram_webhook(request: Request) -> dict[str, Any]:
+    """Narrow service callback: secret-validated, size-bounded, deduplicated.
+
+    Exchanges no operator data; binds a pending link challenge from a private chat.
+    """
+    import hmac
+    import json
+
+    if not telegram_enabled():
+        raise HTTPException(status_code=404, detail="Not found.")
+    secret = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
+    if not secret:
+        raise HTTPException(status_code=503, detail="Webhook secret is not configured.")
+    supplied = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    if not hmac.compare_digest(supplied, secret):
+        raise HTTPException(status_code=403, detail="Invalid callback secret.")
+
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > 1_000_000:
+        raise HTTPException(status_code=413, detail="Update too large.")
+    raw = await request.body()
+    if len(raw) > 1_000_000:
+        raise HTTPException(status_code=413, detail="Update too large.")
+    try:
+        update = json.loads(raw or b"{}")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Malformed update.") from None
+    if not isinstance(update, dict) or "update_id" not in update:
+        raise HTTPException(status_code=400, detail="Malformed update.")
+    if not telegram_link_store.dedupe_update(update["update_id"]):
+        return {"ok": True, "duplicate": True}
+
+    message = update.get("message") or {}
+    chat = message.get("chat") or {}
+    sender = message.get("from") or {}
+    text = str(message.get("text") or "")
+    if chat.get("type") != "private":
+        return {"ok": True, "ignored": "not a private chat"}
+    for command in ("/start", "/connect"):
+        if text.startswith(command + " "):
+            token = text.split(" ", 1)[1].strip()
+            result = telegram_link_store.bind_pending(token, str(chat.get("id")), str(sender.get("id")))
+            # The update content is never logged; the caller's chat stays pending
+            # until the signed-in SNMK user confirms it.
+            return {"ok": True, "link": result["reason"]}
+    return {"ok": True, "ignored": "unsupported command"}
 
 
 def _actor(request: Request) -> tuple[str, str]:

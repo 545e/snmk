@@ -7639,9 +7639,11 @@ from web.web_security_api import router as websec_router
 app.include_router(websec_router)
 
 # Include MAP Mobile Number & consent-based location API
-from web.map_mobile_api import router as map_mobile_router
+from web.map_mobile_api import router as map_mobile_router, telegram_service_router
 
 app.include_router(map_mobile_router)
+
+app.include_router(telegram_service_router)
 
 # Include Compliance mapping API
 from web.compliance_api import router as compliance_router

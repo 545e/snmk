@@ -10,6 +10,10 @@
 - Local libphonenumber metadata: validity, E.164/national/international
   formats, number type (mobile, landline, VoIP, toll-free, fixed-or-mobile),
   allocation carrier, numbering-plan region, time zone, masked display.
+- The Mobile Number workflow is strictly local: no map, tile fetch, provider,
+  Telegram, IP lookup or GPS permission follows number entry or validation. The
+  right panel explains why a phone number has no location, with a separate GPS
+  workspace.
 - 12 KPI cards (number status, country, type, carrier, region, timezone,
   record status, data source, location source, GPS accuracy, consent, updated).
 - Authorized contact directory with consent checks, encrypted personal fields
@@ -18,8 +22,10 @@
   choice, immediate revocation, expiring sessions).
 - Browser GPS ("Use My Location"), manual coordinate validation and saved
   authorized locations, plotted on the existing Leaflet map with a legend.
+  The map is created lazily, only on an explicit location action.
 - Reports: JSON, CSV and PDF (redacted).
-- All requests are audited without logging numbers or personal values.
+- All requests are audited without logging numbers or personal values, and
+  sensitive responses are sent with `Cache-Control: no-store`.
 
 ## Installation
 

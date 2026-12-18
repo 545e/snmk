@@ -467,7 +467,8 @@ SNMK is released under the [MIT License](LICENSE).
 The MAP workspace now opens on **Mobile Number** (the first tab), with:
 
 - local number validation and metadata (country, type, allocation carrier,
-  numbering-plan region, timezone) that works offline with no API key;
+  numbering-plan region, timezone) that works offline with no API key, with no
+  map or external call triggered by number entry;
 - 12 honest KPI cards and clearly labelled limitations;
 - an authorized contact directory (encrypted fields, keyed HMAC number index,
   consent-checked, masked by default);
