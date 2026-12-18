@@ -19,6 +19,7 @@
     let mmRequestSeq = 0;
     let mmEditingContactId = null;
     let mmFullscreen = false;
+    let mmTelegramChallenge = null;
 
     const $ = (id) => document.getElementById(id);
     const safe = (value) => (typeof escapeHtml === 'function'
@@ -76,11 +77,20 @@
 
     // ---- init / modes ---------------------------------------------------------
     window.mmInit = function () {
-        mmInitMap();
+        // The map is NOT initialized here: opening Mobile Number must not fetch
+        // tiles or run any network work. It is created on the first explicit
+        // location action (GPS, shared session, saved place).
         mmLoadProviders();
         mmLoadContacts();
         mmLoadSavedLocations();
     };
+
+    function mmRevealMapCard() {
+        const card = $('mmMapCard');
+        if (card) card.style.display = '';
+        mmInitMap();
+        if (mmMap) setTimeout(() => mmMap.invalidateSize(), 150);
+    }
 
     function mmInitMap() {
         if (typeof L === 'undefined') return;
@@ -188,7 +198,6 @@
                 <div><strong>Time zone:</strong> ${safe((data.timezones || []).join(', ') || 'Unavailable')}</div>
                 <div class="mi-muted" style="margin-top:6px;">Numbering-plan country. Current location unknown.</div>`;
         }
-        if (data.iso_country) mmShowCountry(data.iso_country);
     }
 
     // ---- map -------------------------------------------------------------------
@@ -214,14 +223,14 @@
     }
 
     window.mmViewOnMap = function () {
-        if (mmLastMetadata && mmLastMetadata.iso_country) { mmShowCountry(mmLastMetadata.iso_country); return; }
-        if (mmLastGps) { mmMap.setView([mmLastGps.latitude, mmLastGps.longitude], 13); return; }
-        setStatus('Nothing to show yet: analyze a number or use your location first.', 'error');
+        if (mmLastGps) { mmRevealMapCard(); mmMap.setView([mmLastGps.latitude, mmLastGps.longitude], 13); return; }
+        setStatus('A phone number has no device location to map. Open the GPS Location workspace to map your own location.', 'info');
     };
 
     window.mmUseMyLocation = function () {
         if (!navigator.geolocation) { setStatus('Geolocation is not supported by this browser.', 'error'); return; }
         if (!window.isSecureContext) { setStatus('Geolocation requires HTTPS or http://127.0.0.1 (insecure context).', 'error'); return; }
+        mmRevealMapCard();
         setStatus('Requesting browser location permission...', 'info');
         navigator.geolocation.getCurrentPosition((pos) => {
             mmLastGps = {
@@ -516,7 +525,7 @@
         if (!mmSessionId) return;
         try {
             const session = await api('/api/map/location/sessions/' + encodeURIComponent(mmSessionId));
-            mmInitMap();
+            mmRevealMapCard();
             if (!mmMap) return;
             const marker = L.circleMarker([session.latitude, session.longitude], {
                 radius: 7, color: '#22c55e', fillColor: '#22c55e', fillOpacity: 0.9,
@@ -562,7 +571,7 @@
     };
 
     window.mmShowSavedLocation = function (lat, lon, label) {
-        mmInitMap();
+        mmRevealMapCard();
         if (!mmMap) return;
         const marker = L.circleMarker([lat, lon], { radius: 7, color: '#8b5cf6', fillColor: '#8b5cf6', fillOpacity: 0.9 })
             .bindPopup('Authorized saved location: ' + safe(label));
@@ -586,8 +595,83 @@
         }
     };
 
-    window.mmLoadProviders = async function () {
+    // ---- Telegram linking --------------------------------------------------------------
+    window.mmTelegramStatus = async function () {
+        const line = $('mmTelegramStatus');
+        const detail = $('mmTelegramDetail');
         try {
+            const data = await api('/api/map/telegram/link/status');
+            if (line) {
+                line.textContent = `Status: enabled=${data.enabled}, linked=${data.linked}, mode=${data.mode}, `
+                    + `bot token=${data.bot_token_configured ? 'configured' : 'missing'}`
+                    + (data.linked ? `, chat ${data.chat_id_masked}` : '');
+            }
+            const confirmBtn = $('mmTelegramConfirmBtn');
+            if (confirmBtn) confirmBtn.disabled = !data.pending_challenge;
+        } catch (err) {
+            if (detail) detail.textContent = 'Status failed: ' + err.message;
+        }
+    };
+
+    window.mmTelegramTest = async function () {
+        const detail = $('mmTelegramDetail');
+        try {
+            const data = await api('/api/map/telegram/test', { method: 'POST' });
+            if (detail) detail.textContent = `Test: ${data.status}`
+                + (data.detail ? ' - ' + data.detail : '')
+                + (data.bot_username ? ` (@${data.bot_username})` : '');
+        } catch (err) {
+            if (detail) detail.textContent = 'Test failed: ' + err.message;
+        }
+    };
+
+    window.mmTelegramConnect = async function () {
+        const detail = $('mmTelegramDetail');
+        try {
+            const data = await api('/api/map/telegram/link/start', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ purpose: 'map_mobile_link' }),
+            });
+            mmTelegramChallenge = data.challenge_id;
+            if (detail) {
+                detail.innerHTML = `In a private chat with the SNMK bot send <code>/connect ${safe(data.start_parameter)}</code> `
+                    + `(expires in ${safe(data.ttl_seconds)} s), then press Confirm Link.`;
+            }
+            const confirmBtn = $('mmTelegramConfirmBtn');
+            if (confirmBtn) confirmBtn.disabled = false;
+        } catch (err) {
+            if (detail) detail.textContent = 'Connect failed: ' + err.message;
+        }
+    };
+
+    window.mmTelegramConfirm = async function () {
+        const detail = $('mmTelegramDetail');
+        if (!mmTelegramChallenge) { if (detail) detail.textContent = 'Start a connection first.'; return; }
+        try {
+            await api('/api/map/telegram/link/confirm', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ challenge_id: mmTelegramChallenge }),
+            });
+            mmTelegramChallenge = null;
+            if (detail) detail.textContent = 'Telegram chat linked.';
+            mmTelegramStatus();
+        } catch (err) {
+            if (detail) detail.textContent = 'Confirm failed: ' + err.message;
+        }
+    };
+
+    window.mmTelegramUnlink = async function () {
+        const detail = $('mmTelegramDetail');
+        try {
+            const data = await api('/api/map/telegram/link', { method: 'DELETE' });
+            if (detail) detail.textContent = data.unlinked ? 'Telegram unlinked.' : 'No active link.';
+            mmTelegramStatus();
+        } catch (err) {
+            if (detail) detail.textContent = 'Disconnect failed: ' + err.message;
+        }
+    };
+
+    window.mmLoadProviders = async function () {        try {
             const data = await api('/api/map/mobile/providers/status');
             const select = $('mmDataSource');
             if (select) {
