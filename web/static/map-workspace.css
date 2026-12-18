@@ -71,20 +71,50 @@
   flex-direction: row;
   margin: 0.2em 0 0.95em;
 }
-#snmkMap header h1 { flex: none; }
-#snmkMap .smExport button, #snmkMap section>div>button {
-  display: inline-flex; margin: .5em .5em 0 0; padding: .4em .7em;
+#snmkMap header h1 {
+  flex: none;
 }
-body:has(#viewMap.active) #mainViewport {padding: 1.25rem;}
-body:has(#viewMap.active) #viewMap {padding:0;max-width:none}
-body:has(#viewMap.active) #globalContextBar {margin-bottom: 10px;max-width:100%;overflow:auto;}
-body:has(#viewMap.active) #appSidebar .swa-sidebar-link {font-size:15px; min-height:44px;}
-@media(max-width:760px){
-body:has(#viewMap.active) #mainViewport {padding: 9px;}
-body:has(#viewMap.active) .swa-topbar-right {flex-wrap:nowrap!important;overflow:auto;max-width:100%;justify-content:start!important;}
-body:has(#viewMap.active) .swa-topbar-right>* {flex-shrink:0}
-#snmkMap nav {gap:0}
-#snmkMap article {margin-top: .6em;}
+#snmkMap .smExport button,
+#snmkMap section > div > button {
+  display: inline-flex;
+  margin: 0.5em 0.5em 0 0;
+  padding: 0.4em 0.7em;
+}
+body:has(#viewMap.active) #mainViewport {
+  padding: 1.25rem;
+}
+body:has(#viewMap.active) #viewMap {
+  padding: 0;
+  max-width: none;
+}
+body:has(#viewMap.active) #globalContextBar {
+  margin-bottom: 10px;
+  max-width: 100%;
+  overflow: auto;
+}
+body:has(#viewMap.active) #appSidebar .swa-sidebar-link {
+  font-size: 15px;
+  min-height: 44px;
+}
+@media (max-width: 760px) {
+  body:has(#viewMap.active) #mainViewport {
+    padding: 9px;
+  }
+  body:has(#viewMap.active) .swa-topbar-right {
+    flex-wrap: nowrap !important;
+    overflow: auto;
+    max-width: 100%;
+    justify-content: start !important;
+  }
+  body:has(#viewMap.active) .swa-topbar-right > * {
+    flex-shrink: 0;
+  }
+  #snmkMap nav {
+    gap: 0;
+  }
+  #snmkMap article {
+    margin-top: 0.6em;
+  }
 }
 #snmkMap small {
   font: 500 var(--size)/1.4 system-ui;
