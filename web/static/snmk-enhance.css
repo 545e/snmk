@@ -823,3 +823,23 @@ button:disabled,
     color: #ffffff !important;
     border-color: transparent !important;
 }
+
+/* MAP - Mobile Number mode selector */
+.mm-mode-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.mm-mode {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--bg-card); border: 1px solid var(--border); color: var(--text-body);
+    border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; min-height: 40px; white-space: nowrap;
+}
+.mm-mode:hover { border-color: var(--brand); }
+.mm-mode:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
+.mm-mode.active {
+    background: rgba(34, 211, 238, 0.12); border-color: #22d3ee; color: #22d3ee;
+    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, .35);
+}
+/* Selected state is not conveyed by colour alone. */
+.mm-mode.active::after { content: "\2713"; font-size: 11px; font-weight: 800; }
+@media (max-width: 768px) {
+    .mm-mode { padding: 6px 11px; font-size: 12px; }
+}

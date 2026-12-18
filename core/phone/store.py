@@ -414,9 +414,13 @@ class PhoneStore:
         return datetime.now(timezone.utc) - granted < timedelta(minutes=max(1, ttl))
 
     def create_session(self, session_id: str, consent_id: str, lat: float, lon: float,
-                       accuracy: float | None) -> str:
-        ttl = int(os.environ.get("LOCATION_SESSION_TTL_MINUTES", "15"))
-        expires = (datetime.now(timezone.utc) + timedelta(minutes=max(1, ttl))).isoformat()
+                       accuracy: float | None, ttl_seconds: int | None = None) -> str:
+        if ttl_seconds is None:
+            ttl = int(os.environ.get("LOCATION_SESSION_TTL_MINUTES", "15"))
+            ttl_seconds = max(1, ttl) * 60
+        maximum = int(os.environ.get("LOCATION_MAX_EXPIRY_SECONDS", "3600"))
+        ttl_seconds = max(60, min(int(ttl_seconds), maximum))
+        expires = (datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds)).isoformat()
         with self.db.get_connection() as conn:
             conn.execute(
                 "INSERT INTO location_sharing_sessions (session_id, consent_id, latitude, longitude, accuracy, shared_at, expires_at, active)"

@@ -42,6 +42,8 @@ async function initMapView() {
 
     // Initialize Leaflet Map before loading cards so vantage marker plots immediately
     initMapLeaflet();
+    // Mobile Number is the first MAP option and the default on a fresh visit.
+    switchMapTab('mobile');
     // Load Local Posture and Cards
     await loadMapHeaderAndCards();
     // Load Interfaces into selector
@@ -358,6 +360,8 @@ function switchMapTab(tabName) {
     } else if (tabName === 'metadata') {
         loadMetadataEngineHealth();
         if (typeof loadForensicHealth === 'function') loadForensicHealth();
+    } else if (tabName === 'mobile') {
+        if (typeof mmInit === 'function') mmInit();
     }
 }
 

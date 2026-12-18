@@ -459,3 +459,24 @@ Contributions are welcome! Please review [CONTRIBUTING.md](docs/CONTRIBUTING.md)
 ## 20. License Information
 
 SNMK is released under the [MIT License](LICENSE).
+
+---
+
+## 21. SNMK MAP - Mobile Number & Geolocation
+
+The MAP workspace now opens on **Mobile Number** (the first tab), with:
+
+- local number validation and metadata (country, type, allocation carrier,
+  numbering-plan region, timezone) that works offline with no API key;
+- 12 honest KPI cards and clearly labelled limitations;
+- an authorized contact directory (encrypted fields, keyed HMAC number index,
+  consent-checked, masked by default);
+- consent-based, expiring, revocable location sharing plus browser GPS and
+  saved authorized locations on the existing Leaflet map;
+- JSON/CSV/PDF reports and audit events that never contain numbers or personal values.
+
+Full guide: [docs/MOBILE_NUMBER.md](docs/MOBILE_NUMBER.md).
+Setup: `.\scripts\setup-mobile.ps1` (Windows) or `./scripts/setup-mobile.sh` (Linux/macOS).
+
+Existing network-analysis tabs are unchanged; mobile numbers are never sent to
+scanning or packet-capture functions.
