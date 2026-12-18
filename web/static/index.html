@@ -1675,8 +1675,9 @@
                 </div>
 
                 <!-- 4. Sub-Tab Navigation Bar -->
-                <div class="map-tabs-nav">
-                    <button class="map-tab-btn active" id="tabBtn_overview" onclick="switchMapTab('overview')">
+                <div class="map-tabs-nav" role="tablist" aria-label="MAP intelligence tools">
+                    <button class="map-tab-btn active map-mobile-primary-tab" id="tabBtn_mobile_number" onclick="switchMapTab('mobile_number')"><span aria-hidden="true">☎</span> Mobile Number</button>
+                    <button class="map-tab-btn" id="tabBtn_overview" onclick="switchMapTab('overview')">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
                         Network Overview
                     </button>
@@ -1739,6 +1740,19 @@
                 </div>
 
                 <!-- 5. Tab Panes -->
+
+                <!-- TAB: Mobile Number. Local validation is available without external providers. -->
+                <div class="map-tab-pane active" id="tabPane_mobile_number" role="tabpanel">
+                    <section class="map-mobile-number-panel" aria-labelledby="mobileNumberTitle">
+                        <div class="map-mobile-number-heading"><div><h2 id="mobileNumberTitle">Mobile Number Intelligence</h2><p>Validate and format a number locally. External lookups require explicit authorization.</p></div><span class="map-badge-pill badge-active" id="mobileNumberStatus">LOCAL VALIDATION</span></div>
+                        <form id="mobileNumberForm" class="map-mobile-number-form" onsubmit="analyzeMapMobileNumber(event)">
+                            <label for="mapMobileRegion">Country</label><select id="mapMobileRegion"><option value="IN" selected>India (+91)</option><option value="US">United States (+1)</option><option value="GB">United Kingdom (+44)</option><option value="AE">United Arab Emirates (+971)</option></select>
+                            <label for="mapMobileNumber">Mobile number</label><input id="mapMobileNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="9876543210" required>
+                            <button class="btn-map-primary" type="submit" id="mapMobileAnalyze">Analyze Number</button><button class="btn-map-secondary" type="button" onclick="clearMapMobileNumber()">Clear</button>
+                        </form><p id="mapMobileError" class="map-mobile-number-error" role="alert"></p>
+                        <div class="map-mobile-number-results" id="mapMobileResults" aria-live="polite"><div><span>Status</span><strong>Enter a number to begin</strong></div></div>
+                    </section>
+                </div>
 
                 <!-- TAB: Overview -->
                 <div class="map-tab-pane active" id="tabPane_overview">
