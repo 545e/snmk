@@ -134,10 +134,11 @@ export function mount(view, legacy, network) {
     panel.innerHTML = card(
       "Authorized Contacts",
       "Temporary workspace. Only add contacts with permission. Leaving this tab clears all entries.",
-      `<form><input placeholder="Display name" aria-label="Display name" maxlength="80" required><input type="tel" placeholder="Number" aria-label="Number" pattern="[+0-9 ()-]{5,32}" required><label><input type="checkbox" required> Consent confirmed</label><button class="primary">Add contact</button></form><input type="search" aria-label="Filter contacts" placeholder="Filter by name"><section></section>`,
+      `<form autocomplete="off"><input placeholder="Display name" aria-label="Display name" maxlength="80" required><input type="tel" placeholder="Number" aria-label="Number" maxlength="32" required><label><input type="checkbox" required> Consent confirmed</label><button class="primary">Add contact</button></form><input type="search" aria-label="Filter contacts" placeholder="Filter by name"><section></section>`,
     );
     const [name, tel, consent, filter] = all("input");
     const entries = new Map();
+    let editing;
     cleanup = () => entries.clear();
     function render() {
       $("section").replaceChildren();
@@ -165,7 +166,15 @@ export function mount(view, legacy, network) {
               name.value = value.name;
               tel.value = value.tel;
               consent.checked = false;
+              editing = key;
+              $(".primary").textContent = "Save changes";
               name.focus();
+              return;
+            }
+            if (editing === key) {
+              $("form").reset();
+              editing = undefined;
+              $(".primary").textContent = "Add contact";
             }
             entries.delete(key);
             render();
@@ -178,7 +187,19 @@ export function mount(view, legacy, network) {
     filter.oninput = render;
     $("form").onsubmit = (e) => {
       e.preventDefault();
-      entries.set(Symbol(), { name: name.value, tel: tel.value });
+      if (
+        !/^\+?[0-9 ()-]+$/.test(tel.value) ||
+        tel.value.replace(/\D/g, "").length < 5 ||
+        !name.value.trim()
+      )
+        return status("Enter a name and number.");
+      status("");
+      entries.set(editing ?? Symbol(), {
+        name: name.value.trim(),
+        tel: tel.value,
+      });
+      editing = undefined;
+      $(".primary").textContent = "Add contact";
       $("form").reset();
       filter.value = "";
       render();
@@ -520,6 +541,80 @@ export function mount(view, legacy, network) {
         if (bot) status("Connected to @" + bot.username);
       };
       $("article").append(test);
+      if (r.Telegram) {
+        const box = document.createElement("section");
+        $("article").append(box);
+        const draw = (result) => {
+          const stage = result.stage;
+          box.replaceChildren();
+          const note = document.createElement("p");
+          note.textContent = {
+            disconnected:
+              "Dedicated polling bot · Sign in as admin. One private chat for five minutes. No automatic messages.",
+            waiting:
+              "Open Telegram, press Start, then refresh here. Link expires in five minutes.",
+            confirm:
+              "Check that this is your private chat before confirming: " +
+              result.chat,
+            linked:
+              "Linked for this session. Sharing is optional. Only send your own data. Disconnect to revoke.",
+            contact:
+              "Use Telegram to send your own contact now, then refresh once. Only the last two digits are shown.",
+            location:
+              "Send one point in your linked private chat now. Refresh to display it here. Telegram receives your coordinates.",
+          }[stage];
+          box.append(note);
+          if (result.url) {
+            const a = document.createElement("a");
+            a.href = result.url;
+            a.rel = "noreferrer";
+            a.target = "_blank";
+            a.textContent = "Open private bot ↗";
+            box.append(a);
+          }
+          if (result.reading) {
+            const point = result.reading;
+            const reading = document.createElement("output");
+            reading.textContent = [
+              point.source,
+              point.masked ??
+                point.latitude +
+                  ", " +
+                  point.longitude +
+                  " · Accuracy " +
+                  (point.accuracy == null ? "unknown" : point.accuracy + " m"),
+              new Date(point.timestamp * 1000).toLocaleString(),
+            ].join(" · ");
+            box.append(reading);
+            setTimeout(() => reading.remove(), 30000);
+          }
+          const add = (action, label) => {
+            const b = document.createElement("button");
+            b.textContent = label;
+            b.onclick = async () => {
+              box
+                .querySelectorAll("button")
+                .forEach((btn) => (btn.disabled = true));
+              const next = await api("telegram/private/" + action, {});
+              if (next) draw(next);
+              else
+                box
+                  .querySelectorAll("button")
+                  .forEach((btn) => (btn.disabled = false));
+            };
+            box.append(b);
+          };
+          if (stage === "disconnected") add("start", "Connect Telegram");
+          if (stage === "confirm") add("confirm", "Confirm my chat");
+          if (stage === "linked") {
+            add("contact", "Receive my contact once");
+            add("location", "Receive one shared point");
+          }
+          add("refresh", "Refresh private session");
+          add("unlink", "Disconnect");
+        };
+        draw({ stage: "disconnected" });
+      }
     }
   }
   function change(i, record = true) {
@@ -593,7 +688,14 @@ export function mount(view, legacy, network) {
     all("nav button")[j].focus();
   };
   const watcher = new MutationObserver(() => {
-    if (!view.classList.contains("active")) dispose();
+    if (!view.classList.contains("active")) {
+      const url = new URL(location.href);
+      if (url.searchParams.has("mapMode")) {
+        url.searchParams.delete("mapMode");
+        history.replaceState(history.state, "", url);
+      }
+      dispose();
+    }
   });
   watcher.observe(view, { attributes: true, attributeFilter: ["class"] });
   const sw = document.getElementById("topbarWorkspaceSelect"),

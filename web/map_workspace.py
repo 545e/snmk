@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.app_security import require_role
+from web.map_telegram import private_router
 
 
 def checked():
@@ -243,8 +244,7 @@ async def public(body: Search):
     return {"source": source, "checked": checked(), "results": results}
 
 
-@router.post("/telegram/test")
-def test_bot(ctx=admin):
+def _bot_call(method, data=None):
     # Avoid HTTP client debug logs containing the token-bearing Bot API path.
     import http.client
     import json
@@ -258,15 +258,35 @@ def test_bot(ctx=admin):
         raise HTTPException(503, "Invalid configuration")
     conn = http.client.HTTPSConnection("api.telegram.org", timeout=8)
     try:
-        conn.request("POST", "/bot" + token + "/getMe")
-        payload = json.loads(conn.getresponse().read(16384))
-        if payload["ok"] and payload["result"]["is_bot"]:
-            return {"username": payload["result"]["username"]}
+        conn.request(
+            "POST",
+            "/bot" + token + "/" + method,
+            json.dumps(data or {}),
+            {"Content-Type": "application/json"},
+        )
+        payload = json.loads(conn.getresponse().read(1_000_000))
+        if payload["ok"]:
+            return payload["result"]
     except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError):
         pass
     finally:
         conn.close()
     raise HTTPException(502, "Bot test failed")
+
+
+@router.post("/telegram/test")
+def test_bot(ctx=admin):
+    result = _bot_call("getMe")
+    if (
+        isinstance(result, dict)
+        and result.get("is_bot")
+        and re.fullmatch(r"[A-Za-z0-9_]+", result.get("username", ""))
+    ):
+        return {"username": result["username"]}
+    raise HTTPException(502, "Invalid bot")
+
+
+router.include_router(private_router(_bot_call))
 
 
 @router.post("/catalogue")
@@ -278,5 +298,17 @@ async def catalogue():
         isinstance(r, dict) and isinstance(r.get("DataClasses"), list) for r in rows
     ):
         raise HTTPException(502, "Malformed provider response")
-    keys = ["Title", "Domain", "BreachDate", "AddedDate", "ModifiedDate", "PwnCount", "IsVerified", "DataClasses"]
-    return {"checked": checked(), "results": [{k: r.get(k) for k in keys} for r in rows]}
+    keys = [
+        "Title",
+        "Domain",
+        "BreachDate",
+        "AddedDate",
+        "ModifiedDate",
+        "PwnCount",
+        "IsVerified",
+        "DataClasses",
+    ]
+    return {
+        "checked": checked(),
+        "results": [{k: r.get(k) for k in keys} for r in rows],
+    }
