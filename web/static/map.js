@@ -23,6 +23,24 @@ function escapeHtml(str) {
 
 // Initialize MAP View when navigated to
 async function initMapView() {
+    const view = document.getElementById("viewMap");
+    if (!view) return;
+    const legacy = view.querySelector(".map-workspace");
+    if (!legacy) return;
+    legacy.hidden = true;
+    try {
+        const workspace = await import("/static/map-workspace.js?v=3");
+        if (view.classList.contains("active")) workspace.mount(view, legacy, initNetworkMap);
+    } catch (error) {
+        console.error("MAP workspace failed to load", error.name);
+        legacy.hidden = false;
+        const notice = document.createElement("p");
+        notice.textContent = "Mobile workspace unavailable. Reload to retry.";
+        view.prepend(notice);
+    }
+}
+
+async function initNetworkMap() {
     // Local, permission-based location helper. No coordinates enter the network map.
     const localLocationMap = document.getElementById("mapLeafletContainer");
     if (localLocationMap && !document.getElementById("mapLocalLocationLink")) {
@@ -1302,7 +1320,7 @@ function viewImageGpsOnMap() {
     // hidden map looked like a dead button, so switch to that pane first.
     switchMapTab('overview');
     if (!mapLeafletInstance) {
-        try { initMapView(); } catch (e) { /* map init is best effort */ }
+        try { initNetworkMap(); } catch (e) { /* map init is best effort */ }
     }
     if (!mapLeafletInstance || typeof L === 'undefined') {
         _metadataStatus('The map could not be initialized. Coordinates are still shown above.', true);
