@@ -53,7 +53,9 @@ export function mount(view, legacy, network) {
   const all = (s) => [...root.querySelectorAll(s)];
   const nav = (t, i) =>
     `<button data-mode="${i}" aria-pressed="false">${i < 6 ? icon(i) : ""}${t}</button>`;
-  root.innerHTML = `<header>${icon(6)}<h1>SNMK MAP</h1><small>Local tools</small></header><nav aria-label="MAP tools">${tabs.map(nav).slice(0, 6).join("")}<details><summary>More ﹀</summary><div>${tabs.map(nav).slice(6).join("")}</div></details></nav><div id="smPanel"></div><p role="status" aria-live="polite"></p>`;
+  const navGroup = (label, indexes) =>
+    '<section class="smNavGroup"><h2>' + label + '</h2>' + indexes.map((i) => nav(tabs[i], i)).join("") + '</section>';
+  root.innerHTML = `<header>${icon(6)}<h1>SNMK MAP</h1><small>Local tools</small></header><nav aria-label="MAP tools">${tabs.map(nav).slice(0, 6).join("")}<details><summary>More</summary><div class="smMoreMenu">${navGroup("Location", [6, 7])}${navGroup("Authorized tools", [8])}${navGroup("Network and reports", [9, 10, 11])}</div></details></nav><div id="smPanel"></div><p role="status" aria-live="polite"></p>`;
   const panel = $("#smPanel");
   const status = (t) => ($("[role=status]").textContent = t);
   let mode = -1,
