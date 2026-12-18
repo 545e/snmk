@@ -1676,6 +1676,10 @@
 
                 <!-- 4. Sub-Tab Navigation Bar -->
                 <div class="map-tabs-nav">
+                    <button class="map-tab-btn" id="tabBtn_mobile" onclick="switchMapTab('mobile')" aria-selected="false">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="3"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+                        Mobile Number
+                    </button>
                     <button class="map-tab-btn active" id="tabBtn_overview" onclick="switchMapTab('overview')">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
                         Network Overview
@@ -1741,6 +1745,205 @@
                 <!-- 5. Tab Panes -->
 
                 <!-- TAB: Overview -->
+                <!-- MOBILE NUMBER (first option) -->
+                <div class="map-tab-pane" id="tabPane_mobile">
+                    <!-- Mode selector: Mobile Number is first and selected -->
+                    <div class="mm-mode-nav" role="tablist" aria-label="MAP analysis modes">
+                        <button class="mm-mode active" role="tab" aria-selected="true" data-mode="mobile" onclick="mmSelectMode('mobile')">📱 Mobile Number</button>
+                        <button class="mm-mode" role="tab" aria-selected="false" data-mode="gps" onclick="mmSelectMode('gps')">📍 GPS Location</button>
+                        <button class="mm-mode" role="tab" aria-selected="false" data-mode="geolocation" onclick="mmSelectMode('geolocation')">🌐 Geolocation</button>
+                        <button class="mm-mode" role="tab" aria-selected="false" data-mode="ip" onclick="mmSelectMode('ip')">🖧 IP Address</button>
+                        <button class="mm-mode" role="tab" aria-selected="false" data-mode="coordinates" onclick="mmSelectMode('coordinates')">⌖ Coordinates</button>
+                        <button class="mm-mode" role="tab" aria-selected="false" data-mode="organization" onclick="mmSelectMode('organization')">🏢 Organization</button>
+                        <button class="mm-mode" role="tab" aria-selected="false" data-mode="contacts" onclick="mmSelectMode('contacts')">👥 Authorized Contacts</button>
+                        <button class="mm-mode" role="tab" aria-selected="false" data-mode="network" onclick="mmSelectMode('network')">📊 Network Overview</button>
+                    </div>
+
+                    <div class="mi-notice">
+                        <strong>Authorized use only.</strong> A valid number pattern does not prove the number is active, reachable or owned by anyone. Carrier metadata can be stale after portability, and numbering-plan geography never establishes a subscriber's current location. No subscriber identity, call records or live device location are derived from a number.
+                    </div>
+
+                    <!-- Search panel -->
+                    <div class="mi-card">
+                        <div class="mi-card-title">Mobile Number Information</div>
+                        <div class="mi-form-row">
+                            <label class="mi-field"><span>Country</span>
+                                <select id="mmCountrySelect" class="mi-input" onchange="mmCountryChanged()" aria-label="Country">
+                                    <option value="IN" data-code="91" selected>🇮🇳 India (+91)</option>
+                                    <option value="US" data-code="1">🇺🇸 United States (+1)</option>
+                                    <option value="GB" data-code="44">🇬🇧 United Kingdom (+44)</option>
+                                    <option value="DE" data-code="49">🇩🇪 Germany (+49)</option>
+                                    <option value="FR" data-code="33">🇫🇷 France (+33)</option>
+                                    <option value="AU" data-code="61">🇦🇺 Australia (+61)</option>
+                                    <option value="BR" data-code="55">🇧🇷 Brazil (+55)</option>
+                                    <option value="JP" data-code="81">🇯🇵 Japan (+81)</option>
+                                    <option value="SG" data-code="65">🇸🇬 Singapore (+65)</option>
+                                    <option value="AE" data-code="971">🇦🇪 United Arab Emirates (+971)</option>
+                                    <option value="CA" data-code="1">🇨🇦 Canada (+1)</option>
+                                    <option value="CN" data-code="86">🇨🇳 China (+86)</option>
+                                </select>
+                            </label>
+                            <label class="mi-field mi-field-grow"><span>Mobile number</span>
+                                <input id="mmNumberInput" class="mi-input" type="tel" inputmode="tel" autocomplete="off" placeholder="98765 43210 or +91 98765 43210" maxlength="32" aria-describedby="mmInputHelp" onkeydown="if(event.key==='Enter'){event.preventDefault();mmAnalyze();}">
+                                <span id="mmInputHelp" class="mi-muted">National or international format. Press Enter to analyze.</span>
+                            </label>
+                            <label class="mi-field"><span>Information mode</span>
+                                <select id="mmInfoMode" class="mi-input">
+                                    <option value="all">All Permitted Information</option>
+                                    <option value="number">Number Information</option>
+                                    <option value="record">Authorized Contact Record</option>
+                                    <option value="verified">My Verified Number</option>
+                                    <option value="shared">Shared Location</option>
+                                </select>
+                            </label>
+                            <label class="mi-field"><span>Data source</span>
+                                <select id="mmDataSource" class="mi-input">
+                                    <option value="local">Local Number Metadata</option>
+                                    <option value="directory">Authorized Directory</option>
+                                    <option value="provider">Configured Telecom Provider</option>
+                                    <option value="shared">User-Shared GPS</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="mi-form-row">
+                            <button class="btn btn-primary" id="mmAnalyzeBtn" onclick="mmAnalyze()">Analyze Number</button>
+                            <button class="btn btn-secondary" onclick="mmUseMyLocation()">Use My Location</button>
+                            <button class="btn btn-secondary" onclick="mmViewOnMap()">View on Map</button>
+                            <button class="btn btn-secondary" onclick="mmAuthorizedRecord()">Authorized Record</button>
+                            <button class="btn btn-secondary" onclick="mmClearResults()">Clear Results</button>
+                            <button class="btn btn-secondary" onclick="mmGenerateReport('json')">Generate Report</button>
+                        </div>
+                        <div class="mi-form-row">
+                            <button class="btn btn-secondary" onclick="mmCopySummary()">Copy Summary</button>
+                            <button class="btn btn-secondary" onclick="mmRefresh()">Refresh</button>
+                            <button class="btn btn-secondary" onclick="mmSaveRecord()">Save Authorized Record</button>
+                            <button class="btn btn-secondary" onclick="mmEditRecord()" id="mmEditBtn" disabled title="Analyze an authorized record first">Edit Authorized Record</button>
+                            <button class="btn btn-secondary" onclick="mmExport('json')">Export JSON</button>
+                            <button class="btn btn-secondary" onclick="mmExport('pdf')">Export PDF</button>
+                            <button class="btn btn-secondary" onclick="mmManageConsent()">Manage Consent</button>
+                            <button class="btn btn-secondary" onclick="mmRemoveSavedRecord()" id="mmRemoveBtn" disabled title="No saved record selected">Remove Saved Record</button>
+                        </div>
+                        <div id="mmStatus" class="mi-status" role="status" aria-live="polite"></div>
+                    </div>
+
+                    <!-- KPI cards -->
+                    <div class="mi-cards">
+                        <div class="mi-stat"><div class="mi-stat-label">01 Number status</div><div class="mi-stat-value" id="mmKpiStatus">&mdash;</div></div>
+                        <div class="mi-stat"><div class="mi-stat-label">02 Country</div><div class="mi-stat-value" id="mmKpiCountry">&mdash;</div></div>
+                        <div class="mi-stat"><div class="mi-stat-label">03 Number type</div><div class="mi-stat-value" id="mmKpiType">&mdash;</div></div>
+                        <div class="mi-stat"><div class="mi-stat-label">04 Carrier</div><div class="mi-stat-value" id="mmKpiCarrier">&mdash;</div></div>
+                        <div class="mi-stat"><div class="mi-stat-label">05 Telecom region</div><div class="mi-stat-value" id="mmKpiRegion">&mdash;</div></div>
+                        <div class="mi-stat"><div class="mi-stat-label">06 Time zone</div><div class="mi-stat-value" id="mmKpiTimezone">&mdash;</div></div>
+                    </div>
+                    <div class="mi-cards">
+                        <div class="mi-stat"><div class="mi-stat-label">07 Record status</div><div class="mi-stat-value" id="mmKpiRecord">&mdash;</div></div>
+                        <div class="mi-stat"><div class="mi-stat-label">08 Data source</div><div class="mi-stat-value" id="mmKpiSource">&mdash;</div></div>
+                        <div class="mi-stat"><div class="mi-stat-label">09 Location source</div><div class="mi-stat-value" id="mmKpiLocation">&mdash;</div></div>
+                        <div class="mi-stat"><div class="mi-stat-label">10 GPS accuracy</div><div class="mi-stat-value" id="mmKpiAccuracy">&mdash;</div></div>
+                        <div class="mi-stat"><div class="mi-stat-label">11 Consent status</div><div class="mi-stat-value" id="mmKpiConsent">&mdash;</div></div>
+                        <div class="mi-stat"><div class="mi-stat-label">12 Last updated</div><div class="mi-stat-value" id="mmKpiUpdated">&mdash;</div></div>
+                    </div>
+
+                    <div class="mi-two-col">
+                        <div>
+                            <!-- Section A -->
+                            <div class="mi-card">
+                                <div class="mi-card-title">A. Number Summary</div>
+                                <div id="mmSummary" class="mi-muted">No number analyzed yet.</div>
+                            </div>
+                            <!-- Section B -->
+                            <div class="mi-card">
+                                <div class="mi-card-title">B. Authorized Profile <span class="mi-pill">masked by default</span></div>
+                                <div id="mmProfile" class="mi-muted">No authorized record loaded.</div>
+                            </div>
+                            <!-- Section D -->
+                            <div class="mi-card">
+                                <div class="mi-card-title">D. Information Quality</div>
+                                <div id="mmQuality" class="mi-muted">No data yet.</div>
+                            </div>
+                        </div>
+                        <div>
+                            <!-- Section C -->
+                            <div class="mi-card">
+                                <div class="mi-card-title">C. Geographic Information</div>
+                                <div id="mmGeoInfo" class="mi-muted">No geographic data yet.</div>
+                                <div id="mmMap" class="mi-map" style="margin-top:10px;"></div>
+                                <div class="mi-form-row" style="margin-top:8px;">
+                                    <button class="btn btn-secondary" onclick="mmLocateMe()">Locate Me</button>
+                                    <button class="btn btn-secondary" onclick="mmCenterMap()">Center Map</button>
+                                    <button class="btn btn-secondary" onclick="mmMapZoom(1)">Zoom In</button>
+                                    <button class="btn btn-secondary" onclick="mmMapZoom(-1)">Zoom Out</button>
+                                    <button class="btn btn-secondary" onclick="mmToggleFullscreen()">Full Screen</button>
+                                    <button class="btn btn-secondary" onclick="mmCopyCoordinates()">Copy Coordinates</button>
+                                    <button class="btn btn-secondary" onclick="mmClearLocation()">Clear Location</button>
+                                </div>
+                                <div class="mi-notice mi-notice-small" id="mmMapNotice">
+                                    Numbering-plan country. Current location unknown.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Consent-based sharing -->
+                    <div class="mi-card" id="mmConsentCard">
+                        <div class="mi-card-title">Consent-based Location Sharing</div>
+                        <div class="mi-muted" style="margin-bottom:8px;">
+                            Optional. Your location is shared only with the SNMK operator running this workspace, only after you confirm, and only for the duration you choose. It is never attached to a phone-number lookup.
+                        </div>
+                        <div class="mi-form-row">
+                            <label class="mi-field"><span>Precision</span>
+                                <select id="mmPrecision" class="mi-input">
+                                    <option value="exact">Exact coordinates</option>
+                                    <option value="city">City-level (rounded)</option>
+                                </select>
+                            </label>
+                            <label class="mi-field"><span>Duration</span>
+                                <select id="mmShareDuration" class="mi-input">
+                                    <option value="0">Once</option>
+                                    <option value="300">5 minutes</option>
+                                    <option value="900" selected>15 minutes</option>
+                                    <option value="1800">30 minutes</option>
+                                    <option value="3600">1 hour</option>
+                                </select>
+                            </label>
+                            <div class="mi-actions">
+                                <button class="btn btn-primary" onclick="mmShareLocation()">Share My Location</button>
+                                <button class="btn btn-secondary" onclick="mmStopSharing()">Stop Sharing</button>
+                                <button class="btn btn-secondary" onclick="mmRevokeAccess()">Revoke Access</button>
+                            </div>
+                        </div>
+                        <div id="mmConsentStatus" class="mi-status" role="status" aria-live="polite"></div>
+                    </div>
+
+                    <!-- Authorized directory -->
+                    <div class="mi-card" id="mmDirectoryCard">
+                        <div class="mi-card-title">Authorized Contact Directory</div>
+                        <div class="mi-form-row">
+                            <label class="mi-field mi-field-grow"><span>Full name</span><input id="mmContactName" class="mi-input" maxlength="200"></label>
+                            <label class="mi-field"><span>Email</span><input id="mmContactEmail" class="mi-input" type="email" maxlength="200"></label>
+                            <label class="mi-field"><span>Organization</span><input id="mmContactOrg" class="mi-input" maxlength="200"></label>
+                            <label class="mi-field"><span>Consent expiry</span><input id="mmContactExpiry" class="mi-input" type="date"></label>
+                            <div class="mi-actions"><button class="btn btn-primary" onclick="mmCreateContact()">Save Authorized Record</button></div>
+                        </div>
+                        <div class="mi-table-wrap">
+                            <table class="custom-table">
+                                <thead><tr><th>Record</th><th>Number</th><th>Organization</th><th>Consent</th><th>Updated</th><th>Actions</th></tr></thead>
+                                <tbody id="mmContactsBody"><tr><td colspan="6" class="mi-muted">No records loaded.</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Authorized saved locations -->
+                    <div class="mi-card">
+                        <div class="mi-card-title">Authorized Saved Locations</div>
+                        <div id="mmSavedLocations" class="mi-muted">No saved locations.</div>
+                        <div class="mi-form-row" style="margin-top:8px; margin-bottom:0;">
+                            <label class="mi-field mi-field-grow"><span>Label</span><input id="mmSavedLabel" class="mi-input" placeholder="Office, lab, client site" maxlength="120"></label>
+                            <div class="mi-actions"><button class="btn btn-secondary" onclick="mmSaveCurrentLocation()">Save Current Location</button></div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="map-tab-pane active" id="tabPane_overview">
                     <div style="display:grid; grid-template-columns: 2fr 1fr; gap: 16px;">
                         <div>
@@ -9031,6 +9234,7 @@ Content-Type: application/json
     <script src="digital_forensics.js"></script>
 <script src="security_modules.js?v=1.0.0"></script>
 <script src="phone.js?v=1.0.0"></script>
+<script src="mobile_intel_map.js?v=1.0.0"></script>
 <script src="web_security_headers.js?v=1.0.0"></script>
 <script src="compliance.js?v=1.0.0"></script>
 <script src="projects.js?v=1.0.0"></script>
