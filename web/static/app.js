@@ -18442,6 +18442,25 @@ function toolHealthBucket(tool) {
     return TOOL_HEALTH_BUCKETS[status] || 'UNAVAILABLE';
 }
 
+// System-managed tools cannot be installed safely by SNMK's sandbox installer.
+// Render a setup guide for these adapters instead of a misleading Install action.
+function toolCanAutoInstall(tool) {
+    const adapter = String(tool?.install_adapter || '').toLowerCase();
+    const systemManaged = new Set(['nmap', 'nikto', 'owasp_zap', 'tshark', 'clamav', 'wazuh', 'microsoft_defender']);
+    return !['system_native', 'builtin'].includes(adapter)
+        && !systemManaged.has(String(tool?.tool_id || '').toLowerCase())
+        && tool?.auto_install !== false;
+}
+
+function showToolSetupGuide(toolId, event) {
+    if (event) event.stopPropagation();
+    const tool = (window.toolHealthState.tools || []).find(item => item.tool_id === toolId);
+    const name = tool?.name || toolId;
+    const advice = tool?.remediation_advice || 'Install this system-managed dependency using the official vendor documentation, then select Recheck.';
+    const docs = tool?.docs_url ? '\n\nDocumentation: ' + tool.docs_url : '';
+    window.alert(name + '\n\n' + advice + docs);
+}
+
 function renderToolHealthPopover() {
     const container = document.getElementById('popoverCardsContainer');
     if (!container) return;
@@ -18508,7 +18527,9 @@ function renderToolHealthPopover() {
 
         let actionBtnHtml = '';
         if (isUnavailable) {
-            actionBtnHtml = `<button class="btn-tool-action btn-tool-install" onclick="openInstallConfirmModal(['${t.tool_id}'])">Install</button>`;
+            actionBtnHtml = toolCanAutoInstall(t)
+                ? `<button class="btn-tool-action btn-tool-install" onclick="openInstallConfirmModal(['${t.tool_id}'])">Install</button>`
+                : `<button class="btn-tool-action btn-tool-guide" onclick="showToolSetupGuide('${t.tool_id}', event)">Setup guide</button>`;
         } else if (isDegraded) {
             actionBtnHtml = `<button class="btn-tool-action btn-tool-repair" onclick="repairTool('${t.tool_id}')">Repair</button>`;
         } else if (isDisabled) {
@@ -18788,7 +18809,9 @@ async function loadToolDependencyCenter() {
             
             let actionBtn = '';
             if (t.status === 'UNAVAILABLE' || t.status === 'ERROR') {
-                actionBtn = `<button class="btn-tool-action btn-tool-install" onclick="openInstallConfirmModal(['${t.tool_id}'])">Install</button>`;
+                actionBtn = toolCanAutoInstall(t)
+                    ? `<button class="btn-tool-action btn-tool-install" onclick="openInstallConfirmModal(['${t.tool_id}'])">Install</button>`
+                    : `<button class="btn-tool-action btn-tool-guide" onclick="showToolSetupGuide('${t.tool_id}', event)">Setup guide</button>`;
             } else if (isDegraded) {
                 actionBtn = `<button class="btn-tool-action btn-tool-repair" onclick="repairTool('${t.tool_id}')">Repair</button>`;
             } else {
@@ -19640,3 +19663,4 @@ async function triggerCorrelationAnalysis() {
         }
     }
 }
+
