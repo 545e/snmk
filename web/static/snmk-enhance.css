@@ -544,6 +544,12 @@ button:disabled,
     color: white !important;
     border-left: 3px solid #6ecaff !important;
 }
+.btn-tool-guide {
+    background: rgba(59, 130, 246, .14);
+    color: #93c5fd;
+    border: 1px solid rgba(96, 165, 250, .35);
+}
+.btn-tool-guide:hover { background: rgba(59, 130, 246, .25); }
 .swa-global-context-bar {
     gap: 8px;
     padding: 12px clamp(14px, 2vw, 28px) !important;
@@ -823,3 +829,4 @@ button:disabled,
     color: #ffffff !important;
     border-color: transparent !important;
 }
+
