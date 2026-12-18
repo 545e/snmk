@@ -398,3 +398,9 @@ body:has(#viewMap.active) #globalContextBar .ctx-item {
     display: inline-block;
   }
 }
+
+#snmkMap .smMoreMenu { min-width: min(300px, 92vw); padding: .55em; }
+#snmkMap .smNavGroup { padding: .25em 0 .5em; border-bottom: 1px solid var(--line); }
+#snmkMap .smNavGroup:last-child { border-bottom: 0; }
+#snmkMap .smNavGroup h2 { color: var(--sub); font-size: .72em; letter-spacing: .08em; text-transform: uppercase; padding: .55em .7em .25em; }
+#snmkMap .smNavGroup button { border-radius: 6px; border-bottom: 0; }
