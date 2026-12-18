@@ -67,11 +67,35 @@ export function mount(view, legacy, network) {
     abort = new AbortController();
     status("");
   };
+  // Keep complete URL literals visible to core.api_dependency_map.
+  const endpoints = {
+    regions: (opts) => window.apiFetch("/api/phone/workspace/regions", opts),
+    mobile: (opts) => window.apiFetch("/api/phone/workspace/mobile", opts),
+    email: (opts) => window.apiFetch("/api/phone/workspace/email", opts),
+    public: (opts) => window.apiFetch("/api/phone/workspace/public", opts),
+    catalogue: (opts) =>
+      window.apiFetch("/api/phone/workspace/catalogue", opts),
+    status: (opts) => window.apiFetch("/api/phone/workspace/status", opts),
+    "telegram/test": (opts) =>
+      window.apiFetch("/api/phone/workspace/telegram/test", opts),
+    "telegram/private/start": (opts) =>
+      window.apiFetch("/api/phone/workspace/telegram/private/start", opts),
+    "telegram/private/confirm": (opts) =>
+      window.apiFetch("/api/phone/workspace/telegram/private/confirm", opts),
+    "telegram/private/refresh": (opts) =>
+      window.apiFetch("/api/phone/workspace/telegram/private/refresh", opts),
+    "telegram/private/unlink": (opts) =>
+      window.apiFetch("/api/phone/workspace/telegram/private/unlink", opts),
+    "telegram/private/contact": (opts) =>
+      window.apiFetch("/api/phone/workspace/telegram/private/contact", opts),
+    "telegram/private/location": (opts) =>
+      window.apiFetch("/api/phone/workspace/telegram/private/location", opts),
+  };
   async function api(path, data) {
     const n = generation;
     status("Loading…");
     try {
-      const res = await window.apiFetch("/api/phone/workspace/" + path, {
+      const res = await endpoints[path]({
         method: data ? "POST" : "GET",
         headers: { "Content-Type": "application/json", "X-SNMK-Map": "1" },
         body: data ? JSON.stringify(data) : undefined,
