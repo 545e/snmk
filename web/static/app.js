@@ -17730,6 +17730,39 @@ function renderApiKeysGrid() {
  * ADD / CONFIGURE MODAL HANDLERS
  * ============================================================================== */
 
+const credentialDialogFocus = new WeakMap();
+
+function showCredentialDialog(modal, closeDialog) {
+    if (!modal || credentialDialogFocus.has(modal)) return;
+    const previous = document.activeElement;
+    const onKeyDown = event => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            closeDialog();
+        }
+    };
+    credentialDialogFocus.set(modal, { previous, onKeyDown });
+    modal.addEventListener('keydown', onKeyDown);
+    modal.style.display = 'flex';
+    const closeButton = modal.querySelector('.modal-custom-header button');
+    if (closeButton) closeButton.focus();
+}
+
+function hideCredentialDialog(modal) {
+    if (!modal) return;
+    const state = credentialDialogFocus.get(modal);
+    if (state) {
+        modal.removeEventListener('keydown', state.onKeyDown);
+        credentialDialogFocus.delete(modal);
+    }
+    modal.style.display = 'none';
+    if (state && state.previous && state.previous.isConnected &&
+        typeof state.previous.focus === 'function') {
+        state.previous.focus();
+    }
+}
+
 async function openAddApiKeyModal(defaultProvider = null) {
     // If providers list is empty, fetch first
     if (!_apiKeysState.providers.length) {
@@ -17798,7 +17831,7 @@ async function openAddApiKeyModal(defaultProvider = null) {
     onModalProviderChange();
 
     const modal = document.getElementById('apiKeyModal');
-    if (modal) modal.style.display = 'flex';
+    showCredentialDialog(modal, closeApiKeyModal);
 }
 
 function closeApiKeyModal() {
@@ -17810,7 +17843,7 @@ function closeApiKeyModal() {
     const maskBtn = document.getElementById('btnToggleSecretMask');
     setCredentialMaskLabel(maskBtn, true);
     const modal = document.getElementById('apiKeyModal');
-    if (modal) modal.style.display = 'none';
+    hideCredentialDialog(modal);
 }
 
 function onModalProviderChange() {
@@ -18095,7 +18128,7 @@ function openRotateKeyModal(integrationId, displayName) {
     if (modal) {
         const maskBtn = modal.querySelector('.input-with-action button');
         setCredentialMaskLabel(maskBtn, true);
-        modal.style.display = 'flex';
+        showCredentialDialog(modal, closeRotateModal);
     }
 }
 
@@ -18109,7 +18142,7 @@ function closeRotateModal() {
     if (modal) {
         const maskBtn = modal.querySelector('.input-with-action button');
         setCredentialMaskLabel(maskBtn, true);
-        modal.style.display = 'none';
+        hideCredentialDialog(modal);
     }
 }
 
