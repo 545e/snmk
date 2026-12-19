@@ -852,3 +852,63 @@ button:disabled,
 .snmk-skip-link:focus {
     transform: none;
 }
+
+/* Credential dialogs: responsive layout and unobstructed masked inputs. */
+#apiKeyModal .input-with-action input,
+#rotateKeyModal .input-with-action input {
+    min-width: 0;
+    box-sizing: border-box;
+    padding-inline-end: 72px !important;
+}
+#apiKeyModal .modal-custom-footer,
+#rotateKeyModal .modal-custom-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+#apiKeyModal .modal-custom-footer > div {
+    flex-wrap: wrap;
+}
+#apiKeyModalInstructions,
+#modalTestDetailsLine,
+#rotateFeedbackBox {
+    overflow-wrap: anywhere;
+}
+#apiKeyModal .snmk-credential-scope-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+}
+@media (max-width: 480px) {
+    #apiKeyModal, #rotateKeyModal {
+        padding: 8px;
+    }
+    #apiKeyModal .modal-custom-card,
+    #rotateKeyModal .modal-custom-card {
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100vh - 16px);
+        max-height: calc(100dvh - 16px);
+    }
+    #apiKeyModal .modal-custom-body,
+    #rotateKeyModal .modal-custom-body {
+        min-height: 0;
+        max-height: none;
+        overflow-y: auto;
+        padding: 12px;
+    }
+    #apiKeyModal .modal-custom-header,
+    #rotateKeyModal .modal-custom-header,
+    #apiKeyModal .modal-custom-footer,
+    #rotateKeyModal .modal-custom-footer {
+        flex-shrink: 0;
+        padding: 12px;
+    }
+    #apiKeyModal .modal-custom-header > div {
+        min-width: 0;
+        flex-wrap: wrap;
+    }
+    #apiKeyModal .snmk-credential-scope-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
