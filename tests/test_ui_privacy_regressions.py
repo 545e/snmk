@@ -109,3 +109,14 @@ def test_credential_visibility_controls_have_accessible_names(tags, element_id):
     assert len(controls) == 1
     assert controls[0].get("type") == "button"
     assert controls[0].get("aria-label") == "Show API key"
+
+
+@pytest.mark.parametrize(("dialog_id", "title_id"), [
+    ("apiKeyModal", "apiKeyModalTitle"),
+    ("rotateKeyModal", "rotateKeyModalTitle"),
+])
+def test_credential_dialog_has_accessible_title(tags, dialog_id, title_id):
+    dialog = _by_id(tags, dialog_id, "div")
+    assert dialog.get("role") == "dialog"
+    assert dialog.get("aria-labelledby") == title_id
+    _by_id(tags, title_id, "h3")
