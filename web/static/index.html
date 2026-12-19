@@ -9038,7 +9038,7 @@ Content-Type: application/json
 <script src="evidence.js?v=1.0.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
-<div id="apiKeyModal" class="modal-custom-overlay" style="display: none;">
+<div id="apiKeyModal" class="modal-custom-overlay" role="dialog" aria-labelledby="apiKeyModalTitle" style="display: none;">
     <div class="modal-custom-card">
         <div class="modal-custom-header">
             <div style="display: flex; align-items: center; gap: 10px;">
@@ -9125,10 +9125,10 @@ Content-Type: application/json
 </div>
 
 <!-- ROTATE KEY MODAL -->
-<div id="rotateKeyModal" class="modal-custom-overlay" style="display: none;">
+<div id="rotateKeyModal" class="modal-custom-overlay" role="dialog" aria-labelledby="rotateKeyModalTitle" style="display: none;">
     <div class="modal-custom-card" style="max-width: 480px;">
         <div class="modal-custom-header">
-            <h3 style="color: var(--text-title); margin: 0; font-size: 16px; font-weight: 800;">Rotate Credential Secret</h3>
+            <h3 id="rotateKeyModalTitle" style="color: var(--text-title); margin: 0; font-size: 16px; font-weight: 800;">Rotate Credential Secret</h3>
             <button type="button" aria-label="Close credential rotation dialog" onclick="closeRotateModal()" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 20px;">&times;</button>
         </div>
         <div class="modal-custom-body">
