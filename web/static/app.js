@@ -17732,6 +17732,32 @@ function renderApiKeysGrid() {
 
 const credentialDialogFocus = new WeakMap();
 
+function cycleCredentialDialogFocus(modal, event) {
+    if (event.key !== 'Tab') return;
+    const controls = Array.from(modal.querySelectorAll(
+        'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex]'
+    )).filter(control =>
+        control.tabIndex >= 0 &&
+        !control.matches(':disabled') &&
+        !control.closest('[inert], [aria-hidden="true"]') &&
+        control.getClientRects().length > 0 &&
+        getComputedStyle(control).visibility === 'visible'
+    );
+    if (!controls.length) {
+        event.preventDefault();
+        return;
+    }
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+}
+
 function showCredentialDialog(modal, closeDialog) {
     if (!modal || credentialDialogFocus.has(modal)) return;
     const previous = document.activeElement;
@@ -17740,7 +17766,9 @@ function showCredentialDialog(modal, closeDialog) {
             event.preventDefault();
             event.stopPropagation();
             closeDialog();
+            return;
         }
+        cycleCredentialDialogFocus(modal, event);
     };
     credentialDialogFocus.set(modal, { previous, onKeyDown });
     modal.addEventListener('keydown', onKeyDown);
