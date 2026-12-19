@@ -38,7 +38,7 @@
     </script>
     <meta name="description" content="SNMK — Authorized Vulnerability Assessment and Penetration Testing platform.">
     <link rel="stylesheet" href="styles.css?v=3.6.0">
-    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.1">
+    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.2">
     <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="map.css?v=2.2.0">
     <!-- Bootstrap the configurable API base URL, then the centralized client.
@@ -53,6 +53,7 @@
 </head>
 
 <body>
+    <a class="snmk-skip-link" href="#mainViewport">Skip to main content</a>
 
 
 
@@ -480,7 +481,7 @@
         <button type="button" class="sidebar-backdrop swa-plain swa-plain-block" id="sidebarBackdrop" onclick="closeMobileSidebar()"></button>
 
         <!-- Viewport Container -->
-        <main class="swa-viewport" id="mainViewport">
+        <main class="swa-viewport" id="mainViewport" tabindex="-1">
 
         <!-- Global Security Context Header Bar -->
         <div class="swa-global-context-bar" id="globalContextBar">
@@ -5829,7 +5830,7 @@ Content-Type: application/json
             <button class="btn btn-secondary apiKeyFilterBtn" data-cat="cloud" onclick="filterApiKeysByCategory('cloud', this)" style="font-size: 12px; padding: 5px 12px;">Cloud Security</button>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
-            <input type="text" id="apiKeysSearchInput" placeholder="Filter by provider name..." class="input-target" style="padding: 6px 14px; font-size: 12.5px; width: 220px;" oninput="filterApiKeysBySearch()">
+            <input type="text" id="apiKeysSearchInput" aria-label="Filter integrations by provider name" placeholder="Filter by provider name..." class="input-target" style="padding: 6px 14px; font-size: 12.5px; width: 220px; max-width: 100%; min-width: 0;" oninput="filterApiKeysBySearch()">
             <button class="btn btn-secondary" onclick="loadApiKeysUI(true)" title="Refresh Credentials" style="padding: 6px 10px; font-size: 12px;">Refresh</button>
         </div>
     </div>
