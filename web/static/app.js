@@ -18011,9 +18011,9 @@ async function testModalApiKey() {
             feedbackBox.style.padding = '10px 14px';
             feedbackBox.style.borderRadius = '6px';
             feedbackBox.innerHTML = `
-                <div style="color: #22c55e; font-weight: 700; font-size: 13px;">&#10003; Connection Verified (${data.status || 'CONNECTED'})</div>
+                <div style="color: #22c55e; font-weight: 700; font-size: 13px;">&#10003; Connection Verified (${escapeHtml(data.status || 'CONNECTED')})</div>
                 <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px;">
-                    Latency: ${data.latency_ms ? data.latency_ms + ' ms' : 'N/A'} &bull; ${escapeHtml(data.message || 'Endpoint authenticated successfully.')}
+                    Latency: ${escapeHtml(data.latency_ms ? data.latency_ms + ' ms' : 'N/A')} &bull; ${escapeHtml(data.message || 'Endpoint authenticated successfully.')}
                 </div>
             `;
         } else {
@@ -18022,7 +18022,7 @@ async function testModalApiKey() {
             feedbackBox.style.padding = '10px 14px';
             feedbackBox.style.borderRadius = '6px';
             feedbackBox.innerHTML = `
-                <div style="color: #ef4444; font-weight: 700; font-size: 13px;">&#9888; Connection Failed (${data.status || 'FAILED'})</div>
+                <div style="color: #ef4444; font-weight: 700; font-size: 13px;">&#9888; Connection Failed (${escapeHtml(data.status || 'FAILED')})</div>
                 <div style="font-size: 11.5px; color: #f87171; margin-top: 3px;">
                     ${escapeHtml(data.message || 'Authentication rejected or endpoint unreachable.')}
                 </div>
