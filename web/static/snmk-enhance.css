@@ -796,16 +796,6 @@ button:disabled,
     outline: 3px solid var(--vapt-focus) !important;
     outline-offset: 2px;
 }
-/* Respect operating-system high-contrast colors for keyboard navigation. */
-@media (forced-colors: active) {
-    :focus-visible {
-        outline: 3px solid Highlight !important;
-        outline-offset: 2px;
-    }
-    .swa-sidebar-link.active, .swa-sidebar-link[aria-current="page"], .pj-tab.active {
-        border: 2px solid Highlight !important;
-    }
-}
 .soc-kpi-card, .soc-panel-card, .dashboard-card, .stat-card {
     border-color: var(--border);
     box-shadow: 0 8px 24px rgba(8, 20, 38, .08);
@@ -833,4 +823,15 @@ button:disabled,
     background: color-mix(in srgb, var(--brand, #38bdf8) 85%, #000000) !important;
     color: #ffffff !important;
     border-color: transparent !important;
+}
+
+/* Respect operating-system high-contrast colors for keyboard navigation. */
+@media (forced-colors: active) {
+    :focus-visible {
+        outline: 3px solid Highlight !important;
+        outline-offset: 2px;
+    }
+    .swa-sidebar-link.active, .swa-sidebar-link[aria-current="page"], .pj-tab.active {
+        border: 2px solid Highlight !important;
+    }
 }
