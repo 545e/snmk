@@ -933,7 +933,7 @@ button:disabled,
     flex-wrap: wrap;
     max-width: 100%;
 }
-#dashboardFindings :is(.swa-table-wrap, #dashFindingsSearch):focus-visible,
+#dashboardFindings :is(.swa-table-wrap, #dashFindingsSearch, .dash-filter-btn):focus-visible,
 #mapReportPreview:focus-visible {
     outline: 2px solid currentColor !important;
     outline-offset: -2px;
@@ -954,20 +954,25 @@ button:disabled,
         flex-basis: 100% !important;
         max-width: none !important;
     }
+    #dashboardFindings #dashRecentFindingsTable {
+        min-width: 40rem;
+    }
+}
+/* Keep findings controls usable on phones, tablets and mixed-input devices. */
+@media (max-width: 640px), (any-pointer: coarse) {
     #dashboardFindings #dashFindingsSearch {
         box-sizing: border-box;
         min-height: 44px;
         font-size: 1rem !important;
     }
     #dashboardFindings .dash-filter-btn {
+        min-width: 44px;
         min-height: 44px;
-    }
-    #dashboardFindings #dashRecentFindingsTable {
-        min-width: 40rem;
+        padding-inline: 8px;
     }
 }
 @media (forced-colors: active) {
-    #dashboardFindings :is(.swa-table-wrap, #dashFindingsSearch):focus-visible,
+    #dashboardFindings :is(.swa-table-wrap, #dashFindingsSearch, .dash-filter-btn):focus-visible,
     #mapReportPreview:focus-visible {
         outline-color: Highlight !important;
     }
