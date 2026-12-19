@@ -17785,7 +17785,7 @@ async function openAddApiKeyModal(defaultProvider = null) {
         secretInput.type = 'password';
     }
     const maskBtn = document.getElementById('btnToggleSecretMask');
-    if (maskBtn) maskBtn.textContent = 'Show';
+    setCredentialMaskLabel(maskBtn, true);
 
     if (nameInput) nameInput.value = '';
     if (baseUrlInput) baseUrlInput.value = '';
@@ -17808,7 +17808,7 @@ function closeApiKeyModal() {
         secretInput.type = 'password';
     }
     const maskBtn = document.getElementById('btnToggleSecretMask');
-    if (maskBtn) maskBtn.textContent = 'Show';
+    setCredentialMaskLabel(maskBtn, true);
     const modal = document.getElementById('apiKeyModal');
     if (modal) modal.style.display = 'none';
 }
@@ -17878,16 +17878,19 @@ function onModalProviderChange() {
     }
 }
 
+function setCredentialMaskLabel(button, masked) {
+    if (!button) return;
+    const action = masked ? 'Show' : 'Hide';
+    button.textContent = action;
+    button.setAttribute('aria-label', action + ' API key');
+}
+
 function toggleApiKeyInputMask(inputId, btnEl) {
     const input = document.getElementById(inputId);
     if (!input) return;
-    if (input.type === 'password') {
-        input.type = 'text';
-        if (btnEl) btnEl.textContent = 'Hide';
-    } else {
-        input.type = 'password';
-        if (btnEl) btnEl.textContent = 'Show';
-    }
+    const masked = input.type !== 'password';
+    input.type = masked ? 'password' : 'text';
+    setCredentialMaskLabel(btnEl, masked);
 }
 
 async function testModalApiKey() {
@@ -18091,7 +18094,7 @@ function openRotateKeyModal(integrationId, displayName) {
     const modal = document.getElementById('rotateKeyModal');
     if (modal) {
         const maskBtn = modal.querySelector('.input-with-action button');
-        if (maskBtn) maskBtn.textContent = 'Show';
+        setCredentialMaskLabel(maskBtn, true);
         modal.style.display = 'flex';
     }
 }
@@ -18105,7 +18108,7 @@ function closeRotateModal() {
     const modal = document.getElementById('rotateKeyModal');
     if (modal) {
         const maskBtn = modal.querySelector('.input-with-action button');
-        if (maskBtn) maskBtn.textContent = 'Show';
+        setCredentialMaskLabel(maskBtn, true);
         modal.style.display = 'none';
     }
 }
