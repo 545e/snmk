@@ -1104,3 +1104,25 @@ button:disabled,
         outline-color: Highlight;
     }
 }
+
+/* MAP privacy notice: readable in both themes and at narrow widths. */
+#viewMap .snmk-map-privacy-note {
+    margin: 0 0 14px;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-inline-start: 4px solid var(--text-muted);
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text-body, var(--text-title));
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+#viewMap .snmk-map-privacy-note strong {
+    color: var(--text-title);
+}
+@media (forced-colors: active) {
+    #viewMap .snmk-map-privacy-note {
+        border-color: CanvasText;
+    }
+}
