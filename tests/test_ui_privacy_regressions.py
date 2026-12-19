@@ -98,3 +98,14 @@ def test_sqlite_sidecars_ignored(tmp_path):
     for name in ("ordinary.py", ".env.example"):
         result = subprocess.run(command + [name], cwd=tmp_path, check=False)
         assert result.returncode == 1, f"Expected unignored control: {name}"
+
+
+@pytest.mark.parametrize("element_id", ["modalApiKeySecret", "rotateNewSecret"])
+def test_credential_visibility_controls_have_accessible_names(tags, element_id):
+    controls = [
+        attrs for tag, attrs in tags
+        if tag == "button" and attrs.get("aria-controls") == element_id
+    ]
+    assert len(controls) == 1
+    assert controls[0].get("type") == "button"
+    assert controls[0].get("aria-label") == "Show API key"
