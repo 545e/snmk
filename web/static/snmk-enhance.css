@@ -1131,3 +1131,73 @@ button:disabled,
         border-color: CanvasText;
     }
 }
+
+/* Read-only MAP report layout and download affordances. */
+#tabPane_reports .snmk-map-report-panel {
+    box-sizing: border-box;
+    container-type: inline-size;
+    padding: clamp(12px, 3vw, 22px);
+}
+.snmk-map-report-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+#mapReportHeading {
+    flex: 1 1 15rem;
+    margin: 0;
+    min-width: 0;
+    color: #7dd3fc;
+    font-size: 1rem;
+    line-height: 1.35;
+}
+.snmk-map-report-summary {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: .875rem;
+    line-height: 1.5;
+}
+.snmk-map-report-exports {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 8px;
+}
+.snmk-map-report-panel button {
+    box-sizing: border-box;
+    min-width: 0;
+    justify-content: center;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+.snmk-map-report-panel button:focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 2px;
+}
+.snmk-map-report-panel #mapReportPreview {
+    margin: 0;
+    padding: 12px;
+    max-height: 18.75rem;
+    overflow: auto;
+    background: #0b1120;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    color: #cbd5e1;
+    font-family: 'JetBrains Mono', monospace;
+}
+@container (max-width: 400px) {
+    .snmk-map-report-header #btnCompileFreshReport {
+        width: 100%;
+    }
+}
+@media (max-width: 640px), (any-pointer: coarse) {
+    .snmk-map-report-panel button {
+        min-height: 44px;
+    }
+}
+@media (forced-colors: active) {
+    .snmk-map-report-panel button:focus-visible {
+        outline-color: Highlight;
+    }
+}

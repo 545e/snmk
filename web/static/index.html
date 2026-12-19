@@ -38,7 +38,7 @@
     </script>
     <meta name="description" content="SNMK — Authorized Vulnerability Assessment and Penetration Testing platform.">
     <link rel="stylesheet" href="styles.css?v=3.6.0">
-    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.8">
+    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.9">
     <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="map.css?v=2.2.0">
     <!-- Bootstrap the configurable API base URL, then the centralized client.
@@ -2104,21 +2104,21 @@
 
                 <!-- TAB: Reports & Export -->
                 <div class="map-tab-pane" id="tabPane_reports">
-                    <div class="map-input-panel">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <h3 id="mapReportHeading" style="font-size:15px; margin:0; color:#38bdf8;">Evidence-Based Network Intelligence Report</h3>
+                    <div class="map-input-panel snmk-map-report-panel">
+                        <div class="snmk-map-report-header">
+                            <h3 id="mapReportHeading">Evidence-Based Network Intelligence Report</h3>
                             <button class="btn-map-primary" id="btnCompileFreshReport" onclick="generateCurrentMapReport()">Compile Fresh Report</button>
                         </div>
-                        <p style="font-size:12px; color:#94a3b8; margin:8px 0 16px 0;">
+                        <p class="snmk-map-report-summary">
                             Generates complete report including executive summary, vantage posture, public ISP/ASN, coordinates, packet statistics, flow conversations, DNS records, and limitations.
                         </p>
-                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <div class="snmk-map-report-exports" role="group" aria-label="Report download formats">
                             <button class="btn-map-secondary" id="btnDlPdf" onclick="alert('Please click Compile Fresh Report first.')">Download PDF</button>
                             <button class="btn-map-secondary" id="btnDlHtml" onclick="alert('Please click Compile Fresh Report first.')">Download HTML</button>
                             <button class="btn-map-secondary" id="btnDlMd" onclick="alert('Please click Compile Fresh Report first.')">Download Markdown</button>
                             <button class="btn-map-secondary" id="btnDlJson" onclick="alert('Please click Compile Fresh Report first.')">Export JSON</button>
                         </div>
-                        <pre id="mapReportPreview" role="region" tabindex="0" aria-labelledby="mapReportHeading" style="background:#0b1120; border:1px solid #334155; border-radius:8px; padding:15px; font-family:'JetBrains Mono',monospace; font-size:11px; max-height:300px; overflow-y:auto; margin-top:16px; color:#94a3b8;">Click 'Compile Fresh Report' to preview the structured evidence artifact.</pre>
+                        <pre id="mapReportPreview" role="region" tabindex="0" aria-labelledby="mapReportHeading">Click 'Compile Fresh Report' to preview the structured evidence artifact.</pre>
                     </div>
                 </div>
 
