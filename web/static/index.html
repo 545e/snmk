@@ -38,7 +38,7 @@
     </script>
     <meta name="description" content="SNMK — Authorized Vulnerability Assessment and Penetration Testing platform.">
     <link rel="stylesheet" href="styles.css?v=3.6.0">
-    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.0">
+    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.9">
     <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="map.css?v=2.2.0">
     <!-- Bootstrap the configurable API base URL, then the centralized client.
@@ -53,6 +53,7 @@
 </head>
 
 <body>
+    <a class="snmk-skip-link" href="#mainViewport">Skip to main content</a>
 
 
 
@@ -76,7 +77,7 @@
                     <div class="brand-badge" style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; font-size: 9.5px; padding: 2px 7px; border-radius: 4px; font-weight: 700; border: 1px solid rgba(56, 189, 248, 0.3);">Authorized Assessment Platform</div>
                 </div>
             </a>
-            <button class="btn-sidebar-toggle" onclick="toggleSidebarCollapse()" title="Toggle Sidebar Collapse" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; padding:4px;">
+            <button type="button" class="btn-sidebar-toggle" onclick="toggleSidebarCollapse()" aria-label="Toggle sidebar" title="Toggle Sidebar Collapse" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; padding:4px;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
             </button>
         </div>
@@ -376,14 +377,14 @@
     <div class="swa-main-shell">
                 <header class="swa-topbar">
             <div class="swa-topbar-left">
-                <button class="swa-mobile-menu-btn" onclick="toggleMobileSidebar()" title="Toggle Menu">
+                <button type="button" class="swa-mobile-menu-btn" onclick="toggleMobileSidebar()" title="Toggle Menu" aria-label="Toggle navigation menu">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                 </button>
-                <div class="swa-breadcrumbs">
+                <nav class="swa-breadcrumbs" aria-label="Current page">
                     <span class="crumb-root">SNMK</span>
                     <span class="crumb-sep">/</span>
-                    <span class="crumb-current" id="currentBreadcrumb">VAPT Dashboard</span>
-                </div>
+                    <span class="crumb-current" id="currentBreadcrumb" aria-current="page">VAPT Dashboard</span>
+                </nav>
             </div>
 
             <div class="swa-topbar-center">
@@ -480,7 +481,7 @@
         <button type="button" class="sidebar-backdrop swa-plain swa-plain-block" id="sidebarBackdrop" onclick="closeMobileSidebar()"></button>
 
         <!-- Viewport Container -->
-        <main class="swa-viewport" id="mainViewport">
+        <main class="swa-viewport" id="mainViewport" tabindex="-1">
 
         <!-- Global Security Context Header Bar -->
         <div class="swa-global-context-bar" id="globalContextBar">
@@ -1094,11 +1095,11 @@
         </div>
 
         <!-- Discovered Security Findings Feed on Dashboard (§3: whatever find show on dashboard) -->
-        <div class="swa-table-card" style="margin-top: 20px; margin-bottom: 20px;">
+        <section id="dashboardFindings" class="swa-table-card" aria-labelledby="dashboardFindingsHeading" style="margin-top: 20px; margin-bottom: 20px;">
             <div class="swa-table-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                 <div style="font-size: 15px; font-weight: 700; color: var(--text-title); display: flex; align-items: center; gap: 8px;">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                    <span>Discovered Security Vulnerabilities & Findings</span>
+                    <h2 id="dashboardFindingsHeading">Security findings</h2>
                     <span id="dashFindingsCountBadge" class="badge" style="background: rgba(239, 68, 68, 0.15); color: var(--crit); font-weight: 700; padding: 2px 8px; border-radius: 10px; font-size: 11px;">0</span>
                 </div>
                 <div style="display: flex; gap: 8px;">
@@ -1111,9 +1112,9 @@
             </div>
                         <!-- Interactive Search & Severity Filter Toolbar -->
             <div class="swa-feed-toolbar" style="padding: 10px 18px; background: rgba(255,255,255,0.015); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                <div style="position: relative; flex: 1; min-width: 240px; max-width: 380px;">
+                <div class="dashboard-findings-search" style="position: relative; flex: 1 1 240px; min-width: 0; max-width: 380px;">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    <input type="text" id="dashFindingsSearch" placeholder="Filter vulnerabilities, endpoints, CWE..." oninput="__debounced_filterDashboardFindings()" style="width: 100%; padding: 5px 12px 5px 30px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; color: var(--text-title); outline: none;">
+                    <input type="text" id="dashFindingsSearch" aria-label="Filter security findings" placeholder="Filter vulnerabilities, endpoints, CWE..." oninput="__debounced_filterDashboardFindings()" style="width: 100%; padding: 5px 12px 5px 30px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; color: var(--text-title); outline: none;">
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <div class="dash-sev-filters" style="display: flex; gap: 4px;">
@@ -1130,7 +1131,7 @@
                     </label>
                 </div>
             </div>
-<div class="swa-table-wrap" style="max-height: 380px; overflow-y: auto;">
+<div class="swa-table-wrap" role="region" aria-label="Security findings table" tabindex="0" style="max-height: 380px; overflow-y: auto;">
                 <table class="swa-table" id="dashRecentFindingsTable">
                     <thead>
                         <tr>
@@ -1147,7 +1148,7 @@
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
 
         <!-- Tool Health & Recent Activity Row (§16.4) -->
         <div class="swa-tools-activity-grid">
@@ -1548,7 +1549,7 @@
                         </h1>
                         <div class="map-meta-strip">
                             <div class="map-meta-item">Status: <span id="mapSessionStatusPill" class="map-badge-pill badge-online">ON-DEMAND IDLE</span></div>
-                            <div class="map-meta-item">Interface: <strong id="mapActiveIfaceBadge">Wi-Fi (192.168.0.10)</strong></div>
+                            <div class="map-meta-item">Interface: <strong id="mapActiveIfaceBadge">Not measured</strong></div>
                             <div class="map-meta-item">Driver: <span id="mapDriverBadge" class="map-badge-pill badge-active">Socket Flow Monitor</span></div>
                             <div class="map-meta-item">Assessment ID: <strong id="mapAssessmentId">MAP-INIT</strong></div>
                             <div class="map-meta-item">Updated: <span id="mapLastUpdated">--:--:--</span></div>
@@ -1611,6 +1612,7 @@
                 </div>
 
                 <!-- 3. 12 Information Cards Grid -->
+                <p class="snmk-map-privacy-note"><strong>Privacy notice:</strong> Network addresses, location estimates and captured traffic may contain sensitive information. Use only networks and devices you own or have explicit permission to inspect. Redact identifying information before sharing screenshots or reports. IP-based location is approximate, not a person’s precise location.</p>
                 <div class="map-cards-grid">
                     <div class="map-info-card">
                         <div class="map-card-head"><span>1. Public IP</span><span class="map-badge-pill badge-online">WAN</span></div>
@@ -1619,7 +1621,7 @@
                     </div>
                     <div class="map-info-card">
                         <div class="map-card-head"><span>2. Local IP</span><span class="map-badge-pill badge-active">LAN</span></div>
-                        <div class="map-card-value" id="cardLocalIp">192.168.0.10</div>
+                        <div class="map-card-value" id="cardLocalIp">Not measured</div>
                         <div class="map-card-sub">Host interface address</div>
                     </div>
                     <div class="map-info-card">
@@ -2102,21 +2104,21 @@
 
                 <!-- TAB: Reports & Export -->
                 <div class="map-tab-pane" id="tabPane_reports">
-                    <div class="map-input-panel">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <h3 style="font-size:15px; margin:0; color:#38bdf8;">Evidence-Based Network Intelligence Report</h3>
+                    <div class="map-input-panel snmk-map-report-panel">
+                        <div class="snmk-map-report-header">
+                            <h3 id="mapReportHeading">Evidence-Based Network Intelligence Report</h3>
                             <button class="btn-map-primary" id="btnCompileFreshReport" onclick="generateCurrentMapReport()">Compile Fresh Report</button>
                         </div>
-                        <p style="font-size:12px; color:#94a3b8; margin:8px 0 16px 0;">
+                        <p class="snmk-map-report-summary">
                             Generates complete report including executive summary, vantage posture, public ISP/ASN, coordinates, packet statistics, flow conversations, DNS records, and limitations.
                         </p>
-                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <div class="snmk-map-report-exports" role="group" aria-label="Report download formats">
                             <button class="btn-map-secondary" id="btnDlPdf" onclick="alert('Please click Compile Fresh Report first.')">Download PDF</button>
                             <button class="btn-map-secondary" id="btnDlHtml" onclick="alert('Please click Compile Fresh Report first.')">Download HTML</button>
                             <button class="btn-map-secondary" id="btnDlMd" onclick="alert('Please click Compile Fresh Report first.')">Download Markdown</button>
                             <button class="btn-map-secondary" id="btnDlJson" onclick="alert('Please click Compile Fresh Report first.')">Export JSON</button>
                         </div>
-                        <pre id="mapReportPreview" style="background:#0b1120; border:1px solid #334155; border-radius:8px; padding:15px; font-family:'JetBrains Mono',monospace; font-size:11px; max-height:300px; overflow-y:auto; margin-top:16px; color:#94a3b8;">Click 'Compile Fresh Report' to preview the structured evidence artifact.</pre>
+                        <pre id="mapReportPreview" role="region" tabindex="0" aria-labelledby="mapReportHeading">Click 'Compile Fresh Report' to preview the structured evidence artifact.</pre>
                     </div>
                 </div>
 
@@ -5829,7 +5831,7 @@ Content-Type: application/json
             <button class="btn btn-secondary apiKeyFilterBtn" data-cat="cloud" onclick="filterApiKeysByCategory('cloud', this)" style="font-size: 12px; padding: 5px 12px;">Cloud Security</button>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
-            <input type="text" id="apiKeysSearchInput" placeholder="Filter by provider name..." class="input-target" style="padding: 6px 14px; font-size: 12.5px; width: 220px;" oninput="filterApiKeysBySearch()">
+            <input type="text" id="apiKeysSearchInput" aria-label="Filter integrations by provider name" placeholder="Filter by provider name..." class="input-target" style="padding: 6px 14px; font-size: 12.5px; width: 220px; max-width: 100%; min-width: 0;" oninput="filterApiKeysBySearch()">
             <button class="btn btn-secondary" onclick="loadApiKeysUI(true)" title="Refresh Credentials" style="padding: 6px 10px; font-size: 12px;">Refresh</button>
         </div>
     </div>
@@ -7750,7 +7752,7 @@ Content-Type: application/json
 
                 <label style="font-size: 12px; color: var(--text-muted); font-weight: 600; display: block; margin-bottom: 6px;" for="setApiKey">API Key (Optional if env set or using Heuristic)</label>
 
-                <input type="password" id="setApiKey" class="input-target" style="width: 100%; padding: 10px 14px; font-size: 13px;" placeholder="sk-...">
+                <input type="password" id="setApiKey" autocomplete="off" autocapitalize="none" spellcheck="false" class="input-target" style="width: 100%; padding: 10px 14px; font-size: 13px;" placeholder="sk-...">
 
             </div>
 
@@ -8630,7 +8632,7 @@ Content-Type: application/json
                         <span id="apiKeyEncryptionBadge" style="font-size: 10.5px; color: #10b981; font-weight: 500;">🔒 AES-128-CBC Encrypted at Rest</span>
                     </label>
                     <div style="position: relative; display: flex; align-items: center;">
-                        <input type="password" id="agentFormApiKey" class="form-input" style="width: 100%; padding-right: 70px; font-family: var(--mono); font-size: 12px;" placeholder="sk-... (never stored in plaintext)">
+                        <input type="password" id="agentFormApiKey" autocomplete="off" autocapitalize="none" spellcheck="false" class="form-input" style="width: 100%; padding-right: 70px; font-family: var(--mono); font-size: 12px;" placeholder="sk-... (never stored in plaintext)">
                         <button type="button" class="btn btn-xs btn-outline" id="toggleApiKeyVisibilityBtn" onclick="toggleApiKeyMask()" style="position: absolute; right: 8px; font-size: 11px; padding: 2px 7px;">Show</button>
                     </div>
                     <small id="apiKeyHint" style="display: block; font-size: 11px; color: var(--text-muted); margin-top: 4px;">Keys are encrypted before database persistence and never exposed in browser logs or responses.</small>
@@ -9026,7 +9028,7 @@ Content-Type: application/json
 
 
 
-    <script src="app.js?v=3.6.0"></script>
+    <script src="app.js?v=3.6.5"></script>
     <script src="plugins.js?v=1.0.0"></script>
     <script src="digital_forensics.js"></script>
 <script src="security_modules.js?v=1.0.0"></script>
@@ -9037,14 +9039,14 @@ Content-Type: application/json
 <script src="evidence.js?v=1.0.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
-<div id="apiKeyModal" class="modal-custom-overlay" style="display: none;">
+<div id="apiKeyModal" class="modal-custom-overlay" role="dialog" aria-labelledby="apiKeyModalTitle" style="display: none;">
     <div class="modal-custom-card">
         <div class="modal-custom-header">
             <div style="display: flex; align-items: center; gap: 10px;">
                 <h3 style="color: var(--text-title); margin: 0; font-size: 17px; font-weight: 800;" id="apiKeyModalTitle">Add API Key / Provider</h3>
                 <span class="badge" style="background: rgba(34, 197, 94, 0.15); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.3); font-size: 10.5px; padding: 2px 6px;">Encrypted At Rest</span>
             </div>
-            <button onclick="closeApiKeyModal()" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 20px; line-height: 1;">&times;</button>
+            <button type="button" aria-label="Close API key dialog" onclick="closeApiKeyModal()" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 20px; line-height: 1;">&times;</button>
         </div>
         <div class="modal-custom-body">
             <div style="margin-bottom: 14px;">
@@ -9068,8 +9070,8 @@ Content-Type: application/json
                     <span style="font-size: 11px; color: #10b981;">Masked token never saved in plaintext</span>
                 </label>
                 <div class="input-with-action">
-                    <input type="password" id="modalApiKeySecret" class="input-target" style="font-family: var(--mono); font-size: 13px; padding: 8px 12px;" placeholder="Paste API key here...">
-                    <button type="button" onclick="toggleApiKeyInputMask('modalApiKeySecret', this)" id="btnToggleSecretMask">Show</button>
+                    <input type="password" id="modalApiKeySecret" autocomplete="off" autocapitalize="none" spellcheck="false" class="input-target" style="font-family: var(--mono); font-size: 13px; padding: 8px 12px;" placeholder="Paste API key here...">
+                    <button type="button" aria-label="Show API key" aria-controls="modalApiKeySecret" onclick="toggleApiKeyInputMask('modalApiKeySecret', this)" id="btnToggleSecretMask">Show</button>
                 </div>
             </div>
 
@@ -9085,7 +9087,7 @@ Content-Type: application/json
                 </select>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+            <div class="snmk-credential-scope-grid">
                 <div>
                     <label style="display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;" for="modalApiKeyScope">Scope</label>
                     <select id="modalApiKeyScope" class="input-target" style="width: 100%; padding: 8px 12px; font-size: 13px;">
@@ -9124,11 +9126,11 @@ Content-Type: application/json
 </div>
 
 <!-- ROTATE KEY MODAL -->
-<div id="rotateKeyModal" class="modal-custom-overlay" style="display: none;">
+<div id="rotateKeyModal" class="modal-custom-overlay" role="dialog" aria-labelledby="rotateKeyModalTitle" style="display: none;">
     <div class="modal-custom-card" style="max-width: 480px;">
         <div class="modal-custom-header">
-            <h3 style="color: var(--text-title); margin: 0; font-size: 16px; font-weight: 800;">Rotate Credential Secret</h3>
-            <button onclick="closeRotateModal()" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 20px;">&times;</button>
+            <h3 id="rotateKeyModalTitle" style="color: var(--text-title); margin: 0; font-size: 16px; font-weight: 800;">Rotate Credential Secret</h3>
+            <button type="button" aria-label="Close credential rotation dialog" onclick="closeRotateModal()" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 20px;">&times;</button>
         </div>
         <div class="modal-custom-body">
             <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 0;">
@@ -9138,8 +9140,8 @@ Content-Type: application/json
             <div style="margin-bottom: 14px;">
                 <label style="display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;" for="rotateNewSecret">New API Key / Secret</label>
                 <div class="input-with-action">
-                    <input type="password" id="rotateNewSecret" class="input-target" style="font-family: var(--mono); font-size: 13px;" placeholder="Enter new secret...">
-                    <button type="button" onclick="toggleApiKeyInputMask('rotateNewSecret', this)">Show</button>
+                    <input type="password" id="rotateNewSecret" autocomplete="off" autocapitalize="none" spellcheck="false" class="input-target" style="font-family: var(--mono); font-size: 13px;" placeholder="Enter new secret...">
+                    <button type="button" aria-label="Show API key" aria-controls="rotateNewSecret" onclick="toggleApiKeyInputMask('rotateNewSecret', this)">Show</button>
                 </div>
             </div>
             <div id="rotateFeedbackBox" style="display: none;" class="test-result-box"></div>
