@@ -493,6 +493,7 @@ button:disabled,
 .settings-tab-btn.active {
     /* The raw brand background measured 4.29:1 with dark text (and 4.47:1 with
        white). Darkening it 15% lets white text clear 4.5:1 in both themes. */
+    background: var(--brand, #2563eb) !important;
     background: color-mix(in srgb, var(--brand, #38bdf8) 85%, #000000) !important;
     color: #ffffff !important;
     border-color: color-mix(in srgb, var(--brand, #38bdf8) 85%, #000000) !important;
@@ -794,6 +795,16 @@ button:disabled,
 :focus-visible {
     outline: 3px solid var(--vapt-focus) !important;
     outline-offset: 2px;
+}
+/* Respect operating-system high-contrast colors for keyboard navigation. */
+@media (forced-colors: active) {
+    :focus-visible {
+        outline: 3px solid Highlight !important;
+        outline-offset: 2px;
+    }
+    .swa-sidebar-link.active, .swa-sidebar-link[aria-current="page"], .pj-tab.active {
+        border: 2px solid Highlight !important;
+    }
 }
 .soc-kpi-card, .soc-panel-card, .dashboard-card, .stat-card {
     border-color: var(--border);
