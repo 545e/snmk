@@ -9027,7 +9027,7 @@ Content-Type: application/json
 
 
 
-    <script src="app.js?v=3.6.1"></script>
+    <script src="app.js?v=3.6.2"></script>
     <script src="plugins.js?v=1.0.0"></script>
     <script src="digital_forensics.js"></script>
 <script src="security_modules.js?v=1.0.0"></script>
@@ -9070,7 +9070,7 @@ Content-Type: application/json
                 </label>
                 <div class="input-with-action">
                     <input type="password" id="modalApiKeySecret" autocomplete="off" autocapitalize="none" spellcheck="false" class="input-target" style="font-family: var(--mono); font-size: 13px; padding: 8px 12px;" placeholder="Paste API key here...">
-                    <button type="button" onclick="toggleApiKeyInputMask('modalApiKeySecret', this)" id="btnToggleSecretMask">Show</button>
+                    <button type="button" aria-label="Show API key" aria-controls="modalApiKeySecret" onclick="toggleApiKeyInputMask('modalApiKeySecret', this)" id="btnToggleSecretMask">Show</button>
                 </div>
             </div>
 
@@ -9140,7 +9140,7 @@ Content-Type: application/json
                 <label style="display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;" for="rotateNewSecret">New API Key / Secret</label>
                 <div class="input-with-action">
                     <input type="password" id="rotateNewSecret" autocomplete="off" autocapitalize="none" spellcheck="false" class="input-target" style="font-family: var(--mono); font-size: 13px;" placeholder="Enter new secret...">
-                    <button type="button" onclick="toggleApiKeyInputMask('rotateNewSecret', this)">Show</button>
+                    <button type="button" aria-label="Show API key" aria-controls="rotateNewSecret" onclick="toggleApiKeyInputMask('rotateNewSecret', this)">Show</button>
                 </div>
             </div>
             <div id="rotateFeedbackBox" style="display: none;" class="test-result-box"></div>
