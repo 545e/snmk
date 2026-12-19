@@ -66,7 +66,7 @@ Operating across Windows, Linux, and macOS, SNMK coordinates an autonomous workf
 ## 2. Key Features
 
 - **Autonomous Multi-Agent Workforce (94 Agents)**: 6 operational tiers (Specialist Workforce, Offensive Recon, OWASP Plugins, Core Cybersecurity Engines, Tool Adapters, Network Intelligence). The count is derived from the agent registry at runtime, not hard-coded.
-- **Secure Encrypted API Key Management**: AES-256 / Fernet encryption at rest for external integrations with master keys stored strictly outside the database.
+- **Secure Encrypted API Key Management**: Fernet authenticated encryption at rest for external integrations with master keys stored strictly outside the database.
 - **Threat Intelligence & SIEM Integrations**: Native adapters for VirusTotal, AbuseIPDB, Shodan, Censys, AlienVault OTX, URLhaus, Wazuh, Splunk, Elastic, Sentinel, CrowdStrike, and DefectDojo.
 - **AI Model Management**: Central model registry supporting OpenAI, Anthropic Claude, Google Gemini, OpenRouter, and Local/Ollama models with availability probes and fallback routing.
 - **Canonical Posture Scoring**: Single source of truth for severity grading (`CRITICAL -30`, `HIGH -18`, `MEDIUM -8`, `LOW -3`, `INFO -1`).
@@ -292,7 +292,7 @@ External services and AI models can be configured directly through the UI withou
    - **SIEM / EDR**: Wazuh, Splunk, Elastic Security, Microsoft Sentinel, CrowdStrike Falcon.
    - **Vulnerability Management**: DefectDojo, Tenable.io.
    - **Cloud Providers**: AWS (Security Hub/STS), Microsoft Azure, Google Cloud Platform (SCC).
-4. Enter credentials. Keys are encrypted at rest using Fernet / AES-256 and masked in the UI (`sk-***-1234`).
+4. Enter credentials. Keys are encrypted at rest using Fernet authenticated encryption and masked in the UI (`sk-***-1234`).
 5. Click **Test** to run an authentic reachability and authentication probe.
 
 ### Credential safety and privacy
