@@ -17803,7 +17803,12 @@ async function openAddApiKeyModal(defaultProvider = null) {
 
 function closeApiKeyModal() {
     const secretInput = document.getElementById('modalApiKeySecret');
-    if (secretInput) secretInput.value = ''; // Zero out in memory immediately
+    if (secretInput) {
+        secretInput.value = '';
+        secretInput.type = 'password';
+    }
+    const maskBtn = document.getElementById('btnToggleSecretMask');
+    if (maskBtn) maskBtn.textContent = 'Show';
     const modal = document.getElementById('apiKeyModal');
     if (modal) modal.style.display = 'none';
 }
@@ -18084,14 +18089,25 @@ function openRotateKeyModal(integrationId, displayName) {
     }
 
     const modal = document.getElementById('rotateKeyModal');
-    if (modal) modal.style.display = 'flex';
+    if (modal) {
+        const maskBtn = modal.querySelector('.input-with-action button');
+        if (maskBtn) maskBtn.textContent = 'Show';
+        modal.style.display = 'flex';
+    }
 }
 
 function closeRotateModal() {
     const secretInput = document.getElementById('rotateNewSecret');
-    if (secretInput) secretInput.value = ''; // Zero out memory
+    if (secretInput) {
+        secretInput.value = '';
+        secretInput.type = 'password';
+    }
     const modal = document.getElementById('rotateKeyModal');
-    if (modal) modal.style.display = 'none';
+    if (modal) {
+        const maskBtn = modal.querySelector('.input-with-action button');
+        if (maskBtn) maskBtn.textContent = 'Show';
+        modal.style.display = 'none';
+    }
 }
 
 async function submitRotateKey() {
