@@ -7750,7 +7750,7 @@ Content-Type: application/json
 
                 <label style="font-size: 12px; color: var(--text-muted); font-weight: 600; display: block; margin-bottom: 6px;" for="setApiKey">API Key (Optional if env set or using Heuristic)</label>
 
-                <input type="password" id="setApiKey" class="input-target" style="width: 100%; padding: 10px 14px; font-size: 13px;" placeholder="sk-...">
+                <input type="password" id="setApiKey" autocomplete="off" autocapitalize="none" spellcheck="false" class="input-target" style="width: 100%; padding: 10px 14px; font-size: 13px;" placeholder="sk-...">
 
             </div>
 
@@ -8630,7 +8630,7 @@ Content-Type: application/json
                         <span id="apiKeyEncryptionBadge" style="font-size: 10.5px; color: #10b981; font-weight: 500;">🔒 AES-128-CBC Encrypted at Rest</span>
                     </label>
                     <div style="position: relative; display: flex; align-items: center;">
-                        <input type="password" id="agentFormApiKey" class="form-input" style="width: 100%; padding-right: 70px; font-family: var(--mono); font-size: 12px;" placeholder="sk-... (never stored in plaintext)">
+                        <input type="password" id="agentFormApiKey" autocomplete="off" autocapitalize="none" spellcheck="false" class="form-input" style="width: 100%; padding-right: 70px; font-family: var(--mono); font-size: 12px;" placeholder="sk-... (never stored in plaintext)">
                         <button type="button" class="btn btn-xs btn-outline" id="toggleApiKeyVisibilityBtn" onclick="toggleApiKeyMask()" style="position: absolute; right: 8px; font-size: 11px; padding: 2px 7px;">Show</button>
                     </div>
                     <small id="apiKeyHint" style="display: block; font-size: 11px; color: var(--text-muted); margin-top: 4px;">Keys are encrypted before database persistence and never exposed in browser logs or responses.</small>
@@ -9068,7 +9068,7 @@ Content-Type: application/json
                     <span style="font-size: 11px; color: #10b981;">Masked token never saved in plaintext</span>
                 </label>
                 <div class="input-with-action">
-                    <input type="password" id="modalApiKeySecret" class="input-target" style="font-family: var(--mono); font-size: 13px; padding: 8px 12px;" placeholder="Paste API key here...">
+                    <input type="password" id="modalApiKeySecret" autocomplete="off" autocapitalize="none" spellcheck="false" class="input-target" style="font-family: var(--mono); font-size: 13px; padding: 8px 12px;" placeholder="Paste API key here...">
                     <button type="button" onclick="toggleApiKeyInputMask('modalApiKeySecret', this)" id="btnToggleSecretMask">Show</button>
                 </div>
             </div>
@@ -9138,7 +9138,7 @@ Content-Type: application/json
             <div style="margin-bottom: 14px;">
                 <label style="display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;" for="rotateNewSecret">New API Key / Secret</label>
                 <div class="input-with-action">
-                    <input type="password" id="rotateNewSecret" class="input-target" style="font-family: var(--mono); font-size: 13px;" placeholder="Enter new secret...">
+                    <input type="password" id="rotateNewSecret" autocomplete="off" autocapitalize="none" spellcheck="false" class="input-target" style="font-family: var(--mono); font-size: 13px;" placeholder="Enter new secret...">
                     <button type="button" onclick="toggleApiKeyInputMask('rotateNewSecret', this)">Show</button>
                 </div>
             </div>
