@@ -972,3 +972,74 @@ button:disabled,
         outline-color: Highlight !important;
     }
 }
+
+/* Responsive dashboard welcome and context cards. */
+#viewDashboard .swa-dashboard-welcome {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    align-items: center;
+    gap: 20px;
+    padding: clamp(16px, 2.5vw, 28px);
+    border-color: var(--edge, var(--border));
+    border-inline-start: 4px solid var(--accent, #77bbff);
+    border-radius: 14px;
+    background: var(--surface, var(--bg-card));
+}
+#viewDashboard .swa-welcome-text {
+    min-width: 0;
+}
+#viewDashboard .swa-welcome-title {
+    font-size: clamp(1.25rem, 2.1vw, 1.75rem);
+    line-height: 1.25;
+    color: var(--ink, var(--text-title));
+    overflow-wrap: anywhere;
+}
+#viewDashboard .swa-welcome-sub {
+    color: var(--caption, var(--text-muted));
+    line-height: 1.5;
+}
+#viewDashboard .swa-welcome-badges {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    min-width: 0;
+}
+#viewDashboard .dash-context-pill {
+    min-width: 0;
+    padding: 10px 12px;
+    border-color: var(--edge, var(--border));
+    background: var(--field, var(--bg-main));
+    border-radius: 8px;
+}
+#viewDashboard .dash-context-pill .pill-val {
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+@container overview (max-width: 760px) {
+    #viewDashboard .swa-dashboard-welcome {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@container overview (max-width: 440px) {
+    #viewDashboard .swa-welcome-badges {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 768px) {
+    #viewDashboard .swa-dashboard-welcome {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+}
+@media (max-width: 480px) {
+    #viewDashboard .swa-welcome-badges {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (forced-colors: active) {
+    #viewDashboard .swa-dashboard-welcome,
+    #viewDashboard .dash-context-pill {
+        border-color: CanvasText;
+    }
+}
