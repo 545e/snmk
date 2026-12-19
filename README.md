@@ -295,6 +295,15 @@ External services and AI models can be configured directly through the UI withou
 4. Enter credentials. Keys are encrypted at rest using Fernet / AES-256 and masked in the UI (`sk-***-1234`).
 5. Click **Test** to run an authentic reachability and authentication probe.
 
+### Credential safety and privacy
+
+- Never commit real API keys, access tokens, private keys, `.env` files, or database backups. Use placeholders in examples and screenshots.
+- Use separate, least-privilege credentials for each environment and provider; revoke and rotate credentials immediately if exposed.
+- Do not include raw credentials, authorization headers, or sensitive provider responses in application logs, diagnostic exports, or support requests.
+- Store encryption master keys separately from encrypted data, restrict access to backups, and preserve the key securely for recovery.
+- SQLite journal, WAL and shared-memory files may contain sensitive data. Keep them local; ignore rules do not remove files already tracked in Git or erase repository history.
+
+
 ---
 
 ## 12. Running the Application
