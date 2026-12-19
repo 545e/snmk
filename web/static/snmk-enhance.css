@@ -835,3 +835,20 @@ button:disabled,
         border: 2px solid Highlight !important;
     }
 }
+
+/* Keyboard users can bypass the persistent navigation. */
+.snmk-skip-link {
+    position: fixed;
+    inset-block-start: 12px;
+    inset-inline-start: 12px;
+    z-index: 10000;
+    padding: 10px 16px;
+    color: var(--text-title, #fff);
+    background: var(--bg-card, #172338);
+    border: 2px solid var(--border-active, #60a5fa);
+    border-radius: 6px;
+    transform: translateY(calc(-100% - 24px));
+}
+.snmk-skip-link:focus {
+    transform: none;
+}
