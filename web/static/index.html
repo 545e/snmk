@@ -38,7 +38,7 @@
     </script>
     <meta name="description" content="SNMK — Authorized Vulnerability Assessment and Penetration Testing platform.">
     <link rel="stylesheet" href="styles.css?v=3.6.0">
-    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.5">
+    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.6">
     <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="map.css?v=2.2.0">
     <!-- Bootstrap the configurable API base URL, then the centralized client.
@@ -377,14 +377,14 @@
     <div class="swa-main-shell">
                 <header class="swa-topbar">
             <div class="swa-topbar-left">
-                <button class="swa-mobile-menu-btn" onclick="toggleMobileSidebar()" title="Toggle Menu">
+                <button type="button" class="swa-mobile-menu-btn" onclick="toggleMobileSidebar()" title="Toggle Menu" aria-label="Toggle navigation menu">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                 </button>
-                <div class="swa-breadcrumbs">
+                <nav class="swa-breadcrumbs" aria-label="Current page">
                     <span class="crumb-root">SNMK</span>
                     <span class="crumb-sep">/</span>
-                    <span class="crumb-current" id="currentBreadcrumb">VAPT Dashboard</span>
-                </div>
+                    <span class="crumb-current" id="currentBreadcrumb" aria-current="page">VAPT Dashboard</span>
+                </nav>
             </div>
 
             <div class="swa-topbar-center">
