@@ -38,7 +38,7 @@
     </script>
     <meta name="description" content="SNMK — Authorized Vulnerability Assessment and Penetration Testing platform.">
     <link rel="stylesheet" href="styles.css?v=3.6.0">
-    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.6">
+    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.7">
     <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="map.css?v=2.2.0">
     <!-- Bootstrap the configurable API base URL, then the centralized client.
@@ -1549,7 +1549,7 @@
                         </h1>
                         <div class="map-meta-strip">
                             <div class="map-meta-item">Status: <span id="mapSessionStatusPill" class="map-badge-pill badge-online">ON-DEMAND IDLE</span></div>
-                            <div class="map-meta-item">Interface: <strong id="mapActiveIfaceBadge">Wi-Fi (192.168.0.10)</strong></div>
+                            <div class="map-meta-item">Interface: <strong id="mapActiveIfaceBadge">Not measured</strong></div>
                             <div class="map-meta-item">Driver: <span id="mapDriverBadge" class="map-badge-pill badge-active">Socket Flow Monitor</span></div>
                             <div class="map-meta-item">Assessment ID: <strong id="mapAssessmentId">MAP-INIT</strong></div>
                             <div class="map-meta-item">Updated: <span id="mapLastUpdated">--:--:--</span></div>
@@ -1612,6 +1612,7 @@
                 </div>
 
                 <!-- 3. 12 Information Cards Grid -->
+                <p class="snmk-map-privacy-note"><strong>Privacy notice:</strong> Network addresses, location estimates and captured traffic may contain sensitive information. Use only networks and devices you own or have explicit permission to inspect. Redact identifying information before sharing screenshots or reports. IP-based location is approximate, not a person’s precise location.</p>
                 <div class="map-cards-grid">
                     <div class="map-info-card">
                         <div class="map-card-head"><span>1. Public IP</span><span class="map-badge-pill badge-online">WAN</span></div>
@@ -1620,7 +1621,7 @@
                     </div>
                     <div class="map-info-card">
                         <div class="map-card-head"><span>2. Local IP</span><span class="map-badge-pill badge-active">LAN</span></div>
-                        <div class="map-card-value" id="cardLocalIp">192.168.0.10</div>
+                        <div class="map-card-value" id="cardLocalIp">Not measured</div>
                         <div class="map-card-sub">Host interface address</div>
                     </div>
                     <div class="map-info-card">
