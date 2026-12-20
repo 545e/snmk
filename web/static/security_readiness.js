@@ -1,4 +1,4 @@
-/* Session-only defensive security readiness checklist. No network or storage. */
+/* Session-only defensive security readiness checklist. No network or automatic storage. Optional local export. */
 (function () {
     "use strict";
     function summarize(checks) {
@@ -7,12 +7,45 @@
         return { total, completed, remaining: total - completed };
     }
 
-    function initialize(root) {
+    function buildActionPlan(tasks, date) {
+        const state = summarize(tasks.map(task => task.checked));
+        const lines = [
+            "SNMK Security Readiness — Personal Action Plan",
+            "Created: " + date,
+            state.completed + " of " + state.total + " self-reported checks complete.",
+            "Not an audit, security score or proof of protection.",
+            "",
+            "Remaining actions:"
+        ];
+        const pending = tasks.filter(task => !task.checked);
+        if (!pending.length) lines.push("No remaining checklist items. Continue periodic review.");
+        pending.forEach(task => lines.push("- " + task.label));
+        lines.push("", "Completed (self-reported):");
+        tasks.filter(task => task.checked).forEach(task => lines.push("- " + task.label));
+        return lines.join("\n") + "\n";
+    }
+
+    function downloadActionPlan(text) {
+        const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "snmk-security-action-plan.txt";
+        try {
+            document.body.appendChild(link);
+            link.click();
+        } finally {
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+    }
+
+    function initialize(root, exportPlan = downloadActionPlan) {
         if (!root || root.dataset.initialized === "true") return;
         const inputs = Array.from(root.querySelectorAll('input[type="checkbox"]'));
         const summary = root.querySelector("[data-readiness-summary]");
         const progress = root.querySelector("progress");
         const reset = root.querySelector("[data-readiness-reset]");
+        const download = root.querySelector("[data-readiness-export]");
         if (!summary || !progress || !reset || !inputs.length) return;
         function render() {
             const state = summarize(inputs.map(input => input.checked));
@@ -29,12 +62,19 @@
             inputs.forEach(input => { input.checked = false; });
             render();
         });
+        if (download) download.addEventListener("click", () => {
+            const tasks = inputs.map(input => ({
+                checked: input.checked,
+                label: input.closest("label")?.textContent.trim() || "Checklist item"
+            }));
+            exportPlan(buildActionPlan(tasks, new Date().toISOString()));
+        });
         root.dataset.initialized = "true";
         render();
     }
 
     if (typeof module !== "undefined" && module.exports) {
-        module.exports = { summarize, initialize };
+        module.exports = { summarize, buildActionPlan, initialize };
     }
     if (typeof document !== "undefined") {
         const start = () => initialize(document.getElementById("securityReadinessChecklist"));
