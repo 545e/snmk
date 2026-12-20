@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { summarize, initialize } = require("../web/static/security_readiness.js");
+const { summarize, buildActionPlan, initialize } = require("../web/static/security_readiness.js");
 
 test("completion counts are accurate without a security score", () => {
     assert.deepEqual(summarize([true, false, true]), { total: 3, completed: 2, remaining: 1 });
@@ -35,4 +35,16 @@ test("checklist updates and resets; initialization is idempotent", () => {
     reset.click();
     assert.equal(progress.value, 0);
     assert.ok(inputs.every(input => !input.checked));
+});
+
+test("export separates remaining tasks and self-reported completion", () => {
+    const plan = buildActionPlan([
+        { label: "Enable MFA", checked: false },
+        { label: "Verify backups", checked: true }
+    ], "2026-12-20");
+    assert.match(plan, /1 of 2 self-reported checks complete/);
+    assert.ok(plan.includes("Remaining actions:\n- Enable MFA"));
+    assert.ok(plan.includes("Completed (self-reported):\n- Verify backups"));
+    assert.match(plan, /Not an audit/);
+    assert.match(buildActionPlan([{ label: "MFA", checked: true }], "date"), /No remaining checklist items/);
 });
