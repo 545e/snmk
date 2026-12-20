@@ -5919,14 +5919,14 @@ Content-Type: application/json
             <summary style="cursor:pointer; font-weight:700;">Security readiness checklist</summary>
             <p style="font-size:12px; color:var(--text-muted); margin:10px 0;">Manual, session-only review. Completion is self-reported, not verified evidence or a security score. No answers are transmitted or automatically saved. Downloading a plan creates a local file; keep it private.</p>
             <div style="display:grid; gap:9px; margin:12px 0;">
-                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Enable MFA or passkeys on important accounts.</span></label>
-                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Use unique passwords managed by a trusted password manager.</span></label>
-                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Review personal breach notifications and replace affected passwords.</span></label>
-                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Install applicable operating system and application security updates.</span></label>
-                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Confirm endpoint protection and firewall are enabled.</span></label>
-                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Verify a recent backup by testing recovery of a non-sensitive file.</span></label>
-                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Review account access and remove unneeded permissions.</span></label>
-                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Review security alerts and record outstanding remediation tasks.</span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span><span data-readiness-title>Enable MFA or passkeys on important accounts.</span><small data-readiness-guidance style="display:block;color:var(--text-muted);margin-top:3px;">Start with email, banking and administrator accounts. Keep recovery codes securely offline.</small></span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span><span data-readiness-title>Use unique passwords managed by a trusted password manager.</span><small data-readiness-guidance style="display:block;color:var(--text-muted);margin-top:3px;">Replace reused passwords and enable the manager's own MFA.</small></span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span><span data-readiness-title>Review personal breach notifications and replace affected passwords.</span><small data-readiness-guidance style="display:block;color:var(--text-muted);margin-top:3px;">Check your own account at Have I Been Pwned; change exposed or reused passwords.</small></span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span><span data-readiness-title>Install applicable operating system and application security updates.</span><small data-readiness-guidance style="display:block;color:var(--text-muted);margin-top:3px;">Use official update settings; schedule required restarts and verify installation.</small></span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span><span data-readiness-title>Confirm endpoint protection and firewall are enabled.</span><small data-readiness-guidance style="display:block;color:var(--text-muted);margin-top:3px;">Review the security dashboard for protection status and pending updates.</small></span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span><span data-readiness-title>Verify a recent backup by testing recovery of a non-sensitive file.</span><small data-readiness-guidance style="display:block;color:var(--text-muted);margin-top:3px;">Restore a test file to a separate folder without overwriting the original.</small></span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span><span data-readiness-title>Review account access and remove unneeded permissions.</span><small data-readiness-guidance style="display:block;color:var(--text-muted);margin-top:3px;">Review signed-in devices and connected apps; remove access you no longer need.</small></span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span><span data-readiness-title>Review security alerts and record outstanding remediation tasks.</span><small data-readiness-guidance style="display:block;color:var(--text-muted);margin-top:3px;">Review official alerts and assign a follow-up date to unresolved issues.</small></span></label>
             </div>
             <progress aria-label="Checklist completion" max="8" value="0" style="width:100%;"></progress>
             <p data-readiness-summary aria-live="polite" style="font-size:12px; color:var(--text-muted);">0 of 8 self-reported checks complete.</p>
@@ -9057,7 +9057,7 @@ Content-Type: application/json
 <script src="compliance.js?v=1.0.0"></script>
 <script src="projects.js?v=1.0.0"></script>
 <script src="evidence.js?v=1.0.0"></script>
-<script src="security_readiness.js?v=1.1.0"></script>
+<script src="security_readiness.js?v=1.2.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
 <div id="apiKeyModal" class="modal-custom-overlay" style="display: none;">
