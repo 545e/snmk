@@ -48,3 +48,13 @@ test("export separates remaining tasks and self-reported completion", () => {
     assert.match(plan, /Not an audit/);
     assert.match(buildActionPlan([{ label: "MFA", checked: true }], "date"), /No remaining checklist items/);
 });
+
+test("remediation guidance is exported only for unfinished checks", () => {
+    const plan = buildActionPlan([
+        { label: "MFA", checked: false, guidance: "Enable MFA in account settings." },
+        { label: "Backup", checked: true, guidance: "Restore a test file." }
+    ], "2026-12-20");
+    assert.ok(plan.includes("- MFA\n  Next step: Enable MFA in account settings."));
+    assert.ok(plan.includes("Completed (self-reported):\n- Backup"));
+    assert.ok(!plan.includes("Next step: Restore a test file."));
+});
