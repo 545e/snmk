@@ -35,6 +35,7 @@ from core.integrations.security_platforms import (
     TenableAdapter,
     WazuhAdapter,
 )
+from core.integrations.hibp import HIBPAdapter
 from core.integrations.threat_intel import (
     AbuseIPDBAdapter,
     AlienVaultOTXAdapter,
@@ -81,6 +82,7 @@ class IntegrationRegistry:
             OllamaLocalAdapter(),
             # Threat Intel
             VirusTotalAdapter(),
+            HIBPAdapter(),
             AbuseIPDBAdapter(),
             ShodanAdapter(),
             CensysAdapter(),
