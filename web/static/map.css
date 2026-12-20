@@ -4,6 +4,7 @@
    ===================================================================== */
 
 /* Master MAP Container */
+#viewMap > .map-workspace[hidden] { display: none !important; }
 .map-workspace {
     display: flex;
     flex-direction: column;

@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from core.app_security import require_role
+from web.map_workspace import router as workspace_router
 from core.phone import providers as provider_module
 from core.phone.agents import list_agents
 from core.phone.service import (
@@ -31,6 +32,7 @@ from core.phone.store import phone_store
 
 router = APIRouter(prefix="/api/phone", tags=["Mobile Intelligence"],
                    dependencies=[Depends(require_role(["admin", "operator"]))])
+router.include_router(workspace_router)
 location_router = APIRouter(prefix="/api/location", tags=["Consent-based location sharing"],
                             dependencies=[Depends(require_role(["admin", "operator"]))])
 
