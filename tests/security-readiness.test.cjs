@@ -58,3 +58,43 @@ test("remediation guidance is exported only for unfinished checks", () => {
     assert.ok(plan.includes("Completed (self-reported):\n- Backup"));
     assert.ok(!plan.includes("Next step: Restore a test file."));
 });
+
+test("task filter changes visibility without changing completion or export", () => {
+    const make = (title) => {
+        const row = { style: {}, querySelector: () => ({ textContent: title }) };
+        return { checked: false, row, closest: () => row,
+            addEventListener(event, fn) { this[event] = fn; } };
+    };
+    const inputs = [make("MFA"), make("Backup")];
+    const control = () => ({ addEventListener(event, fn) { this[event] = fn; } });
+    const summary = {}, progress = {}, filter = control(), reset = control(), download = control();
+    const root = {
+        dataset: {},
+        querySelectorAll: () => inputs,
+        querySelector: selector => ({
+            "[data-readiness-summary]": summary, "progress": progress,
+            "[data-readiness-reset]": reset, "[data-readiness-filter]": filter,
+            "[data-readiness-export]": download
+        }[selector])
+    };
+    let plan;
+    initialize(root, text => { plan = text; });
+    inputs[0].checked = true;
+    inputs[0].change();
+    filter.value = "pending";
+    filter.change();
+    assert.equal(inputs[0].row.style.display, "none");
+    assert.equal(inputs[1].row.style.display, "flex");
+    assert.equal(progress.value, 1);
+    download.click();
+    assert.match(plan, /Completed \(self-reported\):\n- MFA/);
+    assert.match(plan, /Remaining actions:\n- Backup/);
+    filter.value = "completed";
+    filter.change();
+    assert.equal(inputs[0].row.style.display, "flex");
+    assert.equal(inputs[1].row.style.display, "none");
+    reset.click();
+    assert.equal(filter.value, "all");
+    assert.equal(progress.value, 0);
+    assert.ok(inputs.every(input => input.row.style.display === "flex"));
+});
