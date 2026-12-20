@@ -19,7 +19,10 @@
         ];
         const pending = tasks.filter(task => !task.checked);
         if (!pending.length) lines.push("No remaining checklist items. Continue periodic review.");
-        pending.forEach(task => lines.push("- " + task.label));
+        pending.forEach(task => {
+            lines.push("- " + task.label);
+            if (task.guidance) lines.push("  Next step: " + task.guidance);
+        });
         lines.push("", "Completed (self-reported):");
         tasks.filter(task => task.checked).forEach(task => lines.push("- " + task.label));
         return lines.join("\n") + "\n";
@@ -65,7 +68,10 @@
         if (download) download.addEventListener("click", () => {
             const tasks = inputs.map(input => ({
                 checked: input.checked,
-                label: input.closest("label")?.textContent.trim() || "Checklist item"
+                label: input.closest("label")?.querySelector("[data-readiness-title]")?.textContent.trim()
+                    || "Checklist item",
+                guidance: input.closest("label")?.querySelector("[data-readiness-guidance]")?.textContent.trim()
+                    || ""
             }));
             exportPlan(buildActionPlan(tasks, new Date().toISOString()));
         });
