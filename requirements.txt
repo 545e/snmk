@@ -31,3 +31,4 @@ pillow>=10.0.0
 lxml>=6.1.0
 soupsieve>=2.8.4
 phonenumbers>=8.13.0
+email-validator>=2.2,<3

@@ -1,5 +1,7 @@
 # SNMK — Authorized VAPT Platform
 
+[MAP workspace setup and limitations](docs/MAP_WORKSPACE.md) · Mobile Number and Email use local format checks. Run `python -m scripts.check_map_ui` in a disposable checkout with Playwright Chromium installed to smoke-test the MAP shell.
+
 <p align="center">
   <b>Generation 2 Autonomous Multi-Agent Cybersecurity Auditor & Operations Hub</b><br>
   <i>Cross-platform cybersecurity operating system for Windows, Linux, and macOS. Featuring 94 operational agents across 6 tiers, OWASP Top 10 auditing, encrypted API key management, verifiable PoC generation, AI Lab, continuous EASM drift detection, and post-deployment verification.</i>
