@@ -5915,6 +5915,24 @@ Content-Type: application/json
             </div>
         </div>
 
+        <details id="securityReadinessChecklist" style="border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; background:var(--bg-card);">
+            <summary style="cursor:pointer; font-weight:700;">Security readiness checklist</summary>
+            <p style="font-size:12px; color:var(--text-muted); margin:10px 0;">Manual, session-only review. Completion is self-reported, not verified evidence or a security score. No answers are transmitted or saved.</p>
+            <div style="display:grid; gap:9px; margin:12px 0;">
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Enable MFA or passkeys on important accounts.</span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Use unique passwords managed by a trusted password manager.</span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Review personal breach notifications and replace affected passwords.</span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Install applicable operating system and application security updates.</span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Confirm endpoint protection and firewall are enabled.</span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Verify a recent backup by testing recovery of a non-sensitive file.</span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Review account access and remove unneeded permissions.</span></label>
+                <label style="display:flex; align-items:flex-start; gap:8px;"><input type="checkbox" autocomplete="off"> <span>Review security alerts and record outstanding remediation tasks.</span></label>
+            </div>
+            <progress aria-label="Checklist completion" max="8" value="0" style="width:100%;"></progress>
+            <p data-readiness-summary aria-live="polite" style="font-size:12px; color:var(--text-muted);">0 of 8 self-reported checks complete.</p>
+            <button type="button" data-readiness-reset class="btn btn-secondary">Reset checklist</button>
+        </details>
+
         <div id="integrationsGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px;">
             <div style="color: var(--text-muted); font-size: 13px;">Loading configured integrations...</div>
         </div>
@@ -9036,6 +9054,7 @@ Content-Type: application/json
 <script src="compliance.js?v=1.0.0"></script>
 <script src="projects.js?v=1.0.0"></script>
 <script src="evidence.js?v=1.0.0"></script>
+<script src="security_readiness.js?v=1.0.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
 <div id="apiKeyModal" class="modal-custom-overlay" style="display: none;">
