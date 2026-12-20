@@ -98,3 +98,69 @@ test("task filter changes visibility without changing completion or export", () 
     assert.equal(progress.value, 0);
     assert.ok(inputs.every(input => input.row.style.display === "flex"));
 });
+
+function checklistWithControls() {
+    function control() {
+        return {
+            listeners: {},
+            addEventListener(type, listener) { this.listeners[type] = listener; },
+            fire(type) { return this.listeners[type](); }
+        };
+    }
+    const labels = ["Enable MFA", "Verify backups"].map(text => ({
+        style: {},
+        querySelector(selector) {
+            return selector === "[data-readiness-title]" ? { textContent: text } : null;
+        }
+    }));
+    const inputs = labels.map(label => ({
+        ...control(), checked: false, closest() { return label; }
+    }));
+    const summary = {}, progress = {}, feedback = {};
+    const reset = control(), filter = control(), copy = control(), download = control();
+    const nodes = {
+        "[data-readiness-summary]": summary, "progress": progress,
+        "[data-readiness-reset]": reset, "[data-readiness-filter]": filter,
+        "[data-readiness-copy]": copy, "[data-readiness-export]": download,
+        "[data-readiness-feedback]": feedback
+    };
+    const root = {
+        dataset: {},
+        querySelectorAll: () => inputs,
+        querySelector: selector => nodes[selector]
+    };
+    return { root, inputs, labels, summary, progress, reset, filter, copy, download, feedback };
+}
+
+test("copy includes the full action plan and a denied clipboard offers local download", async () => {
+    const ui = checklistWithControls();
+    const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    let copied, deny = false, downloads = 0;
+    Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: { clipboard: { async writeText(text) {
+            if (deny) throw new Error("Permission denied");
+            copied = text;
+        } } }
+    });
+    try {
+        initialize(ui.root, () => { downloads++; });
+        ui.inputs[0].checked = true;
+        ui.inputs[0].fire("change");
+        ui.filter.value = "completed";
+        ui.filter.fire("change");
+        await ui.copy.fire("click");
+        assert.match(copied, /Remaining actions:\n- Verify backups/);
+        assert.match(copied, /Completed \(self-reported\):\n- Enable MFA/);
+        assert.match(ui.feedback.textContent, /Action plan copied/);
+
+        deny = true;
+        await ui.copy.fire("click");
+        assert.match(ui.feedback.textContent, /Use Download action plan instead/);
+        assert.equal(downloads, 0);
+        assert.equal(ui.progress.value, 1);
+    } finally {
+        if (original) Object.defineProperty(globalThis, "navigator", original);
+        else delete globalThis.navigator;
+    }
+});
