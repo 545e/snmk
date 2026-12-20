@@ -49,6 +49,9 @@
         const progress = root.querySelector("progress");
         const reset = root.querySelector("[data-readiness-reset]");
         const download = root.querySelector("[data-readiness-export]");
+        const filter = root.querySelector("[data-readiness-filter]");
+        const copy = root.querySelector("[data-readiness-copy]");
+        const feedback = root.querySelector("[data-readiness-feedback]");
         if (!summary || !progress || !reset || !inputs.length) return;
         function render() {
             const state = summarize(inputs.map(input => input.checked));
@@ -56,16 +59,29 @@
                 " self-reported checks complete; " + state.remaining + " remaining.";
             progress.max = state.total;
             progress.value = state.completed;
+            if (filter) inputs.forEach(input => {
+                const label = input.closest("label");
+                if (!label) return;
+                const visible = filter.value === "pending" ? !input.checked :
+                    filter.value === "completed" ? input.checked : true;
+                label.style.display = visible ? "flex" : "none";
+            });
         }
         inputs.forEach(input => {
             input.checked = false;
             input.addEventListener("change", render);
         });
+        if (filter) {
+            filter.value = "all";
+            filter.addEventListener("change", render);
+        }
         reset.addEventListener("click", () => {
             inputs.forEach(input => { input.checked = false; });
+            if (filter) filter.value = "all";
+            if (feedback) feedback.textContent = "";
             render();
         });
-        if (download) download.addEventListener("click", () => {
+        function currentPlan() {
             const tasks = inputs.map(input => ({
                 checked: input.checked,
                 label: input.closest("label")?.querySelector("[data-readiness-title]")?.textContent.trim()
@@ -73,7 +89,24 @@
                 guidance: input.closest("label")?.querySelector("[data-readiness-guidance]")?.textContent.trim()
                     || ""
             }));
-            exportPlan(buildActionPlan(tasks, new Date().toISOString()));
+            return buildActionPlan(tasks, new Date().toISOString());
+        }
+        if (download) download.addEventListener("click", () => {
+            try {
+                exportPlan(currentPlan());
+                if (feedback) feedback.textContent = "Download requested. Keep the local file private.";
+            } catch (_) {
+                if (feedback) feedback.textContent = "Download unavailable in this browser.";
+            }
+        });
+        if (copy) copy.addEventListener("click", async () => {
+            try {
+                if (!globalThis.navigator?.clipboard?.writeText) throw new Error("Clipboard unavailable");
+                await globalThis.navigator.clipboard.writeText(currentPlan());
+                if (feedback) feedback.textContent = "Action plan copied. Share only with trusted recipients.";
+            } catch (_) {
+                if (feedback) feedback.textContent = "Clipboard unavailable or blocked. Use Download action plan instead.";
+            }
         });
         root.dataset.initialized = "true";
         render();
