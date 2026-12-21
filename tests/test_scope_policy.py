@@ -12,6 +12,15 @@ class TestScopePolicy(unittest.TestCase):
         self.policy_strict = ScopePolicy(allow_lab_mode=False)
         self.policy_lab = ScopePolicy(allow_lab_mode=True)
 
+    def test_allowlist_matching_is_label_bounded(self):
+        """A subdomain matches an allowlisted domain; lookalikes do not."""
+        policy = ScopePolicy(allow_lab_mode=False)
+        policy.allowed_domains = {"example.invalid"}
+        self.assertTrue(policy._matches_allowlist("example.invalid"))
+        self.assertTrue(policy._matches_allowlist("reports.example.invalid"))
+        self.assertFalse(policy._matches_allowlist("otherexample.invalid"))
+        self.assertFalse(policy._matches_allowlist("example.invalid.other.invalid"))
+
     def test_normalize_hostname(self):
         self.assertEqual(self.policy_strict._normalize_hostname("http://example.com:8080/path"), "example.com")
         self.assertEqual(self.policy_strict._normalize_hostname("https://sub.domain.org/"), "sub.domain.org")
