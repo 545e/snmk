@@ -47,7 +47,7 @@
     <script src="api-client.js?v=4.0.0"></script>
     <script src="/static/vendor/leaflet/leaflet.js"></script>
     <script src="/static/map-basemap.js?v=1"></script>
-    <script src="map.js?v=2.2.2"></script>
+    <script src="map.js?v=2.2.3"></script>
 
     <link rel="manifest" href="/static/manifest.json">
 
@@ -1678,6 +1678,8 @@
 
                 <!-- 4. Sub-Tab Navigation Bar -->
                 <div class="map-tabs-nav">
+                    <button type="button" class="map-tab-btn" data-map-entry="0">Mobile Number</button>
+                    <button type="button" class="map-tab-btn" data-map-entry="1">Email</button>
                     <button class="map-tab-btn active" id="tabBtn_overview" onclick="switchMapTab('overview')">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
                         Network Overview
