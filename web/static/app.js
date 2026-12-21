@@ -13336,14 +13336,15 @@ function renderIntegrationsGrid(items) {
 
     grid.innerHTML = items.map(item => {
         const isConn = item.status === 'CONNECTED';
-        const isFail = item.status === 'AUTHENTICATION_FAILED' || item.status === 'FAILED';
+        const isHibp = item.provider_id === 'hibp';
+        const isFail = ['AUTHENTICATION_FAILED', 'FAILED', 'ERROR', 'UNREACHABLE'].includes(item.status);
         const badgeColor = isConn ? 'var(--safe)' : (isFail ? 'var(--crit)' : 'var(--med)');
         const badgeBg = isConn ? 'var(--safe-bg)' : (isFail ? 'var(--crit-bg)' : 'var(--med-bg)');
         
         let maskedCredsHtml = '';
         if (item.masked_credentials) {
             maskedCredsHtml = Object.entries(item.masked_credentials).map(([k, v]) => 
-                `<div style="font-size:11.5px; font-family:var(--mono); color:var(--text-muted); margin-top:2px;">${k}: <span style="color:var(--text-title);">${v}</span></div>`
+                `<div style="font-size:11.5px; font-family:var(--mono); color:var(--text-muted); margin-top:2px;">${escapeHtml(k)}: <span style="color:var(--text-title);">${escapeHtml(v)}</span></div>`
             ).join('');
         }
 
@@ -13352,19 +13353,27 @@ function renderIntegrationsGrid(items) {
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
                         <div>
-                            <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--brand);">${item.category.replace('_', ' ')}</span>
-                            <h4 style="margin: 2px 0 0 0; color: var(--text-title); font-size: 15px;">${item.display_name}</h4>
+                            <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--brand);">${escapeHtml(item.category.replace('_', ' '))}</span>
+                            <h4 style="margin: 2px 0 0 0; color: var(--text-title); font-size: 15px;">${escapeHtml(item.display_name)}</h4>
                         </div>
                         <span style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeColor};">
-                            ${item.status}
+                            ${escapeHtml(item.status)}
                         </span>
                     </div>
-                    ${item.endpoint_url ? `<div style="font-size:11.5px; font-family:var(--mono); color:var(--text-muted); margin-bottom:6px; word-break:break-all;">${item.endpoint_url}</div>` : ''}
+                    ${item.endpoint_url ? `<div style="font-size:11.5px; font-family:var(--mono); color:var(--text-muted); margin-bottom:6px; word-break:break-all;">${escapeHtml(item.endpoint_url)}</div>` : ''}
                     <div style="margin: 10px 0; padding: 8px; background: var(--bg-input); border-radius: 6px; border: 1px solid var(--border);">
-                        ${maskedCredsHtml || '<span style="font-size:11.5px; color:var(--text-muted);">No stored credentials</span>'}
+                        ${isHibp ? '<span style="font-size:11.5px; color:var(--text-muted);">Public feed — no API key required</span>' : (maskedCredsHtml || '<span style="font-size:11.5px; color:var(--text-muted);">No stored credentials</span>')}
                     </div>
-                    ${item.last_error ? `<div style="font-size:11.5px; color:var(--crit); margin-bottom:8px;">Error: ${item.last_error}</div>` : ''}
-                    <div style="font-size:11px; color:var(--text-muted); margin-bottom:12px;">Last tested: ${item.last_tested_at || 'Never'}</div>
+                    ${isHibp ? `<div style="font-size:12px; color:var(--text-muted); line-height:1.5; margin-bottom:10px;">
+                        Public breach awareness only. A successful connection is not evidence of account compromise.
+                        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:8px;">
+                            <a href="https://haveibeenpwned.com/" target="_blank" rel="noopener noreferrer">Personal check</a>
+                            <a href="https://haveibeenpwned.com/Dashboard" target="_blank" rel="noopener noreferrer">Business dashboard</a>
+                            <a href="https://haveibeenpwned.com/Passwords" target="_blank" rel="noopener noreferrer">Password safety</a>
+                        </div>
+                    </div>` : ''}
+                    ${item.last_error ? `<div style="font-size:11.5px; color:var(--crit); margin-bottom:8px;">Error: ${escapeHtml(item.last_error)}</div>` : ''}
+                    <div style="font-size:11px; color:var(--text-muted); margin-bottom:12px;">Last tested: ${escapeHtml(item.last_tested_at || 'Never')}</div>
                 </div>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 12px;">
                     <button class="btn btn-secondary" style="font-size: 11.5px; padding: 4px 8px;" id="testBtn_${item.id}" onclick="testIntegrationAction('${item.id}')">Test</button>
@@ -13406,7 +13415,9 @@ async function testIntegrationAction(id) {
     try {
         const res = await apiFetch(`/api/integrations/${id}/test`, { method: 'POST' });
         const result = await res.json();
-        alert(`Test Result: ${result.status}\n${result.message || ''}`);
+        if (!res.ok) throw new Error(typeof result.detail === 'string' ? result.detail : `HTTP ${res.status}`);
+        const latest = result.success && result.details?.classification === 'public_breach_awareness' && result.details?.latest_breach_added_at;
+        alert(`Test Result: ${result.status}\n${result.message || ''}${latest ? `\nLatest public record added: ${latest}\nNot evidence of account compromise.` : ''}`);
         await loadIntegrationsUI();
     } catch (e) {
         alert('Test failed: ' + e.message);
