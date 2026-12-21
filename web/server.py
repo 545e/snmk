@@ -72,7 +72,6 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.gzip import GZipMiddleware
 
-from agents.orchestrator import SWAOrchestrator
 from core.ai_models import ai_model_manager
 from core.audit import audit
 from core.database import db
@@ -88,7 +87,6 @@ from core.models import (
 )
 from core.queue_manager import queue_manager
 from core.version import __version__
-from plugins.plugin_manager import plugin_manager
 from reports.generator import ReportGenerator
 from core import tls_policy
 from core.exceptions import (
@@ -1766,6 +1764,8 @@ async def launch_scan(config: ScanConfig):
     # Launch in background worker
 
 
+
+    from agents.orchestrator import SWAOrchestrator
 
     orchestrator = SWAOrchestrator(job)
 
@@ -5843,6 +5843,8 @@ async def run_all_tools_endpoint(req: RunAllToolsRequest):
 
     # Run all enabled OWASP Top 10 plugins
     try:
+        from plugins.plugin_manager import plugin_manager
+
         await asyncio.wait_for(
             plugin_manager.run_all_enabled_plugins(target=req.target, scan_id=scan_id),
             timeout=10.0

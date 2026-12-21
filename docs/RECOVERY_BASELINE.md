@@ -28,6 +28,22 @@ The import cost is the first startup bottleneck to address: most of the 12.19s i
 spent importing core/web modules eagerly. Profiling with `-X importtime` is the
 next measurement step.
 
+## Startup optimization (applied)
+
+Lazy-loading was added for the three largest eager imports:
+
+| Change | File |
+|--------|------|
+| Scapy imported on first PCAP analysis, not at module import | `services/pcap_service/engine.py` |
+| `SWAOrchestrator` imported at job launch | `web/server.py` |
+| Plugin manager imported on first use (proxy + package `__getattr__`) | `web/api/plugins.py`, `plugins/__init__.py` |
+
+| Measurement | Before | After |
+|-------------|--------|-------|
+| `import web.server` | 12.19s | **4.25s** |
+| Full test suite | 1343 passed | 1343 passed |
+
+
 ## Backup
 
 - Source backup: `E:\SNMK_BACKUPS\20261221-160605` (5,938 files, 1.125 GB,
