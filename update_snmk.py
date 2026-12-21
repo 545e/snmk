@@ -75,8 +75,15 @@ def server_ports(owner):
 
 def listener_ports(owner):
     connections = getattr(owner, "net_connections", None) or owner.connections
-    return [c.laddr.port for c in connections(kind="tcp4")
-            if c.status == psutil.CONN_LISTEN and c.laddr.ip in ("127.0.0.1", "0.0.0.0")]
+    # macOS runners may not expose ``tcp4`` consistently through psutil.
+    # ``inet`` covers IPv4 and IPv6 while retaining the listener filter.
+    try:
+        listeners = connections(kind="inet")
+    except (OSError, psutil.Error):
+        listeners = connections(kind="tcp4")
+    return [c.laddr.port for c in listeners
+            if c.status == psutil.CONN_LISTEN
+            and c.laddr.ip in ("127.0.0.1", "0.0.0.0")]
 
 
 def ready(proc, timeout=90):
