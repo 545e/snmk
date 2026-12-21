@@ -7629,7 +7629,10 @@ app.include_router(network_router)
 # location-sharing module (disabled by default).
 from web.phone_api import router as phone_router, location_router
 
+from web.map_workspace import email_compat_router
+
 app.include_router(phone_router)
+app.include_router(email_compat_router)
 
 app.include_router(location_router)
 

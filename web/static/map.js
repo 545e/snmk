@@ -650,19 +650,37 @@ async function investigateOriginTarget(target) {
 // 11. DNS Intelligence
 async function runDnsLookup() {
     const input = document.getElementById("dnsTargetInput");
-    const domain = input ? input.value.trim() : "google.com";
-
+    const domain = input?.value.trim();
+    const tbody = document.getElementById("dnsRecordsTableBody");
+    const button = document.getElementById("dnsResolveButton");
+    if (!tbody || button?.disabled) return;
+    const statusEl = document.getElementById("dnsSecStatusDisplay");
+    const tunnelEl = document.getElementById("dnsTunnelDisplay");
+    const showMessage = message => {
+        const cell = document.createElement("td");
+        cell.colSpan = 5;
+        cell.setAttribute("role", "status");
+        cell.textContent = message;
+        const row = document.createElement("tr");
+        row.appendChild(cell);
+        tbody.replaceChildren(row);
+    };
+    if (statusEl) statusEl.textContent = "Not checked";
+    if (tunnelEl) {
+        tunnelEl.textContent = "Not checked";
+        tunnelEl.style.color = "";
+    }
+    if (!domain) return showMessage("Enter a domain or IP address.");
+    showMessage("Waiting for DNS results…");
+    if (button) button.disabled = true;
+    input.readOnly = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
     try {
-        const res = await apiFetch(`/api/network/dns?target=${encodeURIComponent(domain)}`).then(r => r.json());
-        const tbody = document.getElementById("dnsRecordsTableBody");
-        if (!tbody) return;
-
-        tbody.innerHTML = "";
-        if (!res.records || res.records.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:#64748b;">No DNS records resolved for ${escapeHtml(domain)}.</td></tr>`;
-            return;
-        }
-
+        const res = await apiFetch(`/api/network/dns?target=${encodeURIComponent(domain)}`, {signal: controller.signal}).then(r => r.json());
+        if (!Array.isArray(res?.records)) return showMessage("Invalid DNS response. Check server logs.");
+        if (!res.records.length) return showMessage("No DNS records returned.");
+        tbody.replaceChildren();
         res.records.forEach(r => {
             const tr = document.createElement("tr");
             tr.innerHTML = `
@@ -675,42 +693,58 @@ async function runDnsLookup() {
             tbody.appendChild(tr);
         });
 
-        const statusEl = document.getElementById("dnsSecStatusDisplay");
-        if (statusEl) statusEl.textContent = res.dnssec_status;
-
-        const tunnelEl = document.getElementById("dnsTunnelDisplay");
+        if (statusEl) statusEl.textContent = res.dnssec_status || "Unknown";
         if (tunnelEl) {
-            tunnelEl.textContent = res.heuristic_evaluation;
-            tunnelEl.style.color = res.tunneling_anomaly_detected ? '#ef4444' : '#34d399';
+            tunnelEl.textContent = res.heuristic_evaluation || "Unknown";
+            if (res.tunneling_anomaly_detected === true) tunnelEl.style.color = '#ef4444';
         }
     } catch (err) {
-        console.error("[MAP] DNS lookup error:", err);
+        if (err?.status === 401) showMessage("Sign in again to view DNS results.");
+        else if (err?.status === 403) showMessage("Access denied. Check your permissions.");
+        else if (controller.signal.aborted || err?.code === "timeout") showMessage("DNS request timed out. Try again.");
+        else showMessage("DNS request failed. Check your connection and server logs.");
+    } finally {
+        if (button) button.disabled = false;
+        clearTimeout(timer);
+        input.readOnly = false;
     }
 }
 
 // 12. Routing & Path Tracing
 async function runRouteTrace() {
     const input = document.getElementById("routeTargetInput");
-    const target = input ? input.value.trim() : "8.8.8.8";
-
+    const target = input?.value.trim();
     const tbody = document.getElementById("routeHopsTableBody");
-    if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:30px; color:#38bdf8;">Executing traceroute diagnostics to ${escapeHtml(target)}...</td></tr>`;
-
+    if (!tbody || tbody.getAttribute('aria-busy') === 'true') return;
+    const button = document.querySelector('button[onclick="runRouteTrace()"]');
+    const showStatus = message => {
+        const cell = document.createElement('td');
+        cell.colSpan = 7;
+        cell.style.padding = '20px';
+        cell.setAttribute('role', 'status');
+        cell.textContent = message;
+        const row = document.createElement('tr');
+        row.appendChild(cell);
+        tbody.replaceChildren(row);
+    };
+    if (!target) return showStatus('Enter a target first.');
+    const controller = new AbortController();
+    // Bound the response body read too. The API client clears its timer at headers.
+    const timer = setTimeout(() => controller.abort(), 30000);
+    tbody.setAttribute('aria-busy', 'true');
+    if (button) button.disabled = true;
+    showStatus('Waiting for route diagnostics…');
     try {
-        const res = await apiFetch('/api/network/route/analyze', {
+        const response = await apiFetch('/api/network/route/analyze', {
             method: 'POST',
+            signal: controller.signal,
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({ target: target, max_hops: 15, timeout: 2.0 })
-        }).then(r => r.json());
-
-        if (!tbody) return;
-        tbody.innerHTML = "";
-
-        if (!res.hops || res.hops.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#64748b;">No hops received from target traceroute.</td></tr>`;
-            return;
-        }
-
+        });
+        const res = await response.json();
+        if (!Array.isArray(res?.hops)) return showStatus('Invalid route response. Check the server logs.');
+        if (!res.hops.length) return showStatus('No route hops were returned.');
+        tbody.replaceChildren();
         res.hops.forEach(h => {
             const tr = document.createElement("tr");
             const rttStr = h.avg_rtt_ms !== null ? `${escapeHtml(h.avg_rtt_ms)} ms` : `* (${escapeHtml(h.packet_loss_pct)}% loss)`;
@@ -727,7 +761,21 @@ async function runRouteTrace() {
             tbody.appendChild(tr);
         });
     } catch (err) {
-        console.error("[MAP] Route trace error:", err);
+        if (controller.signal.aborted || err.code === 'timeout') {
+            showStatus('Timed out after 30 seconds. No route result received. Check the server before retrying.');
+        } else if (err.status === 401) {
+            showStatus('Session expired. Sign in again.');
+        } else if (err.status === 403) {
+            showStatus('Access denied. Check scope and permissions.');
+        } else if (err.status === 400 || err.status === 422) {
+            showStatus('Invalid route request. Check the target.');
+        } else {
+            showStatus('Route diagnostics failed. Check your connection and the server logs.');
+        }
+    } finally {
+        clearTimeout(timer);
+        tbody.setAttribute('aria-busy', 'false');
+        if (button) button.disabled = false;
     }
 }
 
