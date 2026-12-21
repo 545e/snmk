@@ -6,23 +6,14 @@ Handles external cybersecurity tool discovery, health checks, third-party adapte
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
 
 from core.integrations.registry import integration_registry
 from core.audit import audit
 
 logger = logging.getLogger("snmk.api.integrations")
 router = APIRouter(prefix="/integrations", tags=["integrations"])
-
-
-class IntegrationConfigRequest(BaseModel):
-    provider: str
-    api_key: str
-    base_url: Optional[str] = None
-    enabled: bool = True
-    metadata: dict[str, Any] = Field(default_factory=dict)
 
 
 @router.get("/summary")
