@@ -26,6 +26,12 @@ if hasattr(sys.stdout, "reconfigure"):
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+# Must run before anything spawns a tool: under pythonw.exe there is no console,
+# so console children (nmap, nuclei, bandit, git, ...) would each open a visible
+# empty console window.
+from core.console_guard import hide_child_consoles
+hide_child_consoles()
+
 from core.env_loader import load_env_file
 load_env_file()
 
