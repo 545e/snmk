@@ -585,12 +585,29 @@ button:disabled,
     display: flex;
     align-items: stretch;
     justify-content: flex-start;
-    gap: 14px;
-    background: linear-gradient(145deg, color-mix(in srgb, var(--stripe) 9%, var(--surface)), var(--surface) 68%) !important;
+    gap: 8px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--surface) !important;
+}
+.swa-global-context-bar #ctxTargetVal {
+    color: var(--text-primary, inherit);
+    background: transparent;
+    border: 0;
+    padding: 0;
+}
+.swa-global-context-bar #ctxTargetVal .shield-dot { display: none; }
+.swa-sidebar-nav { overflow-x: hidden; }
+.swa-sidebar-nav .swa-sidebar-link { min-width: 0; max-width: 100%; white-space: normal; }
+#viewDashboard #socKpiTarget { overflow-wrap: anywhere; font-size: 1rem !important; }
+#viewDashboard .soc-kpi-card:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+#toolHealthBreakdown { overflow-wrap: anywhere; max-height: 20vh; overflow-y: auto; }
+@media (prefers-reduced-motion: reduce) {
+    #viewDashboard .soc-kpi-card:hover { transform: none; transition: none; }
 }
 #viewDashboard .soc-kpi-card:nth-child(2) { --stripe: #46c8ef; }
 #viewDashboard .soc-kpi-card:nth-child(3) { --stripe: #39d6a9; }
-#viewDashboard .soc-kpi-card:nth-child(4) { --stripe: #aa95ff; }
+#viewDashboard .soc-kpi-card:nth-child(4) { --stripe: #60a5fa; }
 #viewDashboard .soc-kpi-card::before { background: var(--stripe); height: 3px; }
 #viewDashboard .soc-kpi-card::after { display: none; }
 #viewDashboard .soc-kpi-card:hover { border-color: var(--stripe) !important; transform: translateY(-2px); }
@@ -1208,3 +1225,32 @@ button:disabled,
     }
 }
 
+
+/* Keep workspace controls inside the header on narrow screens. */
+@media (max-width: 1024px) {
+    body header.swa-topbar {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        max-height: none !important;
+        align-items: stretch !important;
+        height: auto !important;
+        gap: 6px;
+    }
+    body header.swa-topbar .swa-topbar-right {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        justify-content: flex-start !important;
+        margin: 0 !important;
+        min-width: 0 !important;
+        width: 100% !important;
+        gap: 6px !important;
+    }
+    body header.swa-topbar .swa-topbar-select-wrap {
+        flex: 1 1 130px !important;
+        min-width: 0 !important;
+    }
+    body header.swa-topbar .swa-topbar-select {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+}

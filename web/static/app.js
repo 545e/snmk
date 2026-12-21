@@ -626,7 +626,7 @@ async function loadScans(triggerBtn) {
         const elWfBusy = document.getElementById('wfStatBusy');
         const elWfFailed = document.getElementById('wfStatFailed');
         const elWfUnavail = document.getElementById('wfStatUnavailable');
-        const workforceTotal = agentRegistryTotal || allDiscoveredAgents.length || 94;
+        const workforceTotal = agentRegistryTotal || allDiscoveredAgents.length || 0;
         if (elWfReg) elWfReg.textContent = workforceTotal;
         if (elWfInit) elWfInit.textContent = workforceTotal;
         const busyAgents = Math.min(workforceTotal, activeCount * 3);
@@ -9458,14 +9458,6 @@ async function loadGlobalContext(targetScanId) {
             apprEl.style.color = ctx.pending_approvals_count > 0 ? '#f85149' : '#3fb950';
         }
 
-        const agentsEl = document.getElementById('ctxActiveAgents');
-        if (agentsEl) {
-            const rawCount = ctx.active_agents_count;
-            const count = (typeof rawCount === 'number' && rawCount > 0) ? rawCount : 94;
-            agentsEl.textContent = `${count} Ready`;
-            agentsEl.title = `${count} specialist agent roles are registered and ready for dispatch.`;
-        }
-
         refreshAgentCounts();
     } catch (e) {
         console.debug('Global context fetch error:', e);
@@ -9476,23 +9468,26 @@ async function loadGlobalContext(targetScanId) {
 // registered count rather than a hardcoded number.
 let _agentCountCache = null;
 async function refreshAgentCounts() {
+    const el = document.getElementById('ctxActiveAgents');
     try {
         const res = await apiFetch('/api/agents');
-        if (!res.ok) return;
-        const agents = await res.json();
-        const total = Array.isArray(agents) && agents.length > 0 ? agents.length : 94;
+        if (!res.ok) throw new Error('Agent registry unavailable');
+        const payload = await res.json();
+        const agents = Array.isArray(payload) ? payload : payload?.items ?? payload?.agents;
+        if (!Array.isArray(agents)) throw new Error('Invalid registry response');
+        const total = agents.length;
         _agentCountCache = total;
 
-        const el = document.getElementById('ctxActiveAgents');
         if (el) {
-            el.textContent = `${total} Ready`;
-            el.title = `${total} specialist agent roles are registered and ready for dispatch.`;
+            el.textContent = String(total);
+            el.title = 'Registered roles. Availability depends on provider configuration.';
         }
         const sideLabel = document.querySelector('#navItemAgents span');
         if (sideLabel) sideLabel.textContent = `Specialist Agents (${total})`;
         const bc = document.querySelector('[data-bc="agents"]');
         if (bc) bc.textContent = `Specialist Multi-Agent Workforce (${total})`;
     } catch (e) {
+        if (el) el.textContent = 'Unavailable';
         console.debug('Agent count fetch error:', e);
     }
 }
@@ -11878,9 +11873,9 @@ async function syncSocAgentFleet() {
         let summary = (summaryRes && summaryRes.ok)
             ? await summaryRes.json().catch(() => null)
             : null;
-        if (!summary || typeof summary.total_discovered !== 'number' || summary.total_discovered === 0) {
+        if (!summary || typeof summary.total_discovered !== 'number') {
             // Derive an honest summary from the live registry payload.
-            const source = roster.length ? roster : (Array.isArray(allDiscoveredAgents) ? allDiscoveredAgents : []);
+            const source = agentsRes?.ok ? roster : (Array.isArray(allDiscoveredAgents) ? allDiscoveredAgents : []);
             const tiers = {};
             source.forEach(a => {
                 const t = (a && (a.tier || a.category)) || 'unspecified';
@@ -15248,7 +15243,7 @@ function syncSocMetrics(targetScanId) {
                 : uniqueFindings.filter(f => (f.severity || '').toLowerCase() === 'medium').length;
 
             const totalEl = document.getElementById('socKpiVulnsTotal');
-            if (totalEl) totalEl.innerHTML = `${uniqueFindings.length} <span class="soc-kpi-unit">Findings</span>`;
+            if (totalEl) totalEl.innerHTML = `${uniqueFindings.length} <span class="soc-kpi-unit">${uniqueFindings.length === 1 ? 'Finding' : 'Findings'}</span>`;
 
             // Replace the static "Loading..." severity badge and the empty
             // distribution bars with the same deduplicated counts used above.
@@ -15485,47 +15480,53 @@ function copyFindingCurl(curlCmd) {
  * actual scope authorization state. This prevents the backend API URL from
  * ever being mistaken for the target being scanned.
  */
+let scopeDisplayRevision = 0;
 function syncSocTargetScope() {
+    const revision = ++scopeDisplayRevision;
     const input = document.getElementById('targetInput');
     const ctx = document.getElementById('ctxTargetText');
-    const target = String((input && input.value) || (ctx && ctx.textContent) || '').trim() || 'No target selected';
-    const vaptTarget = document.getElementById('vaptAuthorizedTarget');
-    if (vaptTarget) vaptTarget.textContent = target;
-    const kpi = document.getElementById('socKpiTarget');
-    if (kpi) kpi.textContent = target;
-    const telemetry = document.getElementById('socKpiTargetTelemetry');
-    if (!telemetry) return;
-
-    const frontendOrigin = (typeof location !== 'undefined') ? location.origin : 'unknown';
-    const configuredBase = (typeof SNMK !== 'undefined' && SNMK.api) ? SNMK.api.getBaseUrl() : '';
-    const backendOrigin = configuredBase || frontendOrigin;
-    telemetry.title = `Frontend: ${frontendOrigin}\nBackend API: ${backendOrigin}\nAuthorized target: ${target}`;
-
-    apiFetch('/api/scope').then(r => r.ok ? r.json() : null).then(scope => {
-        if (!scope) {
-            telemetry.textContent = `API ${backendOrigin} · scope unavailable`;
-            return;
+    const target = (input ? input.value : ctx?.textContent || '').trim();
+    for (const id of ['vaptAuthorizedTarget', 'socKpiTarget']) {
+        const element = document.getElementById(id);
+        if (element) element.textContent = target || 'No target selected';
+    }
+    const paint = message => {
+        if (revision !== scopeDisplayRevision) return;
+        for (const id of ['socKpiTargetTelemetry', 'vaptScopeStateText']) {
+            const element = document.getElementById(id);
+            if (element) element.textContent = message;
         }
-        const host = String(target).replace(/^https?:\/\//i, '').split('/')[0].split(':')[0].toLowerCase();
-        // A subdomain of an authorized domain is in scope too
-        // (www.example.com is covered by example.com).
-        const inScope = (scope.allowed_domains || []).some(d => {
-            const allowed = String(d).toLowerCase().replace(/^\.+/, '');
+        const dot = document.querySelector('.vapt-state-dot');
+        if (dot) dot.style.background = '#d97706';
+    };
+    if (!target) return paint('Select a target');
+    paint('Checking scope policy…');
+    // The policy summary is not a per-target authorization decision.
+    return apiFetch('/api/scope').then(r => r.ok ? r.json() : null).then(scope => {
+        if (!Array.isArray(scope?.allowed_domains)) return paint('Scope status unavailable');
+        const url = new URL(target.includes('://') ? target : 'https://' + target);
+        const host = url.hostname.toLowerCase();
+        const matches = scope.allowed_domains.some(domain => {
+            if (typeof domain !== 'string') return false;
+            const allowed = domain.trim().toLowerCase().replace(/^\.+/, '');
             return allowed && (host === allowed || host.endsWith('.' + allowed));
         });
-        const state = inScope ? 'Authorized scope'
-            : (scope.lab_mode_globally_enabled ? 'Lab mode enabled' : 'Scope not authorized');
-        telemetry.textContent = `${state} · UI ${frontendOrigin} · API ${backendOrigin}`;
-        const scopeState = document.getElementById('vaptScopeStateText');
-        if (scopeState) scopeState.textContent = state;
-        const scopeDot = document.querySelector('.vapt-state-dot');
-        if (scopeDot) scopeDot.style.background = inScope || scope.lab_mode_globally_enabled ? '#22c55e' : '#fbbf24';
-    }).catch(() => {
-        telemetry.textContent = `API ${backendOrigin} unreachable`;
-        const scopeState = document.getElementById('vaptScopeStateText');
-        if (scopeState) scopeState.textContent = 'Scope status unavailable';
-    });
+        const hint = matches ? 'Domain matches allowlist' : 'No domain match';
+        paint(hint + ' · Target authorization unconfirmed');
+    }).catch(() => paint('Scope status unavailable'));
 }
+
+let scopeTimer;
+document.addEventListener('input', event => {
+    if (event.target.id !== 'targetInput') return;
+    ++scopeDisplayRevision;
+    clearTimeout(scopeTimer);
+    for (const id of ['socKpiTargetTelemetry', 'vaptScopeStateText']) {
+        const element = document.getElementById(id);
+        if (element) element.textContent = 'Target changed · Rechecking scope';
+    }
+    scopeTimer = setTimeout(syncSocTargetScope, 300);
+});
 
 // Keep the VAPT workspace summary tied to the existing global context and
 // assessment telemetry. These values are read-only UI mirrors; they never
@@ -15541,7 +15542,6 @@ function syncVaptWorkspaceContext() {
     };
     mirror('ctxWorkspaceName', 'vaptWorkspaceName', 'Workspace unavailable');
     mirror('ctxProjectName', 'vaptProjectName', 'Project unavailable');
-    mirror('ctxTargetText', 'vaptAuthorizedTarget', 'No target selected');
     mirror('activeScanProfile', 'vaptAssessmentProfile', 'No assessment selected');
     const date = document.getElementById('activeScanDate');
     const last = document.getElementById('vaptLastAssessment');
@@ -18413,6 +18413,11 @@ function snmkTabIsLeader() {
 }
 
 async function initToolHealthMonitoring() {
+    const overlay = document.getElementById('toolHealthPopoverOverlay');
+    overlay?.addEventListener('click', closeToolHealthPopoverOnBackdrop);
+    overlay?.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeToolHealthPopover();
+    });
     await fetchToolHealthSummary();
     // Periodic refresh every 45 seconds - only from the leader tab.
     setInterval(() => {
@@ -18423,11 +18428,12 @@ async function initToolHealthMonitoring() {
 async function fetchToolHealthSummary() {
     try {
         const res = await apiFetch('/api/tools/health/summary');
-        if (!res.ok) return;
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         window.toolHealthState.summary = data;
         updateToolHealthIndicators(data);
     } catch (e) {
+        updateToolHealthIndicators({nav_text: 'Unavailable — check tool health', overall_status: 'UNKNOWN'});
         console.warn('Tool health summary fetch error:', e);
     }
 }
@@ -18439,6 +18445,10 @@ function updateToolHealthIndicators(data) {
     const pillEl = document.getElementById('socNavToolHealthPill');
     const tdcBadge = document.getElementById('tdcStatusBadge');
 
+    const breakdown = ['healthy', 'degraded', 'unavailable', 'misconfigured', 'disabled', 'checking', 'unknown']
+        .filter(key => Number.isInteger(data[key]) && data[key] > 0)
+        .map(key => `${data[key]} ${key}`).join(' · ') || 'No current tool health data';
+    if (btn) btn.title = breakdown + ' — Open diagnostics';
     if (textEl) textEl.textContent = data.nav_text || `${data.healthy}/${data.total_monitored} Tools Healthy`;
     if (pillEl) pillEl.textContent = data.nav_text ? data.nav_text.split(' ')[0] : `${data.healthy}/${data.total_monitored}`;
 
@@ -18454,7 +18464,7 @@ function updateToolHealthIndicators(data) {
 
     if (tdcBadge) {
         tdcBadge.className = 'tool-status-badge ' + (isHealthy ? 'status-badge-healthy' : (isDegraded ? 'status-badge-degraded' : 'status-badge-unavailable'));
-        tdcBadge.textContent = `${data.healthy}/${data.total_monitored} Tools Operational`;
+        tdcBadge.textContent = textEl?.textContent || data.nav_text || breakdown;
     }
 
     const popoverBadge = document.getElementById('popoverHeaderBadge');
@@ -18473,6 +18483,7 @@ function toggleToolHealthPopover(event) {
         closeToolHealthPopover();
     } else {
         overlay.classList.add('open');
+        overlay.querySelector('button')?.focus();
         const btn = document.getElementById('topNavToolHealthBtn');
         if (btn) btn.setAttribute('aria-expanded', 'true');
         loadToolHealthPopoverData();
@@ -18484,6 +18495,7 @@ function closeToolHealthPopover() {
     if (overlay) overlay.classList.remove('open');
     const btn = document.getElementById('topNavToolHealthBtn');
     if (btn) btn.setAttribute('aria-expanded', 'false');
+    btn?.focus();
 }
 
 function closeToolHealthPopoverOnBackdrop(event) {
@@ -18493,6 +18505,8 @@ function closeToolHealthPopoverOnBackdrop(event) {
 }
 
 async function loadToolHealthPopoverData() {
+    const details = document.getElementById('toolHealthBreakdown');
+    if (details) details.textContent = 'Loading current status…';
     const container = document.getElementById('popoverCardsContainer');
     if (container && window.toolHealthState.tools.length === 0) {
         container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 30px;">Loading tool diagnostics...</div>';
@@ -18513,6 +18527,7 @@ async function loadToolHealthPopoverData() {
 
         renderToolHealthPopover();
     } catch (e) {
+        if (details) details.textContent = 'Current tool status unavailable.';
         if (container) {
             container.innerHTML = `<div style="text-align: center; color: #ef4444; padding: 24px;">Failed to load diagnostics: ${escapeHtml(e?.message || '')}</div>`;
         }
@@ -18575,6 +18590,11 @@ function renderToolHealthPopover() {
     if (!container) return;
 
     const tools = window.toolHealthState.tools || [];
+    const details = document.getElementById('toolHealthBreakdown');
+    const issues = tools.filter(tool => toolHealthBucket(tool) !== 'HEALTHY');
+    if (details) details.textContent = issues.length
+        ? issues.map(tool => (tool.name || tool.tool_id) + ' — ' + (tool.status || 'UNKNOWN')).join(' · ')
+        : (tools.length ? 'All listed tools are healthy.' : 'No tool records returned.');
     const filter = window.toolHealthState.filter || 'ALL';
     const search = (window.toolHealthState.search || '').toLowerCase().trim();
 
