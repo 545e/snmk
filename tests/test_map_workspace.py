@@ -22,6 +22,31 @@ def client(monkeypatch):
 ROOT = "/api/phone/workspace/"
 
 
+@pytest.mark.parametrize("failure", ["transport", "malformed", "missing"])
+def test_bot_failure_redacts_token_and_closes_connection(monkeypatch, failure):
+    import http.client
+    import traceback
+    from unittest.mock import Mock
+
+    token = "12345:dummy_private_value"
+    monkeypatch.setenv("TELEGRAM_ENABLED", "true")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", token)
+    monkeypatch.setattr("core.app_security.is_auth_required", lambda: True)
+    connection = Mock()
+    monkeypatch.setattr(http.client, "HTTPSConnection", Mock(return_value=connection))
+    if failure == "transport":
+        connection.request.side_effect = OSError("/bot" + token + "/getMe")
+    else:
+        connection.getresponse.return_value.read.return_value = (
+            b"{}" if failure == "missing" else token.encode()
+        )
+    with pytest.raises(mw.HTTPException) as caught:
+        mw._bot_call("getMe")
+    assert caught.value.status_code == 502
+    assert token not in "".join(traceback.format_exception(caught.value))
+    connection.close.assert_called_once_with()
+
+
 @pytest.mark.parametrize("number", ["9876543210", "+91 98765 43210"])
 def test_phone(client, number):
     response = client.post(ROOT + "mobile", json={"number": number, "region": "IN"})

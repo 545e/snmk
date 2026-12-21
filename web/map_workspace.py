@@ -267,8 +267,11 @@ def _bot_call(method, data=None):
         payload = json.loads(conn.getresponse().read(1_000_000))
         if payload["ok"]:
             return payload["result"]
-    except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError):
-        pass
+    except (OSError, http.client.HTTPException):
+        # Telegram embeds the token in the URL. Do not propagate transport details.
+        raise HTTPException(502, "Telegram connection failed") from None
+    except (ValueError, TypeError, KeyError):
+        raise HTTPException(502, "Invalid Telegram response") from None
     finally:
         conn.close()
     raise HTTPException(502, "Bot test failed")
