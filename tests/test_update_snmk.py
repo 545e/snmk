@@ -1,0 +1,131 @@
+"""Offline updater checks using temporary repositories and a loopback-only server."""
+import subprocess
+import sys
+
+import psutil
+import pytest
+
+import update_snmk as updater
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    monkeypatch.setattr(updater, "ROOT", tmp_path)
+    git = updater.git
+    git("init", "-b", "main")
+    git("config", "user.email", "test@example.invalid")
+    git("config", "user.name", "Test")
+    git("config", "commit.gpgsign", "false")
+    git("commit", "--allow-empty", "-m", "base")
+    git("remote", "add", "origin", "https://github.com/545e/snmk.git")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def offline(*args):
+        if args[0] == "fetch":
+            return ""
+        return git(*args)
+
+    monkeypatch.setattr(updater, "git", offline)
+    return tmp_path
+
+
+def test_updater_guards(repo):
+    git = updater.git
+    assert updater.prepare() == git("rev-parse", "HEAD")
+    git("checkout", "-b", "feature")
+    with pytest.raises(RuntimeError, match="Switch"):
+        updater.prepare()
+    git("checkout", "main")
+    work = repo / "note.txt"
+    work.write_text("unsaved")
+    with pytest.raises(RuntimeError, match="local changes"):
+        updater.prepare()
+    assert work.read_text() == "unsaved"
+    git("add", "note.txt")
+    git("commit", "-m", "local")
+    with pytest.raises(RuntimeError, match="unpublished"):
+        updater.prepare()
+    git("remote", "set-url", "origin", "https://example.invalid/545e/snmk")
+    with pytest.raises(RuntimeError, match="origin"):
+        updater.prepare()
+
+
+def test_foreign_pid_is_rejected(repo):
+    (repo / ".swa.pid").write_text(str(psutil.Process().pid))
+    with pytest.raises(RuntimeError, match="No process"):
+        updater.current_server()
+
+
+def test_update_and_restart(repo, monkeypatch):
+    script = repo / "run.py"
+    script.write_text(
+        "import os, pathlib\n"
+        "from http.server import BaseHTTPRequestHandler, HTTPServer\n"
+        "class Handler(BaseHTTPRequestHandler):\n"
+        "    def do_GET(self):\n"
+        "        self.send_response(200 if self.path == '/health/ready' else 404)\n"
+        "        self.end_headers()\n"
+        "server = HTTPServer(('127.0.0.1', 0), Handler)\n"
+        "pathlib.Path('.swa.pid').write_text(str(os.getpid()))\n"
+        "server.serve_forever()\n"
+    )
+    git = updater.git
+    git("add", "run.py")
+    git("commit", "-m", "initial launcher")
+    git("checkout", "-b", "incoming")
+    (repo / "version.txt").write_text("updated")
+    git("add", "version.txt")
+    git("commit", "-m", "new version")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    git("checkout", "main")
+    (repo / ".git/info/exclude").write_text(".swa.pid\n")
+    opened = []
+    monkeypatch.setattr(updater.webbrowser, "open", opened.append)
+    child = subprocess.Popen([sys.executable, str(script)], cwd=repo)
+    proc = psutil.Process(child.pid)
+    launched = []
+    original = subprocess.Popen
+
+    def track(args, **kwargs):
+        handle = original(args, **kwargs)
+        if args[-1] == str(script):
+            launched.append(handle)
+        return handle
+
+    monkeypatch.setattr(subprocess, "Popen", track)
+    try:
+        url = updater.ready(proc, timeout=15)
+        assert url.startswith("http://127.0.0.1:") and url.endswith("/#/map")
+        assert updater.current_server().is_running()
+        with pytest.raises(RuntimeError, match="timed out"):
+            updater.ready(proc, timeout=0)
+        old = updater.current_server()
+        updater.update()
+        assert (repo / "version.txt").read_text() == "updated"
+        assert not old.is_running()
+        assert len(opened) == 1
+        assert opened[0] == updater.ready(psutil.Process(launched[0].pid), timeout=5)
+    finally:
+        for handle in [child, *launched]:
+            if handle.poll() is None:
+                try:
+                    for descendant in psutil.Process(handle.pid).children(recursive=True):
+                        descendant.terminate()
+                    handle.terminate()
+                except psutil.NoSuchProcess:
+                    handle.poll()
+            handle.wait(timeout=10)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Requires cmd.exe")
+def test_windows_double_click(tmp_path):
+    folder = tmp_path / "SNMK installation"
+    folder.mkdir()
+    launcher = folder / "Update-SNMK.bat"
+    launcher.write_bytes((updater.ROOT / launcher.name).read_bytes())
+    (folder / "update_snmk.py").write_text(
+        "from pathlib import Path\nPath('started.txt').write_text('ok')\n"
+    )
+    subprocess.run(["cmd.exe", "/d", "/c", str(launcher)], cwd=tmp_path,
+                   check=True, stdin=subprocess.DEVNULL, timeout=30)
+    assert (folder / "started.txt").read_text() == "ok"

@@ -22,6 +22,8 @@
 
 ### Reliable local startup
 
+**One-click Windows update** — In an existing installation on `main`, finish active work and double-click `Update-SNMK.bat` in the repository root (for example, `E:\SNMK`). The updater requires Git, the installed Python dependencies and the official 545e/snmk origin. It refuses local changes and unpublished commits. It fast-forwards main, restarts the verified run.py process, waits for /health/ready on its actual loopback port and opens MAP. Keep the new server window open. If startup fails, the updated checkout remains in place. Check the console and use the installation instructions below if dependencies changed.
+
 On Windows, use `.\run.ps1` (or `run.bat`). The launcher prefers `venv`, starts the API on `127.0.0.1:8000` by default, and opens the browser only after `/health/ready` responds. Configure `SWA_HOST` and `SWA_PORT` in `.env` when required. Optional integrations and API keys do not need to be configured for the core dashboard to start.
 
 Safe diagnostics are available at `/health`, `/health/ready`, and `/api/system/status`. Diagnostics report runtime and component state without returning credentials or raw environment values.
