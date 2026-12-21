@@ -1858,12 +1858,12 @@ const VIEW_CONTAINER_MAP = {
 };
 
 const BREADCRUMB_MAP = {
-    'dashboard': 'Executive Dashboard',
-    'assessments': 'Security Operations / Assessments & Scans',
-    'assets': 'Security Operations / Asset Inventory',
-    'vulnerabilities': 'Security Operations / Vulnerabilities & Findings',
-    'compare': 'Security Operations / Scan Comparison',
-    'tools': 'Security Tools / Integrated Security Toolkit Hub',
+    'dashboard': 'VAPT Assessment Dashboard',
+    'assessments': 'VAPT Operations / Assessments & Scans',
+    'assets': 'VAPT Operations / Asset Inventory',
+    'vulnerabilities': 'VAPT Results / Vulnerabilities & Findings',
+    'compare': 'VAPT Results / Scan Comparison',
+    'tools': 'VAPT Tools / Integrated Security Toolkit Hub',
     'security_modules': 'Security Tools / Extended Security Modules',
     'web_security': 'Security Tools / Web Application Security (OWASP Top 10)',
     'network_security': 'Security Tools / Network Security & Infrastructure Recon',
@@ -1888,7 +1888,7 @@ const BREADCRUMB_MAP = {
     'docs': 'Platform / Documentation & Architecture Reference',
     'about': 'Administration / About SNMK',
     'recon': 'Security Tools / Network Security & Infrastructure Recon',
-    'pentest': 'Security Operations / Vulnerabilities & Findings',
+    'pentest': 'VAPT Results / Vulnerabilities & Findings',
     'fuzzer': 'Security Tools / Web Application Security (OWASP Top 10)',
     'waf': 'Security Tools / API Security & WAF Rules',
     'forensics': 'Security Tools / Code Security & SAST Analysis',
@@ -13336,14 +13336,15 @@ function renderIntegrationsGrid(items) {
 
     grid.innerHTML = items.map(item => {
         const isConn = item.status === 'CONNECTED';
-        const isFail = item.status === 'AUTHENTICATION_FAILED' || item.status === 'FAILED';
+        const isHibp = item.provider_id === 'hibp';
+        const isFail = ['AUTHENTICATION_FAILED', 'FAILED', 'ERROR', 'UNREACHABLE'].includes(item.status);
         const badgeColor = isConn ? 'var(--safe)' : (isFail ? 'var(--crit)' : 'var(--med)');
         const badgeBg = isConn ? 'var(--safe-bg)' : (isFail ? 'var(--crit-bg)' : 'var(--med-bg)');
         
         let maskedCredsHtml = '';
         if (item.masked_credentials) {
             maskedCredsHtml = Object.entries(item.masked_credentials).map(([k, v]) => 
-                `<div style="font-size:11.5px; font-family:var(--mono); color:var(--text-muted); margin-top:2px;">${k}: <span style="color:var(--text-title);">${v}</span></div>`
+                `<div style="font-size:11.5px; font-family:var(--mono); color:var(--text-muted); margin-top:2px;">${escapeHtml(k)}: <span style="color:var(--text-title);">${escapeHtml(v)}</span></div>`
             ).join('');
         }
 
@@ -13352,19 +13353,27 @@ function renderIntegrationsGrid(items) {
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
                         <div>
-                            <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--brand);">${item.category.replace('_', ' ')}</span>
-                            <h4 style="margin: 2px 0 0 0; color: var(--text-title); font-size: 15px;">${item.display_name}</h4>
+                            <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--brand);">${escapeHtml(item.category.replace('_', ' '))}</span>
+                            <h4 style="margin: 2px 0 0 0; color: var(--text-title); font-size: 15px;">${escapeHtml(item.display_name)}</h4>
                         </div>
                         <span style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeColor};">
-                            ${item.status}
+                            ${escapeHtml(item.status)}
                         </span>
                     </div>
-                    ${item.endpoint_url ? `<div style="font-size:11.5px; font-family:var(--mono); color:var(--text-muted); margin-bottom:6px; word-break:break-all;">${item.endpoint_url}</div>` : ''}
+                    ${item.endpoint_url ? `<div style="font-size:11.5px; font-family:var(--mono); color:var(--text-muted); margin-bottom:6px; word-break:break-all;">${escapeHtml(item.endpoint_url)}</div>` : ''}
                     <div style="margin: 10px 0; padding: 8px; background: var(--bg-input); border-radius: 6px; border: 1px solid var(--border);">
-                        ${maskedCredsHtml || '<span style="font-size:11.5px; color:var(--text-muted);">No stored credentials</span>'}
+                        ${isHibp ? '<span style="font-size:11.5px; color:var(--text-muted);">Public feed — no API key required</span>' : (maskedCredsHtml || '<span style="font-size:11.5px; color:var(--text-muted);">No stored credentials</span>')}
                     </div>
-                    ${item.last_error ? `<div style="font-size:11.5px; color:var(--crit); margin-bottom:8px;">Error: ${item.last_error}</div>` : ''}
-                    <div style="font-size:11px; color:var(--text-muted); margin-bottom:12px;">Last tested: ${item.last_tested_at || 'Never'}</div>
+                    ${isHibp ? `<div style="font-size:12px; color:var(--text-muted); line-height:1.5; margin-bottom:10px;">
+                        Public breach awareness only. A successful connection is not evidence of account compromise.
+                        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:8px;">
+                            <a href="https://haveibeenpwned.com/" target="_blank" rel="noopener noreferrer">Personal check</a>
+                            <a href="https://haveibeenpwned.com/Dashboard" target="_blank" rel="noopener noreferrer">Business dashboard</a>
+                            <a href="https://haveibeenpwned.com/Passwords" target="_blank" rel="noopener noreferrer">Password safety</a>
+                        </div>
+                    </div>` : ''}
+                    ${item.last_error ? `<div style="font-size:11.5px; color:var(--crit); margin-bottom:8px;">Error: ${escapeHtml(item.last_error)}</div>` : ''}
+                    <div style="font-size:11px; color:var(--text-muted); margin-bottom:12px;">Last tested: ${escapeHtml(item.last_tested_at || 'Never')}</div>
                 </div>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 12px;">
                     <button class="btn btn-secondary" style="font-size: 11.5px; padding: 4px 8px;" id="testBtn_${item.id}" onclick="testIntegrationAction('${item.id}')">Test</button>
@@ -13406,7 +13415,9 @@ async function testIntegrationAction(id) {
     try {
         const res = await apiFetch(`/api/integrations/${id}/test`, { method: 'POST' });
         const result = await res.json();
-        alert(`Test Result: ${result.status}\n${result.message || ''}`);
+        if (!res.ok) throw new Error(typeof result.detail === 'string' ? result.detail : `HTTP ${res.status}`);
+        const latest = result.success && result.details?.classification === 'public_breach_awareness' && result.details?.latest_breach_added_at;
+        alert(`Test Result: ${result.status}\n${result.message || ''}${latest ? `\nLatest public record added: ${latest}\nNot evidence of account compromise.` : ''}`);
         await loadIntegrationsUI();
     } catch (e) {
         alert('Test failed: ' + e.message);
@@ -18522,6 +18533,25 @@ function toolHealthBucket(tool) {
     return TOOL_HEALTH_BUCKETS[status] || 'UNAVAILABLE';
 }
 
+// System-managed tools cannot be installed safely by SNMK's sandbox installer.
+// Render a setup guide for these adapters instead of a misleading Install action.
+function toolCanAutoInstall(tool) {
+    const adapter = String(tool?.install_adapter || '').toLowerCase();
+    const systemManaged = new Set(['nmap', 'nikto', 'owasp_zap', 'tshark', 'clamav', 'wazuh', 'microsoft_defender']);
+    return !['system_native', 'builtin'].includes(adapter)
+        && !systemManaged.has(String(tool?.tool_id || '').toLowerCase())
+        && tool?.auto_install !== false;
+}
+
+function showToolSetupGuide(toolId, event) {
+    if (event) event.stopPropagation();
+    const tool = (window.toolHealthState.tools || []).find(item => item.tool_id === toolId);
+    const name = tool?.name || toolId;
+    const advice = tool?.remediation_advice || 'Install this system-managed dependency using the official vendor documentation, then select Recheck.';
+    const docs = tool?.docs_url ? '\n\nDocumentation: ' + tool.docs_url : '';
+    window.alert(name + '\n\n' + advice + docs);
+}
+
 function renderToolHealthPopover() {
     const container = document.getElementById('popoverCardsContainer');
     if (!container) return;
@@ -18588,7 +18618,9 @@ function renderToolHealthPopover() {
 
         let actionBtnHtml = '';
         if (isUnavailable) {
-            actionBtnHtml = `<button class="btn-tool-action btn-tool-install" onclick="openInstallConfirmModal(['${t.tool_id}'])">Install</button>`;
+            actionBtnHtml = toolCanAutoInstall(t)
+                ? `<button class="btn-tool-action btn-tool-install" onclick="openInstallConfirmModal(['${t.tool_id}'])">Install</button>`
+                : `<button class="btn-tool-action btn-tool-guide" onclick="showToolSetupGuide('${t.tool_id}', event)">Setup guide</button>`;
         } else if (isDegraded) {
             actionBtnHtml = `<button class="btn-tool-action btn-tool-repair" onclick="repairTool('${t.tool_id}')">Repair</button>`;
         } else if (isDisabled) {
@@ -18868,7 +18900,9 @@ async function loadToolDependencyCenter() {
             
             let actionBtn = '';
             if (t.status === 'UNAVAILABLE' || t.status === 'ERROR') {
-                actionBtn = `<button class="btn-tool-action btn-tool-install" onclick="openInstallConfirmModal(['${t.tool_id}'])">Install</button>`;
+                actionBtn = toolCanAutoInstall(t)
+                    ? `<button class="btn-tool-action btn-tool-install" onclick="openInstallConfirmModal(['${t.tool_id}'])">Install</button>`
+                    : `<button class="btn-tool-action btn-tool-guide" onclick="showToolSetupGuide('${t.tool_id}', event)">Setup guide</button>`;
             } else if (isDegraded) {
                 actionBtn = `<button class="btn-tool-action btn-tool-repair" onclick="repairTool('${t.tool_id}')">Repair</button>`;
             } else {
@@ -19720,3 +19754,4 @@ async function triggerCorrelationAnalysis() {
         }
     }
 }
+

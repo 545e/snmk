@@ -53,9 +53,12 @@ class TestIntegrationsAndAIModels(unittest.TestCase):
         providers = {p["provider_id"]: p for p in data["providers"]}
 
         # Check required threat intel providers
-        for p_id in ["virustotal", "abuseipdb", "shodan", "censys", "alienvault_otx", "urlhaus"]:
+        for p_id in ["virustotal", "abuseipdb", "shodan", "censys", "alienvault_otx", "urlhaus", "hibp"]:
             self.assertIn(p_id, providers)
             self.assertEqual(providers[p_id]["category"], "threat_intel")
+
+        self.assertEqual(providers["hibp"]["credential_fields"], [])
+        self.assertEqual(providers["hibp"]["documentation_url"], "https://haveibeenpwned.com/API/v3")
 
         # Check required SIEM / security platforms
         for p_id in ["wazuh", "splunk", "elastic_security", "ms_sentinel", "crowdstrike", "defectdojo", "tenable"]:
