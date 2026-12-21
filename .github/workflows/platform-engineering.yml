@@ -12,7 +12,9 @@ on:
 
 concurrency:
   group: platform-quality-${{ github.ref }}
-  cancel-in-progress: true
+  # Superseding is desirable for PR iterations, but a push to main must not
+  # cancel the run for the previous commit.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
