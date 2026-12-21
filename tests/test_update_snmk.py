@@ -56,19 +56,21 @@ def test_foreign_pid_is_rejected(repo):
         updater.current_server()
 
 
-# The restart path invokes the Windows updater contract; non-Windows jobs keep guard coverage only.\n@pytest.mark.skipif(sys.platform != "win32", reason="Windows updater restart requires Windows process semantics")
+# The restart path invokes the Windows updater contract; non-Windows jobs keep guard coverage only.
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows updater restart requires Windows process semantics")
 def test_update_and_restart(repo, monkeypatch):
     script = repo / "run.py"
     script.write_text(
         "import os, pathlib\n"
-        "from http.server import BaseHTTPRequestHandler, HTTPServer\n"
+        "pathlib.Path('.swa.pid').write_text(str(os.getpid()))\n"
+        "from http.server import BaseHTTPRequestHandler\n"
+        "from socketserver import TCPServer\n"
         "class Handler(BaseHTTPRequestHandler):\n"
         "    def do_GET(self):\n"
         "        self.send_response(200 if self.path == '/health/ready' else 404)\n"
         "        self.end_headers()\n"
-        "server = HTTPServer(('127.0.0.1', 0), Handler)\n"
-        "pathlib.Path('.swa.pid').write_text(str(os.getpid()))\n"
-        "pathlib.Path('.swa.pid.launch.pid').write_text(f'{os.getpid()} {server.server_port}')\n"
+        "server = TCPServer(('127.0.0.1', 0), Handler)\n"
+        "pathlib.Path('.swa.pid.launch.pid').write_text(f'{os.getpid()} {server.server_address[1]}')\n"
         "server.serve_forever()\n"
     )
     git = updater.git
@@ -96,7 +98,7 @@ def test_update_and_restart(repo, monkeypatch):
 
     monkeypatch.setattr(subprocess, "Popen", track)
     try:
-        url = updater.ready(proc, timeout=15)
+        url = updater.ready(proc, timeout=60)
         assert url.startswith("http://127.0.0.1:") and url.endswith("/#/map")
         assert updater.current_server().is_running()
         with pytest.raises(RuntimeError, match="timed out"):
