@@ -2632,7 +2632,7 @@ async def export_report(
         "json": (lambda: generator.generate_json(), "application/json", f"swa_{scan_id}.json"),
         "sarif": (lambda: generator.generate_sarif(), "application/sarif+json", f"snmk_{scan_id}.sarif"),
         "xml": (lambda: generator.generate_xml(), "application/xml", f"snmk_{scan_id}.xml"),
-        "markdown": (lambda: generator.generate_markdown(), "text/markdown", f"swa_{scan_id}.md"),
+        "markdown": (lambda: generator.generate_markdown(mode=mode), "text/markdown", f"swa_{scan_id}.md"),
         "csv": (lambda: generator.generate_csv(), "text/csv", f"swa_{scan_id}.csv"),
     }
     if format in exports:
@@ -3054,14 +3054,14 @@ async def export_latest_report(
         if fmt == "html":
             return HTMLResponse(content=gen.generate_html(mode=mode), headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.html"})
         if fmt in ("markdown", "md"):
-            return PlainTextResponse(content=gen.generate_markdown(), media_type="text/markdown", headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.md"})
+            return PlainTextResponse(content=gen.generate_markdown(mode=mode), media_type="text/markdown", headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.md"})
         if fmt == "docx":
-            docx_bytes = gen.generate_docx()
+            docx_bytes = gen.generate_docx(mode=mode)
             if not docx_bytes:
                 raise HTTPException(status_code=503, detail="DOCX generator unavailable")
             return Response(content=docx_bytes, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document", headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.docx"})
         if fmt == "pdf":
-            pdf_bytes = gen.generate_pdf()
+            pdf_bytes = gen.generate_pdf(mode=mode)
             if not pdf_bytes:
                 raise HTTPException(status_code=503, detail="PDF generator unavailable")
             return Response(content=pdf_bytes, media_type="application/pdf", headers={"Content-Disposition": f"attachment; filename=snmk_{safe_id}.pdf"})
