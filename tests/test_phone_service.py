@@ -173,7 +173,7 @@ def test_lookup_metadata_formats_are_masked(store):
     result = asyncio.run(service.lookup(E164_IN, authorization_ref="AUTH-1"))
     metadata = result["metadata"]
     assert metadata["international_format"] == "+*********210"
-    assert metadata["national_format"] == "+*********10"
+    assert metadata["national_format"] == "+*********210"
     assert E164_IN not in str(metadata)
 
 
