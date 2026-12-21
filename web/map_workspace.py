@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from core.app_security import require_role
 from web.map_telegram import private_router
@@ -38,7 +38,10 @@ def limit(
         for key in list(_windows):
             if _windows[key][-1] < now - 60:
                 del _windows[key]
-        q = _windows.setdefault((ctx.identity, request.url.path), deque())
+        path = request.url.path
+        if path == "/api/map/email/validate":
+            path = "/api/phone/workspace/email"
+        q = _windows.setdefault((ctx.identity, path), deque())
         while q and q[0] < now - 60:
             q.popleft()
         if len(q) >= 20:
@@ -120,6 +123,18 @@ def mobile(body: Mobile):
         "version": pn.__version__,
         "checked": checked(),
     }
+
+
+email_compat_router = APIRouter(dependencies=[Depends(limit)])
+
+
+class LegacyEmail(Input):
+    address: str = Field(max_length=320, validation_alias=AliasChoices("address", "email"))
+
+
+@email_compat_router.post("/api/map/email/validate", include_in_schema=False)
+def validate_legacy_email(body: LegacyEmail):
+    return email(Email(address=body.address))
 
 
 @router.post("/email")

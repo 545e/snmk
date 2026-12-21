@@ -24,3 +24,24 @@ def test_full_app_map_assets_and_readiness():
             "/api/phone/workspace/" + action, json={}, headers={"X-SNMK-Map": "1"}
         )
         assert result.status_code in (401, 403, 422), action
+
+
+def test_map_email_compatibility(monkeypatch):
+    from web import map_workspace
+
+    monkeypatch.setattr("core.app_security.is_auth_required", lambda: False)
+    monkeypatch.setattr(map_workspace, "_windows", {})
+    client = TestClient(app)
+    legacy = "/api/map/email/validate"
+    current = "/api/phone/workspace/email"
+    headers = {"X-SNMK-Map": "1"}
+    body = {"address": "placeholder@example.com"}
+    assert client.post(legacy, json=body).status_code == 403
+    for path, key in [(legacy, "email"), (legacy, "address"), (current, "address")]:
+        result = client.post(path, headers=headers, json={key: body["address"]})
+        assert result.status_code == 200
+        assert result.json()["domain"] == "example.com"
+        assert "placeholder" not in result.text
+        assert "no-store" in result.headers["cache-control"]
+    assert client.post(legacy, headers=headers, json={"email": "invalid"}).status_code == 422
+    assert len(map_workspace._windows) == 1
