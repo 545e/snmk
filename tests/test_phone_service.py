@@ -168,6 +168,15 @@ def test_false_risk_flags_do_not_raise_the_level(store):
     assert result["risk_indicators"] == []
 
 
+def test_lookup_metadata_formats_are_masked(store):
+    service = _service(store)
+    result = asyncio.run(service.lookup(E164_IN, authorization_ref="AUTH-1"))
+    metadata = result["metadata"]
+    assert metadata["international_format"] == "+*********210"
+    assert metadata["national_format"] == "+*********10"
+    assert E164_IN not in str(metadata)
+
+
 def test_no_coordinates_are_returned():
     service = PhoneIntelligenceService.__new__(PhoneIntelligenceService)
     geo = service._geography(
