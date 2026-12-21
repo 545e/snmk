@@ -67,6 +67,7 @@ def test_update_and_restart(repo, monkeypatch):
         "        self.end_headers()\n"
         "server = HTTPServer(('127.0.0.1', 0), Handler)\n"
         "pathlib.Path('.swa.pid').write_text(str(os.getpid()))\n"
+        "pathlib.Path('.swa.pid.launch.pid').write_text(f'{os.getpid()} {server.server_port}')\n"
         "server.serve_forever()\n"
     )
     git = updater.git
@@ -78,7 +79,7 @@ def test_update_and_restart(repo, monkeypatch):
     git("commit", "-m", "new version")
     git("update-ref", "refs/remotes/origin/main", "HEAD")
     git("checkout", "main")
-    (repo / ".git/info/exclude").write_text(".swa.pid\n")
+    (repo / ".git/info/exclude").write_text("*.pid\n")
     opened = []
     monkeypatch.setattr(updater.webbrowser, "open", opened.append)
     child = subprocess.Popen([sys.executable, str(script)], cwd=repo)

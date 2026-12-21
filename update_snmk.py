@@ -60,8 +60,28 @@ def current_server():
     raise RuntimeError("PID does not match this SNMK installation. No process was stopped.")
 
 
+def server_ports(owner):
+    # Prefer the launcher's actual fallback port. Older launchers expose only a PID.
+    try:
+        record = (ROOT / ".swa.pid.launch.pid").read_text(encoding="ascii")
+        pid, port = map(int, record.split())
+        if pid == owner.pid and 0 < port <= 65535:
+            return [port]
+    except (OSError, ValueError):
+        # A launcher can still be writing the record during the first probe.
+        return listener_ports(owner)
+    return listener_ports(owner)
+
+
+def listener_ports(owner):
+    connections = getattr(owner, "net_connections", None) or owner.connections
+    return [c.laddr.port for c in connections(kind="tcp4")
+            if c.status == psutil.CONN_LISTEN and c.laddr.ip in ("127.0.0.1", "0.0.0.0")]
+
+
 def ready(proc, timeout=90):
     deadline = time.monotonic() + timeout
+    phase = "process verification"
     while time.monotonic() < deadline:
         if not proc.is_running() or proc.status() == psutil.STATUS_ZOMBIE:
             raise RuntimeError("Server exited. Check the server console and any existing SNMK instance.")
@@ -70,11 +90,9 @@ def ready(proc, timeout=90):
         if not owner or (owner != proc and owner not in proc.children(recursive=True)):
             time.sleep(0.5)
             continue
-        connections = getattr(owner, "net_connections", None) or owner.connections
-        for conn in connections(kind="tcp4"):
-            if conn.status != psutil.CONN_LISTEN or conn.laddr.ip not in ("127.0.0.1", "0.0.0.0"):
-                continue
-            port = conn.laddr.port
+        phase = "listener discovery"
+        for port in server_ports(owner):
+            phase = "HTTP readiness"
             client = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
             try:
                 client.request("GET", "/health/ready")
@@ -86,7 +104,7 @@ def ready(proc, timeout=90):
             finally:
                 client.close()
         time.sleep(0.5)
-    raise RuntimeError("Readiness timed out. Check the SNMK server console before retrying.")
+    raise RuntimeError(f"Readiness timed out during {phase}. Check the SNMK server console before retrying.")
 
 
 def update():
@@ -104,7 +122,7 @@ def update():
         old.wait(timeout=20)
     child = subprocess.Popen(
         [sys.executable, str(ROOT / "run.py")], cwd=ROOT,
-        env={**os.environ, "HEADLESS": "1"},
+        env={**os.environ, "HEADLESS": "1", "SNMK_UPDATER": "1"},
         creationflags=subprocess.CREATE_NEW_CONSOLE if os.name == "nt" else 0,
     )
     url = ready(psutil.Process(child.pid))
