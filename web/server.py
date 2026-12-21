@@ -4483,6 +4483,62 @@ async def get_scope_policy():
     return await get_scope_targets()
 
 
+@app.get("/api/scope/check")
+def check_scope_target(target: str = ""):
+    """Authoritative, read-only scope decision for one target.
+
+    Runs the same ``ScopePolicy.validate_target`` the assessment endpoints
+    use, but with ``auto_authorize=False``: merely viewing the dashboard must
+    never widen the authorized scope. A plain ``def`` lets FastAPI run the
+    DNS resolution in its threadpool instead of blocking the event loop.
+    """
+    from core.scope_policy import scope_policy
+
+    clean = (target or "").strip()
+    if not clean:
+        return {
+            "target": "", "hostname": "", "state": "not_configured",
+            "is_allowed": False, "is_lab_target": False, "resolved_ip": None,
+            "reason": "No target selected.", "error_code": "EMPTY_TARGET",
+        }
+
+    scope_policy.check_reload()
+    try:
+        result = scope_policy.validate_target(clean, auto_authorize=False)
+    except Exception:
+        logging.getLogger(__name__).debug("Scope check failed", exc_info=True)
+        return {
+            "target": clean, "hostname": "", "state": "unavailable",
+            "is_allowed": False, "is_lab_target": False, "resolved_ip": None,
+            "reason": "Scope check could not be completed.", "error_code": "CHECK_FAILED",
+        }
+
+    if result.is_allowed:
+        state = "authorized"
+    elif result.error_code == "SSRF_RESTRICTED_IP":
+        # Cloud metadata is never a pending-approval target.
+        state = "blocked" if (not result.is_lab_target or "Metadata" in (result.reason or "")) else "pending_approval"
+    elif result.error_code == "DNS_RESOLUTION_FAILURE":
+        state = "unresolved"
+    elif result.error_code in ("INVALID_SCHEME", "INVALID_DOMAIN_SYNTAX"):
+        state = "invalid"
+    elif result.error_code == "OUT_OF_SCOPE":
+        state = "out_of_scope"
+    else:
+        state = "unauthorized"
+
+    return {
+        "target": result.target,
+        "hostname": result.hostname,
+        "state": state,
+        "is_allowed": bool(result.is_allowed),
+        "is_lab_target": bool(result.is_lab_target),
+        "resolved_ip": result.resolved_ip,
+        "reason": result.reason,
+        "error_code": result.error_code,
+    }
+
+
 @app.get("/api/scope/targets")
 
 async def get_scope_targets():

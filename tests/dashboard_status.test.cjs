@@ -25,7 +25,7 @@ function dashboard(apiFetch) {
     return {context, nodes, input: document.getElementById('targetInput')};
 }
 
-test('late policy replies cannot replace a newer failed scope check', async () => {
+test('late replies cannot replace a newer scope check', async () => {
     const pending = [];
     const {context, nodes, input} = dashboard(() => new Promise(resolve => pending.push(resolve)));
     input.value = 'first.invalid';
@@ -34,20 +34,30 @@ test('late policy replies cannot replace a newer failed scope check', async () =
     const second = context.syncSocTargetScope();
     pending[1]({ok: false});
     await second;
-    pending[0]({ok: true, json: () => ({allowed_domains: ['first.invalid']})});
+    pending[0]({ok: true, json: () => ({state: 'authorized', reason: 'stale reply'})});
     await first;
     assert.equal(nodes.socKpiTarget.textContent, 'second.invalid');
-    assert.equal(nodes.vaptScopeStateText.textContent, 'Scope status unavailable');
+    assert.equal(nodes.vaptScopeStateText.textContent, 'Authorization unavailable');
     assert.equal(nodes.socKpiTargetTelemetry.textContent, nodes.vaptScopeStateText.textContent);
 });
 
-test('lab mode alone never confirms authorization', async () => {
+test('a pending lab target is never shown as authorized', async () => {
     const {context, input, nodes} = dashboard(async () => ({
-        ok: true, json: () => ({allowed_domains: [], lab_mode_globally_enabled: true})
+        ok: true, json: () => ({state: 'pending_approval', reason: 'Enable Lab Mode for local testing.'})
     }));
-    input.value = 'example.invalid';
+    input.value = '127.0.0.1';
     await context.syncSocTargetScope();
-    assert.match(nodes.socKpiTargetTelemetry.textContent, /authorization unconfirmed/);
+    assert.equal(nodes.socKpiTargetTelemetry.textContent, 'Pending approval');
+    assert.match(nodes.socKpiTargetTelemetry.title, /Lab Mode/);
+});
+
+test('a confirmed authorization is the only authorized state', async () => {
+    const {context, input, nodes} = dashboard(async () => ({
+        ok: true, json: () => ({state: 'authorized', reason: 'allowlisted'})
+    }));
+    input.value = '127.0.0.1';
+    await context.syncSocTargetScope();
+    assert.equal(nodes.socKpiTargetTelemetry.textContent, 'Authorized');
 });
 
 test('registry distinguishes zero, registered and unknown', async () => {
@@ -58,19 +68,13 @@ test('registry distinguishes zero, registered and unknown', async () => {
     }
 });
 
-test('domain matches are label bounded and never imply authorization', async () => {
+test('an allowlist payload alone never implies authorization', async () => {
+    // The UI no longer matches domains itself: only a backend scope decision
+    // can authorize a target, so a bare allowlist response stays unconfirmed.
     const {context, input, nodes} = dashboard(async () => ({
         ok: true, json: () => ({allowed_domains: ['.Example.invalid']})
     }));
-    for (const [target, match] of [
-        ['example.invalid', true],
-        ['https://reports.example.invalid:8443/path', true],
-        ['otherexample.invalid', false],
-        ['example.invalid.other.invalid', false]
-    ]) {
-        input.value = target;
-        await context.syncSocTargetScope();
-        const hint = match ? 'Domain matches allowlist' : 'No domain match';
-        assert.equal(nodes.vaptScopeStateText.textContent, hint + ' · Target authorization unconfirmed');
-    }
+    input.value = 'example.invalid';
+    await context.syncSocTargetScope();
+    assert.equal(nodes.vaptScopeStateText.textContent, 'Authorization unavailable');
 });

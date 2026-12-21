@@ -142,8 +142,10 @@ def test_health_summary_dynamic_calculation():
         assert summary.total_monitored >= 15
         assert summary.total_monitored == (
             summary.healthy + summary.degraded + summary.unavailable +
-            summary.misconfigured + summary.disabled + summary.checking + summary.unknown
+            summary.misconfigured + summary.disabled + summary.checking + summary.unknown +
+            summary.installing + summary.error
         )
+        assert summary.installing >= 0 and summary.error >= 0
         assert f"{summary.healthy}/{summary.total_monitored} Tools Healthy" in summary.nav_text
         assert summary.overall_status in ("HEALTHY", "DEGRADED", "ATTENTION_REQUIRED")
     asyncio.run(_test())
