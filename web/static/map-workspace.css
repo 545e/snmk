@@ -407,3 +407,36 @@ body:has(#viewMap.active) #globalContextBar .ctx-item {
 #snmkMap .smNavGroup:last-child { border-bottom: 0; }
 #snmkMap .smNavGroup h2 { color: var(--sub); font-size: .72em; letter-spacing: .08em; text-transform: uppercase; padding: .55em .7em .25em; }
 #snmkMap .smNavGroup button { border-radius: 6px; border-bottom: 0; }
+
+#snmkMap .smPhoneForm {
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+#snmkMap .smPhoneField {
+  display: grid;
+  flex: 1 1 16rem;
+  min-width: 0;
+  gap: 5px;
+  font-size: .9em;
+  color: var(--sub);
+}
+#snmkMap .smPhoneField input {
+  width: 100%;
+  min-width: 0;
+  font-size: max(1rem, var(--size));
+  font-variant-numeric: tabular-nums;
+}
+#snmkMap .smPhoneForm :is(input, select, button) {
+  min-height: 48px;
+}
+#snmkMap .smPhoneForm :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  #snmkMap .smPhoneForm select, #snmkMap .smPhoneField {
+    flex-basis: 100%;
+    max-width: 100%;
+    width: 100%;
+  }
+}
