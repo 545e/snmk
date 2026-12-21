@@ -61,14 +61,15 @@ export function mount(view, legacy, network) {
   shortcuts.setAttribute("role", "group");
   shortcuts.setAttribute("aria-label", "MAP shortcuts");
   shortcuts.style.display = "flex";
-  for (const [index, label] of ["Phone", "Email"].entries()) {
+  shortcuts.style.flexWrap = "wrap";
+  for (const [index, label] of [[0, "Phone"], [1, "Email"], [2, "My location"], [7, "Shared coordinates"]]) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "map-tab-btn";
     button.textContent = label;
     button.onclick = () => {
       change(index);
-      $('nav button[data-mode="' + index + '"]').focus();
+      panel.querySelector("input, button.primary")?.focus({ preventScroll: true });
       root.scrollIntoView({ block: "start" });
     };
     shortcuts.append(button);
@@ -376,7 +377,7 @@ export function mount(view, legacy, network) {
     panel.innerHTML = card(
       tabs[mode],
       manual
-        ? "Enter decimal latitude and longitude."
+        ? "Enter latitude and longitude shared with you in decimal degrees."
         : "Preview this device only. No location history or automatic sharing.",
       `<form>${manual ? '<input type="number" required min="-90" max="90" step="any" placeholder="Latitude" aria-label="Latitude"><input type="number" required min="-180" max="180" step="any" placeholder="Longitude" aria-label="Longitude">' : ""}<button class="primary">${manual ? "Preview" : "Use My Location"}</button><button type="reset">Clear</button></form><output></output><section><div id="smMap" aria-label="Map preview"></div><div class="smMapTools"><button id="smCopy" hidden>Copy coordinates</button><button id="smTiles">Load street tiles</button></div><p id="smMapNote" aria-live="polite"></p></section>`,
     );
@@ -474,13 +475,13 @@ export function mount(view, legacy, network) {
             status(
               [
                 "Location unavailable",
-                "Permission denied",
+                "Location blocked. Allow location in site settings and Windows location settings, or enter shared coordinates.",
                 "Location unavailable",
                 "Location timed out",
               ][err.code],
             );
         },
-        { timeout: 15000, maximumAge: 0 },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
       );
     };
   }
