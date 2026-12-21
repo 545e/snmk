@@ -1858,12 +1858,12 @@ const VIEW_CONTAINER_MAP = {
 };
 
 const BREADCRUMB_MAP = {
-    'dashboard': 'Executive Dashboard',
-    'assessments': 'Security Operations / Assessments & Scans',
-    'assets': 'Security Operations / Asset Inventory',
-    'vulnerabilities': 'Security Operations / Vulnerabilities & Findings',
-    'compare': 'Security Operations / Scan Comparison',
-    'tools': 'Security Tools / Integrated Security Toolkit Hub',
+    'dashboard': 'VAPT Assessment Dashboard',
+    'assessments': 'VAPT Operations / Assessments & Scans',
+    'assets': 'VAPT Operations / Asset Inventory',
+    'vulnerabilities': 'VAPT Results / Vulnerabilities & Findings',
+    'compare': 'VAPT Results / Scan Comparison',
+    'tools': 'VAPT Tools / Integrated Security Toolkit Hub',
     'security_modules': 'Security Tools / Extended Security Modules',
     'web_security': 'Security Tools / Web Application Security (OWASP Top 10)',
     'network_security': 'Security Tools / Network Security & Infrastructure Recon',
@@ -1888,7 +1888,7 @@ const BREADCRUMB_MAP = {
     'docs': 'Platform / Documentation & Architecture Reference',
     'about': 'Administration / About SNMK',
     'recon': 'Security Tools / Network Security & Infrastructure Recon',
-    'pentest': 'Security Operations / Vulnerabilities & Findings',
+    'pentest': 'VAPT Results / Vulnerabilities & Findings',
     'fuzzer': 'Security Tools / Web Application Security (OWASP Top 10)',
     'waf': 'Security Tools / API Security & WAF Rules',
     'forensics': 'Security Tools / Code Security & SAST Analysis',
