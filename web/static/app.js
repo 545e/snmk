@@ -570,10 +570,21 @@ async function loadScans(triggerBtn) {
     }
 
     try {
-        const res = await apiFetch('/api/scans');
-        if (!res.ok) return;
-        const data = await res.json();
+        const [scanRes, assetsRes] = await Promise.all([
+            apiFetch('/api/scans'),
+            apiFetch('/api/assets?limit=500')
+        ]);
+        if (!scanRes.ok) return;
+        const data = await scanRes.json();
         const scans = Array.isArray(data) ? data : (data.scans || []);
+        let assetCount = null;
+        if (assetsRes && assetsRes.ok) {
+            const assetPayload = await assetsRes.json();
+            const assets = Array.isArray(assetPayload)
+                ? assetPayload
+                : (assetPayload.items || assetPayload.assets || []);
+            if (Array.isArray(assets)) assetCount = assets.length;
+        }
 
         scans.forEach(s => { scansData[s.id] = s; });
 
@@ -590,8 +601,11 @@ async function loadScans(triggerBtn) {
         const totalFindings = scans.reduce((acc, s) => acc + (s.findings_count || 0), 0);
         const criticalFindings = scans.reduce((acc, s) => acc + (s.critical_count || 0), 0);
 
-        if (statTotalAssets) statTotalAssets.textContent = scans.length;
-        if (statTotalAssetsMirror) statTotalAssetsMirror.textContent = scans.length;
+        // Assets Discovered must reflect the asset inventory, not scan count.
+        // Keep the scan count as a fallback when the inventory endpoint is unavailable.
+        const discoveredAssets = assetCount !== null ? assetCount : scans.length;
+        if (statTotalAssets) statTotalAssets.textContent = discoveredAssets;
+        if (statTotalAssetsMirror) statTotalAssetsMirror.textContent = discoveredAssets;
 
         // Keep findings count consistent with verified findings count
         const dashBadge = document.getElementById('dashFindingsCountBadge');
