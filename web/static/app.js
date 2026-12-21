@@ -1872,6 +1872,7 @@ const VIEW_CONTAINER_MAP = {
 };
 
 const BREADCRUMB_MAP = {
+    'map': 'MAP',
     'dashboard': 'VAPT Assessment Dashboard',
     'assessments': 'VAPT Operations / Assessments & Scans',
     'assets': 'VAPT Operations / Asset Inventory',

@@ -1,6 +1,6 @@
 const css = document.createElement("link");
 css.rel = "stylesheet";
-css.href = "/static/map-workspace.css?v=4";
+css.href = "/static/map-workspace.css?v=5";
 document.head.append(css);
 const paths = [
   "M3 4l4-1 3 6-3 2q2 4 6 6l2-3 6 3-1 4C11 22 2 13 3 4Z",
@@ -358,18 +358,41 @@ export function mount(view, legacy, network) {
       manual
         ? "Enter decimal latitude and longitude."
         : "Preview this device only. No location history or automatic sharing.",
-      `<form>${manual ? '<input type="number" required min="-90" max="90" step="any" placeholder="Latitude" aria-label="Latitude"><input type="number" required min="-180" max="180" step="any" placeholder="Longitude" aria-label="Longitude">' : ""}<button class="primary">${manual ? "Preview" : "Use My Location"}</button><button type="reset">Clear</button></form><output></output><section hidden><button id="smCopy">Copy coordinates</button><button id="smTiles">Load OpenStreetMap tiles for this area</button><p>Loading tiles discloses the viewed area to OpenStreetMap.</p><div id="smMap" aria-label="Map preview"><div class="smMapEmpty">Map tiles are not loaded. Use “Load OpenStreetMap tiles for this area” after reviewing the privacy notice.</div></div></section>`,
+      `<form>${manual ? '<input type="number" required min="-90" max="90" step="any" placeholder="Latitude" aria-label="Latitude"><input type="number" required min="-180" max="180" step="any" placeholder="Longitude" aria-label="Longitude">' : ""}<button class="primary">${manual ? "Preview" : "Use My Location"}</button><button type="reset">Clear</button></form><output></output><section><div id="smMap" aria-label="Map preview"></div><div class="smMapTools"><button id="smCopy" hidden>Copy coordinates</button><button id="smTiles">Load street tiles</button></div><p id="smMapNote" aria-live="polite"></p></section>`,
     );
-    const preview = $("#smMap").cloneNode(true);
-    function empty() {
-      reset();
+    function renderMap(point, source, accuracy) {
       leaf?.remove();
       leaf = null;
-      $("#smMap").replaceWith(preview.cloneNode(true));
-      write("output", "");
-      $("#smPanel section").hidden = true;
+      const box = $("#smMap");
+      box.replaceChildren();
+      const tiles = $("#smTiles");
+      tiles.textContent = "Load street tiles";
+      if (!window.L || !window.snmkBaseMap) {
+        tiles.hidden = true;
+        box.classList.add("smWorldFallback");
+        write("#smMapNote", "Offline overview only. Interactive controls unavailable.");
+        return;
+      }
+      leaf = window.snmkBaseMap(box, tiles, $("#smMapNote"));
+      if (point) {
+        leaf.setView(point, 3, { animate: false });
+        L.circleMarker(point, { radius: 8, color: "#fff", fillColor: "#008dea", fillOpacity: 1 })
+          .bindPopup(source).addTo(leaf);
+        if (accuracy > 0) L.circle(point, { radius: accuracy }).addTo(leaf);
+      }
     }
-    $("form").oninput = $("form").onreset = empty;
+    renderMap();
+    function empty() {
+      reset();
+      write("output", "");
+      $("#smCopy").hidden = true;
+      $("#smCopy").onclick = null;
+      renderMap();
+    }
+    $("form").oninput = () => {
+      if (!$("#smCopy").hidden) empty();
+    };
+    $("form").onreset = empty;
     $("form").onsubmit = (e) => {
       e.preventDefault();
       empty();
@@ -400,7 +423,8 @@ export function mount(view, legacy, network) {
             .filter(Boolean)
             .join(" · "),
         );
-        $("#smPanel section").hidden = false;
+        $("#smCopy").hidden = false;
+        renderMap(point, source, accuracy);
         $("#smCopy").onclick = async () => {
           try {
             await navigator.clipboard.writeText(point.join(", "));
@@ -408,35 +432,6 @@ export function mount(view, legacy, network) {
           } catch {
             status("Copy unavailable. Select the coordinates manually.");
           }
-        };
-        $("#smTiles").onclick = () => {
-          if (!window.L)
-            return status(
-              "Map library unavailable. Coordinates remain available.",
-            );
-          if (!leaf) {
-            $("#smMap").style.height = "340px";
-            $("#smMap").replaceChildren();
-            leaf = L.map($("#smMap"));
-            L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-              attribution: "© OpenStreetMap contributors",
-              maxZoom: 19,
-            })
-              .on("tileerror", () => {
-                if (n === generation) {
-                  status("Map tiles unavailable. Coordinates remain available.");
-                  if ($("#smMap .smMapError")) return;
-                  const notice = document.createElement("div");
-                  notice.className = "smMapError";
-                  notice.textContent = "Map tiles could not be loaded. Check network access or use the coordinates above.";
-                  $("#smMap").append(notice);
-                }
-              })
-              .addTo(leaf);
-            L.circleMarker(point).bindPopup(source).addTo(leaf);
-            if (accuracy > 0) L.circle(point, { radius: accuracy }).addTo(leaf);
-          }
-          leaf.setView(point, 13);
         };
       }
       if (manual) {
@@ -681,7 +676,7 @@ export function mount(view, legacy, network) {
     const net = i === 6 || i === 9;
     legacy.hidden = !net;
     const crumb = document.getElementById("currentBreadcrumb");
-    if (crumb) crumb.textContent = "MAP";
+    if (crumb) crumb.title = crumb.textContent = "MAP / " + tabs[i];
     if (record) {
       const url = new URL(location.href);
       if (i === 0) url.searchParams.delete("mapMode");
