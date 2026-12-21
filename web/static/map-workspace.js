@@ -62,10 +62,12 @@ export function mount(view, legacy, network) {
   shortcuts.setAttribute("aria-label", "MAP shortcuts");
   shortcuts.style.display = "flex";
   shortcuts.style.flexWrap = "wrap";
-  for (const [index, label] of [[0, "Phone"], [1, "Email"], [2, "My location"], [7, "Shared coordinates"]]) {
+  shortcuts.style.gap = "8px";
+  shortcuts.style.margin = "8px 0";
+  for (const [index, label] of [[0, "Phone"], [1, "Email"], [2, "My Location"], [7, "Shared Coordinates"]]) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "map-tab-btn";
+    button.className = "btn btn-secondary";
     button.textContent = label;
     button.onclick = () => {
       change(index);
@@ -75,7 +77,9 @@ export function mount(view, legacy, network) {
     shortcuts.append(button);
   }
   const strip = legacy.querySelector(".map-tab-btn")?.parentElement;
-  if (strip && strip !== legacy) strip.before(shortcuts);
+  const networkMap = legacy.querySelector("#mapLeafletContainer");
+  if (networkMap) networkMap.before(shortcuts);
+  else if (strip && strip !== legacy) strip.before(shortcuts);
   else legacy.prepend(shortcuts);
   const panel = $("#smPanel");
   const status = (t) => ($("[role=status]").textContent = t);
@@ -696,6 +700,8 @@ export function mount(view, legacy, network) {
     );
     const net = i === 6 || i === 9;
     legacy.hidden = !net;
+    shortcuts.hidden = !net;
+    shortcuts.style.display = net ? "flex" : "none";
     const crumb = document.getElementById("currentBreadcrumb");
     if (crumb) crumb.title = crumb.textContent = "MAP / " + tabs[i];
     if (record) {
