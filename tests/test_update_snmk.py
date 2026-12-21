@@ -56,6 +56,7 @@ def test_foreign_pid_is_rejected(repo):
         updater.current_server()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows updater restart requires Windows process semantics")
 def test_update_and_restart(repo, monkeypatch):
     script = repo / "run.py"
     script.write_text(
