@@ -8,6 +8,7 @@ window.snmkBaseMap = function (container, button, note) {
     minZoom: 0, maxZoom: 6, zoomSnap: 0.1, scrollWheelZoom: false,
     maxBounds: bounds, maxBoundsViscosity: 1,
   });
+  container.snmkLeaflet = map;
   const overview = L.imageOverlay("/static/map-world.svg", bounds, {
     pane: "tilePane", alt: "Generalized world coastlines", attribution: "Natural Earth",
     className: "snmk-world",
@@ -108,6 +109,7 @@ window.snmkBaseMap = function (container, button, note) {
   });
   observer.observe(container);
   map.on("unload", () => {
+    delete container.snmkLeaflet;
     observer.disconnect();
     button.onclick = null;
     tiles = null;

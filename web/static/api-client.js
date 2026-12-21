@@ -129,7 +129,31 @@
         } catch (e) { /* CustomEvent unavailable in very old browsers */ }
     }
 
+    // Coalesce only identical read requests issued in one event turn. Never
+    // cache settled data, custom headers, different credentials or abort signals.
+    var startupReads = new Map();
     function apiFetch(path, options) {
+        if (typeof path !== 'string' || options ||
+            !/^\/api\/(findings(\/metrics)?|agents|context|assets)(\?|$)/.test(path)) {
+            return sendRequest(path, options);
+        }
+        var previous = startupReads.get(path);
+        var token = resolveToken();
+        var url = buildUrl(path);
+        if (previous && previous.token === token && previous.url === url) {
+            return previous.promise.then(function (response) { return response.clone(); });
+        }
+        var entry = { token: token, url: url, promise: sendRequest(path) };
+        startupReads.set(path, entry);
+        function clear() {
+            if (startupReads.get(path) === entry) startupReads.delete(path);
+        }
+        global.setTimeout(clear, 0);
+        entry.promise.then(clear, clear);
+        return entry.promise.then(function (response) { return response.clone(); });
+    }
+
+    function sendRequest(path, options) {
         options = options || {};
         var method = String(options.method || 'GET').toUpperCase();
         var url = buildUrl(path);
@@ -232,7 +256,7 @@
                         classified.code = 'timeout';
                         classified.name = 'ApiTimeoutError';
                     }
-                    var retryableError = classified.retryable && !authFailureOf(classified) && attempt < retries;
+                    var retryableError = isIdempotent(method) && classified.retryable && !authFailureOf(classified) && attempt < retries;
                     if (retryableError) {
                         attempt += 1;
                         return new Promise(function (resolve) {
@@ -256,7 +280,7 @@
                     }
                 );
                 classified.cause = error;
-                if (!timedOut && isIdempotent(method) && attempt < retries) {
+                if (!aborted && !timedOut && isIdempotent(method) && attempt < retries) {
                     attempt += 1;
                     return new Promise(function (resolve) {
                         global.setTimeout(resolve, RETRY_BASE_DELAY_MS * Math.pow(2, attempt - 1));

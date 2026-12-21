@@ -467,3 +467,46 @@ body:has(#viewMap.active) #globalContextBar .ctx-item {
   font-size: .9em;
   line-height: 1.5;
 }
+
+/* Keep the original Leaflet viewport and the active tool side by side. */
+#viewMap .snmk-unified {gap:14px; min-width:0}
+.snmk-unified > .map-tabs-nav {order:-3; max-width:100%}
+.snmk-unified > #tabPane_overview {order:-2}
+.snmk-unified .snmk-map-layout {grid-template-columns:minmax(0,2fr) minmax(320px,1fr)!important;align-items:start}
+.snmk-map-layout > * {min-width:0}
+.snmk-map-actions {align-items:center;margin:0 0 16px!important;padding:10px 12px;background:var(--swa-surface,#101e33);border:1px solid var(--swa-border,#263b57);border-radius:12px}
+.snmk-map-actions strong {font-size:16px;letter-spacing:-.02em;margin-right:auto;color:var(--swa-text,#fff)}
+.snmk-map-actions button {display:flex;align-items:center;justify-content:center;gap:7px;min-height:37px;font-size:13px;padding:8px 12px}
+.snmk-map-actions svg {width:17px;height:17px;color:#55d7ff}
+.snmk-map-actions button[aria-pressed=true] {background:#103964;color:#fff;border-color:#38bdf8}
+.snmk-unified #mapLeafletContainer {height:clamp(390px,53vh,650px);isolation:isolate}
+.snmk-unified .smMapTools {font-size:12px;color:var(--swa-text-secondary);line-height:1.4}
+.snmk-unified .smMapTools span {flex:1;min-width:160px}
+#snmkMap.snmk-dock {--size:14px;padding:0;display:flex;flex-direction:column;gap:8px}
+#snmkMap.snmk-dock header {display:none}
+#snmkMap.snmk-dock nav {order:3;display:flex;flex-wrap:wrap;padding:0;gap:6px;overflow:visible}
+#snmkMap.snmk-dock nav > button[data-mode="0"],#snmkMap.snmk-dock nav > button[data-mode="1"],#snmkMap.snmk-dock nav > button[data-mode="2"] {display:none}
+#snmkMap.snmk-dock nav > button,#snmkMap.snmk-dock summary {padding:7px;font-size:12px;min-height:35px;flex:auto}
+#snmkMap.snmk-dock .smMoreMenu {right:0;max-width:min(380px,85vw);z-index:1200}
+#snmkMap.snmk-dock :is(.smGrid,.smPhoneForm,.smMetrics) {grid-template-columns:minmax(0,1fr);gap:8px}
+#snmkMap.snmk-dock article {padding:16px;margin:0 0 10px;background:var(--swa-surface,#101e33);border-radius:12px}
+#snmkMap.snmk-dock h2 {font-size:19px}
+#snmkMap.snmk-dock form {display:flex;flex-wrap:wrap;gap:8px}
+#snmkMap.snmk-dock :is(input,select,.smPhoneField) {flex:1 1 100%;width:100%}
+#snmkMap.snmk-dock [role=status]:empty,#snmkMap.snmk-dock :is(output:empty,.smPrivacy img) {display:none}
+#snmkMap.snmk-dock :is(button,input,select) {min-height:38px}
+#snmkMap.snmk-dock button.primary {background:#2164d8;color:white;border-color:#397fe8}
+@media(max-width:940px){
+ .snmk-unified .snmk-map-layout {grid-template-columns:minmax(0,1fr)!important}
+ .snmk-unified #mapLeafletContainer {height:clamp(240px,34vh,420px)}
+ .snmk-map-actions strong {width:100%}
+ .snmk-map-actions button {flex:1 1 43%;padding:6px;font-size:12px}
+ .snmk-unified .smMapTools {font-size:11px}
+}
+
+#snmkMap.snmk-dock [hidden] {display:none!important}
+.snmk-unified .map-tabs-nav {scroll-margin-top:80px}
+.snmk-unified .map-tabs-nav [data-map-entry] {display:none}
+.snmk-unified #tabPane_overview .snmk-map-actions {scroll-margin-top:90px}
+.snmk-unified #mapLeafletContainer .leaflet-popup-content-wrapper {color:#172338}
+#snmkMap.snmk-dock .smPhoneField input {display:block;width:100%;margin:4px 0}

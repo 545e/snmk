@@ -9256,13 +9256,16 @@ async def serve_index_with_content_version(request: Request):
     * a changed asset always gets a new URL (no stale cache possible), and
     * an unchanged asset keeps its URL (so it can be cached immutably).
     """
-    try:
+    def render_shell():
         index_path = os.path.join(STATIC_DIR, "index.html")
         with open(index_path, "r", encoding="utf-8") as fh:
             html = fh.read()
         from core.asset_versions import inject_asset_versions
 
-        html = inject_asset_versions(html, STATIC_DIR, _ASSET_VERSION_CACHE)
+        return inject_asset_versions(html, STATIC_DIR, _ASSET_VERSION_CACHE)
+
+    try:
+        html = await asyncio.to_thread(render_shell)
         return HTMLResponse(
             content=html,
             headers={

@@ -45,9 +45,9 @@
          api-client.js must load before any script that issues API calls. -->
     <script src="/api/client-config.js"></script>
     <script src="api-client.js?v=4.0.0"></script>
-    <script src="/static/vendor/leaflet/leaflet.js"></script>
-    <script src="/static/map-basemap.js?v=1"></script>
-    <script src="map.js?v=2.2.3"></script>
+    <script defer src="/static/vendor/leaflet/leaflet.js"></script>
+    <script defer src="/static/map-basemap.js?v=1"></script>
+    <script defer src="map.js?v=2.2.3"></script>
 
     <link rel="manifest" href="/static/manifest.json">
 
@@ -134,7 +134,7 @@
             <button class="swa-sidebar-link soc-nav-item" id="navItemSecurityFlags" onclick="navToView('security_flags')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
                 <span>Security Flags</span>
-                <span class="nav-badge" style="background: rgba(245, 158, 11, 0.2); color: #f59e0b; font-size: 9px; padding: 1px 5px; border-radius: 4px; margin-left: auto;">70</span>
+                <span class="nav-badge" style="background: rgba(245, 158, 11, 0.2); color: #f59e0b; font-size: 9px; padding: 1px 5px; border-radius: 4px; margin-left: auto;">Flags</span>
             </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemCryptoWorkbench" onclick="navToView('crypto_workbench')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
@@ -366,7 +366,7 @@
                     <div class="swa-sidebar-footer">
             <div class="swa-engine-status" id="connectionStatus">
                 <span class="swa-status-dot"></span>
-                <span>Engine Ready</span>
+                <span>SNMK VAPT</span>
             </div>
             <a href="/docs" target="_blank" class="swa-sidebar-link" style="padding: 4px; width: auto;" title="API Docs">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
@@ -488,26 +488,26 @@
         <div class="swa-global-context-bar" id="globalContextBar">
             <div class="ctx-item ctx-workspace">
                 <span class="ctx-label">WORKSPACE</span>
-                <span class="ctx-value" id="ctxWorkspaceName" style="color: #818cf8; font-weight: 700;">Default Enterprise</span>
+                <span class="ctx-value" id="ctxWorkspaceName" style="color: #818cf8; font-weight: 700;">&mdash;</span>
             </div>
             <div class="ctx-item ctx-project">
                 <span class="ctx-label">PROJECT</span>
-                <span class="ctx-value" id="ctxProjectName">Core Infrastructure</span>
+                <span class="ctx-value" id="ctxProjectName">&mdash;</span>
             </div>
             <div class="ctx-item ctx-target">
                 <span class="ctx-label">ASSESSMENT TARGET</span>
                 <span class="ctx-value ctx-target-badge" id="ctxTargetVal">
                     <span class="shield-dot"></span>
-                    <span id="ctxTargetText">127.0.0.1:8000</span>
+                    <span id="ctxTargetText">&mdash;</span>
                 </span>
             </div>
             <div class="ctx-item ctx-status">
                 <span class="ctx-label">ASSESSMENT</span>
-                <span class="ctx-value" id="ctxScanStatus" style="font-family: var(--mono); font-size: 11px;">READY</span>
+                <span class="ctx-value" id="ctxScanStatus" style="font-family: var(--mono); font-size: 11px;">&mdash;</span>
             </div>
             <div class="ctx-item ctx-posture">
                 <span class="ctx-label">VAPT RISK GRADE</span>
-                <span class="ctx-value grade-badge" id="ctxPostureGrade">Grade B (85)</span>
+                <span class="ctx-value grade-badge" id="ctxPostureGrade">&mdash;</span>
             </div>
             <button type="button" class="ctx-item ctx-tasks swa-plain swa-plain-block" onclick="navToView('agents')" style="cursor: pointer;" title="View all specialist agents">
                 <span class="ctx-label">REGISTERED AGENTS</span>
@@ -515,7 +515,7 @@
             </button>
             <div class="ctx-item ctx-approvals">
                 <span class="ctx-label">PENDING APPROVALS</span>
-                <span class="ctx-value" id="ctxPendingApprovals" style="font-family: var(--mono); color: #f0883e;">0</span>
+                <span class="ctx-value" id="ctxPendingApprovals" style="font-family: var(--mono); color: #f0883e;">&mdash;</span>
             </div>
         </div>
 
@@ -530,6 +530,15 @@
                 <!-- ==========================================================
              SNMK AUTHORIZED VAPT COMMAND CENTER
              ========================================================== -->
+        <section id="workspaceMetrics" aria-label="Workspace finding totals">
+            <h2>Workspace findings</h2>
+            <span>Open<strong data-metric="open_vulnerabilities">—</strong></span>
+            <span>Critical<strong data-metric="critical_findings">—</strong></span>
+            <span>High<strong data-metric="high_findings">—</strong></span>
+            <span>PoC verified<strong data-metric="poc_verified">—</strong></span>
+            <span>False positives<strong data-metric="false_positives">—</strong></span>
+            <span>Fix in progress<strong data-metric="fix_in_progress">—</strong></span>
+        </section>
         <!-- 4 Enterprise Cybersecurity KPI Cards -->
         <div class="swa-soc-kpi-grid">
             <!-- Card 1: VAPT Findings -->
@@ -4078,7 +4087,7 @@ Content-Type: application/json
                     All Tools & Multi-Tool Integration
                 </h2>
                 <span class="badge" style="background: rgba(99, 102, 241, 0.2); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.4); font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 600;">16 TOOL SUITES INTEGRATED</span>
-                <span id="allToolsAgentsBadge" class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 600;" aria-live="polite">AGENT REGISTRY SYNCED</span>
+                <span id="allToolsAgentsBadge" class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 600;" aria-live="polite">CHECKING REGISTRY</span>
             </div>
             <p class="swa-view-subtitle" style="margin: 0; color: var(--text-muted); font-size: 13px;">
                 Unified orchestration across all 16 cybersecurity tool engines, active probers, and specialist agents. Generates detailed Nessus-style vulnerability assessment reports with one-click export.
