@@ -56,6 +56,26 @@ export function mount(view, legacy, network) {
   const navGroup = (label, indexes) =>
     '<section class="smNavGroup"><h2>' + label + '</h2>' + indexes.map((i) => nav(tabs[i], i)).join("") + '</section>';
   root.innerHTML = `<header>${icon(6)}<h1>SNMK MAP</h1><small>Local tools</small></header><nav aria-label="MAP tools">${tabs.map(nav).slice(0, 6).join("")}<details><summary>More</summary><div class="smMoreMenu">${navGroup("Location", [6, 7])}${navGroup("Authorized tools", [8])}${navGroup("Network and reports", [9, 10, 11])}</div></details></nav><div id="smPanel"></div><p role="status" aria-live="polite"></p>`;
+  // Keep contact tools reachable below the network metrics on narrow screens.
+  const shortcuts = document.createElement("div");
+  shortcuts.setAttribute("role", "group");
+  shortcuts.setAttribute("aria-label", "MAP shortcuts");
+  shortcuts.style.display = "flex";
+  for (const [index, label] of ["Phone", "Email"].entries()) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "map-tab-btn";
+    button.textContent = label;
+    button.onclick = () => {
+      change(index);
+      $('nav button[data-mode="' + index + '"]').focus();
+      root.scrollIntoView({ block: "start" });
+    };
+    shortcuts.append(button);
+  }
+  const strip = legacy.querySelector(".map-tab-btn")?.parentElement;
+  if (strip && strip !== legacy) strip.before(shortcuts);
+  else legacy.prepend(shortcuts);
   const panel = $("#smPanel");
   const status = (t) => ($("[role=status]").textContent = t);
   let mode = -1,
@@ -750,6 +770,7 @@ export function mount(view, legacy, network) {
     reset();
     cleanup();
     leaf?.remove();
+    shortcuts.remove();
     root.remove();
     dispose = () => {};
   };
