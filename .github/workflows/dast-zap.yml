@@ -23,7 +23,9 @@ permissions:
 
 concurrency:
   group: dast-zap-${{ github.ref }}
-  cancel-in-progress: true
+  # Superseding is desirable for PR iterations, but a push to main (or a
+  # scheduled run) must not cancel the run for the previous commit.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   zap-baseline:
