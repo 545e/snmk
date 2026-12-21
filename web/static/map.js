@@ -10,6 +10,11 @@ let mapSelectedPacketNo = null;
 let mapCurrentAssessmentId = "MAP-" + Math.random().toString(36).substring(2, 8).toUpperCase();
 let mapCurrentTarget = "";
 let mapCaptureActive = false;
+// Network collection is lazy: opening MAP on the key-free Mobile Number or Email
+// workflow must not start capture, lookups or map-tile requests.
+let mapNetworkInitialized = false;
+let mapNetworkInitPromise = null;
+const MAP_NON_NETWORK_TABS = new Set(['mobile', 'email', 'contacts', 'telegram', 'osint', 'breach', 'geolocation']);
 
 function escapeHtml(str) {
     if (str === null || str === undefined) return "";
@@ -21,7 +26,24 @@ function escapeHtml(str) {
         .replace(/'/g, "&#039;");
 }
 
-// Initialize MAP View when navigated to
+// Resolve an explicit MAP sub-route such as #/map/email without putting any
+// user input in the URL. Unknown sub-routes fall back to Mobile Number.
+function mapTabFromHash() {
+    const hash = (window.location.hash || "").replace(/^#\/?/, "").toLowerCase();
+    const parts = hash.split(/[^a-z0-9]+/).filter(Boolean);
+    if (parts[0] === "map" && parts[1]) {
+        if (MAP_NON_NETWORK_TABS.has(parts[1])) return parts[1];
+        if (document.getElementById("tabBtn_" + parts[1])) return parts[1];
+    }
+    return "mobile";
+}
+
+function isMapNetworkTab(tabName) {
+    return !MAP_NON_NETWORK_TABS.has(tabName);
+}
+
+// Initialize MAP View when navigated to. Network analysis is deferred until a
+// network tab is actually selected.
 async function initMapView() {
     // Local, permission-based location helper. No coordinates enter the network map.
     const localLocationMap = document.getElementById("mapLeafletContainer");
@@ -40,23 +62,29 @@ async function initMapView() {
     const assessIdEl = document.getElementById("mapAssessmentId");
     if (assessIdEl) assessIdEl.textContent = mapCurrentAssessmentId;
 
-    // Initialize Leaflet Map before loading cards so vantage marker plots immediately
-    initMapLeaflet();
-    // Mobile Number is the first MAP option and the default on a fresh visit.
-    switchMapTab('mobile');
-    // Load Local Posture and Cards
-    await loadMapHeaderAndCards();
-    // Load Interfaces into selector
-    await loadMapInterfaces();
-    if (mapLeafletInstance) {
-        setTimeout(() => mapLeafletInstance.invalidateSize(), 200);
-    }
-    // Connect WebSocket stream
-    connectMapWebSocket();
-    // Load initial devices & packets
-    await loadDiscoveredDevices();
-    await loadCapturedPackets(0, 100);
-    await loadTrafficFlows();
+    const initialTab = mapTabFromHash();
+    switchMapTab(initialTab);
+    if (isMapNetworkTab(initialTab)) await ensureMapNetworkInit();
+}
+
+// One-time network workspace initialization, shared by every network tab.
+function ensureMapNetworkInit() {
+    if (mapNetworkInitPromise) return mapNetworkInitPromise;
+    mapNetworkInitPromise = (async () => {
+        initMapLeaflet();
+        await loadMapHeaderAndCards();
+        await loadMapInterfaces();
+        if (mapLeafletInstance) setTimeout(() => mapLeafletInstance.invalidateSize(), 200);
+        connectMapWebSocket();
+        await loadDiscoveredDevices();
+        await loadCapturedPackets(0, 100);
+        await loadTrafficFlows();
+        mapNetworkInitialized = true;
+    })().catch((err) => {
+        console.warn("[MAP] Network workspace initialization failed", err);
+        mapNetworkInitPromise = null;
+    });
+    return mapNetworkInitPromise;
 }
 
 // Bounded retry for the MAP cards: a single transient failure used to leave
@@ -131,18 +159,20 @@ async function loadMapHeaderAndCards() {
                 const cardAsn = document.getElementById("cardAsn");
                 if (cardAsn) cardAsn.textContent = isp.asn || "AS-UNKNOWN";
 
-                // Card 5: Location
+                // Card 5: Location. This is the public IP's approximate network
+                // location, never a subscriber, device-GPS or human position.
                 const cardLoc = document.getElementById("cardLocation");
-                if (cardLoc) cardLoc.textContent = `${geo.city || "Unknown"}, ${geo.country || "Unknown"}`;
+                if (cardLoc) cardLoc.textContent = `Approx: ${geo.city || "Unknown"}, ${geo.country || "Unknown"}`;
 
                 // Overview Active Origin Infrastructure card
                 setTxt("overviewIsp", isp.isp || "Unknown ISP");
                 setTxt("overviewAsn", isp.asn || "AS-UNKNOWN");
-                setTxt("overviewRegion", [geo.region, geo.country_code || geo.country].filter(Boolean).join(", ") || "Unknown");
+                setTxt("overviewRegion", ([geo.region, geo.country_code || geo.country].filter(Boolean).join(", ") || "Unknown")
+                    + " (approximate network location)");
                 if (geo.latitude != null && geo.longitude != null) {
                     const latNum = Number(geo.latitude);
                     const lonNum = Number(geo.longitude);
-                    setTxt("overviewCoords", `${latNum.toFixed(4)}°, ${lonNum.toFixed(4)}°`);
+                    setTxt("overviewCoords", `${latNum.toFixed(4)}°, ${lonNum.toFixed(4)}° · IP ${publicIp} · provider ${geo.source_provider || "IP intelligence"} · observed ${new Date().toISOString()} · approximate, not device GPS`);
                     window._snmkGeoCoords = { lat: latNum, lon: lonNum };
                     setTxt("geoDecimalCoords", `${latNum.toFixed(4)}, ${lonNum.toFixed(4)}`);
                     if (geo.lat_dms && geo.lon_dms) setTxt("geoDmsCoords", `${geo.lat_dms}, ${geo.lon_dms}`);
@@ -331,12 +361,16 @@ function setQuickTarget(val) {
 
 // 5. Tab Switching
 function switchMapTab(tabName) {
-    document.querySelectorAll('.map-tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.map-tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-selected', 'false');
+    });
     document.querySelectorAll('.map-tab-pane').forEach(pane => pane.classList.remove('active'));
 
     const btn = document.getElementById(`tabBtn_${tabName}`);
     if (btn) {
         btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
         // The MAP tab strip scrolls horizontally: keep the active tab visible.
         try { btn.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { /* older browsers */ }
     }
@@ -344,24 +378,45 @@ function switchMapTab(tabName) {
     const pane = document.getElementById(`tabPane_${tabName}`);
     if (pane) pane.classList.add('active');
 
-    // Trigger specific loaders based on tab
-    if (tabName === 'overview' && mapLeafletInstance) {
-        setTimeout(() => mapLeafletInstance.invalidateSize(), 150);
-    } else if (tabName === 'packets') {
-        loadCapturedPackets(0, 100);
-    } else if (tabName === 'flows') {
-        loadTrafficFlows();
-    } else if (tabName === 'devices') {
-        loadDiscoveredDevices();
-    } else if (tabName === 'wifi') {
-        loadWifiIntelligence();
-    } else if (tabName === 'geolocation') {
-        setTimeout(() => { if (mapLeafletInstance) mapLeafletInstance.invalidateSize(); }, 150);
-    } else if (tabName === 'metadata') {
-        loadMetadataEngineHealth();
-        if (typeof loadForensicHealth === 'function') loadForensicHealth();
-    } else if (tabName === 'mobile') {
+    // Key-free workflows hide the legacy network input bar and metric cards, so
+    // no network results flash above them on a fresh visit.
+    const workspace = document.querySelector('#viewMap .map-workspace');
+    if (workspace) workspace.classList.toggle('map-non-network-mode', !isMapNetworkTab(tabName));
+
+    if (isMapNetworkTab(tabName)) {
+        ensureMapNetworkInit();
+        if (tabName === 'overview' && mapLeafletInstance) {
+            setTimeout(() => mapLeafletInstance.invalidateSize(), 150);
+        } else if (tabName === 'packets') {
+            loadCapturedPackets(0, 100);
+        } else if (tabName === 'flows') {
+            loadTrafficFlows();
+        } else if (tabName === 'devices') {
+            loadDiscoveredDevices();
+        } else if (tabName === 'wifi') {
+            loadWifiIntelligence();
+        } else if (tabName === 'metadata') {
+            loadMetadataEngineHealth();
+            if (typeof loadForensicHealth === 'function') loadForensicHealth();
+        }
+        return;
+    }
+
+    if (tabName === 'mobile') {
         if (typeof mmInit === 'function') mmInit();
+    } else if (tabName === 'email') {
+        if (typeof emailInit === 'function') emailInit();
+    } else if (tabName === 'contacts') {
+        if (typeof mmInitContacts === 'function') mmInitContacts();
+    } else if (tabName === 'breach') {
+        if (typeof breachInit === 'function') breachInit();
+    } else if (tabName === 'telegram') {
+        if (typeof tgInit === 'function') tgInit();
+    } else if (tabName === 'osint') {
+        if (typeof osintInit === 'function') osintInit();
+    } else if (tabName === 'geolocation') {
+        if (typeof mmInitLocationWorkspace === 'function') mmInitLocationWorkspace();
+        setTimeout(() => { if (mapLeafletInstance) mapLeafletInstance.invalidateSize(); }, 150);
     }
 }
 
@@ -981,6 +1036,16 @@ async function forwardGeocodeAction() {
     }
 }
 
+function applyDeviceCoords(lat, lon, accuracy) {
+    window._snmkGeoCoords = { lat, lon };
+    const decEl = document.getElementById("geoDecimalCoords");
+    if (decEl) decEl.textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    const accEl = document.getElementById("geoAccuracy");
+    if (accEl && accuracy) accEl.textContent = `±${Math.round(accuracy)} m (Browser GPS)`;
+    if (mapLeafletInstance) updateMapVantagePoint(lat, lon, "Device GPS", "Local Browser", "Current Position");
+}
+window.applyDeviceCoords = applyDeviceCoords;
+
 function requestDeviceGpsAction() {
     const status = document.getElementById("geocodeStatusMsg");
     if (!navigator.geolocation) {
@@ -992,12 +1057,10 @@ function requestDeviceGpsAction() {
         (pos) => {
             const lat = pos.coords.latitude;
             const lon = pos.coords.longitude;
-            window._snmkGeoCoords = { lat, lon };
-            const decEl = document.getElementById("geoDecimalCoords");
-            if (decEl) decEl.textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-            const accEl = document.getElementById("geoAccuracy");
-            if (accEl && pos.coords.accuracy) accEl.textContent = `±${Math.round(pos.coords.accuracy)} m (Browser GPS)`;
-            if (mapLeafletInstance) updateMapVantagePoint(lat, lon, "Device GPS", "Local Browser", "Current Position");
+            applyDeviceCoords(lat, lon, pos.coords.accuracy);
+            // The device-location preview in this tab is a separate Leaflet
+            // instance; update it too so both maps agree.
+            if (typeof window.mmShowGps === 'function') window.mmShowGps(pos.coords);
             if (status) status.textContent = `Device coordinates acquired: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
         },
         (err) => {

@@ -469,11 +469,23 @@ The MAP workspace now opens on **Mobile Number** (the first tab), with:
 - local number validation and metadata (country, type, allocation carrier,
   numbering-plan region, timezone) that works offline with no API key, with no
   map or external call triggered by number entry;
-- 12 honest KPI cards and clearly labelled limitations;
+- six compact number cards, with location, consent and directory state kept in
+  separate workflows and clearly labelled limitations;
+- **Email** second: local single-mailbox syntax checking (no DNS/SMTP/provider
+  call, no email sent) plus an honest account-mailbox state panel;
+- **Telegram** bot linking via one-time digested challenges, confirmed in the
+  signed-in account; linking never implies location consent;
+- **OSINT Information** for independent public organization/place queries over
+  allowlisted Wikidata and GeoNames adapters (disabled by default), with
+  provider references and no phone-number or personal-identifier input;
+- **Breach Exposure** with a public HIBP catalogue (no personal input), plus
+  account and domain checks that stay disabled until a verified subject and
+  provider capability exist;
 - an authorized contact directory (encrypted fields, keyed HMAC number index,
   consent-checked, masked by default);
-- consent-based, expiring, revocable location sharing plus browser GPS and
-  saved authorized locations on the existing Leaflet map;
+- consent-based, expiring, revocable location sharing (preview, then explicit
+  confirm) plus browser GPS and saved authorized locations on the existing
+  Leaflet map, with external tiles opt-in;
 - JSON/CSV/PDF reports and audit events that never contain numbers or personal values.
 
 Full guide: [docs/MOBILE_NUMBER.md](docs/MOBILE_NUMBER.md).

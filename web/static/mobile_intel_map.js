@@ -11,12 +11,15 @@
     let mmMap = null;
     let mmTiles = null;
     let mmLayerGroup = null;
+    let mmGraticuleGroup = null;
+    let mmWatchId = null;
     let mmLastMetadata = null;
     let mmLastRecord = null;
     let mmLastGps = null;
     let mmSessionId = null;
     let mmConsentId = null;
     let mmRequestSeq = 0;
+    let mmAbort = null;
     let mmEditingContactId = null;
     let mmFullscreen = false;
     let mmTelegramChallenge = null;
@@ -77,12 +80,21 @@
 
     // ---- init / modes ---------------------------------------------------------
     window.mmInit = function () {
-        // The map is NOT initialized here: opening Mobile Number must not fetch
-        // tiles or run any network work. It is created on the first explicit
-        // location action (GPS, shared session, saved place).
-        mmLoadProviders();
+        // Opening Mobile Number performs no provider, directory or map work.
+        const input = $('mmNumberInput');
+        if (input && !input.dataset.mmBound) {
+            input.dataset.mmBound = '1';
+            input.addEventListener('input', mmInvalidateResults);
+        }
+    };
+
+    window.mmInitContacts = function () {
         mmLoadContacts();
         mmLoadSavedLocations();
+    };
+
+    window.mmInitLocationWorkspace = function () {
+        mmInitMap();
     };
 
     function mmRevealMapCard() {
@@ -94,16 +106,97 @@
 
     function mmInitMap() {
         if (typeof L === 'undefined') return;
-        if (mmMap) { setTimeout(() => mmMap.invalidateSize(), 150); return; }
+        if (mmMap) { setTimeout(() => { if (mmMap) { mmMap.invalidateSize(); mmDrawGraticule(); } }, 150); return; }
         const el = $('mmMap');
         if (!el) return;
+        // Tiles are opt-in: the preview stays coordinate-only until approved.
         mmMap = L.map(el, { zoomControl: true, attributionControl: true }).setView([20, 0], 2);
+        // The graticule gets its own pane so the marker checks (and layer
+        // clearing) in the GPS workflow never touch the grid.
+        mmMap.createPane('mmGrid');
+        mmMap.getPane('mmGrid').style.zIndex = 350;
+        mmMap.getPane('mmGrid').style.pointerEvents = 'none';
+        mmLayerGroup = L.layerGroup().addTo(mmMap);
+        mmGraticuleGroup = L.layerGroup().addTo(mmMap);
+        L.control.scale({ imperial: false, maxWidth: 120 }).addTo(mmMap);
+        mmAddCoordReadout();
+        mmMap.on('moveend zoomend', mmDrawGraticule);
+        setTimeout(() => { if (mmMap) { mmMap.invalidateSize(); mmDrawGraticule(); } }, 200);
+    }
+
+    // ---- offline map context ---------------------------------------------------
+    // With no tile provider approved the canvas is blank. A labeled graticule,
+    // a scale bar and a cursor readout make a coordinate verifiable on its own.
+    function mmGridStep(zoom) {
+        const steps = [[2, 30], [4, 10], [6, 5], [8, 1], [10, 0.5], [12, 0.1], [14, 0.02]];
+        for (const [maxZoom, step] of steps) if (zoom <= maxZoom) return step;
+        return 0.005;
+    }
+
+    function mmDrawGraticule() {
+        if (!mmMap || !mmGraticuleGroup) return;
+        mmGraticuleGroup.clearLayers();
+        const step = mmGridStep(mmMap.getZoom());
+        const bounds = mmMap.getBounds();
+        const west = Math.max(-180, bounds.getWest());
+        const east = Math.min(180, bounds.getEast());
+        const south = Math.max(-85, bounds.getSouth());
+        const north = Math.min(85, bounds.getNorth());
+        const decimals = Math.max(0, Math.min(4, Math.ceil(-Math.log10(step))));
+        const fmt = (value, positive, negative) =>
+            `${Math.abs(value).toFixed(decimals)}\u00b0${value >= 0 ? positive : negative}`;
+        const lineStyle = { pane: 'mmGrid', color: '#475569', weight: 1, opacity: 0.55, dashArray: '4 4', interactive: false };
+        const label = (latlng, text) => L.marker(latlng, {
+            interactive: false,
+            icon: L.divIcon({
+                className: '',
+                html: `<span style="background:rgba(15,23,42,.85);color:#94a3b8;padding:1px 4px;border-radius:3px;font:10px monospace;white-space:nowrap;">${text}</span>`,
+            }),
+        });
+        for (let i = Math.ceil(west / step), n = 0; i * step <= east && n < 200; i++, n++) {
+            const lon = i * step;
+            mmGraticuleGroup.addLayer(L.polyline([[south, lon], [north, lon]], lineStyle));
+            mmGraticuleGroup.addLayer(label([south, lon], fmt(lon, 'E', 'W')));
+        }
+        for (let i = Math.ceil(south / step), n = 0; i * step <= north && n < 200; i++, n++) {
+            const lat = i * step;
+            mmGraticuleGroup.addLayer(L.polyline([[lat, west], [lat, east]], lineStyle));
+            mmGraticuleGroup.addLayer(label([lat, west], fmt(lat, 'N', 'S')));
+        }
+    }
+
+    function mmAddCoordReadout() {
+        if (!mmMap) return;
+        const Readout = L.Control.extend({
+            options: { position: 'topright' },
+            onAdd: function () {
+                const div = L.DomUtil.create('div', 'mm-coord-readout');
+                div.style.cssText = 'background:rgba(15,23,42,.85);color:#cbd5e1;padding:3px 8px;border-radius:4px;font:11px/1.4 monospace;pointer-events:none;';
+                div.textContent = 'Move the cursor over the map';
+                mmMap._mmReadout = div;
+                return div;
+            },
+        });
+        mmMap.addControl(new Readout());
+        mmMap.on('mousemove', (e) => {
+            if (mmMap._mmReadout) mmMap._mmReadout.textContent = `${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`;
+        });
+        mmMap.on('mouseout', () => {
+            if (mmMap._mmReadout) mmMap._mmReadout.textContent = 'Move the cursor over the map';
+        });
+    }
+
+    window.mmEnableTiles = function () {
+        mmInitMap();
+        if (!mmMap) return;
+        if (mmTiles) { setStatus('Map tiles are already loaded.', 'info'); return; }
+        if (!window.confirm('Load OpenStreetMap tiles? The tile provider will see the map area you view. No phone number, contact or report content is sent.')) return;
         mmTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
         }).addTo(mmMap);
-        mmLayerGroup = L.layerGroup().addTo(mmMap);
-        setTimeout(() => mmMap.invalidateSize(), 200);
-    }
+        const notice = $('mmMapNotice');
+        if (notice) notice.textContent = 'External OpenStreetMap tiles approved for this session.';
+    };
 
     window.mmSelectMode = function (mode) {
         document.querySelectorAll('.mm-mode').forEach((b) => {
@@ -127,32 +220,52 @@
     };
 
     // ---- number analysis -------------------------------------------------------
+    // Local numbering-plan validation only. No directory, provider, network,
+    // Telegram, breach, geocoding, tile or geolocation request follows.
     window.mmAnalyze = async function () {
         const number = currentNumber();
         if (!number) { setStatus('Enter a mobile number first.', 'error'); return; }
         const seq = ++mmRequestSeq;
+        if (mmAbort) mmAbort.abort();
+        mmAbort = new AbortController();
         const btn = $('mmAnalyzeBtn');
         if (btn) btn.disabled = true;
         setStatus('Analyzing number locally...', 'info');
         try {
-            const source = ($('mmDataSource') || {}).value || 'local';
-            const path = source === 'local' ? '/api/map/mobile/metadata' : '/api/map/mobile/metadata';
-            const data = await api(path, {
+            const data = await api('/api/map/mobile/validate', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ number, region: currentRegion() }),
+                signal: mmAbort.signal,
             });
             if (seq !== mmRequestSeq) return;  // a newer request superseded this one
             mmLastMetadata = data;
             mmRenderMetadata(data);
             setStatus(data.valid ? 'Number analyzed. Metadata is numbering-plan information only.'
                 : 'Invalid number: ' + (data.error || 'unknown reason'), data.valid ? 'success' : 'error');
-            if ($('mmInfoMode') && $('mmInfoMode').value === 'record') mmAuthorizedRecord();
         } catch (err) {
+            if (err && err.name === 'AbortError') return;
             if (seq === mmRequestSeq) setStatus('Analysis failed: ' + err.message, 'error');
         } finally {
-            if (btn) btn.disabled = false;
+            if (seq === mmRequestSeq) {
+                mmAbort = null;
+                if (btn) btn.disabled = false;
+            }
         }
     };
+
+    function mmInvalidateResults() {
+        // Bump the generation so a late completion is rejected. Do not abort
+        // here: an input event racing with a click could cancel the request the
+        // user just started and leave the status stuck.
+        mmRequestSeq += 1;
+        mmLastMetadata = null;
+        ['mmKpiStatus', 'mmKpiCountry', 'mmKpiType', 'mmKpiCarrier', 'mmKpiRegion', 'mmKpiTimezone']
+            .forEach((id) => setText(id, '\u2014'));
+        if ($('mmSummary')) $('mmSummary').textContent = 'No number analyzed yet.';
+        if ($('mmQuality')) $('mmQuality').textContent = 'No data yet.';
+        const btn = $('mmAnalyzeBtn');
+        if (btn) btn.disabled = false;
+    }
 
     function mmRenderMetadata(data) {
         setText('mmKpiStatus', data.valid ? 'Valid pattern' : 'Invalid');
@@ -177,6 +290,8 @@
                 ['Time zone', (data.timezones || []).join(', ') || 'Unavailable'],
                 ['International format', data.international_format || 'Unavailable'],
                 ['National format', data.national_format || 'Unavailable'],
+                ['Metadata version', data.metadata_version || 'Unavailable'],
+                ['Checked at', data.checked_at || 'Unavailable'],
             ].map(([k, v]) => `<div style="display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--border);">
                 <span class="mi-muted" style="min-width:150px;">${safe(k)}</span><span>${safe(v ?? 'Unavailable')}</span></div>`).join('');
         }
@@ -189,20 +304,36 @@
                 <div class="mi-muted" style="margin-top:8px;">Source: ${safe(data.metadata_source)} · Checked: ${safe(data.checked_at)}</div>
                 <ul class="mi-list">${(data.limitations || []).map((l) => `<li>${safe(l)}</li>`).join('')}</ul>`;
         }
-        const geo = $('mmGeoInfo');
-        if (geo) {
-            geo.innerHTML = `
-                <div><strong>Location source:</strong> numbering plan (approximate)</div>
-                <div><strong>Country:</strong> ${safe(data.country_name || 'Unavailable')}</div>
-                <div><strong>Region:</strong> ${safe(data.numbering_plan_region || 'Unavailable')}</div>
-                <div><strong>Time zone:</strong> ${safe((data.timezones || []).join(', ') || 'Unavailable')}</div>
-                <div class="mi-muted" style="margin-top:6px;">Numbering-plan country. Current location unknown.</div>`;
-        }
+        // No map update: a number never produces a pin, and the GPS workspace
+        // is a separate, permission-based workflow.
     }
 
     // ---- map -------------------------------------------------------------------
     function mmClearLayers() {
         if (mmLayerGroup) mmLayerGroup.clearLayers();
+    }
+
+    // One labeled point on the preview map. Every workflow that drops a pin
+    // (GPS, consent share, saved place) uses this so a new pin replaces the
+    // previous one and always carries a readable popup.
+    function mmShowPoint(lat, lon, options) {
+        const opts = options || {};
+        mmRevealMapCard();
+        if (!mmMap) return null;
+        const color = opts.color || '#3b82f6';
+        if (mmLayerGroup) mmLayerGroup.clearLayers();
+        const marker = L.circleMarker([lat, lon], {
+            radius: 7, color: color, fillColor: color, fillOpacity: 0.9,
+        }).bindPopup(opts.popup || 'Location');
+        mmLayerGroup.addLayer(marker);
+        if (opts.accuracy !== null && opts.accuracy !== undefined) {
+            mmLayerGroup.addLayer(L.circle([lat, lon], {
+                radius: opts.accuracy, color: color, weight: 1, fillColor: color, fillOpacity: 0.08,
+            }));
+        }
+        mmMap.setView([lat, lon], opts.zoom || 14);
+        setTimeout(() => { try { if (mmMap && mmMap.hasLayer(marker)) marker.openPopup(); } catch (e) {} }, 250);
+        return marker;
     }
 
     function mmShowCountry(iso) {
@@ -223,8 +354,28 @@
     }
 
     window.mmViewOnMap = function () {
-        if (mmLastGps) { mmRevealMapCard(); mmMap.setView([mmLastGps.latitude, mmLastGps.longitude], 13); return; }
+        if (mmLastGps) {
+            mmRevealMapCard();
+            if (mmMap) mmMap.setView([mmLastGps.latitude, mmLastGps.longitude], 13);
+            return;
+        }
         setStatus('A phone number has no device location to map. Open the GPS Location workspace to map your own location.', 'info');
+    };
+
+    // Single entry point for "show a device position on the MAP preview".
+    // Both the "Use My Location" button and map.js's "Request Device GPS"
+    // button funnel through it so the two maps in the MAP view never disagree.
+    window.mmShowGps = function (coords) {
+        if (!coords) return null;
+        mmLastGps = {
+            latitude: coords.latitude, longitude: coords.longitude,
+            accuracy: coords.accuracy ?? null, altitude: coords.altitude ?? null,
+            heading: coords.heading ?? null, speed: coords.speed ?? null,
+            timestamp: coords.timestamp ? new Date(coords.timestamp).toISOString() : new Date().toISOString(),
+        };
+        mmRevealMapCard();
+        mmRenderGps();
+        return mmLastGps;
     };
 
     window.mmUseMyLocation = function () {
@@ -233,14 +384,13 @@
         mmRevealMapCard();
         setStatus('Requesting browser location permission...', 'info');
         navigator.geolocation.getCurrentPosition((pos) => {
-            mmLastGps = {
-                latitude: pos.coords.latitude, longitude: pos.coords.longitude,
-                accuracy: pos.coords.accuracy, altitude: pos.coords.altitude,
-                heading: pos.coords.heading, speed: pos.coords.speed,
-                timestamp: new Date(pos.timestamp).toISOString(),
-            };
-            mmRenderGps();
-            setStatus('Device location acquired (browser GPS).', 'success');
+            const gps = window.mmShowGps(pos.coords);
+            // Keep the coordinate panel and the Overview map in sync with
+            // this map instead of leaving them on their previous values.
+            if (gps && typeof window.applyDeviceCoords === 'function') {
+                window.applyDeviceCoords(gps.latitude, gps.longitude, gps.accuracy);
+            }
+            setStatus('Browser device location acquired.', 'success');
         }, (err) => {
             const reasons = { 1: 'permission denied', 2: 'position unavailable', 3: 'timeout' };
             setStatus('Location unavailable: ' + (reasons[err.code] || err.message), 'error');
@@ -249,31 +399,70 @@
 
     window.mmLocateMe = window.mmUseMyLocation;
 
+    // Continuous browser-side tracking (watchPosition). Nothing leaves the
+    // browser; the marker follows the device until tracking is stopped.
+    function mmUpdateTrackButton() {
+        const btn = $('mmTrackBtn');
+        if (btn) btn.textContent = mmWatchId !== null ? 'Stop Tracking' : 'Track Live Location';
+    }
+
+    window.mmToggleTracking = function () {
+        if (mmWatchId !== null) {
+            navigator.geolocation.clearWatch(mmWatchId);
+            mmWatchId = null;
+            mmUpdateTrackButton();
+            setStatus('Live location tracking stopped.', 'info');
+            return;
+        }
+        if (!navigator.geolocation) { setStatus('Geolocation is not supported by this browser.', 'error'); return; }
+        if (!window.isSecureContext) { setStatus('Geolocation requires HTTPS or http://127.0.0.1 (insecure context).', 'error'); return; }
+        mmRevealMapCard();
+        mmWatchId = navigator.geolocation.watchPosition((pos) => {
+            const gps = window.mmShowGps(pos.coords);
+            if (gps && typeof window.applyDeviceCoords === 'function') {
+                window.applyDeviceCoords(gps.latitude, gps.longitude, gps.accuracy);
+            }
+            setStatus('Live browser location updated.', 'success');
+        }, (err) => {
+            const reasons = { 1: 'permission denied', 2: 'position unavailable', 3: 'timeout' };
+            if (mmWatchId !== null) navigator.geolocation.clearWatch(mmWatchId);
+            mmWatchId = null;
+            mmUpdateTrackButton();
+            setStatus('Live location unavailable: ' + (reasons[err.code] || err.message), 'error');
+        }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+        mmUpdateTrackButton();
+        setStatus('Watching browser location...', 'info');
+    };
+
     function mmRenderGps() {
         const gps = mmLastGps;
         if (!gps) return;
-        mmInitMap();
-        if (!mmMap) return;
-        const marker = L.circleMarker([gps.latitude, gps.longitude], {
-            radius: 7, color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.9,
-        }).bindPopup('My device location (browser GPS)');
-        const circle = L.circle([gps.latitude, gps.longitude], {
-            radius: gps.accuracy || 0, color: '#3b82f6', weight: 1, fillColor: '#3b82f6', fillOpacity: 0.08,
+        const accuracyLabel = (gps.accuracy !== null && gps.accuracy !== undefined)
+            ? `\u00b1${Math.round(gps.accuracy)} m` : 'accuracy unavailable';
+        mmShowPoint(gps.latitude, gps.longitude, {
+            color: '#3b82f6', accuracy: gps.accuracy, zoom: 14,
+            popup: `Browser device location<br>${gps.latitude.toFixed(6)}, ${gps.longitude.toFixed(6)} (${safe(accuracyLabel)})`,
         });
-        mmLayerGroup.addLayer(marker);
-        mmLayerGroup.addLayer(circle);
-        mmMap.setView([gps.latitude, gps.longitude], 14);
-        setText('mmKpiLocation', 'Device GPS');
-        setText('mmKpiAccuracy', gps.accuracy ? `\u00b1${Math.round(gps.accuracy)} m` : 'Unavailable');
+        if (!mmMap) return;
+        // Label the pin even when no tiles are approved: without a basemap the
+        // dot alone gives the user nothing to verify the position against.
+        const notice = $('mmMapNotice');
+        if (notice && !mmTiles) {
+            notice.textContent = 'Location acquired, but no map tiles are loaded: only the coordinate view is shown. Press "Load Map Tiles (external)" to see streets around this point.';
+        }
+        setText('mmKpiLocation', 'Browser device location');
+        setText('mmKpiAccuracy', (gps.accuracy !== null && gps.accuracy !== undefined) ? `\u00b1${Math.round(gps.accuracy)} m` : 'Unavailable');
         const geo = $('mmGeoInfo');
         if (geo) {
-            geo.insertAdjacentHTML('beforeend', `<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:6px;">
-                <div><strong>Device GPS:</strong> ${gps.latitude.toFixed(6)}, ${gps.longitude.toFixed(6)}</div>
-                <div><strong>Accuracy:</strong> ${gps.accuracy ? Math.round(gps.accuracy) + ' m' : 'Unavailable'}</div>
-                ${gps.altitude !== null ? `<div><strong>Altitude:</strong> ${gps.altitude} m</div>` : ''}
-                ${gps.heading !== null ? `<div><strong>Heading:</strong> ${gps.heading}°</div>` : ''}
-                ${gps.speed !== null ? `<div><strong>Speed:</strong> ${gps.speed} m/s</div>` : ''}
-                <div><strong>Timestamp:</strong> ${safe(gps.timestamp)}</div></div>`);
+            const rows = [
+                `<div><strong>Browser device location:</strong> ${gps.latitude.toFixed(6)}, ${gps.longitude.toFixed(6)}</div>`,
+                `<div><strong>Accuracy:</strong> ${accuracyLabel}</div>`,
+            ];
+            if (gps.altitude !== null && gps.altitude !== undefined) rows.push(`<div><strong>Altitude:</strong> ${gps.altitude} m</div>`);
+            if (gps.heading !== null && gps.heading !== undefined) rows.push(`<div><strong>Heading:</strong> ${gps.heading}\u00b0</div>`);
+            if (gps.speed !== null && gps.speed !== undefined) rows.push(`<div><strong>Speed:</strong> ${gps.speed} m/s</div>`);
+            rows.push(`<div><strong>Timestamp:</strong> ${safe(gps.timestamp)}</div>`);
+            geo.innerHTML = rows.join('');
         }
     }
 
@@ -305,30 +494,31 @@
 
     window.mmClearLocation = function () {
         mmLastGps = null;
+        if (mmWatchId !== null && navigator.geolocation) {
+            navigator.geolocation.clearWatch(mmWatchId);
+            mmWatchId = null;
+            if (typeof mmUpdateTrackButton === 'function') mmUpdateTrackButton();
+        }
         if (mmLayerGroup) mmLayerGroup.clearLayers();
+        if (mmMap) mmMap.closePopup();
         setText('mmKpiLocation', '\u2014');
         setText('mmKpiAccuracy', '\u2014');
         const geo = $('mmGeoInfo');
         if (geo) geo.textContent = 'Location cleared.';
+        const notice = $('mmMapNotice');
+        if (notice) notice.textContent = mmTiles
+            ? 'External OpenStreetMap tiles approved for this session.'
+            : 'Map tiles are not loaded. Coordinates stay local until you approve an external tile provider.';
         setStatus('Location cleared from the map.', 'info');
     };
 
     // ---- results / exports ------------------------------------------------------
+    // Clears only this workflow. The separate GPS workspace, active consent
+    // sharing and the authorized directory keep their own state.
     window.mmClearResults = function () {
-        mmRequestSeq += 1;  // invalidates in-flight responses
-        mmLastMetadata = null;
-        mmLastRecord = null;
-        mmEditingContactId = null;
-        mmClearLocation();
-        ['mmKpiStatus', 'mmKpiCountry', 'mmKpiType', 'mmKpiCarrier', 'mmKpiRegion', 'mmKpiTimezone',
-         'mmKpiRecord', 'mmKpiSource', 'mmKpiLocation', 'mmKpiAccuracy', 'mmKpiConsent', 'mmKpiUpdated']
-            .forEach((id) => setText(id, '\u2014'));
-        if ($('mmSummary')) $('mmSummary').textContent = 'No number analyzed yet.';
-        if ($('mmProfile')) $('mmProfile').textContent = 'No authorized record loaded.';
-        if ($('mmQuality')) $('mmQuality').textContent = 'No data yet.';
-        if ($('mmGeoInfo')) $('mmGeoInfo').textContent = 'No geographic data yet.';
-        const edit = $('mmEditBtn'); if (edit) edit.disabled = true;
-        const remove = $('mmRemoveBtn'); if (remove) remove.disabled = true;
+        mmInvalidateResults();
+        const input = $('mmNumberInput');
+        if (input) input.value = '';
         setStatus('Results cleared.', 'info');
     };
 
@@ -494,50 +684,84 @@
         if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
+    let mmPendingShare = null;
+
+    // Step 1: acquire one reading and preview it in memory. Nothing leaves the
+    // browser until Confirm Share is pressed.
     window.mmShareLocation = function () {
         if (!navigator.geolocation) { setConsentStatus('Geolocation is not supported.', 'error'); return; }
+        if (!window.isSecureContext) { setConsentStatus('Geolocation requires HTTPS or http://127.0.0.1.', 'error'); return; }
         const duration = Number((($('mmShareDuration') || {}).value) || 0);
         const precision = ($('mmPrecision') || {}).value || 'exact';
-        setConsentStatus('Requesting browser location permission...', 'info');
-        navigator.geolocation.getCurrentPosition(async (pos) => {
+        setConsentStatus('Requesting browser location permission for a local preview...', 'info');
+        navigator.geolocation.getCurrentPosition((pos) => {
             let lat = pos.coords.latitude, lon = pos.coords.longitude, accuracy = pos.coords.accuracy;
             if (precision === 'city') { lat = Math.round(lat * 100) / 100; lon = Math.round(lon * 100) / 100; accuracy = Math.max(accuracy || 0, 5000); }
-            try {
-                const data = await api('/api/map/location/share', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ latitude: lat, longitude: lon, accuracy, duration_seconds: duration }),
-                });
-                mmSessionId = data.session_id;
-                mmConsentId = data.consent_id;
-                setConsentStatus(`Shared once. Session expires at ${data.expires_at}. You can stop sharing at any time.`, 'success');
-                setText('mmKpiLocation', 'Consented share');
-                setText('mmKpiAccuracy', accuracy ? `\u00b1${Math.round(accuracy)} m` : 'Unavailable');
-                setText('mmKpiConsent', 'Granted (temporary)');
-                mmShowSharedSession();
-            } catch (err) {
-                setConsentStatus('Sharing failed: ' + err.message, 'error');
-            }
-        }, (err) => setConsentStatus('Location permission declined or unavailable: ' + err.message, 'error'),
-            { enableHighAccuracy: false, timeout: 8000 });
+            mmPendingShare = {
+                latitude: lat, longitude: lon,
+                accuracy: accuracy !== null && accuracy !== undefined ? accuracy : null,
+                duration_seconds: duration,
+            };
+            const accuracyLabel = mmPendingShare.accuracy !== null ? `\u00b1${Math.round(mmPendingShare.accuracy)} m` : 'Unavailable';
+            setConsentStatus(`Preview only - not shared yet. Recipient: SNMK operator in this workspace. Precision: ${precision}. Accuracy: ${accuracyLabel}. Duration: ${duration ? duration + ' seconds' : 'one retrieval'}. Coordinates: ${lat.toFixed(5)}, ${lon.toFixed(5)}.`, 'info');
+            const confirmBtn = $('mmConfirmShareBtn');
+            const cancelBtn = $('mmCancelShareBtn');
+            if (confirmBtn) confirmBtn.style.display = '';
+            if (cancelBtn) cancelBtn.style.display = '';
+        }, (err) => {
+            const reasons = { 1: 'permission denied', 2: 'position unavailable', 3: 'timeout' };
+            setConsentStatus('Location permission declined or unavailable: ' + (reasons[err.code] || err.message), 'error');
+        }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 0 });
     };
+
+    window.mmConfirmShare = async function () {
+        if (!mmPendingShare) { setConsentStatus('Preview a location first.', 'error'); return; }
+        const payload = mmPendingShare;
+        mmPendingShare = null;
+        try {
+            const data = await api('/api/map/location/share', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            mmSessionId = data.session_id;
+            mmConsentId = data.consent_id;
+            setConsentStatus(`Shared once. Session expires at ${data.expires_at}. You can stop sharing at any time.`, 'success');
+            mmHideShareConfirm();
+            mmShowSharedSession();
+        } catch (err) {
+            setConsentStatus('Sharing failed: ' + err.message, 'error');
+        }
+    };
+
+    window.mmCancelShare = function () {
+        mmPendingShare = null;
+        mmHideShareConfirm();
+        setConsentStatus('Preview discarded. Nothing was shared.', 'info');
+    };
+
+    function mmHideShareConfirm() {
+        const confirmBtn = $('mmConfirmShareBtn');
+        const cancelBtn = $('mmCancelShareBtn');
+        if (confirmBtn) confirmBtn.style.display = 'none';
+        if (cancelBtn) cancelBtn.style.display = 'none';
+    }
 
     async function mmShowSharedSession() {
         if (!mmSessionId) return;
         try {
             const session = await api('/api/map/location/sessions/' + encodeURIComponent(mmSessionId));
-            mmRevealMapCard();
-            if (!mmMap) return;
-            const marker = L.circleMarker([session.latitude, session.longitude], {
-                radius: 7, color: '#22c55e', fillColor: '#22c55e', fillOpacity: 0.9,
-            }).bindPopup('Consented shared location (expires ' + safe(session.expires_at) + ')');
-            mmLayerGroup.addLayer(marker);
-            mmMap.setView([session.latitude, session.longitude], 14);
+            mmShowPoint(session.latitude, session.longitude, {
+                color: '#22c55e', zoom: 14,
+                popup: `Consented shared location<br>${safe(session.latitude)}, ${safe(session.longitude)}<br>Expires ${safe(session.expires_at)}`,
+            });
         } catch (err) {
             setConsentStatus('Session unavailable: ' + err.message, 'error');
         }
     }
 
     window.mmStopSharing = async function () {
+        mmPendingShare = null;
+        mmHideShareConfirm();
         if (!mmSessionId) { setConsentStatus('No active sharing session.', 'info'); return; }
         try {
             await api('/api/map/location/sessions/' + encodeURIComponent(mmSessionId), { method: 'DELETE' });
@@ -571,12 +795,7 @@
     };
 
     window.mmShowSavedLocation = function (lat, lon, label) {
-        mmRevealMapCard();
-        if (!mmMap) return;
-        const marker = L.circleMarker([lat, lon], { radius: 7, color: '#8b5cf6', fillColor: '#8b5cf6', fillOpacity: 0.9 })
-            .bindPopup('Authorized saved location: ' + safe(label));
-        mmLayerGroup.addLayer(marker);
-        mmMap.setView([lat, lon], 13);
+        mmShowPoint(lat, lon, { color: '#8b5cf6', zoom: 13, popup: 'Authorized saved location: ' + safe(label) });
     };
 
     window.mmSaveCurrentLocation = async function () {

@@ -41,7 +41,7 @@ foreach ($procId in ($candidates | Sort-Object -Unique)) {
     $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $procId" -ErrorAction SilentlyContinue
     if (-not $proc) { continue }
     $cmd = [string]$proc.CommandLine
-    if ($cmd -match 'run\.py|web\.server|uvicorn') {
+    if ($cmd -match 'run\.py|web\.server|uvicorn|start_server\.pyw') {
         Write-Host "[+] Stopping SNMK server process (PID $procId)..." -ForegroundColor Yellow
         Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
         $stopped += 1

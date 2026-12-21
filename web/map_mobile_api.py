@@ -35,6 +35,8 @@ from core.map_mobile_store import (
 from core.phone.providers import PROVIDERS
 from core.phone.store import phone_store
 from core.phone.validation import mask_number, validate_number
+
+import phonenumbers
 from core.telegram_link import (
     LINK_TTL_SECONDS,
     telegram_enabled,
@@ -283,11 +285,13 @@ def _metadata(raw: str, region: str | None) -> dict[str, Any]:
         "numbering_plan_region": v["region_description"],
         "timezones": v["timezones"], "formatting_notes": v["formatting_notes"],
         "metadata_source": "libphonenumber via the phonenumbers package",
+        "metadata_version": phonenumbers.__version__,
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "limitations": [
             "A valid pattern does not prove the number is active, reachable or owned by anyone.",
             "Original carrier metadata can be stale after mobile number portability.",
             "Numbering-plan geography does not establish the subscriber's current location.",
+            "Shared calling codes can span several countries, and some number types are non-geographic.",
         ],
     }
 
@@ -298,8 +302,14 @@ def _number_e164(raw: str, region: str | None) -> str | None:
 
 
 @router.post("/mobile/validate")
-async def mobile_validate(body: NumberRequest) -> dict[str, Any]:
-    """Validates a number locally and returns permitted metadata."""
+async def mobile_validate(body: NumberRequest, response: Response) -> dict[str, Any]:
+    """Validates a number locally and returns permitted metadata.
+
+    Only the local libphonenumber metadata is consulted: no provider, network,
+    directory, breach, Telegram, geocoding, map-tile or geolocation request.
+    """
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     return _metadata(body.number, body.region)
 
 

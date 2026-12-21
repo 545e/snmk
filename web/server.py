@@ -7645,6 +7645,21 @@ app.include_router(map_mobile_router)
 
 app.include_router(telegram_service_router)
 
+# Include MAP Email format-checking API (local syntax only, no mail delivery)
+from web.map_email_api import router as map_email_router
+
+app.include_router(map_email_router)
+
+# Include MAP Breach Exposure API (public catalogue only by default)
+from web.map_breach_api import router as map_breach_router
+
+app.include_router(map_breach_router)
+
+# Include MAP public OSINT API (allowlisted organization/place providers)
+from web.map_osint_api import router as map_osint_router
+
+app.include_router(map_osint_router)
+
 # Include Compliance mapping API
 from web.compliance_api import router as compliance_router
 
