@@ -3154,6 +3154,10 @@ async function loadReportsCenter() {
                 const label = `${s.target_url || 'unknown target'} — ${s.status || 'unknown'} — ${(s.created_at || '').substring(0, 19).replace('T', ' ')}`;
                 return `<option value="${escapeHtml(String(s.id))}">${escapeHtml(label)}</option>`;
             }).join('');
+            // Prefer the newest completed assessment so reports do not open on a
+            // stale RUNNING job with empty evidence when a finished scan exists.
+            const completed = shown.find(s => String(s.status || '').toUpperCase() === 'COMPLETED');
+            if (completed) select.value = String(completed.id);
             if (reportScanCache.length > shown.length && avail) {
                 avail.textContent = `Showing ${shown.length} of ${reportScanCache.length} assessments (newest first).`;
             } else if (avail) {
