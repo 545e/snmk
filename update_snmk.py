@@ -20,6 +20,39 @@ def git(*args):
     ).stdout.strip()
 
 
+def git_bytes(*args, data=None):
+    return subprocess.run(
+        ["git", *args], cwd=ROOT, input=data, stdout=subprocess.PIPE,
+        check=True, timeout=150,
+    ).stdout
+
+
+def tracked_count():
+    entries = git_bytes("ls-files", "-v", "-z").split(b"\0")[:-1]
+    if any(not entry.startswith(b"H ") for entry in entries):
+        raise RuntimeError("Incomplete or hidden index entries. Check sparse checkout and index flags.")
+    return len(entries)
+
+
+def synchronize(target):
+    # Only materialize absent files. Without --force, checkout-index refuses an
+    # existing path even if a user recreated it after the missing-file check.
+    missing = git_bytes("ls-files", "--deleted", "-z")
+    if missing:
+        git_bytes("checkout-index", "-z", "--stdin", data=missing)
+        print("Restored", missing.count(b"\0"), "missing tracked files.", flush=True)
+    git("merge", "--ff-only", "--no-overwrite-ignore", target)
+    if git("rev-parse", "HEAD") != target:
+        raise RuntimeError("Unexpected checkout after update. Restart cancelled.")
+    count = tracked_count()
+    if git_bytes("ls-files", "--deleted", "-z") or git_bytes(
+        "status", "--porcelain", "-z", "--untracked-files=no"
+    ):
+        raise RuntimeError("Tracked files differ from main. Restart cancelled.")
+    git("diff", "--quiet", "--no-ext-diff", target, "--")
+    print(f"Verified {count} tracked files against {target[:12]}.", flush=True)
+
+
 def prepare():
     if Path(git("rev-parse", "--show-toplevel")).resolve() != ROOT:
         raise RuntimeError("Run from the SNMK repository root.")
@@ -28,8 +61,10 @@ def prepare():
         raise RuntimeError("Expected origin to point to github.com/545e/snmk.")
     if git("branch", "--show-current") != "main":
         raise RuntimeError("Switch to main first. Your current branch was left untouched.")
-    if git("status", "--porcelain", "--untracked-files=normal"):
-        raise RuntimeError("Save or move local changes and untracked files first. Nothing was reset.")
+    tracked_count()
+    changes = git_bytes("status", "--porcelain", "-z", "--untracked-files=no")
+    if any(row and not row.startswith(b" D ") for row in changes.split(b"\0")):
+        raise RuntimeError("Save staged or modified local changes first. Nothing was reset.")
     git("fetch", "--no-tags", "origin", "refs/heads/main:refs/remotes/origin/main")
     target = git("rev-parse", "refs/remotes/origin/main")
     if git("merge-base", "HEAD", target) != git("rev-parse", "HEAD"):
@@ -122,9 +157,7 @@ def update():
     print("Checking SNMK and fetching main...", flush=True)
     target = prepare()
     old = current_server()
-    git("merge", "--ff-only", "--no-overwrite-ignore", target)
-    if git("rev-parse", "HEAD") != target:
-        raise RuntimeError("Unexpected checkout after update. Restart cancelled.")
+    synchronize(target)
     subprocess.run([sys.executable, "-c", "import fastapi, uvicorn, httpx, pydantic, bs4"],
                    cwd=ROOT, check=True)
     print(f"Installed {target[:12]}. Restarting SNMK...", flush=True)
