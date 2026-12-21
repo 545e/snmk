@@ -11829,14 +11829,16 @@ function updateSocAgentFleetKpis(summary, registryLive) {
     agentRegistryTotal = totalAgents;
 
     const socAgentsEl = document.getElementById('socKpiAgents');
-    if (socAgentsEl) socAgentsEl.innerHTML = `${totalAgents} <span class="soc-kpi-unit">Agents Registered</span>`;
+    if (socAgentsEl) socAgentsEl.innerHTML = registryLive
+        ? `${totalAgents} <span class="soc-kpi-unit">Agents Registered</span>`
+        : '— <span class="soc-kpi-unit">Registry unavailable</span>';
 
     const allToolsBadge = document.getElementById('allToolsAgentsBadge');
-    if (allToolsBadge) allToolsBadge.textContent = `${totalAgents} AGENTS SYNCED`;
+    if (allToolsBadge) allToolsBadge.textContent = registryLive ? `${totalAgents} AGENTS SYNCED` : "REGISTRY UNAVAILABLE";
 
     const socTiersEl = document.getElementById('socKpiAgentTiers');
     if (socTiersEl) {
-        const tierEntries = Object.entries(summary.tiers || {});
+        const tierEntries = registryLive ? Object.entries(summary.tiers || {}) : [];
         socTiersEl.innerHTML = tierEntries.length
             ? tierEntries.map(e => `<span class="agent-tier-tag">${escapeHtml(String(e[0]).replace(/_/g, ' '))} ${escapeHtml(String(e[1]))}</span>`).join('')
             : '<span class="agent-tier-tag">No tier data</span>';
@@ -11846,7 +11848,7 @@ function updateSocAgentFleetKpis(summary, registryLive) {
     if (socStatusEl) {
         socStatusEl.textContent = registryLive
             ? `Runtime registry online · ${totalAgents} registered · AI-backed agents need a configured provider`
-            : 'Registry unreachable — showing cached manifest';
+            : 'Check API connection to refresh the registry';
     }
 }
 
@@ -11856,10 +11858,9 @@ function updateSocAgentFleetKpis(summary, registryLive) {
  */
 async function syncSocAgentFleet() {
     try {
-        const cacheBuster = `_t=${Date.now()}`;
         const [agentsRes, summaryRes] = await Promise.all([
-            apiFetch(`/api/agents?${cacheBuster}`).catch(() => null),
-            apiFetch(`/api/agents/summary?${cacheBuster}`).catch(() => null)
+            apiFetch("/api/agents").catch(() => null),
+            apiFetch("/api/agents/summary").catch(() => null)
         ]);
 
         let roster = [];
@@ -13092,9 +13093,7 @@ function initSwaDashboard() {
     } catch (e) {
         console.warn('Dashboard telemetry init error:', e);
     }
-    setTimeout(() => {
-        loadAcceptanceChecklist();
-    }, 1200);
+    // The deployment view loads its checklist when opened.
 }
 
 if (document.readyState === "loading") {
@@ -15191,7 +15190,9 @@ function zoomMap(factor) {
 }
 
 // Automatically sync Real SNMK SOC metrics & live findings
+let dashboardGeneration = 0;
 function syncSocMetrics(targetScanId) {
+    const generation = ++dashboardGeneration;
     const scanId = (targetScanId !== undefined && targetScanId !== null) ? targetScanId : (currentScanId || '');
     const findingsUrl = scanId 
         ? `/api/findings?paged=true&limit=200&offset=0&scan_id=${encodeURIComponent(scanId)}`
@@ -15209,6 +15210,21 @@ function syncSocMetrics(targetScanId) {
         apiFetch('/api/findings/metrics').then(r => r.json()).catch(() => null)
     ])
         .then(([payload, postureData, globalMetrics]) => {
+            if (generation !== dashboardGeneration) return;
+            for (const el of document.querySelectorAll('#workspaceMetrics [data-metric]')) {
+                const value = globalMetrics?.[el.dataset.metric];
+                el.textContent = Number.isFinite(value) && value >= 0 ? value.toLocaleString() : '—';
+            }
+            if (!Array.isArray(payload) && !Array.isArray(payload?.items)) {
+                const unknown = {socKpiVulnsTotal:'—', socKpiVulnsSeverity:'Findings unavailable',
+                    socKpiGrade:'Unavailable', dashFindingsCountBadge:'—'};
+                for (const [id, value] of Object.entries(unknown)) {
+                    const item = document.getElementById(id);
+                    if (item) item.textContent = value;
+                }
+                document.querySelectorAll('#viewDashboard .soc-kpi-bar-fill').forEach(el => el.style.width = '0%');
+                return;
+            }
             const findings = Array.isArray(payload) ? payload : ((payload && payload.items) || []);
             if (!Array.isArray(findings)) return;
             allFindingsCache = findings;

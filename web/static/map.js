@@ -42,7 +42,7 @@ async function initMapView() {
                 return;
             }
             tab.click();
-            view.querySelector("#snmkMap").scrollIntoView({ block: "start" });
+            (view.querySelector(".snmk-map-actions") || view.querySelector("#snmkMap")).scrollIntoView({ block: "nearest" });
             view.querySelector("#smPanel input")?.focus({ preventScroll: true });
         };
     }
@@ -383,7 +383,9 @@ function switchMapTab(tabName) {
     if (btn) {
         btn.classList.add('active');
         // The MAP tab strip scrolls horizontally: keep the active tab visible.
-        try { btn.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { /* older browsers */ }
+        try { if (tabName === 'overview' && btn.closest('.snmk-unified')) {
+            btn.parentElement.scrollLeft = 0;
+        } else btn.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { /* older browsers */ }
     }
 
     const pane = document.getElementById(`tabPane_${tabName}`);

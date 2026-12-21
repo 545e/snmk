@@ -72,13 +72,38 @@ export function mount(view, legacy, network) {
     button.onclick = () => {
       change(index);
       panel.querySelector("input, button.primary")?.focus({ preventScroll: true });
-      root.scrollIntoView({ block: "start" });
+      (integrated ? shortcuts : root).scrollIntoView({ block: "nearest" });
     };
     shortcuts.append(button);
   }
   const strip = legacy.querySelector(".map-tab-btn")?.parentElement;
   const networkMap = legacy.querySelector("#mapLeafletContainer");
-  if (networkMap) networkMap.before(shortcuts);
+  const overview = networkMap?.closest("#tabPane_overview");
+  const grid = overview?.firstElementChild;
+  const side = grid?.children[1];
+  const integrated = !!side && typeof window.initMapLeaflet === "function";
+  let pointLayer, home, clearButton;
+  function clearPoint() {
+    if (!pointLayer) return;
+    pointLayer.remove();
+    clearButton?.remove();
+    pointLayer = null;
+    networkMap.snmkLeaflet?.setView(home.center, home.zoom, { animate: false });
+    home = null;
+  }
+  if (integrated) {
+    shortcuts.className = "snmk-map-actions";
+    grid.classList.add("snmk-map-layout");
+    overview.prepend(shortcuts);
+    for (const [i, button] of [...shortcuts.children].entries()) {
+      button.insertAdjacentHTML("afterbegin", icon([0, 1, 2, 6][i]));
+      button.dataset.tool = [0, 1, 2, 7][i];
+    }
+    const title = document.createElement("strong");
+    title.textContent = "Location workspace";
+    shortcuts.prepend(title);
+  }
+  else if (networkMap) networkMap.before(shortcuts);
   else if (strip && strip !== legacy) strip.before(shortcuts);
   else legacy.prepend(shortcuts);
   const panel = $("#smPanel");
@@ -386,6 +411,28 @@ export function mount(view, legacy, network) {
       `<form>${manual ? '<input type="number" required min="-90" max="90" step="any" placeholder="Latitude" aria-label="Latitude"><input type="number" required min="-180" max="180" step="any" placeholder="Longitude" aria-label="Longitude">' : ""}<button class="primary">${manual ? "Preview" : "Use My Location"}</button><button type="reset">Clear</button></form><output></output><section><div id="smMap" aria-label="Map preview"></div><div class="smMapTools"><button id="smCopy" hidden>Copy coordinates</button><button id="smTiles">Load street tiles</button></div><p id="smMapNote" aria-live="polite"></p></section>`,
     );
     function renderMap(point, source, accuracy) {
+      if (integrated) {
+        clearPoint();
+        const map = networkMap.snmkLeaflet;
+        if (!point || !map) return;
+        home = { center: map.getCenter(), zoom: map.getZoom() };
+        pointLayer = L.layerGroup().addTo(map);
+        const marker = L.circleMarker(point, { radius: 9, weight: 3, color: "#fff",
+          fillColor: "#0284c7", fillOpacity: 1 }).bindPopup(source).addTo(pointLayer);
+        if (accuracy > 0) L.circle(point, { radius: accuracy, weight: 1 }).addTo(pointLayer);
+        map.setView(point, Math.min(13, map.getMaxZoom()), { animate: false });
+        marker.openPopup();
+        clearButton = document.createElement("button");
+        clearButton.className = "btn btn-secondary";
+        clearButton.textContent = "Clear marker";
+        clearButton.type = "button";
+        clearButton.onclick = () => {
+          if (mode === 2 || mode === 7) $("form").reset();
+          else clearPoint();
+        };
+        networkMap.before(clearButton);
+        return;
+      }
       leaf?.remove();
       leaf = null;
       const box = $("#smMap");
@@ -406,7 +453,13 @@ export function mount(view, legacy, network) {
         if (accuracy > 0) L.circle(point, { radius: accuracy }).addTo(leaf);
       }
     }
-    renderMap();
+    if (integrated) {
+      $("#smMap").closest("section").replaceWith($("#smCopy"));
+      const hint = document.createElement("p");
+      hint.textContent = "Street view shares the viewed area with OpenStreetMap. Choose offline mode to keep the area private.";
+      $("form").after(hint);
+    }
+    if (!integrated) renderMap();
     function empty() {
       reset();
       write("output", "");
@@ -459,6 +512,8 @@ export function mount(view, legacy, network) {
           }
         };
       }
+      if (integrated && networkMap.snmkLeaflet?.getMaxZoom() > 6 &&
+          !window.confirm("Display this location on the street map? OpenStreetMap will receive the viewed area. Cancel to keep it private.")) return;
       if (manual) {
         const [a, b] = all("input");
         show(
@@ -698,7 +753,22 @@ export function mount(view, legacy, network) {
     all("nav button").forEach((b) =>
       b.setAttribute("aria-pressed", String(Number(b.dataset.mode) === i)),
     );
-    const net = i === 6 || i === 9;
+    const docked = integrated && [0, 1, 2, 7, 9].includes(i);
+    if (integrated) {
+      if (!docked || i === 9) clearPoint();
+      legacy.classList.toggle("snmk-unified", docked);
+      root.classList.toggle("snmk-dock", docked);
+      if (docked) {
+        side.prepend(root);
+        legacy.hidden = false;
+        window.switchMapTab("overview");
+        window.initMapLeaflet();
+        requestAnimationFrame(() => networkMap.snmkLeaflet?.invalidateSize({ pan: false }));
+      } else view.prepend(root);
+      for (const b of shortcuts.querySelectorAll("button"))
+        b.setAttribute("aria-pressed", String(Number(b.dataset.tool) === i));
+    }
+    const net = i === 6 || i === 9 || docked;
     legacy.hidden = !net;
     shortcuts.hidden = !net;
     shortcuts.style.display = net ? "flex" : "none";
@@ -714,7 +784,7 @@ export function mount(view, legacy, network) {
         );
       history.pushState(null, "", url);
     }
-    if (net) {
+    if (i === 6 || i === 9) {
       network().catch(() => status("Network information unavailable"));
       window.switchMapTab(i === 6 ? "geolocation" : "overview");
       return;
@@ -769,7 +839,7 @@ export function mount(view, legacy, network) {
   });
   watcher.observe(view, { attributes: true, attributeFilter: ["class"] });
   const sw = document.getElementById("topbarWorkspaceSelect"),
-    onSwitch = () => change(0);
+    onSwitch = () => { clearPoint(); change(0); };
   sw?.addEventListener("change", onSwitch);
   dispose = () => {
     watcher.disconnect();
@@ -777,6 +847,9 @@ export function mount(view, legacy, network) {
     reset();
     cleanup();
     leaf?.remove();
+    clearPoint();
+    legacy.classList.remove("snmk-unified");
+    grid?.classList.remove("snmk-map-layout");
     shortcuts.remove();
     root.remove();
     dispose = () => {};
@@ -785,7 +858,7 @@ export function mount(view, legacy, network) {
   change(
     Math.max(
       0,
-      tabs.findIndex((t) => t.toLowerCase().replaceAll(" ", "-") === link),
+      !link && integrated ? 9 : tabs.findIndex((t) => t.toLowerCase().replaceAll(" ", "-") === link),
     ),
     false,
   );
