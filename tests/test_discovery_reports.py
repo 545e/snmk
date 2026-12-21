@@ -117,17 +117,41 @@ def test_report_routes_respect_selected_mode(saved_reports):
             assert b"Path fuzzing: 210" in xml and b"/record-" not in xml
 
 
-def test_pdf_from_saved_assessment_includes_every_page_and_no_other_scan(saved_reports):
-    reader = pytest.importorskip("pypdf").PdfReader
+def test_pdf_from_saved_assessment_includes_every_page_and_no_other_scan(saved_reports, monkeypatch):
+    # Inspect the final ReportLab layout pass even without an optional PDF reader.
+    from reportlab.pdfgen.canvas import Canvas
+
+    rendered = []
+    show_page = Canvas.showPage
+
+    def capture(canvas):
+        if canvas.getPageNumber() == 1:
+            rendered.clear()
+        content = canvas.getCurrentPageContent()
+        rendered.append(content.replace(r"\(", "(").replace(r"\)", ")"))
+        return show_page(canvas)
+
+    monkeypatch.setattr(Canvas, "showPage", capture)
+
+    def checked_pages(response):
+        assert response.status_code == 200
+        assert response.content.startswith(b"%PDF") and response.content.rstrip().endswith(b"%%EOF")
+        assert rendered
+        try:
+            from pypdf import PdfReader
+        except ImportError:
+            return list(rendered)
+        return [page.extract_text() for page in PdfReader(BytesIO(response.content)).pages]
+
     client, sid = saved_reports
     url = f"/api/scans/{sid}/report?format=pdf"
     pdf = client.get(url + "&mode=combined")
-    pages = [page.extract_text() for page in reader(BytesIO(pdf.content)).pages]
+    pages = checked_pages(pdf)
     text = "\n".join(pages)
     assert "Path fuzzing (210)" in text and "/record-204" in text
     assert "host-16.example.invalid" in text and "/search" in text
     assert "other.example.invalid" not in text and "hiddenValue" not in text
     assert all("HTTP" in page and "Bytes" in page for page in pages if "/record-" in page)
     executive = client.get(url + "&mode=executive")
-    summary = reader(BytesIO(executive.content)).pages[0].extract_text()
+    summary = checked_pages(executive)[0]
     assert "210" in summary and "Path fuzzing" in summary and "/record-" not in summary

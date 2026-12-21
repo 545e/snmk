@@ -167,7 +167,7 @@ async function loadMapHeaderAndCards() {
                 }
 
                 // Update Leaflet marker with public IP location
-                if (geo.latitude && geo.longitude && mapLeafletInstance) {
+                if (Number.isFinite(geo.latitude) && Number.isFinite(geo.longitude) && mapLeafletInstance) {
                     updateMapVantagePoint(geo.latitude, geo.longitude, publicIp, isp.isp, geo.city);
                 }
             } else {
@@ -845,17 +845,17 @@ function initMapLeaflet() {
     }
 
     try {
-        mapLeafletInstance = L.map('mapLeafletContainer').setView([20.0, 0.0], 2);
-        // OpenStreetMap tiles are keyless and always available; the
-        // .map-tiles-dark CSS filter renders them in the SOC dark theme.
-        // CARTO's basemaps now return "API KEY REQUIRED" watermarked tiles
-        // unless a key is configured, so they are no longer used.
-        const baseTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap contributors',
-            maxZoom: 19,
-            className: 'map-tiles-dark'
-        });
-        baseTiles.addTo(mapLeafletInstance);
+        const tools = document.createElement('div');
+        tools.className = 'smMapTools';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-secondary';
+        button.textContent = 'Load street tiles';
+        const note = document.createElement('span');
+        note.setAttribute('role', 'status');
+        tools.append(button, note);
+        container.after(tools);
+        mapLeafletInstance = window.snmkBaseMap(container, button, note);
         setTimeout(() => { if (mapLeafletInstance) mapLeafletInstance.invalidateSize(); }, 250);
     } catch (err) {
         console.error("[MAP] Leaflet initialization error:", err);

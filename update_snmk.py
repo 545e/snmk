@@ -34,7 +34,22 @@ def tracked_count():
     return len(entries)
 
 
+def lock_path():
+    return Path(git("rev-parse", "--absolute-git-dir")) / "snmk-update.lock"
+
+
+def check_checkout():
+    if git("branch", "--show-current") != "main":
+        raise RuntimeError("Switch to main first. Your current branch was left untouched.")
+    tracked_count()
+    changes = git_bytes("status", "--porcelain", "-z", "--untracked-files=no")
+    if any(row and not row.startswith(b" D ") for row in changes.split(b"\0")):
+        raise RuntimeError("Save staged or modified local changes first. Nothing was reset.")
+
+
 def synchronize(target):
+    # Fetch may take minutes. Recheck before writing into the working tree.
+    check_checkout()
     # Only materialize absent files. Without --force, checkout-index refuses an
     # existing path even if a user recreated it after the missing-file check.
     missing = git_bytes("ls-files", "--deleted", "-z")
@@ -59,12 +74,7 @@ def prepare():
     origin = git("remote", "get-url", "origin")
     if not re.fullmatch(r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)545e/snmk(?:\.git)?/?", origin, re.I):
         raise RuntimeError("Expected origin to point to github.com/545e/snmk.")
-    if git("branch", "--show-current") != "main":
-        raise RuntimeError("Switch to main first. Your current branch was left untouched.")
-    tracked_count()
-    changes = git_bytes("status", "--porcelain", "-z", "--untracked-files=no")
-    if any(row and not row.startswith(b" D ") for row in changes.split(b"\0")):
-        raise RuntimeError("Save staged or modified local changes first. Nothing was reset.")
+    check_checkout()
     git("fetch", "--no-tags", "origin", "refs/heads/main:refs/remotes/origin/main")
     target = git("rev-parse", "refs/remotes/origin/main")
     if git("merge-base", "HEAD", target) != git("rev-parse", "HEAD"):
@@ -187,7 +197,7 @@ if __name__ == "__main__":
             raise RuntimeError("Use Update-SNMK.bat on Windows.")
         import msvcrt
 
-        with (ROOT / ".git" / "snmk-update.lock").open("a+b") as lock:
+        with lock_path().open("a+b") as lock:
             msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
             update()
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, psutil.Error) as exc:
