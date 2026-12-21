@@ -68,11 +68,23 @@ with sync_playwright() as pw:
     p.context.set_geolocation({"latitude": 0, "longitude": 0, "accuracy": 10})
     p.click("#snmkMap .primary")
     p.wait_for_selector("text=Browser device location", state="attached")
+    p.wait_for_selector("#smMap .smMapEmpty")
+    p.route("https://tile.openstreetmap.org/**", lambda route: route.abort())
+    p.click("#smTiles")
+    p.wait_for_selector("#smMap .smMapError")
+    assert p.locator("#smMap .smMapError").count() == 1
+    p.click("#snmkMap button[type=reset]")
+    p.click("#snmkMap .primary")
+    p.wait_for_selector("#smMap .smMapEmpty")
+    assert p.locator("#smMap .smMapError").count() == 0
     p.click('#snmkMap nav [data-mode="5"]')
     assert "Browser device location" not in p.locator("#snmkMap").inner_text()
     for i in (4, 3, 7, 8, 10, 11, 9, 0):
         if i > 5:
             p.click("#snmkMap summary")
+            assert p.locator(".smNavGroup h2").all_text_contents() == [
+                "Location", "Authorized tools", "Network and reports"
+            ]
         p.click('#snmkMap nav [data-mode="' + str(i) + '"]')
         assert p.locator("#viewMap .map-workspace").is_visible() == (i == 9)
     b.close()
