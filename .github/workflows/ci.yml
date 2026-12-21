@@ -2,7 +2,7 @@ name: SNMK Cross-Platform CI & Verification Pipeline
 
 on:
   push:
-    branches: [ main, generation-2-complete-modernization ]
+    branches: [ main, generation-2-complete-modernization, feature/snmk-map-mobile-email-v3 ]
   pull_request:
     branches: [ main, generation-2-complete-modernization ]
 
