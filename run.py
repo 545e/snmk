@@ -166,6 +166,9 @@ if __name__ == "__main__":
     try:
         with open(pid_file, "w", encoding="utf-8") as f:
             f.write(str(os.getpid()))
+        if os.environ.get("SNMK_UPDATER") == "1":
+            with open(pid_file + ".launch.pid", "w", encoding="ascii") as info:
+                info.write(f"{os.getpid()} {actual_port}")
     except Exception:
         logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
 
@@ -173,6 +176,11 @@ if __name__ == "__main__":
         # Start Uvicorn
         uvicorn.run("web.server:app", host=host, port=actual_port, log_level="info", server_header=False)
     finally:
+        if os.environ.get("SNMK_UPDATER") == "1":
+            try:
+                os.remove(pid_file + ".launch.pid")
+            except OSError:
+                logging.getLogger(__name__).debug("Could not remove updater port record")
         if os.path.exists(pid_file):
             try:
                 os.remove(pid_file)
