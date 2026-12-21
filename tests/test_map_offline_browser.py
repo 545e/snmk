@@ -43,6 +43,7 @@ def test_offline_map_consent_and_recovery():
         page.goto("http://localhost/?mapMode=coordinates#/map")
         expect(page.locator("#currentBreadcrumb")).to_have_text("MAP / Coordinates")
         page.wait_for_function("document.querySelector('img.snmk-world')?.naturalWidth > 0")
+        page.wait_for_function("document.querySelector('img.snmk-world').getBoundingClientRect().width > 400")
         assert page.locator("img.snmk-world").bounding_box()["width"] > 400
         page.get_by_label("Latitude").fill("0")
         page.get_by_label("Longitude").fill("0")

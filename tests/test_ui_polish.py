@@ -387,9 +387,11 @@ def test_health_center_panel_is_wired_and_escaped():
 
 
 def test_map_basemap_is_keyless():
-    assert "basemaps.cartocdn.com" not in MAP_JS
-    assert "https://tile.openstreetmap.org/{z}/{x}/{y}.png" in MAP_JS
-    assert "map-tiles-dark" in MAP_JS
+    basemap = (STATIC / "map-basemap.js").read_text(encoding="utf-8")
+    assert "window.snmkBaseMap(" in MAP_JS
+    assert "basemaps.cartocdn.com" not in MAP_JS + basemap
+    assert "https://tile.openstreetmap.org/{z}/{x}/{y}.png" in basemap
+    assert "map-tiles-dark" in basemap
     assert ".map-tiles-dark" in ENHANCE_CSS
 
 

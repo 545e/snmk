@@ -1,6 +1,8 @@
 /* Local overview. External tiles are requested only by the explicit button. */
 window.snmkBaseMap = function (container, button, note) {
   const bounds = [[-85.05112878, -180], [85.05112878, 180]];
+  // Dynamic workspace CSS may finish loading after Leaflet calculates its zoom.
+  if (!container.clientHeight) container.style.height = "clamp(300px, 42vh, 510px)";
   const map = L.map(container, {
     zoomAnimation: false,
     minZoom: 0, maxZoom: 6, zoomSnap: 0.1, scrollWheelZoom: false,
@@ -11,7 +13,10 @@ window.snmkBaseMap = function (container, button, note) {
     className: "snmk-world",
   }).addTo(map);
   let tiles;
-  map.fitBounds([[-55, -175], [72, 175]], { animate: false });
+  const fitWorld = () => map.fitBounds([[-55, -175], [72, 175]], { animate: false });
+  fitWorld();
+  let followWorld = true;
+  map.on("movestart", () => { followWorld = false; });
   note.textContent = "Offline overview · Approximate coastlines. Loading street tiles shares the viewed area with OpenStreetMap.";
   const offline = (failed) => {
     const center = map.getCenter();
@@ -29,6 +34,7 @@ window.snmkBaseMap = function (container, button, note) {
     map.setMaxZoom(19);
     const layer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "© OpenStreetMap contributors", maxZoom: 19, noWrap: true,
+      className: "map-tiles-dark",
     });
     tiles = layer;
     button.textContent = "Use offline map";
@@ -43,7 +49,13 @@ window.snmkBaseMap = function (container, button, note) {
     note.textContent = "The local map image is missing. Check your installation. Street tiles share the viewed area with OpenStreetMap.";
   });
   const observer = new ResizeObserver(() => {
-    if (container.clientWidth && container.clientHeight) map.invalidateSize({ animate: false });
+    if (!container.clientWidth || !container.clientHeight) return;
+    const refit = followWorld && !tiles;
+    map.invalidateSize({ animate: false });
+    if (refit) {
+      fitWorld();
+      followWorld = true;
+    }
   });
   observer.observe(container);
   map.on("unload", () => {
