@@ -14,7 +14,7 @@ def test_full_app_map_assets_and_readiness():
     assert page.status_code == 200
     assert 'id="viewMap"' in page.text
     assert "map.js" in page.text
-    for filename in ("map.js", "map-workspace.js", "map-workspace.css", "map-privacy.webp"):
+    for filename in ("map.js", "map-basemap.js", "map-world.svg", "map-workspace.js", "map-workspace.css", "map-privacy.webp"):
         asset = client.get("/static/" + filename)
         assert asset.status_code == 200, filename
         assert asset.content
