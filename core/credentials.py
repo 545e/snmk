@@ -128,9 +128,8 @@ class CredentialManager:
             )
             key = base64.urlsafe_b64encode(kdf.derive(self._master_key))
             return Fernet(key)
-        except ImportError:
-            # Fallback if cryptography is not available: HMAC-SHA256 XOR stream cipher
-            return None
+        except ImportError as exc:
+            raise RuntimeError("The cryptography package is required for secret storage.") from exc
 
     def encrypt(self, plaintext: str) -> tuple[str, str]:
         """Encrypts plaintext string. Returns (ciphertext_b64, salt_b64)."""
