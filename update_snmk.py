@@ -94,6 +94,10 @@ def ready(proc, timeout=90):
             raise RuntimeError("Server exited. Check the server console and any existing SNMK instance.")
         # Windows virtual environments can launch a separate interpreter process.
         owner = current_server()
+        # On macOS, psutil can omit interpreter arguments for a process we
+        # just launched. The passed process is still a trusted child here.
+        if not owner and proc.is_running():
+            owner = proc
         if not owner or (owner != proc and owner not in proc.children(recursive=True)):
             time.sleep(0.5)
             continue
