@@ -12,6 +12,9 @@
     let mmTiles = null;
     let mmLayerGroup = null;
     let mmGraticuleGroup = null;
+    let mmTrailGroup = null;
+    let mmTrackTrail = [];
+    let mmTrackDistance = 0;
     let mmWatchId = null;
     let mmLastMetadata = null;
     let mmLastRecord = null;
@@ -116,8 +119,13 @@
         mmMap.createPane('mmGrid');
         mmMap.getPane('mmGrid').style.zIndex = 350;
         mmMap.getPane('mmGrid').style.pointerEvents = 'none';
+        // The live-tracking trail sits above the grid but below the marker.
+        mmMap.createPane('mmTrail');
+        mmMap.getPane('mmTrail').style.zIndex = 390;
+        mmMap.getPane('mmTrail').style.pointerEvents = 'none';
         mmLayerGroup = L.layerGroup().addTo(mmMap);
         mmGraticuleGroup = L.layerGroup().addTo(mmMap);
+        mmTrailGroup = L.layerGroup().addTo(mmMap);
         L.control.scale({ imperial: false, maxWidth: 120 }).addTo(mmMap);
         mmAddCoordReadout();
         mmMap.on('moveend zoomend', mmDrawGraticule);
@@ -336,6 +344,25 @@
         return marker;
     }
 
+    // Manual coordinate entry: purely local, so a known point never needs the
+    // geocoding provider.
+    window.mmShowManualCoords = function () {
+        const raw = (($('mmCoordInput') || {}).value || '').trim();
+        const match = raw.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+        if (!match) { setStatus('Enter coordinates as "lat, lon" in decimal degrees.', 'error'); return; }
+        const lat = parseFloat(match[1]);
+        const lon = parseFloat(match[2]);
+        if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+            setStatus('Coordinates out of range (lat -90..90, lon -180..180).', 'error');
+            return;
+        }
+        mmShowPoint(lat, lon, {
+            color: '#f59e0b', zoom: 14,
+            popup: `Entered coordinates<br>${lat.toFixed(6)}, ${lon.toFixed(6)}`,
+        });
+        setStatus('Coordinates shown locally. No network request was made.', 'success');
+    };
+
     function mmShowCountry(iso) {
         mmInitMap();
         if (!mmMap) return;
@@ -367,6 +394,17 @@
     // button funnel through it so the two maps in the MAP view never disagree.
     window.mmShowGps = function (coords) {
         if (!coords) return null;
+        // While live tracking, keep the previous reading as part of the trail.
+        // Duplicate readings (same position repeated by the browser) are not
+        // counted as movement.
+        if (mmWatchId !== null && mmLastGps) {
+            const moved = mmDistanceMeters(mmLastGps, coords);
+            if (moved > 1) {
+                mmTrackDistance += moved;
+                mmTrackTrail.push({ latitude: mmLastGps.latitude, longitude: mmLastGps.longitude });
+                if (mmTrackTrail.length > 500) mmTrackTrail.shift();
+            }
+        }
         mmLastGps = {
             latitude: coords.latitude, longitude: coords.longitude,
             accuracy: coords.accuracy ?? null, altitude: coords.altitude ?? null,
@@ -377,6 +415,17 @@
         mmRenderGps();
         return mmLastGps;
     };
+
+    // Great-circle distance in metres (haversine).
+    function mmDistanceMeters(a, b) {
+        const R = 6371000;
+        const rad = Math.PI / 180;
+        const dLat = (b.latitude - a.latitude) * rad;
+        const dLon = (b.longitude - a.longitude) * rad;
+        const h = Math.sin(dLat / 2) ** 2 +
+            Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(h));
+    }
 
     window.mmUseMyLocation = function () {
         if (!navigator.geolocation) { setStatus('Geolocation is not supported by this browser.', 'error'); return; }
@@ -392,7 +441,7 @@
             }
             setStatus('Browser device location acquired.', 'success');
         }, (err) => {
-            const reasons = { 1: 'permission denied', 2: 'position unavailable', 3: 'timeout' };
+            const reasons = { 1: 'permission denied - allow location for this site in the browser', 2: 'position unavailable - check the OS location service', 3: 'timeout - try again' };
             setStatus('Location unavailable: ' + (reasons[err.code] || err.message), 'error');
         }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
     };
@@ -417,6 +466,9 @@
         if (!navigator.geolocation) { setStatus('Geolocation is not supported by this browser.', 'error'); return; }
         if (!window.isSecureContext) { setStatus('Geolocation requires HTTPS or http://127.0.0.1 (insecure context).', 'error'); return; }
         mmRevealMapCard();
+        mmTrackTrail = [];
+        mmTrackDistance = 0;
+        if (mmTrailGroup) mmTrailGroup.clearLayers();
         mmWatchId = navigator.geolocation.watchPosition((pos) => {
             const gps = window.mmShowGps(pos.coords);
             if (gps && typeof window.applyDeviceCoords === 'function') {
@@ -424,7 +476,7 @@
             }
             setStatus('Live browser location updated.', 'success');
         }, (err) => {
-            const reasons = { 1: 'permission denied', 2: 'position unavailable', 3: 'timeout' };
+            const reasons = { 1: 'permission denied - allow location for this site in the browser', 2: 'position unavailable - check the OS location service', 3: 'timeout - try again' };
             if (mmWatchId !== null) navigator.geolocation.clearWatch(mmWatchId);
             mmWatchId = null;
             mmUpdateTrackButton();
@@ -443,6 +495,17 @@
             color: '#3b82f6', accuracy: gps.accuracy, zoom: 14,
             popup: `Browser device location<br>${gps.latitude.toFixed(6)}, ${gps.longitude.toFixed(6)} (${safe(accuracyLabel)})`,
         });
+        if (mmTrailGroup) {
+            mmTrailGroup.clearLayers();
+            if (mmTrackTrail.length) {
+                const points = mmTrackTrail
+                    .concat([{ latitude: gps.latitude, longitude: gps.longitude }])
+                    .map((p) => [p.latitude, p.longitude]);
+                mmTrailGroup.addLayer(L.polyline(points, {
+                    pane: 'mmTrail', color: '#38bdf8', weight: 3, opacity: 0.7, dashArray: '6 4', interactive: false,
+                }));
+            }
+        }
         if (!mmMap) return;
         // Label the pin even when no tiles are approved: without a basemap the
         // dot alone gives the user nothing to verify the position against.
@@ -461,6 +524,12 @@
             if (gps.altitude !== null && gps.altitude !== undefined) rows.push(`<div><strong>Altitude:</strong> ${gps.altitude} m</div>`);
             if (gps.heading !== null && gps.heading !== undefined) rows.push(`<div><strong>Heading:</strong> ${gps.heading}\u00b0</div>`);
             if (gps.speed !== null && gps.speed !== undefined) rows.push(`<div><strong>Speed:</strong> ${gps.speed} m/s</div>`);
+            if (mmTrackTrail.length) {
+                const dist = mmTrackDistance >= 1000
+                    ? (mmTrackDistance / 1000).toFixed(2) + ' km'
+                    : Math.round(mmTrackDistance) + ' m';
+                rows.push(`<div><strong>Track:</strong> ${mmTrackTrail.length + 1} points, ${dist}</div>`);
+            }
             rows.push(`<div><strong>Timestamp:</strong> ${safe(gps.timestamp)}</div>`);
             geo.innerHTML = rows.join('');
         }
@@ -499,6 +568,9 @@
             mmWatchId = null;
             if (typeof mmUpdateTrackButton === 'function') mmUpdateTrackButton();
         }
+        mmTrackTrail = [];
+        mmTrackDistance = 0;
+        if (mmTrailGroup) mmTrailGroup.clearLayers();
         if (mmLayerGroup) mmLayerGroup.clearLayers();
         if (mmMap) mmMap.closePopup();
         setText('mmKpiLocation', '\u2014');
