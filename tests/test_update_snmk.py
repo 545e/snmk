@@ -95,14 +95,34 @@ def test_ignored_collision_stops_update(repo):
     assert secret.read_text() == "private"
 
 
+def test_linked_worktree_lock(repo, monkeypatch):
+    linked = repo.parent / (repo.name + " linked")
+    updater.git("worktree", "add", "--detach", str(linked), "HEAD")
+    try:
+        with monkeypatch.context() as context:
+            context.setattr(updater, "ROOT", linked.resolve())
+            lock = updater.lock_path()
+            assert lock.parent.parent == (repo / ".git" / "worktrees").resolve()
+            assert lock.name == "snmk-update.lock"
+            with lock.open("a+b"):
+                assert lock.exists()
+    finally:
+        updater.git("worktree", "remove", str(linked))
+
+
+def test_branch_change_after_fetch_stops_repair(repo):
+    target = updater.prepare()
+    updater.git("checkout", "-b", "other")
+    with pytest.raises(RuntimeError, match="main"):
+        updater.synchronize(target)
+
+
 def test_foreign_pid_is_rejected(repo):
     (repo / ".swa.pid").write_text(str(psutil.Process().pid))
     with pytest.raises(RuntimeError, match="No process"):
         updater.current_server()
 
 
-# The restart path invokes the Windows updater contract; non-Windows jobs keep guard coverage only.
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows updater restart requires Windows process semantics")
 def test_update_and_restart(repo, monkeypatch):
     script = repo / "run.py"
     script.write_text(
