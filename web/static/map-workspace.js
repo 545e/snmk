@@ -1,6 +1,6 @@
 const css = document.createElement("link");
 css.rel = "stylesheet";
-css.href = "/static/map-workspace.css?v=3";
+css.href = "/static/map-workspace.css?v=4";
 document.head.append(css);
 const paths = [
   "M3 4l4-1 3 6-3 2q2 4 6 6l2-3 6 3-1 4C11 22 2 13 3 4Z",
@@ -232,7 +232,7 @@ export function mount(view, legacy, network) {
     };
   }
   function mobile() {
-    panel.innerHTML = `<article><strong>${icon(7)} Local validation</strong><h2>Mobile Number</h2><p>Check number format and numbering-plan information.</p><form><select aria-label="Country"><option value="IN">🇮🇳 India +91</option></select><input type="tel" placeholder="Mobile number" maxlength="40" aria-label="Mobile number" autocomplete="off" required><button class="primary">${icon(8)} Analyze Number</button><button type="reset">Clear</button></form><footer>${icon(9)} Processed on this SNMK server. No external lookup.</footer></article>
+    panel.innerHTML = `<article><strong>${icon(7)} Local validation</strong><h2>Mobile Number</h2><p id="smPhoneHint">Use the selected country for local numbers, or start with + and the country code.</p><form class="smPhoneForm"><select aria-label="Country"><option value="IN">🇮🇳 India +91</option></select><label class="smPhoneField">Mobile number<input type="tel" inputmode="tel" enterkeyhint="go" placeholder="Enter a mobile number" maxlength="40" aria-label="Mobile number" aria-describedby="smPhoneHint" autocomplete="off" required></label><button class="primary">${icon(8)} Analyze Number</button><button type="reset">Clear</button></form><footer>${icon(9)} Processed on this SNMK server. No external lookup.</footer></article>
 <div class="smGrid"><article><h2>Number details <small id="smState">Not checked</small></h2><div class="smMetrics">${metrics.map((m, i) => `<div><i>${icon([10, 11, 12, 13, 4, 14][i])}</i><div><label>${m}</label><b>—</b></div></div>`).join("")}</div><footer>Source: Local numbering metadata</footer><p id="smInfo"></p></article>
 <article class="smPrivacy"><h2>Location privacy</h2><img src="/static/map-privacy.webp" alt=""><h2>Location unknown</h2><p>A phone number cannot reveal a device’s current location.</p><button data-mode="2">Open GPS Location　→</button></article></div>`;
     const country = $("select"),
@@ -270,18 +270,30 @@ export function mount(view, legacy, network) {
       write("#smState", "Not checked");
       write("#smInfo", "");
     }
-    input.oninput = country.onchange = clear;
+    input.oninput = () => {
+      input.setCustomValidity("");
+      clear();
+    };
+    country.onchange = clear;
     form.onreset = () => {
       clear();
+      input.setCustomValidity("");
       country.value = "IN";
       input.focus();
     };
     form.onsubmit = async (e) => {
       e.preventDefault();
       clear();
+      const number = input.value.trim();
+      if (!/\d/.test(number)) {
+        input.setCustomValidity("Enter a mobile number containing digits.");
+        input.reportValidity();
+        input.focus();
+        return;
+      }
       const r = await api("mobile", {
         region: country.value,
-        number: input.value,
+        number,
       });
       if (!r) return;
       input.value = "";
