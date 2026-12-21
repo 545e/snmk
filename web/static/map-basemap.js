@@ -38,7 +38,7 @@ window.snmkBaseMap = function (container, button, note) {
   note.textContent = "Offline overview · Approximate coastlines. Loading street tiles shares the viewed area with OpenStreetMap.";
   if (network) note.textContent = "Show streets via OpenStreetMap. This shares the viewed area and saves your choice in this browser.";
   const offline = (failed) => {
-    remember(false);
+    if (!failed) remember(false);
     const center = map.getCenter();
     map.stop();
     if (tiles) map.removeLayer(tiles);
@@ -66,7 +66,13 @@ window.snmkBaseMap = function (container, button, note) {
     layer.on("tileerror", () => { failed++; });
     layer.on("load", () => {
       if (tiles !== layer) return;
-      if (!loaded && failed) return offline(true);
+      if (!loaded && failed) {
+        // Leaflet still uses the layer's map after dispatching its load event.
+        queueMicrotask(() => {
+          if (tiles === layer && !loaded && failed) offline(true);
+        });
+        return;
+      }
       if (loaded) {
         remember(true);
         note.textContent = failed
