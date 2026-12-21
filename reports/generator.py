@@ -14,6 +14,8 @@ from typing import List, Dict, Any
 from urllib.parse import urlparse
 from core.models import ScanJob, VulnerabilityFinding, Severity
 from core.time_utils import format_dual_timestamp
+from core.app_security import redact_sensitive_evidence
+from reports.discovery import NOTE, discovery_summary, discovery_tables, report_url
 
 _SNMK_SHIELD_SVG = (
     '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">'
@@ -285,13 +287,14 @@ class ReportGenerator:
             ET.SubElement(f_el, "remediation").text = str(f.remediation_advice or "")
         return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode")
 
-    def generate_markdown(self) -> str:
+    def generate_markdown(self, mode: str = "technical") -> str:
+        show_details, _ = self._normalize_mode(mode)
         s = self.scan
         posture = self._compute_posture()
         ts_info = format_dual_timestamp()
         lines = [
             "# SNMK Autonomous Cybersecurity Penetration Test Report",
-            f"**Target:** `{s.target_url}`  ",
+            f"**Target:** `{report_url(s.target_url)}`  ",
             f"**Scan ID:** `{s.id}`  ",
             f"**Generated:** `{ts_info['combined']}`  ",
             f"**Security Grade:** `{posture['grade']}` ({posture['score']}/100) — {posture['risk']}  ",
@@ -300,8 +303,7 @@ class ReportGenerator:
             f"**Completed At:** `{s.completed_at or 'In Progress'}`  ",
             "",
             "## Executive Summary",
-            f"An autonomous dynamic security assessment was performed against `{s.target_url}`. "
-            f"A total of **{len(self.findings)}** verified security findings were identified with reproducible proofs-of-concept.",
+            f"This assessment recorded **{len(self.findings)}** findings.",
             "",
             "| Severity | Count |",
             "| :--- | :--- |",
@@ -314,42 +316,21 @@ class ReportGenerator:
             "---"
         ]
 
-        # Add Subdomains if any
-        if s.recon_data and s.recon_data.subdomains:
-            lines.extend([
-                "## Discovered Subdomains & Assets (OWASP Amass Engine)",
-                "",
-                "| Subdomain | IP Address | CNAME / Alias | Status | Server | Sources | Takeover Risk |",
-                "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |"
-            ])
-            for sub in s.recon_data.subdomains:
-                name = sub.get("subdomain", "") if isinstance(sub, dict) else str(sub)
-                ip = sub.get("ip", "N/A") if isinstance(sub, dict) else "N/A"
-                cname = sub.get("cname", "--") if isinstance(sub, dict) else "--"
-                st = sub.get("status", "N/A") if isinstance(sub, dict) else "N/A"
-                if str(st) in ["401", "403"]:
-                    st = "Protected"
-                elif str(st) in ["404", "500", "502", "503"]:
-                    st = "Resolved"
-                srv = sub.get("server", "N/A") if isinstance(sub, dict) else "N/A"
-                srcs = ", ".join(sub.get("sources", [])) if isinstance(sub, dict) and sub.get("sources") else "OSINT"
-                takeover = "**CRITICAL**" if (isinstance(sub, dict) and sub.get("takeover_risk")) else "Clean"
-                lines.append(f"| `{name}` | `{ip}` | `{cname}` | `{st}` | {srv} | {srcs} | {takeover} |")
-            lines.extend(["", "---"])
-
-        # Add Fuzzed Assets if any (Zero FP: only 200/30x valid endpoints)
-        if s.recon_data and s.recon_data.fuzzing_results:
-            valid_fuzz = [p for p in s.recon_data.fuzzing_results if p.get('status') in [200, 301, 302, 307, 308] and p.get('status') not in [400, 401, 403, 404, 405, 500, 502, 503, 504]]
-            if valid_fuzz:
-                lines.extend([
-                    f"## Discovered Endpoints & Verified Assets ({len(valid_fuzz)})",
-                    "",
-                    "| Path | Status | Content Length | Title / Classification |",
-                    "| :--- | :--- | :--- | :--- |"
-                ])
-                for p in valid_fuzz:
-                    lines.append(f"| `{p.get('path')}` | `{p.get('status')}` | `{p.get('content_length')} B` | {p.get('title') or 'Discovered'} |")
-                lines.extend(["", "---"])
+        tables = discovery_tables(s.recon_data)
+        lines.extend(["## Discovery summary", "", discovery_summary(tables), "", NOTE, ""])
+        if not show_details:
+            return "\n".join(lines)
+        escapes = str.maketrans({char: f"&#{ord(char)};" for char in "|`[]*_"})
+        for table in tables:
+            if not table.rows:
+                continue
+            lines.extend([f"### {table.title} ({len(table.rows)})", "",
+                          "| " + " | ".join(table.headers) + " |",
+                          "| " + " | ".join([":---"] * len(table.headers)) + " |"])
+            for row in table.rows:
+                cells = [_html.escape(value).translate(escapes) for value in row]
+                lines.append("| " + " | ".join(cells) + " |")
+            lines.append("")
 
         lines.extend([
             "## Detailed Vulnerability Findings",
@@ -360,7 +341,7 @@ class ReportGenerator:
             lines.extend([
                 f"### {i}. [{f.severity.value}] {f.title}",
                 f"- **Detected Date:** `{f.created_at or format_dual_timestamp()['utc']}`",
-                f"- **Endpoint:** `{f.method} {f.endpoint}`",
+                f"- **Endpoint:** `{f.method} {report_url(f.endpoint)}`",
                 f"- **CVSS v3.1 Score:** `{f.cvss_score}` ({f.cvss_vector or 'N/A'})",
                 f"- **CWE:** `{f.cwe_id or 'CWE-Unknown'}` | **OWASP:** `{f.owasp_category or 'N/A'}`",
                 f"- **Status:** `{'Verified PoC' if f.verified else 'Candidate'}`",
@@ -369,7 +350,7 @@ class ReportGenerator:
                 "",
                 "**Proof of Concept (cURL):**",
                 "```bash",
-                f.poc_curl or f"curl -i '{f.endpoint}'",
+                f.poc_curl or 'No reproduction command recorded.',
                 "```",
                 "",
                 f"**PoC Technical Verification:**  \n{f.poc_explanation}",
@@ -437,7 +418,7 @@ class ReportGenerator:
         code_text = " · ".join(f"{name}: {count}" for name, count in sorted(dist["codes"].items()))
         rows = "".join(
             "<tr>"
-            f"<td><code>{_html.escape(str(o.get('endpoint_path') or ''))}</code></td>"
+            f"<td><code>{_html.escape(report_url(o.get('endpoint_path') or ''))}</code></td>"
             f"<td>{_html.escape(str(o.get('request_method') or ''))}</td>"
             f"<td>{_html.escape(self._http_status_label(o))}</td>"
             f"<td>{_html.escape(self._http_time_label(o))}</td>"
@@ -478,67 +459,34 @@ class ReportGenerator:
         low = sum(1 for f in self.findings if f.severity == Severity.LOW)
         info = sum(1 for f in self.findings if f.severity == Severity.INFO)
 
-        # Build Recon Section
-        recon_html = ""
-        if s.recon_data:
-            ips = s.recon_data.ip_addresses or []
-            ports = s.recon_data.open_ports or []
-            tech = s.recon_data.technologies or []
-            subs = s.recon_data.subdomains or []
-
-            recon_html = f"""
-            <div class="report-section">
-                <h2>1. Attack Surface & Network Reconnaissance</h2>
-                <div class="meta-grid">
-                    <div><strong>Exposed IPs:</strong> {', '.join(ips) if ips else 'None detected'}</div>
-                    <div><strong>Discovered Subdomains:</strong> {len(subs)} live hostnames</div>
-                    <div><strong>Open Ports:</strong> {', '.join([str(p.get('port', p)) for p in ports]) if ports else 'Standard Web (80, 443)'}</div>
-                    <div><strong>Technologies:</strong> {', '.join([t.get('name', str(t)) if isinstance(t, dict) else str(t) for t in tech[:8]]) if tech else 'N/A'}</div>
-                </div>
-            """
-            if subs:
-                recon_html += """
-                <table class="report-table">
-                    <thead><tr><th>Subdomain</th><th>IP Address</th><th>HTTP Status</th><th>Server</th></tr></thead>
-                    <tbody>
-                """
-                for sub in subs[:15]:
-                    name = sub.get("subdomain", "") if isinstance(sub, dict) else str(sub)
-                    ip = sub.get("ip", "N/A") if isinstance(sub, dict) else "N/A"
-                    st = sub.get("status", "N/A") if isinstance(sub, dict) else "N/A"
-                    if str(st) in ["401", "403"]:
-                        st = "Protected"
-                    elif str(st) in ["404", "500", "502", "503"]:
-                        st = "Resolved"
-                    srv = sub.get("server", "N/A") if isinstance(sub, dict) else "N/A"
-                    recon_html += f"<tr><td><code>{name}</code></td><td>{ip}</td><td>{st}</td><td>{srv}</td></tr>"
-                recon_html += "</tbody></table>"
-            recon_html += "</div>"
-
-        # Build Fuzzed Assets Section (Zero FP: only 200/30x valid endpoints)
-        fuzzer_html = ""
-        if s.recon_data and s.recon_data.fuzzing_results:
-            valid_fuzz = [p for p in s.recon_data.fuzzing_results if p.get('status') in [200, 301, 302, 307, 308] and p.get('status') not in [400, 401, 403, 404, 405, 500, 502, 503, 504]]
-            if valid_fuzz:
-                fuzzer_html = f"""
-                <div class="report-section">
-                    <h2>2. Discovered Endpoints & Verified Assets ({len(valid_fuzz)})</h2>
-                    <table class="report-table">
-                        <thead><tr><th>Discovered Path</th><th>HTTP Status</th><th>Content Size</th><th>Title / Classification</th></tr></thead>
-                        <tbody>
-                """
-                for p in valid_fuzz:
-                    status = p.get('status', 200)
-                    st_color = "#10b981" if status == 200 else "#3b82f6"
-                    fuzzer_html += f"""
-                    <tr>
-                        <td><code>{p.get('path')}</code></td>
-                        <td><span style="font-weight:700;color:{st_color};">{status}</span></td>
-                        <td>{p.get('content_length', 0)} bytes</td>
-                        <td>{p.get('title') or 'Public Asset'}</td>
-                    </tr>
-                    """
-                fuzzer_html += "</tbody></table></div>"
+        tables = discovery_tables(s.recon_data)
+        recon_html = (
+            '<div class="report-section"><h2>Discovery summary</h2>'
+            f"<p>{discovery_summary(tables)}</p><p>{NOTE}</p></div>"
+        )
+        if show_details and s.recon_data:
+            for table in tables:
+                if not table.rows:
+                    continue
+                headings = "".join(f'<th scope="col">{h}</th>' for h in table.headers)
+                rows = "".join(
+                    "<tr>" + "".join(f"<td>{_html.escape(cell)}</td>" for cell in row) + "</tr>"
+                    for row in table.rows
+                )
+                recon_html += (
+                    f'<h3>{table.title} ({len(table.rows)})</h3>'
+                    f'<table class="report-table" style="overflow-wrap:anywhere"><thead><tr>{headings}</tr>'
+                    f'</thead><tbody>{rows}</tbody></table>'
+                )
+            recon = s.recon_data
+            for label, values in (
+                ("IP addresses", recon.ip_addresses),
+                ("Open ports", [p.get("port") for p in recon.open_ports]),
+                ("Technologies", [t.get("name") for t in recon.technologies]),
+            ):
+                recorded = ", ".join(_html.escape(str(v)) for v in values if v)
+                if recorded:
+                    recon_html += f"<p><strong>{label}</strong> {recorded}</p>"
 
         # Executive summary + business risk heatmap (same snapshot as technical).
         exec_html = ""
@@ -568,14 +516,14 @@ class ReportGenerator:
                 "<tr>"
                 f"<td>{i}</td><td>{_html.escape(str(f.title))}</td>"
                 f"<td>{f.severity.value}</td><td>{float(getattr(f, 'cvss_score', 0) or 0):.1f}</td>"
-                f"<td><code>{_html.escape(str(f.endpoint or ''))}</code></td>"
+                f"<td><code>{_html.escape(report_url(f.endpoint or ''))}</code></td>"
                 "</tr>"
                 for i, f in enumerate(top_findings, 1)
             )
             exec_html = f"""
             <div class="report-section" id="executive-summary">
                 <h2>Executive Summary</h2>
-                <p>This assessment of <strong>{_html.escape(str(s.target_url))}</strong> identified
+                <p>This assessment of <strong>{_html.escape(report_url(s.target_url))}</strong> identified
                    <strong>{len(self.findings)}</strong> findings. The overall security posture is
                    <strong>Grade {posture['grade']} ({posture['score']}/100)</strong>.</p>
                 <div class="meta-grid">
@@ -614,10 +562,10 @@ class ReportGenerator:
             # Finding fields come from scanned targets, so they are untrusted:
             # everything is escaped before it enters the report HTML.
             search_blob = _html.escape(
-                f"{f.title} {f.endpoint} {f.severity.value} {f.cwe_id or ''} {f.owasp_category or ''}".lower(),
+                f"{f.title} {report_url(f.endpoint)} {f.severity.value} {f.cwe_id or ''} {f.owasp_category or ''}".lower(),
                 quote=True,
             )
-            poc_html = _html.escape(str(f.poc_curl or f"curl -i '{f.endpoint}'"))
+            poc_html = _html.escape(str(f.poc_curl or 'No reproduction command recorded.'))
             patch_html = (
                 f'<pre class="code-box patch"><code>{_html.escape(str(f.remediation_patch))}</code></pre>'
                 if f.remediation_patch else ""
@@ -631,7 +579,7 @@ class ReportGenerator:
                 </div>
                 <div class="finding-meta">
                     <strong>Finding ID:</strong> <code>{_html.escape(report_id)}</code> (internal ref <code>{_html.escape(str(f.id))}</code>) |
-                    <strong>Endpoint:</strong> <code>{_html.escape(str(f.method))} {_html.escape(str(f.endpoint))}</code> | 
+                    <strong>Endpoint:</strong> <code>{_html.escape(str(f.method))} {_html.escape(report_url(f.endpoint))}</code> |
                     <strong>OWASP:</strong> {_html.escape(str(f.owasp_category or 'N/A'))} | 
                     <strong>CWE:</strong> {_html.escape(str(f.cwe_id or 'N/A'))} | 
                     <strong>Detected:</strong> {_html.escape(str(f.created_at or format_dual_timestamp()['utc']))}
@@ -642,7 +590,7 @@ class ReportGenerator:
                 <pre class="code-box"><code>{poc_html}</code></pre>
 
                 <h4>Technical Verification</h4>
-                <p>{_html.escape(str(f.poc_explanation or 'Verified via dynamic probe.'))}</p>
+                <p>{_html.escape(str(f.poc_explanation or 'No validation notes recorded.'))}</p>
 
                 <h4>Remediation Guidance</h4>
                 <p>{_html.escape(str(f.remediation_advice or ''))}</p>
@@ -685,7 +633,7 @@ class ReportGenerator:
 """
 
         if show_details:
-            empty_note = '<p style="color: #10b981; padding: 20px 0;">No active vulnerabilities detected during this assessment session.</p>'
+            empty_note = '<p>No findings were saved for this assessment.</p>'
             findings_section = (
                 '<div class="report-section">'
                 f"<h2>Detailed Penetration Test Findings ({len(self.findings)})</h2>"
@@ -703,7 +651,7 @@ class ReportGenerator:
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SWA AI Executive Security Assessment - {s.target_url}</title>
+    <title>SNMK Assessment - {_html.escape(report_url(s.target_url))}</title>
     <style>
         :root {{
             --bg-page: #0d1117;
@@ -993,7 +941,7 @@ class ReportGenerator:
                     <span class="brand-tag">Cybersecurity Audit Report</span>
                 </div>
                 <div class="target-sub">
-                    Target: <strong>{_html.escape(str(s.target_url))}</strong> | Audit ID: <code>{_html.escape(str(s.id))}</code> | Generated: {format_dual_timestamp()['combined']}
+                    Target: <strong>{_html.escape(report_url(s.target_url))}</strong> | Audit ID: <code>{_html.escape(str(s.id))}</code> | Generated: {format_dual_timestamp()['combined']}
                 </div>
             </div>
             <div class="actions-bar">
@@ -1032,8 +980,6 @@ class ReportGenerator:
         {self._http_analysis_html()}
 
         {recon_html}
-
-        {fuzzer_html if show_details else ''}
 
         {search_toolbar}
 
@@ -1112,9 +1058,9 @@ class ReportGenerator:
         meta_table.columns[1].width = Inches(4.8)
 
         meta_rows = [
-            ("Target URL / Host:", s.target_url),
+            ("Target URL / Host:", report_url(s.target_url)),
             ("Assessment ID:", s.id),
-            ("Scan Profile & Mode:", f"{s.profile.value.upper()} (Lab Mode Authorized)"),
+            ("Scan Profile & Mode:", s.profile.value.upper()),
             ("Audit Generated At:", now_str),
             ("Security Posture Grade:", f"Grade {posture['grade']} ({posture['score']}/100) — {posture['risk']}")
         ]
@@ -1209,18 +1155,36 @@ class ReportGenerator:
                 cell.paragraphs[0].runs[0].font.size = Pt(8.5)
             for observation in observations[:50]:
                 cells = http_table.add_row().cells
-                cells[0].text = str(observation.get("endpoint_path") or "")
+                cells[0].text = report_url(observation.get("endpoint_path") or "")
                 cells[1].text = str(observation.get("request_method") or "")
                 cells[2].text = self._http_status_label(observation)
                 cells[3].text = self._http_time_label(observation)
                 cells[4].text = str(observation.get("content_type") or "")
         doc.add_paragraph().paragraph_format.space_after = Pt(8)
 
+        tables = discovery_tables(s.recon_data)
+        doc.add_heading("Discovery summary", level=1)
+        doc.add_paragraph(discovery_summary(tables))
+        doc.add_paragraph(NOTE)
+        if show_details:
+            for group in tables:
+                if not group.rows:
+                    continue
+                doc.add_heading(f"{group.title} ({len(group.rows)})", level=2)
+                table = doc.add_table(rows=0, cols=len(group.headers))
+                table.style = "Light Shading Accent 1"
+                for index, values in enumerate([group.headers, *group.rows]):
+                    row = table.add_row()
+                    if index == 0:
+                        row._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
+                    for cell, value in zip(row.cells, values):
+                        cell.paragraphs[0].add_run(value).font.size = Pt(9)
+
         # 4. Detailed Vulnerabilities (technical/combined only)
         if show_details:
             doc.add_heading(f"3. Detailed Technical Findings ({len(self.findings)})", level=1)
         if not self.findings and show_details:
-            p = doc.add_paragraph("Zero active vulnerabilities detected. The target demonstrated robust perimeter hardening.")
+            p = doc.add_paragraph("No findings were saved for this assessment.")
             p.runs[0].font.color.rgb = RGBColor(16, 185, 129)
         elif show_details:
             finding_ids = self._report_finding_ids()
@@ -1240,9 +1204,9 @@ class ReportGenerator:
                     ("Severity & CVSS:", f"{sev_str} | CVSS {f.cvss_score} ({f.cvss_vector or 'CVSS:3.1'})"),
                     ("Verification Status:", verification),
                     ("OWASP & CWE:", f"{f.owasp_category or 'OWASP Top 10'} | {f.cwe_id or 'CWE-Unknown'}"),
-                    ("Endpoint & Method:", f"{f.method or 'GET'} {f.endpoint or s.target_url}"),
+                    ("Endpoint & Method:", f"{f.method or ''} {report_url(f.endpoint or s.target_url)}"),
                     ("Technical Description:", f.description or "Automated probe observed the asset."),
-                    ("Proof of Concept (cURL):", f.poc_curl or f"curl -i '{f.endpoint or s.target_url}'"),
+                    ("Proof of Concept (cURL):", f.poc_curl or 'No reproduction command recorded.'),
                     ("Remediation Guidance:", f.remediation_advice or "Review access control rules and sanitize user inputs.")
                 ]
                 f_table = doc.add_table(rows=len(fields), cols=2)
@@ -1261,13 +1225,10 @@ class ReportGenerator:
 
                 doc.add_paragraph().paragraph_format.space_after = Pt(8)
 
-        # 5. Methodology and Certification
-        doc.add_heading("4. Testing Methodology & Standards", level=1)
-        p_meth = doc.add_paragraph()
-        p_meth.add_run(
-            "This assessment was performed using SWA AI's 85-agent autonomous security workforce adhering to "
-            "OWASP Testing Guide (v4.2), NIST SP 800-115 technical assessment guidelines, and PTES standards. "
-            "All findings have been filtered through automated non-destructive proof-of-concept validation to ensure zero false positives."
+        doc.add_heading("4. Assessment limitations", level=1)
+        doc.add_paragraph(
+            "This report describes the records saved for the selected assessment. "
+            "Review each finding's verification status and supporting evidence before remediation."
         )
 
         buf = io.BytesIO()
@@ -1385,10 +1346,40 @@ class ReportGenerator:
         posture = self._compute_posture()
         now_str = format_dual_timestamp()["combined"]
 
-        # 1. Header Banner
-        story.append(Paragraph("SNMK — EXECUTIVE PENETRATION TEST REPORT", title_style))
-        story.append(Paragraph(f"Autonomous Security Operations & Vulnerability Intelligence | Generated: {now_str}", sub_style))
-        story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#e2e8f0'), spaceAfter=12))
+        tables = discovery_tables(s.recon_data)
+        report_type = "Combined" if show_details and show_executive else ("Technical" if show_details else "Executive")
+        doc.title = f"SNMK | {report_type} assessment report"
+        doc.author = "SNMK"
+        cover_heading = ParagraphStyle("CoverHeading", parent=h1_style, spaceBefore=20)
+
+        def safe_text(value):
+            return _html.escape(redact_sensitive_evidence(str(value)), quote=False)
+
+        story.append(Paragraph(f"SNMK  /  VAPT     &bull;     {report_type.upper()} REPORT", sub_style))
+        story.append(Paragraph("Vulnerability assessment and penetration test", title_style))
+        story.append(Paragraph(safe_text(report_url(s.target_url)), ParagraphStyle('CoverTarget', parent=body_style, fontSize=12, leading=16, spaceAfter=8)))
+        story.append(Paragraph(f"Generated {now_str}", sub_style))
+        story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#2563eb'), spaceAfter=12))
+        story.append(Paragraph(f"Assessment {safe_text(s.id)}   |   {s.profile.value.upper()}   |   {s.status.value}", body_style))
+        story.append(Paragraph("Discovery summary", cover_heading))
+        if tables:
+            summary_rows = [[group.title for group in tables], [str(len(group.rows)) for group in tables]]
+            summary = Table(summary_rows, colWidths=[176] * 3)
+            summary.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#eff6ff")),
+                ("TEXTCOLOR", (0, 0), (-1, -1), colors.HexColor("#1e3a8a")),
+                ("FONTNAME", (0, 1), (-1, 1), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 1), (-1, 1), 16),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("TOPPADDING", (0, 0), (-1, 0), 9),
+                ("BOTTOMPADDING", (0, 1), (-1, 1), 10),
+            ]))
+            story.extend([summary, Spacer(1, 8)])
+            story.append(Paragraph("Zero means no records were saved for that category. " + NOTE, body_style))
+        else:
+            story.append(Paragraph(discovery_summary(tables), body_style))
+        if s.status.value != "COMPLETED":
+            story.append(Paragraph("Assessment incomplete. Results may be partial.", cover_heading))
 
         # Automatic table of contents: multiBuild fills the page numbers,
         # and _TocDocTemplate adds the matching PDF bookmarks.
@@ -1397,15 +1388,15 @@ class ReportGenerator:
             ParagraphStyle('TOC1', parent=body_style, fontSize=10, leading=14, leftIndent=0),
             ParagraphStyle('TOC2', parent=body_style, fontSize=8.5, leading=12, leftIndent=14),
         ]
-        story.append(Paragraph("Table of Contents", h1_style))
+        story.append(Paragraph("Table of Contents", cover_heading))
         story.append(toc)
         story.append(PageBreak())
 
         # 2. Executive Overview Table
         story.append(Paragraph("1. Executive Assessment Overview", h1_style))
         overview_data = [
-            [Paragraph("<b>Target URL / System:</b>", body_style), Paragraph(s.target_url, body_style)],
-            [Paragraph("<b>Assessment ID:</b>", body_style), Paragraph(f"<font color='#6366f1'><b>{s.id}</b></font>", body_style)],
+            [Paragraph("<b>Target URL / System:</b>", body_style), Paragraph(safe_text(report_url(s.target_url)), body_style)],
+            [Paragraph("<b>Assessment ID:</b>", body_style), Paragraph(f"<font color='#6366f1'><b>{safe_text(s.id)}</b></font>", body_style)],
             [Paragraph("<b>Scan Profile:</b>", body_style), Paragraph(s.profile.value.upper(), body_style)],
             [Paragraph("<b>Security Posture Score:</b>", body_style), Paragraph(f"<b>Grade {posture['grade']} ({posture['score']}/100)</b> — {posture['risk']}", body_style)],
             [Paragraph("<b>Total Findings:</b>", body_style), Paragraph(f"<b>{len(self.findings)} findings</b>", body_style)]
@@ -1461,7 +1452,7 @@ class ReportGenerator:
         story.append(Paragraph("HTTP Response Analysis", h1_style))
         observations = self._http_observations()
         if not observations:
-            story.append(Paragraph("No HTTP observations were recorded for this assessment.", body_style))
+            story.append(Paragraph("No separate HTTP transaction records are available. Discovery responses are listed independently.", body_style))
         else:
             from xml.sax.saxutils import escape as _xml_escape
 
@@ -1475,8 +1466,8 @@ class ReportGenerator:
             http_rows = [["Endpoint", "Method", "Status", "Time"]]
             for observation in observations[:30]:
                 http_rows.append([
-                    _xml_escape(str(observation.get("endpoint_path") or ""))[:60],
-                    _xml_escape(str(observation.get("request_method") or "")),
+                    Paragraph(safe_text(report_url(observation.get("endpoint_path") or "")), body_style),
+                    Paragraph(safe_text(observation.get("request_method") or "-"), body_style),
                     self._http_status_label(observation),
                     self._http_time_label(observation),
                 ])
@@ -1489,6 +1480,8 @@ class ReportGenerator:
                 ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cbd5e1')),
             ]))
             story.append(http_table)
+            if len(observations) > 30:
+                story.append(Paragraph(f"Showing the latest 30 of {len(observations)} loaded transactions.", body_style))
         story.append(Spacer(1, 14))
 
         # 3b. Executive summary + business risk heatmap
@@ -1530,7 +1523,7 @@ class ReportGenerator:
         if show_details:
             story.append(Paragraph(f"3. Detailed Technical Findings ({len(self.findings)})", h1_style))
         if not self.findings and show_details:
-            story.append(Paragraph("Zero active vulnerabilities detected during this assessment session.", body_style))
+            story.append(Paragraph("No findings were saved for this assessment.", body_style))
         elif show_details:
             sev_colors = {
                 "CRITICAL": "#ef4444",
@@ -1540,19 +1533,19 @@ class ReportGenerator:
                 "INFO": "#64748b"
             }
             finding_ids = self._report_finding_ids()
-            for idx, f in enumerate(self.findings[:40], 1): # Cap at 40 in PDF to maintain reasonable document size
+            for idx, f in enumerate(self.findings, 1):
                 sev_str = f.severity.value
                 sev_col = sev_colors.get(sev_str, "#64748b")
                 report_id = finding_ids.get(str(f.id), "")
 
-                heading_html = f"<b>#{idx} <font color='{sev_col}'>[{sev_str}]</font> {report_id} {f.title}</b> (CVSS {f.cvss_score})"
+                heading_html = f"<b>#{idx} <font color='{sev_col}'>[{sev_str}]</font> {report_id} {safe_text(f.title)}</b> (CVSS {f.cvss_score})"
                 
                 f_table_data = [
                     [Paragraph(heading_html, h2_style), ""],
-                    [Paragraph("<b>Endpoint:</b>", body_style), Paragraph(f"<code>{f.method or 'GET'} {f.endpoint or s.target_url}</code>", code_style)],
-                    [Paragraph("<b>OWASP / CWE:</b>", body_style), Paragraph(f"{f.owasp_category or 'OWASP Top 10'} | {f.cwe_id or 'CWE-Unknown'}", body_style)],
-                    [Paragraph("<b>Description:</b>", body_style), Paragraph(f.description or "Exposure validated through automated probe.", body_style)],
-                    [Paragraph("<b>Remediation:</b>", body_style), Paragraph(f.remediation_advice or "Apply defense-in-depth and input validation.", body_style)]
+                    [Paragraph("<b>Endpoint:</b>", body_style), Paragraph(safe_text(f"{f.method or ''} {report_url(f.endpoint or s.target_url)}"), code_style)],
+                    [Paragraph("<b>OWASP / CWE:</b>", body_style), Paragraph(safe_text(f"{f.owasp_category or 'Not mapped'} | {f.cwe_id or 'Not mapped'}"), body_style)],
+                    [Paragraph("<b>Description:</b>", body_style), Paragraph(safe_text(f.description or "Not recorded"), body_style)],
+                    [Paragraph("<b>Remediation:</b>", body_style), Paragraph(safe_text(f.remediation_advice or "Not recorded"), body_style)]
                 ]
                 
                 f_tbl = Table(f_table_data, colWidths=[110, 430])
@@ -1569,7 +1562,49 @@ class ReportGenerator:
                 ]))
                 story.append(KeepTogether([f_tbl, Spacer(1, 8)]))
 
+        if show_details and any(group.rows for group in tables):
+            story.append(PageBreak())
+            story.append(Paragraph("Appendix A. Discovery observations", h1_style))
+            story.append(Paragraph(
+                "Only records from this assessment are shown. HTTP codes describe observed responses. "
+                "A dash means the value was not recorded. Query values and fragments are omitted.",
+                body_style,
+            ))
+            for group in tables:
+                if not group.rows:
+                    continue
+                story.append(Paragraph(f"{group.title} ({len(group.rows)})", h2_style))
+                widths = [288, 120, 60, 60] if len(group.headers) == 4 else [368, 80, 80]
+                if group.title == "Subdomains":
+                    widths = [202, 176, 90, 60]
+                # Limit ReportLab's work per table without dropping observations.
+                for first in range(0, len(group.rows), 200):
+                    rows = [group.headers]
+                    for row in group.rows[first:first + 200]:
+                        rows.append([Paragraph(_html.escape(value, quote=False), body_style) for value in row])
+                    inventory = Table(rows, colWidths=widths, repeatRows=1)
+                    inventory.setStyle(TableStyle([
+                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a5f")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                        ("FONTSIZE", (0, 0), (-1, 0), 9),
+                        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f1f5f9")]),
+                        ("LINEBELOW", (0, 1), (-1, -1), 0.4, colors.HexColor("#dbe4ef")),
+                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                        ("TOPPADDING", (0, 0), (-1, -1), 5),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                    ]))
+                    story.append(inventory)
+
+        def footer(canvas, document):
+            canvas.saveState()
+            canvas.setFillColor(colors.HexColor("#475569"))
+            canvas.setFont("Helvetica", 8)
+            canvas.drawString(42, 21, "SNMK   /   CONFIDENTIAL     -     Authorized assessment")
+            canvas.drawRightString(570, 21, f"Page {document.page}")
+            canvas.restoreState()
+
         # Build document
         # multiBuild is required for the TOC page numbers (it re-runs until stable).
-        doc.multiBuild(story)
+        doc.multiBuild(story, onFirstPage=footer, onLaterPages=footer)
         return buf.getvalue()

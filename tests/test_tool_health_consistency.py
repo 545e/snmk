@@ -38,6 +38,14 @@ def _tool(status, **kw):
 
 
 class TestBucketMapping:
+    def test_diagnostics_panel_contains_its_controls(self):
+        # A nested button implicitly closes a button ancestor in HTML.
+        start = INDEX_HTML_SRC.index('<div id="toolHealthPopoverOverlay"')
+        end = INDEX_HTML_SRC.index('id="toolInstallConfirmModal"', start)
+        panel = INDEX_HTML_SRC[start:end]
+        for control in ("toolHealthBreakdown", "popoverFilterPills", "popoverCardsContainer"):
+            assert f'id="{control}"' in panel
+
     def test_every_backend_status_has_a_frontend_bucket(self):
         from core.tool_dependency_manager import ToolHealthState
 
