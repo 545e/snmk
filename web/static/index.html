@@ -46,7 +46,7 @@
     <script src="/api/client-config.js"></script>
     <script src="api-client.js?v=4.0.0"></script>
     <script src="/static/vendor/leaflet/leaflet.js"></script>
-    <script src="map.js?v=2.2.1"></script>
+    <script src="map.js?v=2.2.2"></script>
 
     <link rel="manifest" href="/static/manifest.json">
 
@@ -1957,11 +1957,11 @@
                     <div class="map-input-panel">
                         <div class="map-input-row">
                             <input type="text" class="map-primary-input" id="dnsTargetInput" value="google.com" placeholder="Domain or IP for DNS lookup">
-                            <button class="btn-map-primary" onclick="runDnsLookup()">Resolve Records</button>
+                            <button class="btn-map-primary" id="dnsResolveButton" type="button" onclick="runDnsLookup()">Resolve Records</button>
                         </div>
                         <div style="display:flex; gap:20px; font-size:12px; color:#cbd5e1;">
-                            <div>DNSSEC: <strong id="dnsSecStatusDisplay">SECURED</strong></div>
-                            <div>Heuristic: <strong id="dnsTunnelDisplay" style="color:#34d399;">Standard DNS Architecture</strong></div>
+                            <div>DNSSEC: <strong id="dnsSecStatusDisplay">Not checked</strong></div>
+                            <div>Heuristic: <strong id="dnsTunnelDisplay">Not checked</strong></div>
                         </div>
                     </div>
                     <div class="packet-table-wrapper" style="margin-top:12px;">

@@ -625,19 +625,37 @@ async function investigateOriginTarget(target) {
 // 11. DNS Intelligence
 async function runDnsLookup() {
     const input = document.getElementById("dnsTargetInput");
-    const domain = input ? input.value.trim() : "google.com";
-
+    const domain = input?.value.trim();
+    const tbody = document.getElementById("dnsRecordsTableBody");
+    const button = document.getElementById("dnsResolveButton");
+    if (!tbody || button?.disabled) return;
+    const statusEl = document.getElementById("dnsSecStatusDisplay");
+    const tunnelEl = document.getElementById("dnsTunnelDisplay");
+    const showMessage = message => {
+        const cell = document.createElement("td");
+        cell.colSpan = 5;
+        cell.setAttribute("role", "status");
+        cell.textContent = message;
+        const row = document.createElement("tr");
+        row.appendChild(cell);
+        tbody.replaceChildren(row);
+    };
+    if (statusEl) statusEl.textContent = "Not checked";
+    if (tunnelEl) {
+        tunnelEl.textContent = "Not checked";
+        tunnelEl.style.color = "";
+    }
+    if (!domain) return showMessage("Enter a domain or IP address.");
+    showMessage("Waiting for DNS results…");
+    if (button) button.disabled = true;
+    input.readOnly = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
     try {
-        const res = await apiFetch(`/api/network/dns?target=${encodeURIComponent(domain)}`).then(r => r.json());
-        const tbody = document.getElementById("dnsRecordsTableBody");
-        if (!tbody) return;
-
-        tbody.innerHTML = "";
-        if (!res.records || res.records.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:#64748b;">No DNS records resolved for ${escapeHtml(domain)}.</td></tr>`;
-            return;
-        }
-
+        const res = await apiFetch(`/api/network/dns?target=${encodeURIComponent(domain)}`, {signal: controller.signal}).then(r => r.json());
+        if (!Array.isArray(res?.records)) return showMessage("Invalid DNS response. Check server logs.");
+        if (!res.records.length) return showMessage("No DNS records returned.");
+        tbody.replaceChildren();
         res.records.forEach(r => {
             const tr = document.createElement("tr");
             tr.innerHTML = `
@@ -650,16 +668,20 @@ async function runDnsLookup() {
             tbody.appendChild(tr);
         });
 
-        const statusEl = document.getElementById("dnsSecStatusDisplay");
-        if (statusEl) statusEl.textContent = res.dnssec_status;
-
-        const tunnelEl = document.getElementById("dnsTunnelDisplay");
+        if (statusEl) statusEl.textContent = res.dnssec_status || "Unknown";
         if (tunnelEl) {
-            tunnelEl.textContent = res.heuristic_evaluation;
-            tunnelEl.style.color = res.tunneling_anomaly_detected ? '#ef4444' : '#34d399';
+            tunnelEl.textContent = res.heuristic_evaluation || "Unknown";
+            if (res.tunneling_anomaly_detected === true) tunnelEl.style.color = '#ef4444';
         }
     } catch (err) {
-        console.error("[MAP] DNS lookup error:", err);
+        if (err?.status === 401) showMessage("Sign in again to view DNS results.");
+        else if (err?.status === 403) showMessage("Access denied. Check your permissions.");
+        else if (controller.signal.aborted || err?.code === "timeout") showMessage("DNS request timed out. Try again.");
+        else showMessage("DNS request failed. Check your connection and server logs.");
+    } finally {
+        if (button) button.disabled = false;
+        clearTimeout(timer);
+        input.readOnly = false;
     }
 }
 
