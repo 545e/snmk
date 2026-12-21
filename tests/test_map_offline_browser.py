@@ -63,3 +63,66 @@ def test_offline_map_consent_and_recovery():
         expect(page.locator("#currentBreadcrumb")).to_have_text("MAP / GPS Location")
         assert not errors
         browser.close()
+
+
+def test_network_strip_returns_to_phone_and_email_after_module_retry():
+    index = (STATIC / "index.html").read_text(encoding="utf-8")
+    strip = index.split('<div class="map-tabs-nav">', 1)[1].split("</div>", 1)[0]
+    requests = []
+
+    def serve(route):
+        url = urlsplit(route.request.url)
+        if url.hostname != "localhost":
+            route.abort()
+        elif url.path == "/":
+            route.fulfill(content_type="text/html", body=f"""
+                <link rel="stylesheet" href="/static/map.css">
+                <main id="viewMap" class="active">
+                  <div class="map-workspace"><div class="map-tabs-nav">{strip}</div></div>
+                </main>
+                <script src="/static/map.js"></script>
+                <script>
+                  window.apiFetch = async (path) => fetch(path);
+                  initMapView();
+                </script>""")
+        elif url.path == "/static/map-workspace.js" and "retry=" not in url.query:
+            route.abort()
+        elif url.path.startswith("/api/phone/workspace/"):
+            requests.append(url.path.rsplit("/", 1)[-1])
+            route.fulfill(json={"IN": "91"} if requests[-1] == "regions" else
+                          {"masked": "redacted", "checked": 0, "status": "valid"})
+        else:
+            asset = (STATIC / url.path.removeprefix("/static/")).resolve()
+            if asset.is_relative_to(STATIC) and asset.is_file():
+                route.fulfill(path=asset)
+            else:
+                route.fulfill(status=404)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        page.set_default_timeout(7000)
+        page.route("**/*", serve)
+        page.goto("http://localhost/#/map")
+        expect(page.get_by_role("alert")).to_contain_text("Retry MAP")
+        buttons = page.locator(".map-tabs-nav button")
+        expect(buttons.nth(0)).to_have_text("Mobile Number")
+        expect(buttons.nth(1)).to_have_text("Email")
+        buttons.nth(1).click()
+        expect(page.get_by_role("alert")).to_have_count(0)
+        email = page.get_by_label("Email", exact=True)
+        expect(email).to_be_focused()
+        email.fill("test@example.invalid")
+        page.get_by_role("button", name="Analyze Email").click()
+        expect(page.locator("#smPanel output")).to_contain_text("redacted")
+        page.locator("#snmkMap summary").click()
+        page.locator('nav button[data-mode="9"]').click()
+        buttons.nth(0).click()
+        number = page.get_by_label("Mobile number", exact=True)
+        expect(number).to_be_focused()
+        expect(number).to_have_value("")
+        number.fill("+12025550123")
+        page.get_by_role("button", name="Analyze Number").click()
+        expect(page.locator("#smState")).to_have_text("redacted")
+        assert "mobile" in requests and "email" in requests
+        browser.close()
