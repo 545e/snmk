@@ -38,6 +38,7 @@ def test_updater_guards(repo):
     git("checkout", "main")
     work = repo / "note.txt"
     work.write_text("unsaved")
+    git("add", "note.txt")
     with pytest.raises(RuntimeError, match="local changes"):
         updater.prepare()
     assert work.read_text() == "unsaved"
@@ -48,6 +49,50 @@ def test_updater_guards(repo):
     git("remote", "set-url", "origin", "https://example.invalid/545e/snmk")
     with pytest.raises(RuntimeError, match="origin"):
         updater.prepare()
+
+
+def test_repair_preserves_private_files_and_edits(repo):
+    git = updater.git
+    source = repo / "source files" / "example [1].txt"
+    source.parent.mkdir()
+    source.write_text("original")
+    git("add", "source files")
+    git("commit", "-m", "tracked source")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    (repo / ".git/info/exclude").write_text(".env\n")
+    private = [repo / ".env", repo / "local.db"]
+    for path in private:
+        path.write_bytes(b"local data")
+    source.unlink()
+    updater.synchronize(updater.prepare())
+    assert source.read_text() == "original"
+    assert all(path.read_bytes() == b"local data" for path in private)
+    source.write_text("my work")
+    with pytest.raises(RuntimeError, match="local changes"):
+        updater.prepare()
+    assert source.read_text() == "my work"
+    source.unlink()
+    git("add", "-u")
+    with pytest.raises(RuntimeError, match="local changes"):
+        updater.prepare()
+    assert not source.exists()
+
+
+def test_ignored_collision_stops_update(repo):
+    git = updater.git
+    git("checkout", "-b", "upstream")
+    secret = repo / ".env"
+    secret.write_text("incoming")
+    git("add", "-f", ".env")
+    git("commit", "-m", "incoming file")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    git("checkout", "main")
+    (repo / ".git/info/exclude").write_text(".env\n")
+    secret.write_text("private")
+    target = updater.prepare()
+    with pytest.raises(subprocess.CalledProcessError):
+        updater.synchronize(target)
+    assert secret.read_text() == "private"
 
 
 def test_foreign_pid_is_rejected(repo):
