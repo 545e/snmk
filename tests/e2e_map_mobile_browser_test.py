@@ -188,14 +188,37 @@ def main() -> int:
             # 3c. Offline context (graticule) and live tracking (watchPosition).
             checks.append(("graticule drawn offline",
                            page.evaluate("() => document.querySelectorAll('#mmMap .leaflet-mmGrid-pane path').length > 0")))
+            page.evaluate("""() => {
+                const orig = navigator.geolocation.watchPosition.bind(navigator.geolocation);
+                navigator.geolocation.watchPosition = (ok, err, opts) => {
+                    window.__mmWatchOk = ok;
+                    return orig(ok, err, opts);
+                };
+            }""")
             page.locator("#tabPane_geolocation").get_by_role("button", name="Track Live Location").click()
             page.wait_for_function("() => /Live browser location updated/i.test(document.getElementById('mmStatus').textContent)", timeout=20000)
             checks.append(("tracking button toggles",
                            page.evaluate("() => document.getElementById('mmTrackBtn').textContent === 'Stop Tracking'")))
+            # A moved device delivers a second position to the same watcher.
+            page.evaluate("""() => window.__mmWatchOk({coords: {latitude: 12.9816, longitude: 77.6046, accuracy: 25, altitude: null, heading: null, speed: null}, timestamp: Date.now()})""")
+            page.wait_for_function("() => document.getElementById('mmGeoInfo').textContent.includes('Track:')", timeout=20000)
+            checks.append(("tracking trail drawn",
+                           page.evaluate("() => document.querySelectorAll('#mmMap .leaflet-mmTrail-pane path').length > 0")))
+            checks.append(("tracking distance reported",
+                           page.evaluate("() => /Track: 2 points, [1-9]/.test(document.getElementById('mmGeoInfo').textContent)")))
             page.click("#mmTrackBtn")
             page.wait_for_timeout(300)
             checks.append(("tracking stopped",
                            page.evaluate("() => document.getElementById('mmTrackBtn').textContent === 'Track Live Location'")))
+
+            # 3d. Manual coordinate entry is local: no provider request.
+            requests.clear()
+            page.fill("#mmCoordInput", "12.9716, 77.5946")
+            page.get_by_role("button", name="Show Coordinates").click()
+            page.wait_for_function("() => /No network request/i.test(document.getElementById('mmStatus').textContent)", timeout=20000)
+            checks.append(("manual coords drawn",
+                           page.evaluate("() => document.querySelectorAll('#mmMap .leaflet-overlay-pane path').length > 0")))
+            checks.append(("manual coords no request", not any(is_external(u) for u in requests)))
 
             # 4. Consent preview then explicit confirmation.
             page.locator("#tabPane_geolocation").get_by_role("button", name="Preview My Location").click()

@@ -2165,6 +2165,11 @@
                         <div id="mmGeoInfo" class="mi-muted">No location yet.</div>
                         <div id="mmMap" class="mi-map" style="margin-top:10px;"></div>
                         <div class="mi-form-row" style="margin-top:8px;">
+                            <input type="text" class="mi-input" id="mmCoordInput" placeholder="lat, lon (e.g. 12.9716, 77.5946)"
+                                   style="max-width:280px;" onkeydown="if(event.key==='Enter') mmShowManualCoords()">
+                            <button class="btn btn-secondary" onclick="mmShowManualCoords()">Show Coordinates</button>
+                        </div>
+                        <div class="mi-form-row" style="margin-top:8px;">
                             <button class="btn btn-secondary" onclick="mmLocateMe()">Use My Location</button>
                             <button class="btn btn-secondary" id="mmTrackBtn" onclick="mmToggleTracking()">Track Live Location</button>
                             <button class="btn btn-secondary" onclick="mmCenterMap()">Center Map</button>
