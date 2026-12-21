@@ -167,8 +167,10 @@ class PhoneIntelligenceService:
                     "note": "Allocation data from libphonenumber can be stale after porting.",
                 },
                 "metadata": {
-                    "international_format": local["international"],
-                    "national_format": local["national"],
+                    # Return masked formats in lookup responses and reports.
+                    # Raw phone data remains internal to the authorized workflow.
+                    "international_format": mask_number(local["e164"]) if local.get("e164") else None,
+                    "national_format": mask_number(local["e164"]) if local.get("e164") else None,
                     "region_description": local["region_description"],
                     "formatting_notes": local["formatting_notes"],
                 },
