@@ -379,6 +379,62 @@ function switchMapTab(tabName) {
     }
 }
 
+
+/**
+ * Mobile Number MAP workspace.
+ * This endpoint performs local phone metadata validation and never starts
+ * network scanning, packet capture or external provider lookup.
+ */
+async function analyzeMapMobileNumber(event) {
+    if (event) event.preventDefault();
+    const input = document.getElementById("mapMobileNumber");
+    const region = document.getElementById("mapMobileRegion");
+    const error = document.getElementById("mapMobileError");
+    const results = document.getElementById("mapMobileResults");
+    const button = document.getElementById("mapMobileAnalyze");
+    if (!input || !results) return;
+    const number = String(input.value || "").trim();
+    if (!number) {
+        if (error) error.textContent = "Enter a mobile number.";
+        input.focus();
+        return;
+    }
+    if (error) error.textContent = "";
+    if (button) { button.disabled = true; button.textContent = "Analyzing…"; }
+    try {
+        const res = await apiFetch("/api/phone/validate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ number, region: region ? region.value : "IN" })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || data.error || "Number validation failed.");
+        const rows = [
+            ["Status", data.valid ? "Valid" : "Invalid"],
+            ["Formatted", data.e164 || data.international || "—"],
+            ["Country / region", data.region_description || data.country_code || "—"],
+            ["Type", data.number_type || "—"],
+            ["Source", "SNMK local validation"]
+        ];
+        results.innerHTML = rows.map(row => "<div><span>" + escapeHtml(row[0]) + "</span><strong>" + escapeHtml(String(row[1])) + "</strong></div>").join("");
+    } catch (err) {
+        if (error) error.textContent = err.message || "Number validation failed.";
+        results.innerHTML = "<div><span>Status</span><strong>Validation failed</strong></div>";
+    } finally {
+        if (button) { button.disabled = false; button.textContent = "Analyze Number"; }
+    }
+}
+function clearMapMobileNumber() {
+    const input = document.getElementById("mapMobileNumber");
+    const error = document.getElementById("mapMobileError");
+    const results = document.getElementById("mapMobileResults");
+    if (input) input.value = "";
+    if (error) error.textContent = "";
+    if (results) results.innerHTML = "<div><span>Status</span><strong>Enter a number to begin</strong></div>";
+}
+window.analyzeMapMobileNumber = analyzeMapMobileNumber;
+window.clearMapMobileNumber = clearMapMobileNumber;
+
 // 6. Packet Analyzer (Wireshark Grid & Inspector)
 async function loadCapturedPackets(offset = 0, limit = 100) {
     const filterInput = document.getElementById("packetFilterInput");
