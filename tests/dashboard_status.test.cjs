@@ -12,7 +12,7 @@ function dashboard(apiFetch) {
         querySelector: () => null,
         addEventListener: () => {}
     };
-    const context = vm.createContext({document, apiFetch});
+    const context = vm.createContext({document, apiFetch, URL});
     for (const [start, end] of [
         ['let scopeDisplayRevision', '// Keep the VAPT workspace summary'],
         ['let _agentCountCache', '// 85 Canonical']
@@ -55,5 +55,22 @@ test('registry distinguishes zero, registered and unknown', async () => {
         const {context, nodes} = dashboard(async () => ({ok: true, json: () => data}));
         await context.refreshAgentCounts();
         assert.equal(nodes.ctxActiveAgents.textContent, expected);
+    }
+});
+
+test('domain matches are label bounded and never imply authorization', async () => {
+    const {context, input, nodes} = dashboard(async () => ({
+        ok: true, json: () => ({allowed_domains: ['.Example.invalid']})
+    }));
+    for (const [target, match] of [
+        ['example.invalid', true],
+        ['https://reports.example.invalid:8443/path', true],
+        ['otherexample.invalid', false],
+        ['example.invalid.other.invalid', false]
+    ]) {
+        input.value = target;
+        await context.syncSocTargetScope();
+        const hint = match ? 'Domain matches allowlist' : 'No domain match';
+        assert.equal(nodes.vaptScopeStateText.textContent, hint + ' · Target authorization unconfirmed');
     }
 });

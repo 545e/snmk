@@ -15504,7 +15504,15 @@ function syncSocTargetScope() {
     // The policy summary is not a per-target authorization decision.
     return apiFetch('/api/scope').then(r => r.ok ? r.json() : null).then(scope => {
         if (!Array.isArray(scope?.allowed_domains)) return paint('Scope status unavailable');
-        paint('Policy loaded · Target authorization unconfirmed');
+        const url = new URL(target.includes('://') ? target : 'https://' + target);
+        const host = url.hostname.toLowerCase();
+        const matches = scope.allowed_domains.some(domain => {
+            if (typeof domain !== 'string') return false;
+            const allowed = domain.trim().toLowerCase().replace(/^\.+/, '');
+            return allowed && (host === allowed || host.endsWith('.' + allowed));
+        });
+        const hint = matches ? 'Domain matches allowlist' : 'No domain match';
+        paint(hint + ' · Target authorization unconfirmed');
     }).catch(() => paint('Scope status unavailable'));
 }
 
