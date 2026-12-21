@@ -37,7 +37,7 @@ def prepare():
     return target
 
 
-def current_server():
+def recorded_pid():
     record = ROOT / ".swa.pid"
     try:
         value = record.read_text(encoding="utf-8").strip()
@@ -48,6 +48,13 @@ def current_server():
     pid = int(value)
     if pid <= 0:
         raise RuntimeError("Invalid SNMK PID file.")
+    return pid
+
+
+def current_server():
+    pid = recorded_pid()
+    if pid is None:
+        return None
     try:
         proc = psutil.Process(pid)
         args = proc.cmdline()
@@ -86,8 +93,12 @@ def ready(proc, timeout=90):
         if not proc.is_running() or proc.status() == psutil.STATUS_ZOMBIE:
             raise RuntimeError("Server exited. Check the server console and any existing SNMK instance.")
         # Windows virtual environments can launch a separate interpreter process.
-        owner = current_server()
-        if not owner or (owner != proc and owner not in proc.children(recursive=True)):
+        pid = recorded_pid()
+        owner = proc if pid == proc.pid else None
+        if pid and owner is None:
+            owner = next((child for child in proc.children(recursive=True) if child.pid == pid), None)
+        if owner is None:
+            phase = f"process verification (started {proc.pid}, recorded {pid})"
             time.sleep(0.5)
             continue
         phase = "listener discovery"
