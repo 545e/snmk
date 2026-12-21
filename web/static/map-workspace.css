@@ -401,3 +401,9 @@ body:has(#viewMap.active) #globalContextBar .ctx-item {
 
 .smMapEmpty,.smMapError{display:grid;place-items:center;min-height:180px;padding:24px;text-align:center;color:var(--muted,#94a3b8);background:var(--surface,#101b2d);border:1px dashed var(--border,#2a405b);border-radius:10px;font-size:13px}
 .smMapError{position:absolute;inset:16px;min-height:0;background:rgba(7,17,31,.9);color:#fecaca;border-color:#7f1d1d;z-index:500}
+
+#snmkMap .smMoreMenu { min-width: min(300px, 92vw); padding: .55em; }
+#snmkMap .smNavGroup { padding: .25em 0 .5em; border-bottom: 1px solid var(--line); }
+#snmkMap .smNavGroup:last-child { border-bottom: 0; }
+#snmkMap .smNavGroup h2 { color: var(--sub); font-size: .72em; letter-spacing: .08em; text-transform: uppercase; padding: .55em .7em .25em; }
+#snmkMap .smNavGroup button { border-radius: 6px; border-bottom: 0; }

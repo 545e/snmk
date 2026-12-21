@@ -53,7 +53,9 @@ export function mount(view, legacy, network) {
   const all = (s) => [...root.querySelectorAll(s)];
   const nav = (t, i) =>
     `<button data-mode="${i}" aria-pressed="false">${i < 6 ? icon(i) : ""}${t}</button>`;
-  root.innerHTML = `<header>${icon(6)}<h1>SNMK MAP</h1><small>Local tools</small></header><nav aria-label="MAP tools">${tabs.map(nav).slice(0, 6).join("")}<details><summary>More ﹀</summary><div>${tabs.map(nav).slice(6).join("")}</div></details></nav><div id="smPanel"></div><p role="status" aria-live="polite"></p>`;
+  const navGroup = (label, indexes) =>
+    '<section class="smNavGroup"><h2>' + label + '</h2>' + indexes.map((i) => nav(tabs[i], i)).join("") + '</section>';
+  root.innerHTML = `<header>${icon(6)}<h1>SNMK MAP</h1><small>Local tools</small></header><nav aria-label="MAP tools">${tabs.map(nav).slice(0, 6).join("")}<details><summary>More</summary><div class="smMoreMenu">${navGroup("Location", [6, 7])}${navGroup("Authorized tools", [8])}${navGroup("Network and reports", [9, 10, 11])}</div></details></nav><div id="smPanel"></div><p role="status" aria-live="polite"></p>`;
   const panel = $("#smPanel");
   const status = (t) => ($("[role=status]").textContent = t);
   let mode = -1,
@@ -165,7 +167,7 @@ export function mount(view, legacy, network) {
     let editing;
     cleanup = () => entries.clear();
     function render() {
-      $("section").replaceChildren();
+      $("#smPanel section").replaceChildren();
       for (const [key, value] of entries) {
         if (!value.name.toLowerCase().includes(filter.value.toLowerCase()))
           continue;
@@ -205,7 +207,7 @@ export function mount(view, legacy, network) {
           };
           row.append(button);
         }
-        $("section").append(row);
+        $("#smPanel section").append(row);
       }
     }
     filter.oninput = render;
@@ -346,12 +348,14 @@ export function mount(view, legacy, network) {
         : "Preview this device only. No location history or automatic sharing.",
       `<form>${manual ? '<input type="number" required min="-90" max="90" step="any" placeholder="Latitude" aria-label="Latitude"><input type="number" required min="-180" max="180" step="any" placeholder="Longitude" aria-label="Longitude">' : ""}<button class="primary">${manual ? "Preview" : "Use My Location"}</button><button type="reset">Clear</button></form><output></output><section hidden><button id="smCopy">Copy coordinates</button><button id="smTiles">Load OpenStreetMap tiles for this area</button><p>Loading tiles discloses the viewed area to OpenStreetMap.</p><div id="smMap" aria-label="Map preview"><div class="smMapEmpty">Map tiles are not loaded. Use “Load OpenStreetMap tiles for this area” after reviewing the privacy notice.</div></div></section>`,
     );
+    const preview = $("#smMap").cloneNode(true);
     function empty() {
       reset();
       leaf?.remove();
       leaf = null;
+      $("#smMap").replaceWith(preview.cloneNode(true));
       write("output", "");
-      $("section").hidden = true;
+      $("#smPanel section").hidden = true;
     }
     $("form").oninput = $("form").onreset = empty;
     $("form").onsubmit = (e) => {
@@ -384,7 +388,7 @@ export function mount(view, legacy, network) {
             .filter(Boolean)
             .join(" · "),
         );
-        $("section").hidden = false;
+        $("#smPanel section").hidden = false;
         $("#smCopy").onclick = async () => {
           try {
             await navigator.clipboard.writeText(point.join(", "));
@@ -409,6 +413,7 @@ export function mount(view, legacy, network) {
               .on("tileerror", () => {
                 if (n === generation) {
                   status("Map tiles unavailable. Coordinates remain available.");
+                  if ($("#smMap .smMapError")) return;
                   const notice = document.createElement("div");
                   notice.className = "smMapError";
                   notice.textContent = "Map tiles could not be loaded. Check network access or use the coordinates above.";
