@@ -666,26 +666,38 @@ async function runDnsLookup() {
 // 12. Routing & Path Tracing
 async function runRouteTrace() {
     const input = document.getElementById("routeTargetInput");
-    const target = input ? input.value.trim() : "8.8.8.8";
-
+    const target = input?.value.trim();
     const tbody = document.getElementById("routeHopsTableBody");
-    if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:30px; color:#38bdf8;">Executing traceroute diagnostics to ${escapeHtml(target)}...</td></tr>`;
-
+    if (!tbody || tbody.getAttribute('aria-busy') === 'true') return;
+    const button = document.querySelector('button[onclick="runRouteTrace()"]');
+    const showStatus = message => {
+        const cell = document.createElement('td');
+        cell.colSpan = 7;
+        cell.style.padding = '20px';
+        cell.setAttribute('role', 'status');
+        cell.textContent = message;
+        const row = document.createElement('tr');
+        row.appendChild(cell);
+        tbody.replaceChildren(row);
+    };
+    if (!target) return showStatus('Enter a target first.');
+    const controller = new AbortController();
+    // Bound the response body read too. The API client clears its timer at headers.
+    const timer = setTimeout(() => controller.abort(), 30000);
+    tbody.setAttribute('aria-busy', 'true');
+    if (button) button.disabled = true;
+    showStatus('Waiting for route diagnostics…');
     try {
-        const res = await apiFetch('/api/network/route/analyze', {
+        const response = await apiFetch('/api/network/route/analyze', {
             method: 'POST',
+            signal: controller.signal,
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({ target: target, max_hops: 15, timeout: 2.0 })
-        }).then(r => r.json());
-
-        if (!tbody) return;
-        tbody.innerHTML = "";
-
-        if (!res.hops || res.hops.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#64748b;">No hops received from target traceroute.</td></tr>`;
-            return;
-        }
-
+        });
+        const res = await response.json();
+        if (!Array.isArray(res?.hops)) return showStatus('Invalid route response. Check the server logs.');
+        if (!res.hops.length) return showStatus('No route hops were returned.');
+        tbody.replaceChildren();
         res.hops.forEach(h => {
             const tr = document.createElement("tr");
             const rttStr = h.avg_rtt_ms !== null ? `${escapeHtml(h.avg_rtt_ms)} ms` : `* (${escapeHtml(h.packet_loss_pct)}% loss)`;
@@ -702,7 +714,21 @@ async function runRouteTrace() {
             tbody.appendChild(tr);
         });
     } catch (err) {
-        console.error("[MAP] Route trace error:", err);
+        if (controller.signal.aborted || err.code === 'timeout') {
+            showStatus('Timed out after 30 seconds. No route result received. Check the server before retrying.');
+        } else if (err.status === 401) {
+            showStatus('Session expired. Sign in again.');
+        } else if (err.status === 403) {
+            showStatus('Access denied. Check scope and permissions.');
+        } else if (err.status === 400 || err.status === 422) {
+            showStatus('Invalid route request. Check the target.');
+        } else {
+            showStatus('Route diagnostics failed. Check your connection and the server logs.');
+        }
+    } finally {
+        clearTimeout(timer);
+        tbody.setAttribute('aria-busy', 'false');
+        if (button) button.disabled = false;
     }
 }
 
