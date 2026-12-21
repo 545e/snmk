@@ -79,6 +79,45 @@ class TestApiAndDashboard(unittest.TestCase):
         scan_id = resp_lab.json()["id"]
         self.assertGreater(len(scan_id), 0)
 
+    def test_04b_scope_check_reports_authoritative_state(self):
+        """The read-only scope check mirrors backend policy and never auto-authorizes."""
+        from core.scope_policy import scope_policy
+
+        original_lab = scope_policy.allow_lab_mode
+        original_domains = set(scope_policy.allowed_domains)
+        try:
+            # Loopback is a lab target: authorized only while lab mode is on.
+            scope_policy.allow_lab_mode = True
+            data = self.client.get("/api/scope/check", params={"target": "127.0.0.1:8000"}).json()
+            self.assertTrue(data["is_allowed"])
+            self.assertEqual(data["state"], "authorized")
+            self.assertTrue(data["is_lab_target"])
+
+            scope_policy.allow_lab_mode = False
+            data = self.client.get("/api/scope/check", params={"target": "127.0.0.1:8000"}).json()
+            self.assertFalse(data["is_allowed"])
+            self.assertEqual(data["state"], "pending_approval")
+
+            # Cloud metadata is blocked in every mode.
+            scope_policy.allow_lab_mode = True
+            data = self.client.get("/api/scope/check", params={"target": "169.254.169.254"}).json()
+            self.assertFalse(data["is_allowed"])
+            self.assertEqual(data["state"], "blocked")
+
+            # Public IPs outside a configured allowlist are reported out of scope.
+            scope_policy.allowed_domains = {"8.8.8.8"}
+            data = self.client.get("/api/scope/check", params={"target": "9.9.9.9"}).json()
+            self.assertEqual(data["state"], "out_of_scope")
+            data = self.client.get("/api/scope/check", params={"target": "8.8.8.8"}).json()
+            self.assertEqual(data["state"], "authorized")
+
+            # No target -> explicit not-configured state, never "authorized".
+            data = self.client.get("/api/scope/check").json()
+            self.assertEqual(data["state"], "not_configured")
+        finally:
+            scope_policy.allow_lab_mode = original_lab
+            scope_policy.allowed_domains = original_domains
+
     def test_05_scan_status_and_cancellation(self):
         """Scan creation, retrieval, and clean cancellation endpoints."""
         from core.queue_manager import queue_manager

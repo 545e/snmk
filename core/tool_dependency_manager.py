@@ -161,6 +161,10 @@ class HealthSummary(BaseModel):
     overall_status: str # "HEALTHY", "DEGRADED", "ATTENTION_REQUIRED"
     last_refresh: str
     cached: bool = False
+    # Kept separate so the categories always add up to total_monitored and an
+    # error is never mislabeled as "unknown".
+    installing: int = 0
+    error: int = 0
 
 
 # =====================================================================
@@ -1459,7 +1463,9 @@ class ToolHealthEngine:
         misconfigured = sum(1 for t in monitored_tools if t.status == ToolHealthState.MISCONFIGURED)
         disabled = sum(1 for t in monitored_tools if t.status == ToolHealthState.DISABLED)
         checking = sum(1 for t in monitored_tools if t.status == ToolHealthState.CHECKING)
-        unknown = sum(1 for t in monitored_tools if t.status in (ToolHealthState.UNKNOWN, ToolHealthState.ERROR))
+        installing = sum(1 for t in monitored_tools if t.status == ToolHealthState.INSTALLING)
+        error = sum(1 for t in monitored_tools if t.status == ToolHealthState.ERROR)
+        unknown = sum(1 for t in monitored_tools if t.status == ToolHealthState.UNKNOWN)
 
         overall = "HEALTHY" if healthy == total_monitored else ("DEGRADED" if (healthy + degraded) > total_monitored // 2 else "ATTENTION_REQUIRED")
 
@@ -1475,7 +1481,9 @@ class ToolHealthEngine:
             nav_text=f"{healthy}/{total_monitored} Tools Healthy",
             overall_status=overall,
             last_refresh=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            cached=False
+            cached=False,
+            installing=installing,
+            error=error
         )
 
         self._cache_snapshot = snapshot

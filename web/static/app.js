@@ -4148,7 +4148,7 @@ async function runSinglePlugin(pluginId, btnEl) {
                 statusBadge.style.background = "rgba(239, 68, 68, 0.15)";
                 statusBadge.style.color = "#f87171";
                 statusBadge.style.border = "1px solid rgba(239, 68, 68, 0.3)";
-                statusBadge.textContent = `🚨 ${fCount} Findings Found`;
+                statusBadge.textContent = `🚨 ${pluralize(fCount, 'Finding')} Found`;
             }
         }
 
@@ -4939,6 +4939,15 @@ function escapeHtml(text) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
+}
+
+// Counts are rendered in many widgets: "1 Findings" is never correct.
+function pluralUnit(count, singular, plural) {
+    return Number(count) === 1 ? singular : (plural || singular + "s");
+}
+
+function pluralize(count, singular, plural) {
+    return `${count} ${pluralUnit(count, singular, plural)}`;
 }
 
 // Display helper for CVSS: a missing score is "Not Scored", never 0.0.
@@ -11828,7 +11837,7 @@ function updateSocAgentFleetKpis(summary, registryLive) {
     agentRegistryTotal = totalAgents;
 
     const socAgentsEl = document.getElementById('socKpiAgents');
-    if (socAgentsEl) socAgentsEl.innerHTML = `${totalAgents} <span class="soc-kpi-unit">Agents Registered</span>`;
+    if (socAgentsEl) socAgentsEl.innerHTML = `${totalAgents} <span class="soc-kpi-unit">${pluralUnit(totalAgents, 'Agent')} Registered</span>`;
 
     const allToolsBadge = document.getElementById('allToolsAgentsBadge');
     if (allToolsBadge) allToolsBadge.textContent = `${totalAgents} AGENTS SYNCED`;
@@ -15481,6 +15490,20 @@ function copyFindingCurl(curlCmd) {
  * ever being mistaken for the target being scanned.
  */
 let scopeDisplayRevision = 0;
+// Presentation for the single authoritative scope state returned by
+// /api/scope/check. Green is reserved for a backend-confirmed authorization.
+const SCOPE_STATE_PRESENTATION = {
+    checking:          { label: 'Checking scope policy…',   color: '#38bdf8' },
+    authorized:        { label: 'Authorized',                color: '#22c55e' },
+    pending_approval:  { label: 'Pending approval',          color: '#fbbf24' },
+    out_of_scope:      { label: 'Out of scope',              color: '#ef4444' },
+    blocked:           { label: 'Blocked (SSRF protection)', color: '#ef4444' },
+    unresolved:        { label: 'Target unresolved',        color: '#fbbf24' },
+    invalid:           { label: 'Invalid target',            color: '#ef4444' },
+    unauthorized:      { label: 'Not authorized',           color: '#ef4444' },
+    not_configured:    { label: 'Not configured',            color: '#94a3b8' },
+    unavailable:       { label: 'Authorization unavailable', color: '#94a3b8' },
+};
 function syncSocTargetScope() {
     const revision = ++scopeDisplayRevision;
     const input = document.getElementById('targetInput');
@@ -15490,30 +15513,28 @@ function syncSocTargetScope() {
         const element = document.getElementById(id);
         if (element) element.textContent = target || 'No target selected';
     }
-    const paint = message => {
+    const paint = (stateKey, detail) => {
         if (revision !== scopeDisplayRevision) return;
+        const state = SCOPE_STATE_PRESENTATION[stateKey] || SCOPE_STATE_PRESENTATION.unavailable;
         for (const id of ['socKpiTargetTelemetry', 'vaptScopeStateText']) {
             const element = document.getElementById(id);
-            if (element) element.textContent = message;
+            if (element) {
+                element.textContent = state.label;
+                element.title = detail || 'Scope is decided by the backend policy, never by the UI.';
+            }
         }
         const dot = document.querySelector('.vapt-state-dot');
-        if (dot) dot.style.background = '#d97706';
+        if (dot) dot.style.background = state.color;
     };
-    if (!target) return paint('Select a target');
-    paint('Checking scope policy…');
-    // The policy summary is not a per-target authorization decision.
-    return apiFetch('/api/scope').then(r => r.ok ? r.json() : null).then(scope => {
-        if (!Array.isArray(scope?.allowed_domains)) return paint('Scope status unavailable');
-        const url = new URL(target.includes('://') ? target : 'https://' + target);
-        const host = url.hostname.toLowerCase();
-        const matches = scope.allowed_domains.some(domain => {
-            if (typeof domain !== 'string') return false;
-            const allowed = domain.trim().toLowerCase().replace(/^\.+/, '');
-            return allowed && (host === allowed || host.endsWith('.' + allowed));
-        });
-        const hint = matches ? 'Domain matches allowlist' : 'No domain match';
-        paint(hint + ' · Target authorization unconfirmed');
-    }).catch(() => paint('Scope status unavailable'));
+    if (!target) return paint('not_configured', 'No target selected.');
+    paint('checking');
+    return apiFetch('/api/scope/check?target=' + encodeURIComponent(target))
+        .then(r => r.ok ? r.json() : null)
+        .then(result => {
+            if (!result) return paint('unavailable', 'The scope check API returned no decision.');
+            paint(result.state, result.reason);
+        })
+        .catch(() => paint('unavailable', 'The backend scope API is unreachable.'));
 }
 
 let scopeTimer;
@@ -18384,7 +18405,8 @@ window.toolHealthState = {
     filter: 'ALL',
     search: '',
     pendingInstallTools: [],
-    isChecking: false
+    isChecking: false,
+    lastUpdated: null
 };
 
 // --- Cross-tab coordination ------------------------------------------------
@@ -18431,9 +18453,13 @@ async function fetchToolHealthSummary() {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         window.toolHealthState.summary = data;
+        window.toolHealthState.lastUpdated = Date.now();
         updateToolHealthIndicators(data);
     } catch (e) {
-        updateToolHealthIndicators({nav_text: 'Unavailable — check tool health', overall_status: 'UNKNOWN'});
+        // A failed refresh must not leave the previous numbers looking current.
+        const last = window.toolHealthState.lastUpdated;
+        const suffix = last ? ` (last confirmed ${new Date(last).toLocaleTimeString()})` : '';
+        updateToolHealthIndicators({nav_text: 'Unavailable — check tool health' + suffix, overall_status: 'UNKNOWN'});
         console.warn('Tool health summary fetch error:', e);
     }
 }
@@ -18445,7 +18471,7 @@ function updateToolHealthIndicators(data) {
     const pillEl = document.getElementById('socNavToolHealthPill');
     const tdcBadge = document.getElementById('tdcStatusBadge');
 
-    const breakdown = ['healthy', 'degraded', 'unavailable', 'misconfigured', 'disabled', 'checking', 'unknown']
+    const breakdown = ['healthy', 'degraded', 'unavailable', 'misconfigured', 'disabled', 'checking', 'installing', 'error', 'unknown']
         .filter(key => Number.isInteger(data[key]) && data[key] > 0)
         .map(key => `${data[key]} ${key}`).join(' · ') || 'No current tool health data';
     if (btn) btn.title = breakdown + ' — Open diagnostics';

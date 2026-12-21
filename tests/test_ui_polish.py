@@ -84,8 +84,12 @@ def test_workspace_badges_sync_from_live_data():
     assert "syncWorkspaceTabBadges()" in init_fn
 
 
-def test_scope_indicator_accepts_subdomains_of_authorized_domains():
-    assert "host.endsWith('.' + allowed)" in APP_JS
+def test_scope_indicator_uses_the_authoritative_backend_check():
+    segment = APP_JS[APP_JS.index("function syncSocTargetScope()"):]
+    segment = segment[: segment.index("// Keep the VAPT workspace summary")]
+    # Scope is decided by the backend policy endpoint, not inferred in JS.
+    assert "/api/scope/check?target=" in segment
+    assert "lab_mode_globally_enabled" not in segment
 
 
 def test_long_running_calls_raise_the_client_timeout():
