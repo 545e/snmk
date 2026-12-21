@@ -29,7 +29,7 @@ async function initMapView() {
     if (!legacy) return;
     legacy.hidden = true;
     try {
-        const workspace = await import("/static/map-workspace.js?v=4");
+        const workspace = await import("/static/map-workspace.js?v=5");
         if (view.classList.contains("active")) workspace.mount(view, legacy, initNetworkMap);
     } catch (error) {
         console.error("MAP workspace failed to load", error.name);
