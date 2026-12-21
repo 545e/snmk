@@ -7,7 +7,31 @@ for all external tools, platforms, threat feeds, and cloud services.
 from __future__ import annotations
 
 import abc
-from typing import Any
+from typing import Any, Literal
+
+HealthStatus = Literal[
+    "NOT_CONFIGURED", "CONFIGURED", "CONNECTED", "AUTHENTICATION_FAILED",
+    "RATE_LIMITED", "UNREACHABLE", "FAILED", "DISABLED"
+]
+
+HEALTH_STATUSES: frozenset[str] = frozenset({
+    "NOT_CONFIGURED", "CONFIGURED", "CONNECTED", "AUTHENTICATION_FAILED",
+    "RATE_LIMITED", "UNREACHABLE", "FAILED", "DISABLED"
+})
+
+
+def normalize_health_result(result: dict[str, Any] | None) -> dict[str, Any]:
+    """Return a stable, bounded provider health response."""
+    raw = dict(result or {})
+    status = str(raw.get("status") or "").upper()
+    success = bool(raw.get("success"))
+    if status not in HEALTH_STATUSES:
+        status = "CONNECTED" if success else "FAILED"
+    raw["status"] = status
+    raw["success"] = status == "CONNECTED"
+    raw["message"] = str(raw.get("message") or status.replace("_", " ").title())[:500]
+    raw["latency_ms"] = raw.get("latency_ms") if isinstance(raw.get("latency_ms"), (int, float)) else None
+    return raw
 
 
 class BaseIntegrationAdapter(abc.ABC):

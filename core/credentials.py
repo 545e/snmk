@@ -128,9 +128,8 @@ class CredentialManager:
             )
             key = base64.urlsafe_b64encode(kdf.derive(self._master_key))
             return Fernet(key)
-        except ImportError:
-            # Fallback if cryptography is not available: HMAC-SHA256 XOR stream cipher
-            return None
+        except ImportError as exc:
+            raise RuntimeError("The cryptography package is required for secret storage.") from exc
 
     def encrypt(self, plaintext: str) -> tuple[str, str]:
         """Encrypts plaintext string. Returns (ciphertext_b64, salt_b64)."""
@@ -139,17 +138,8 @@ class CredentialManager:
         salt = os.urandom(16)
         fernet = self._get_fernet(salt)
 
-        if fernet is not None:
-            encrypted_bytes = fernet.encrypt(plaintext.encode("utf-8"))
-            return base64.b64encode(encrypted_bytes).decode("utf-8"), base64.b64encode(salt).decode("utf-8")
-
-        # Deterministic fallback stream cipher with HMAC-SHA256
-        data = plaintext.encode("utf-8")
-        pad = hashlib.sha256(self._master_key + salt).digest()
-        while len(pad) < len(data):
-            pad += hashlib.sha256(pad).digest()
-        xor_bytes = bytes([b ^ p for b, p in zip(data, pad[: len(data)])])
-        return base64.b64encode(xor_bytes).decode("utf-8"), base64.b64encode(salt).decode("utf-8")
+        encrypted_bytes = fernet.encrypt(plaintext.encode("utf-8"))
+        return base64.b64encode(encrypted_bytes).decode("utf-8"), base64.b64encode(salt).decode("utf-8")
 
     def decrypt(self, ciphertext_b64: str, salt_b64: str) -> str:
         """Decrypts ciphertext with the associated salt. Returns plaintext."""
@@ -160,16 +150,8 @@ class CredentialManager:
             ciphertext = base64.b64decode(ciphertext_b64.encode("utf-8"))
             fernet = self._get_fernet(salt)
 
-            if fernet is not None:
-                decrypted_bytes = fernet.decrypt(ciphertext)
-                return decrypted_bytes.decode("utf-8")
-
-            # Fallback stream cipher
-            pad = hashlib.sha256(self._master_key + salt).digest()
-            while len(pad) < len(ciphertext):
-                pad += hashlib.sha256(pad).digest()
-            data = bytes([b ^ p for b, p in zip(ciphertext, pad[: len(ciphertext)])])
-            return data.decode("utf-8")
+            decrypted_bytes = fernet.decrypt(ciphertext)
+            return decrypted_bytes.decode("utf-8")
         except Exception as e:
             logger.error(f"Credential decryption error: {safe_log_text(e)}")
             return ""

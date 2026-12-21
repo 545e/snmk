@@ -24,7 +24,7 @@ from core.integrations.ai_providers import (
     OpenAIAdapter,
     OpenRouterAdapter,
 )
-from core.integrations.base import BaseIntegrationAdapter
+from core.integrations.base import BaseIntegrationAdapter, normalize_health_result
 from core.integrations.cloud_providers import AWSAdapter, AzureCloudAdapter, GCPAdapter
 from core.integrations.security_platforms import (
     CrowdStrikeAdapter,
@@ -484,7 +484,7 @@ class IntegrationRegistry:
         creds = self._get_decrypted_credentials(integration_id)
         endpoint = integ.get("endpoint_url")
 
-        res = await adapter.test_connection(creds, endpoint_url=endpoint)
+        res = normalize_health_result(await adapter.test_connection(creds, endpoint_url=endpoint))
         now = _utc_now()
         new_status = res.get("status", "CONNECTED" if res.get("success") else "FAILED")
         last_error = "" if res.get("success") else res.get("message", "Test failed")
