@@ -11,7 +11,6 @@ from fastapi import APIRouter, HTTPException, Query
 
 from core.integrations.registry import integration_registry
 from core.audit import audit
-from schemas.integrations import IntegrationConfigRequest
 
 logger = logging.getLogger("snmk.api.integrations")
 router = APIRouter(prefix="/integrations", tags=["integrations"])
