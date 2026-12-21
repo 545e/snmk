@@ -8,6 +8,20 @@ import os
 import runpy
 import sys
 
+# Give this process a hidden console when launched without one (pythonw,
+# Task Scheduler, double-click). Every console child (nuclei, nmap, git,
+# gitleaks, ...) inherits the parent console - so without this, each scan
+# tool pops up its own black window that flashes on screen.
+if os.name == "nt":
+    import ctypes
+
+    _kernel32 = ctypes.windll.kernel32
+    if _kernel32.GetConsoleWindow() == 0:
+        if _kernel32.AllocConsole():
+            _hwnd = _kernel32.GetConsoleWindow()
+            if _hwnd:
+                ctypes.windll.user32.ShowWindow(_hwnd, 0)  # SW_HIDE
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 os.chdir(ROOT)
 sys.path.insert(0, ROOT)

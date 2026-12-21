@@ -843,3 +843,37 @@ button:disabled,
 @media (max-width: 768px) {
     .mm-mode { padding: 6px 11px; font-size: 12px; }
 }
+
+/* ---- MAP key-free workflows ------------------------------------------------ */
+/* Mobile Number / Email / Contacts / GPS hide the legacy network input bar and
+   metric cards so no network result flashes above the selected workflow. */
+.map-workspace.map-non-network-mode #mapNetworkInputPanel,
+.map-workspace.map-non-network-mode #mapCardsGrid,
+.map-workspace.map-non-network-mode #mapNetworkActions { display: none; }
+
+.mm-heading {
+    margin: 0 0 2px 0; font-size: 20px; line-height: 1.2; color: var(--text-title);
+}
+.mm-primary-card { position: relative; }
+.mm-primary-actions { align-items: center; }
+.mm-primary-actions .btn { min-height: 44px; }
+.mm-number-cards {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.mm-number-cards .mi-stat-value { overflow-wrap: anywhere; }
+.mm-no-location { border-left: 3px solid #f59e0b; }
+
+#tabPane_mobile .mi-card, #tabPane_email .mi-card { margin-bottom: 12px; }
+#tabPane_mobile .mi-form-row .mi-input,
+#tabPane_email .mi-form-row .mi-input { min-height: 44px; }
+
+/* The first two workflow tabs stay visible side by side at narrow widths. */
+.map-tabs-nav { scrollbar-width: thin; }
+.map-tab-btn:focus-visible { outline: 2px solid #22d3ee; outline-offset: -2px; }
+
+@media (max-width: 480px) {
+    .mm-heading { font-size: 18px; }
+    .mm-number-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mm-primary-actions .btn { flex: 1 1 44%; }
+    #tabPane_mobile .mi-two-col, #tabPane_email .mi-two-col { grid-template-columns: 1fr; }
+}
