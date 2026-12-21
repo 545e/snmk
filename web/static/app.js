@@ -17741,6 +17741,67 @@ function renderApiKeysGrid() {
  * ADD / CONFIGURE MODAL HANDLERS
  * ============================================================================== */
 
+const credentialDialogFocus = new WeakMap();
+
+function cycleCredentialDialogFocus(modal, event) {
+    if (event.key !== 'Tab') return;
+    const controls = Array.from(modal.querySelectorAll(
+        'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex]'
+    )).filter(control =>
+        control.tabIndex >= 0 &&
+        !control.matches(':disabled') &&
+        !control.closest('[inert], [aria-hidden="true"]') &&
+        control.getClientRects().length > 0 &&
+        getComputedStyle(control).visibility === 'visible'
+    );
+    if (!controls.length) {
+        event.preventDefault();
+        return;
+    }
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+}
+
+function showCredentialDialog(modal, closeDialog) {
+    if (!modal || credentialDialogFocus.has(modal)) return;
+    const previous = document.activeElement;
+    const onKeyDown = event => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            closeDialog();
+            return;
+        }
+        cycleCredentialDialogFocus(modal, event);
+    };
+    credentialDialogFocus.set(modal, { previous, onKeyDown });
+    modal.addEventListener('keydown', onKeyDown);
+    modal.style.display = 'flex';
+    const closeButton = modal.querySelector('.modal-custom-header button');
+    if (closeButton) closeButton.focus();
+}
+
+function hideCredentialDialog(modal) {
+    if (!modal) return;
+    const state = credentialDialogFocus.get(modal);
+    if (state) {
+        modal.removeEventListener('keydown', state.onKeyDown);
+        credentialDialogFocus.delete(modal);
+    }
+    modal.style.display = 'none';
+    if (state && state.previous && state.previous.isConnected &&
+        typeof state.previous.focus === 'function') {
+        state.previous.focus();
+    }
+}
+
 async function openAddApiKeyModal(defaultProvider = null) {
     // If providers list is empty, fetch first
     if (!_apiKeysState.providers.length) {
@@ -17796,7 +17857,7 @@ async function openAddApiKeyModal(defaultProvider = null) {
         secretInput.type = 'password';
     }
     const maskBtn = document.getElementById('btnToggleSecretMask');
-    if (maskBtn) maskBtn.textContent = 'Show';
+    setCredentialMaskLabel(maskBtn, true);
 
     if (nameInput) nameInput.value = '';
     if (baseUrlInput) baseUrlInput.value = '';
@@ -17809,14 +17870,19 @@ async function openAddApiKeyModal(defaultProvider = null) {
     onModalProviderChange();
 
     const modal = document.getElementById('apiKeyModal');
-    if (modal) modal.style.display = 'flex';
+    showCredentialDialog(modal, closeApiKeyModal);
 }
 
 function closeApiKeyModal() {
     const secretInput = document.getElementById('modalApiKeySecret');
-    if (secretInput) secretInput.value = ''; // Zero out in memory immediately
+    if (secretInput) {
+        secretInput.value = '';
+        secretInput.type = 'password';
+    }
+    const maskBtn = document.getElementById('btnToggleSecretMask');
+    setCredentialMaskLabel(maskBtn, true);
     const modal = document.getElementById('apiKeyModal');
-    if (modal) modal.style.display = 'none';
+    hideCredentialDialog(modal);
 }
 
 function onModalProviderChange() {
@@ -17884,16 +17950,19 @@ function onModalProviderChange() {
     }
 }
 
+function setCredentialMaskLabel(button, masked) {
+    if (!button) return;
+    const action = masked ? 'Show' : 'Hide';
+    button.textContent = action;
+    button.setAttribute('aria-label', action + ' API key');
+}
+
 function toggleApiKeyInputMask(inputId, btnEl) {
     const input = document.getElementById(inputId);
     if (!input) return;
-    if (input.type === 'password') {
-        input.type = 'text';
-        if (btnEl) btnEl.textContent = 'Hide';
-    } else {
-        input.type = 'password';
-        if (btnEl) btnEl.textContent = 'Show';
-    }
+    const masked = input.type !== 'password';
+    input.type = masked ? 'password' : 'text';
+    setCredentialMaskLabel(btnEl, masked);
 }
 
 async function testModalApiKey() {
@@ -17953,9 +18022,9 @@ async function testModalApiKey() {
             feedbackBox.style.padding = '10px 14px';
             feedbackBox.style.borderRadius = '6px';
             feedbackBox.innerHTML = `
-                <div style="color: #22c55e; font-weight: 700; font-size: 13px;">&#10003; Connection Verified (${data.status || 'CONNECTED'})</div>
+                <div style="color: #22c55e; font-weight: 700; font-size: 13px;">&#10003; Connection Verified (${escapeHtml(data.status || 'CONNECTED')})</div>
                 <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px;">
-                    Latency: ${data.latency_ms ? data.latency_ms + ' ms' : 'N/A'} &bull; ${escapeHtml(data.message || 'Endpoint authenticated successfully.')}
+                    Latency: ${escapeHtml(data.latency_ms ? data.latency_ms + ' ms' : 'N/A')} &bull; ${escapeHtml(data.message || 'Endpoint authenticated successfully.')}
                 </div>
             `;
         } else {
@@ -17964,7 +18033,7 @@ async function testModalApiKey() {
             feedbackBox.style.padding = '10px 14px';
             feedbackBox.style.borderRadius = '6px';
             feedbackBox.innerHTML = `
-                <div style="color: #ef4444; font-weight: 700; font-size: 13px;">&#9888; Connection Failed (${data.status || 'FAILED'})</div>
+                <div style="color: #ef4444; font-weight: 700; font-size: 13px;">&#9888; Connection Failed (${escapeHtml(data.status || 'FAILED')})</div>
                 <div style="font-size: 11.5px; color: #f87171; margin-top: 3px;">
                     ${escapeHtml(data.message || 'Authentication rejected or endpoint unreachable.')}
                 </div>
@@ -18095,14 +18164,25 @@ function openRotateKeyModal(integrationId, displayName) {
     }
 
     const modal = document.getElementById('rotateKeyModal');
-    if (modal) modal.style.display = 'flex';
+    if (modal) {
+        const maskBtn = modal.querySelector('.input-with-action button');
+        setCredentialMaskLabel(maskBtn, true);
+        showCredentialDialog(modal, closeRotateModal);
+    }
 }
 
 function closeRotateModal() {
     const secretInput = document.getElementById('rotateNewSecret');
-    if (secretInput) secretInput.value = ''; // Zero out memory
+    if (secretInput) {
+        secretInput.value = '';
+        secretInput.type = 'password';
+    }
     const modal = document.getElementById('rotateKeyModal');
-    if (modal) modal.style.display = 'none';
+    if (modal) {
+        const maskBtn = modal.querySelector('.input-with-action button');
+        setCredentialMaskLabel(maskBtn, true);
+        hideCredentialDialog(modal);
+    }
 }
 
 async function submitRotateKey() {
