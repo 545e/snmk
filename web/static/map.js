@@ -21,6 +21,10 @@ function escapeHtml(str) {
         .replace(/'/g, "&#039;");
 }
 
+// Refresh the dynamically imported workspace once per page load. The HTML
+// asset versioner only covers scripts referenced directly by index.html.
+const mapWorkspaceUrl = "/static/map-workspace.js?v=" + Date.now();
+
 // Initialize MAP View when navigated to
 async function initMapView() {
     const view = document.getElementById("viewMap");
@@ -44,8 +48,8 @@ async function initMapView() {
     }
     try {
         const workspace = notice
-            ? await import("/static/map-workspace.js?v=5&retry=" + Date.now())
-            : await import("/static/map-workspace.js?v=5");
+            ? await import(mapWorkspaceUrl + "&retry=" + Date.now())
+            : await import(mapWorkspaceUrl);
         if (view.classList.contains("active")) workspace.mount(view, legacy, initNetworkMap);
     } catch (error) {
         console.error("MAP workspace failed to load", error.name);
