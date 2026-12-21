@@ -1225,3 +1225,32 @@ button:disabled,
     }
 }
 
+
+/* Keep workspace controls inside the header on narrow screens. */
+@media (max-width: 1024px) {
+    body header.swa-topbar {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        max-height: none !important;
+        align-items: stretch !important;
+        height: auto !important;
+        gap: 6px;
+    }
+    body header.swa-topbar .swa-topbar-right {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        justify-content: flex-start !important;
+        margin: 0 !important;
+        min-width: 0 !important;
+        width: 100% !important;
+        gap: 6px !important;
+    }
+    body header.swa-topbar .swa-topbar-select-wrap {
+        flex: 1 1 130px !important;
+        min-width: 0 !important;
+    }
+    body header.swa-topbar .swa-topbar-select {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+}
