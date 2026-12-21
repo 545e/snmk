@@ -137,11 +137,12 @@ def validate_number(raw: str, region: str | None = None) -> dict[str, Any]:
     return result
 
 
-def mask_number(e164: str | None) -> str:
-    """Masks everything but the last three digits (the country is shown separately)."""
+def mask_number(e164: str | None, *, national: bool = False) -> str:
+    """Show at most two trailing national digits or three international digits."""
     if not e164:
         return "Unavailable"
     digits = re.sub(r"\D", "", e164)
     if len(digits) <= 3:
         return "*" * len(digits)
-    return "+" + "*" * (len(digits) - 3) + digits[-3:]
+    visible = 2 if national else 3
+    return "+" + "*" * (len(digits) - visible) + digits[-visible:]
