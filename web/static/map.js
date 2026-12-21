@@ -24,19 +24,44 @@ function escapeHtml(str) {
 // Initialize MAP View when navigated to
 async function initMapView() {
     const view = document.getElementById("viewMap");
-    if (!view) return;
-    const legacy = view.querySelector(".map-workspace");
+    const legacy = view?.querySelector(".map-workspace");
     if (!legacy) return;
+    const notice = view.querySelector(".map-load-error");
+    notice?.remove();
     legacy.hidden = true;
+    for (const entry of legacy.querySelectorAll("[data-map-entry]")) {
+        entry.onclick = async () => {
+            if (!view.querySelector("#snmkMap nav")) await initMapView();
+            const tab = view.querySelector('#snmkMap nav button[data-mode="' + entry.dataset.mapEntry + '"]');
+            if (!tab) {
+                view.querySelector(".map-load-error")?.scrollIntoView({ block: "center" });
+                return;
+            }
+            tab.click();
+            view.querySelector("#snmkMap").scrollIntoView({ block: "start" });
+            view.querySelector("#smPanel input")?.focus({ preventScroll: true });
+        };
+    }
     try {
-        const workspace = await import("/static/map-workspace.js?v=5");
+        const workspace = notice
+            ? await import("/static/map-workspace.js?v=5&retry=" + Date.now())
+            : await import("/static/map-workspace.js?v=5");
         if (view.classList.contains("active")) workspace.mount(view, legacy, initNetworkMap);
     } catch (error) {
         console.error("MAP workspace failed to load", error.name);
+        view.querySelector("#snmkMap")?.remove();
         legacy.hidden = false;
-        const notice = document.createElement("p");
-        notice.textContent = "Mobile workspace unavailable. Reload to retry.";
-        view.prepend(notice);
+        const alert = document.createElement("div");
+        alert.className = "map-load-error";
+        alert.setAttribute("role", "alert");
+        alert.textContent = "Mobile Number and Email could not load. If retry fails, use Update-SNMK.bat to verify your files. ";
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "btn btn-secondary";
+        retry.textContent = "Retry MAP";
+        retry.onclick = initMapView;
+        alert.append(retry);
+        view.prepend(alert);
     }
 }
 
