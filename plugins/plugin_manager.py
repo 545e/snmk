@@ -12,6 +12,7 @@ import importlib
 import json
 import logging
 import shutil
+import threading
 import time
 import uuid
 import os
@@ -28,18 +29,6 @@ from core.time_utils import elapsed_seconds, utc_iso
 from core.version import __version__ as SNMK_VERSION
 from plugins.base_plugin import BaseSecurityPlugin
 from plugins.events import plugin_event_bus
-from plugins.owasp_plugins import (
-    PluginA01_BrokenAccessControl,
-    PluginA02_CryptographicFailures,
-    PluginA03_Injection,
-    PluginA04_InsecureDesign,
-    PluginA05_SecurityMisconfiguration,
-    PluginA06_VulnerableComponents,
-    PluginA07_AuthFailures,
-    PluginA08_IntegrityFailures,
-    PluginA09_LoggingMonitoring,
-    PluginA10_SSRF,
-)
 from plugins.sandbox_runner import run_sandboxed_plugin
 from plugins.sdk import (
     BasePlugin,
@@ -147,6 +136,19 @@ class SecurityPluginManager:
         self.discover_plugins()
 
     def _register_default_plugins(self) -> None:
+        from plugins.owasp_plugins import (
+            PluginA01_BrokenAccessControl,
+            PluginA02_CryptographicFailures,
+            PluginA03_Injection,
+            PluginA04_InsecureDesign,
+            PluginA05_SecurityMisconfiguration,
+            PluginA06_VulnerableComponents,
+            PluginA07_AuthFailures,
+            PluginA08_IntegrityFailures,
+            PluginA09_LoggingMonitoring,
+            PluginA10_SSRF,
+        )
+
         default_classes = [
             PluginA01_BrokenAccessControl,
             PluginA02_CryptographicFailures,
@@ -940,5 +942,19 @@ class SecurityPluginManager:
         return self.get_managed_plugin(plugin_id, include_details=True) or {"plugin_id": plugin_id, "state": "uninstalled"}
 
 
-# Singleton plugin manager instance
-plugin_manager = SecurityPluginManager()
+class _LazyPluginManager:
+    """Defer discovery and database writes until a caller needs the manager."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._instance: SecurityPluginManager | None = None
+
+    def __getattr__(self, name: str) -> Any:
+        if self._instance is None:
+            with self._lock:
+                if self._instance is None:
+                    self._instance = SecurityPluginManager()
+        return getattr(self._instance, name)
+
+
+plugin_manager = _LazyPluginManager()

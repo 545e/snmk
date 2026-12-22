@@ -5,6 +5,24 @@ const vm = require('node:vm');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../web/static/app.js'), 'utf8');
 
+test('invalid tool counts replace stale health claims and valid zero counts recover', () => {
+    const nodes = {topNavToolHealthText: {}, socNavToolHealthPill: {}, popoverHeaderBadge: {}};
+    const context = vm.createContext({document: {getElementById: id => nodes[id]}});
+    const start = source.indexOf('function updateToolHealthIndicators(');
+    const end = source.indexOf('function toggleToolHealthPopover(', start);
+    vm.runInContext(source.slice(start, end), context);
+    for (const invalid of [null, [], {}, {healthy: 7, total_monitored: 1, overall_status: 'HEALTHY'}]) {
+        context.updateToolHealthIndicators({healthy: 1, total_monitored: 1, overall_status: 'HEALTHY'});
+        assert.equal(nodes.socNavToolHealthPill.textContent, '1/1');
+        context.updateToolHealthIndicators(invalid);
+        assert.equal(nodes.socNavToolHealthPill.textContent, 'Unavailable');
+        assert.equal(nodes.popoverHeaderBadge.textContent, 'UNKNOWN');
+        assert.doesNotMatch(nodes.topNavToolHealthText.textContent, /undefined|Healthy/);
+    }
+    context.updateToolHealthIndicators({healthy: 0, total_monitored: 0});
+    assert.equal(nodes.topNavToolHealthText.textContent, '0/0 Tools Healthy');
+});
+
 function dashboard(apiFetch) {
     const nodes = {};
     const document = {
