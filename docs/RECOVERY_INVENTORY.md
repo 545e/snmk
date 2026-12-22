@@ -49,17 +49,18 @@ exercise of every screen.
 | Responsive layout / browser rendering | Playwright browser tests at multiple widths |
 | Child-console suppression | `core/console_guard.py` + tests |
 
-### PARTIALLY WORKING / ORPHANED (code exists, nothing loads it)
+### STANDALONE PAGES (re-checked 2026-12-22 - the earlier "orphaned" label was wrong)
 
-| Feature | Module | Root cause |
-|---------|--------|-----------|
-| Manual assessment review UI | `web/static/assessment-review.js` | never referenced by any tracked file at HEAD |
-| My Location reference panel | `web/static/map-location.js` | never referenced by any tracked file at HEAD |
-| Location diagnostics / constrained AI advisor | `web/static/map-location-help.js` | never referenced by any tracked file at HEAD |
+| Feature | Module | Entry point (verified) |
+|---------|--------|------------------------|
+| Manual assessment review UI | `web/static/assessment-review.js` | `web/static/assessment-review.html` (`defer` script) + `assessment-review.webmanifest` (installable PWA, has its own browser test) |
+| My Location reference panel | `web/static/map-location.js` | `web/static/map-location.html`; linked from `web/static/map.js` (`/static/map-location.html`) |
+| Location diagnostics / constrained AI advisor | `web/static/map-location-help.js` | `web/static/map-location-help.html`; linked from `map-location.html` |
 
-These are candidate regressions: the modules exist but their UI entry point is
-missing. Wiring must be restored only after confirming the feature wasn't
-intentionally superseded by the MAP workspace.
+The earlier note said these modules were "never referenced by any tracked file
+at HEAD". That is false: each is loaded by its own HTML entry point, and
+`map-location.html` is reachable from the MAP workspace. They are standalone
+pages, not regressions, so no wiring needs to be restored.
 
 ### DEPENDENCY MISSING (external binaries not installed)
 
