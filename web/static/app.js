@@ -1824,6 +1824,7 @@ const VIEW_CONTAINER_MAP = {
     'cyber_kill_chain': 'viewKillChain',
     'killchain': 'viewKillChain',
     'map': 'viewMap',
+    'map_v4': 'viewMapV4',
     'mobile_intel': 'viewMobileIntel',
     'web_security_headers': 'viewWebSecurityHeaders',
     'compliance': 'viewCompliance',
@@ -1873,6 +1874,7 @@ const VIEW_CONTAINER_MAP = {
 
 const BREADCRUMB_MAP = {
     'map': 'MAP',
+    'map_v4': 'MAP / Investigation workspace',
     'dashboard': 'VAPT Assessment Dashboard',
     'assessments': 'VAPT Operations / Assessments & Scans',
     'assets': 'VAPT Operations / Asset Inventory',
@@ -2002,6 +2004,8 @@ function navToView(view, updateHash = true) {
         if (typeof loadUniversalHistory === 'function') loadUniversalHistory();
     } else if (targetContainerId === 'viewMap') {
         if (typeof initMapView === 'function') if (typeof window.initMapView === 'function') window.initMapView();
+    } else if (targetContainerId === 'viewMapV4') {
+        if (typeof window.initMapV4 === 'function') window.initMapV4();
     } else if (targetContainerId === 'viewDashboard') {
         loadScans();
         loadRecentActivity();

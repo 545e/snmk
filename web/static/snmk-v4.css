@@ -1,0 +1,334 @@
+/* ==========================================================================
+   SNMK V4 - Midnight Blue / Electric Cyan design layer
+   Loaded after styles.css, snmk-enhance.css and map.css.
+   It re-points the existing design tokens instead of rewriting components,
+   so every existing screen, URL, id and handler keeps working.
+   ========================================================================== */
+
+:root {
+  --v4-bg: #06112b;
+  --v4-nav: #07182f;
+  --v4-panel: #0d2141;
+  --v4-raised: #122b50;
+  --v4-border: #2a5682;
+  --v4-cyan: #00daff;
+  --v4-cobalt: #1463ff;
+  --v4-text: #f4f8ff;
+  --v4-text-2: #9eb1cc;
+  --v4-verified: #25d6a2;
+  --v4-warning: #ffb000;
+  --v4-threat: #ff5364;
+  --v4-evidence: #a879ff;
+  --v4-space: 8px;
+  --v4-radius: 8px;
+  --v4-radius-sm: 6px;
+  --v4-font: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --v4-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+}
+
+html[data-theme="dark"],
+html:not([data-theme]) {
+  --bg-main: #06112b;
+  --bg-shell: #06112b;
+  --bg-sidebar: #07182f;
+  --bg-sidebar-hover: #0d2141;
+  --bg-card: #0d2141;
+  --bg-card-hover: #122b50;
+  --bg-subtle: #122b50;
+  --bg-input: #081731;
+  --bg-header: rgba(7, 24, 47, 0.94);
+  --bg-hover: #122b50;
+  --bg-dark: #040c1d;
+
+  --border: #2a5682;
+  --border-hover: #3c6c9e;
+  --border-focus: #00daff;
+  --border-active: #00daff;
+
+  --brand: #1463ff;
+  --brand-hover: #00daff;
+  --brand-light: rgba(0, 218, 255, 0.12);
+  --brand-border: rgba(0, 218, 255, 0.35);
+  --brand-text: #7fe9ff;
+
+  --text-title: #f4f8ff;
+  --text-body: #d6e2f2;
+  --text-main: #d6e2f2;
+  --text-muted: #9eb1cc;
+  --text-primary: #f4f8ff;
+
+  --danger: #ff5364;
+  --crit: #ff5364;
+  --crit-bg: rgba(255, 83, 100, 0.12);
+  --crit-border: rgba(255, 83, 100, 0.32);
+  --high: #ffb000;
+  --high-bg: rgba(255, 176, 0, 0.12);
+  --med: #ffcb47;
+  --med-bg: rgba(255, 203, 71, 0.12);
+  --low: #00daff;
+  --low-bg: rgba(0, 218, 255, 0.12);
+  --safe: #25d6a2;
+  --safe-bg: rgba(37, 214, 162, 0.12);
+
+  --accent: #00daff;
+  --edge: #2a5682;
+  --surface: #0d2141;
+  --field: #081731;
+  --font: var(--v4-font);
+  --mono: var(--v4-mono);
+}
+
+html[data-theme="light"] {
+  --bg-main: #f2f7fd;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-subtle: #eaf1fa;
+  --bg-input: #ffffff;
+  --border: #c9d8ea;
+  --border-hover: #a9c0da;
+  --border-active: #1463ff;
+  --brand: #1463ff;
+  --brand-hover: #0b4fd4;
+  --text-title: #0b1b33;
+  --text-body: #33475f;
+  --text-muted: #52647a;
+  --accent: #0b6fd6;
+  --font: var(--v4-font);
+  --mono: var(--v4-mono);
+}
+
+html,
+body {
+  font-family: var(--v4-font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+code,
+kbd,
+pre,
+.mono,
+.metric-value,
+.hash,
+.ip-address,
+.coordinate,
+.case-id,
+.evidence-id,
+.timestamp {
+  font-family: var(--v4-mono);
+}
+
+/* Focus is always visible, and never removed for keyboard users. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--v4-cyan);
+  outline-offset: 2px;
+  border-radius: var(--v4-radius-sm);
+}
+
+::selection {
+  background: rgba(0, 218, 255, 0.28);
+  color: var(--v4-text);
+}
+
+/* Sidebar: 232px expanded, 64px compact. */
+.swa-sidebar {
+  width: 232px;
+  min-width: 232px;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+}
+
+body.sidebar-collapsed .swa-sidebar,
+.swa-sidebar.collapsed,
+.swa-sidebar.is-collapsed {
+  width: 64px;
+  min-width: 64px;
+}
+
+.swa-sidebar-group-title {
+  color: var(--v4-cyan);
+  letter-spacing: 0.11em;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  opacity: 0.86;
+}
+
+.swa-sidebar-link {
+  border-radius: var(--v4-radius-sm);
+  color: var(--text-muted);
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.swa-sidebar-link:hover {
+  background: var(--bg-sidebar-hover);
+  color: var(--text-title);
+}
+
+.swa-sidebar-link.active,
+.soc-nav-item.active {
+  background: linear-gradient(90deg, rgba(20, 99, 255, 0.28), rgba(0, 218, 255, 0.10));
+  color: var(--v4-text);
+  box-shadow: inset 2px 0 0 var(--v4-cyan);
+}
+
+/* Surfaces */
+.swa-card,
+.card,
+.panel,
+.modal-content,
+.dialog,
+.swa-global-context-bar .ctx-item {
+  border-radius: var(--v4-radius);
+}
+
+.swa-card,
+.card {
+  border-color: var(--border);
+  box-shadow: 0 10px 30px -22px rgba(0, 0, 0, 0.9);
+}
+
+/* Buttons */
+.btn,
+button.btn {
+  border-radius: var(--v4-radius-sm);
+  font-weight: 600;
+}
+
+.btn-primary,
+button.btn-primary {
+  background: var(--v4-cobalt);
+  border-color: var(--v4-cobalt);
+  color: #ffffff;
+}
+
+.btn-primary:hover,
+button.btn-primary:hover {
+  background: #0b53e0;
+  border-color: #0b53e0;
+}
+
+.btn-secondary,
+button.btn-secondary {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-body);
+}
+
+.btn-secondary:hover,
+button.btn-secondary:hover {
+  border-color: var(--v4-cyan);
+  color: var(--text-title);
+}
+
+/* Inputs */
+input,
+select,
+textarea,
+.form-input,
+.input-target {
+  border-radius: var(--v4-radius-sm);
+  font-family: inherit;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--v4-cyan);
+  box-shadow: 0 0 0 3px rgba(0, 218, 255, 0.14);
+}
+
+/* Status colours carry text labels as well as colour. */
+.badge,
+.status-pill,
+.map-badge-pill {
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.badge-online,
+.badge-active,
+.status-ok,
+.status-verified {
+  background: rgba(37, 214, 162, 0.14);
+  color: var(--v4-verified);
+}
+
+.badge-warning,
+.status-warning,
+.status-stale {
+  background: rgba(255, 176, 0, 0.14);
+  color: var(--v4-warning);
+}
+
+.badge-danger,
+.status-critical,
+.status-threat {
+  background: rgba(255, 83, 100, 0.14);
+  color: var(--v4-threat);
+}
+
+/* Tables */
+table {
+  border-collapse: collapse;
+}
+
+th {
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+td,
+th {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+tbody tr:hover {
+  background: color-mix(in srgb, var(--bg-card-hover) 55%, transparent);
+}
+
+/* Headings */
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.015em;
+}
+
+h1 {
+  font-size: 26px;
+}
+
+h2 {
+  font-size: 19px;
+}
+
+h3 {
+  font-size: 16px;
+}
+
+/* Respect reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The main content area should never scroll horizontally as a whole page. */
+.swa-main-content,
+.swa-main,
+#mainViewport {
+  min-width: 0;
+}
+
+.swa-view {
+  min-width: 0;
+}
