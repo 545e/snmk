@@ -27,7 +27,9 @@ prometheus-client>=0.20.0
 pymysql>=1.1.1
 # Transitive dependencies of reportlab / python-docx / beautifulsoup4, pinned
 # to fixed versions (supersedes Snyk PR #10).
-pillow>=10.0.0
+# PyPI 13.1.0 is not released yet. Pin the official Pillow commit that
+# contains the CVE-2026-137940 fix (ImageMath INT32_MIN / -1 handling).
+Pillow @ git+https://github.com/python-pillow/Pillow.git@f1d7ae17507a9131ee5f7599dd045a6ef4d40e08
 lxml>=6.1.0
 soupsieve>=2.8.4
 phonenumbers>=8.13.0
