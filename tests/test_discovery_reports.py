@@ -106,7 +106,8 @@ def test_report_routes_respect_selected_mode(saved_reports):
     for url in (f"/api/scans/{sid}/report?format=", f"/api/reports/export?scan_id={sid}&format="):
         pdf = client.get(url + "pdf")
         assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
-        assert b"Discovery observations" in pdf.content
+        from pypdf import PdfReader
+        assert "Discovery observations" in "\n".join(p.extract_text() for p in PdfReader(BytesIO(pdf.content)).pages)
         executive = client.get(url + "pdf&mode=executive")
         assert executive.status_code == 200 and b"Discovery observations" not in executive.content
         md = client.get(url + "markdown&mode=executive")
@@ -117,30 +118,12 @@ def test_report_routes_respect_selected_mode(saved_reports):
             assert b"Path fuzzing: 210" in xml and b"/record-" not in xml
 
 
-def test_pdf_from_saved_assessment_includes_every_page_and_no_other_scan(saved_reports, monkeypatch):
-    # Inspect the final ReportLab layout pass even without an optional PDF reader.
-    from reportlab.pdfgen.canvas import Canvas
-
-    rendered = []
-    show_page = Canvas.showPage
-
-    def capture(canvas):
-        if canvas.getPageNumber() == 1:
-            rendered.clear()
-        content = canvas.getCurrentPageContent()
-        rendered.append(content.replace(r"\(", "(").replace(r"\)", ")"))
-        return show_page(canvas)
-
-    monkeypatch.setattr(Canvas, "showPage", capture)
+def test_pdf_from_saved_assessment_includes_every_page_and_no_other_scan(saved_reports):
+    from pypdf import PdfReader
 
     def checked_pages(response):
         assert response.status_code == 200
         assert response.content.startswith(b"%PDF") and response.content.rstrip().endswith(b"%%EOF")
-        assert rendered
-        try:
-            from pypdf import PdfReader
-        except ImportError:
-            return list(rendered)
         return [page.extract_text() for page in PdfReader(BytesIO(response.content)).pages]
 
     client, sid = saved_reports

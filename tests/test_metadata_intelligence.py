@@ -1,10 +1,10 @@
 """Tests for the Metadata Intelligence engine and API."""
 
 import hashlib
-import io
 
 import pytest
-from PIL import Image
+import piexif
+import pyvips
 from fastapi.testclient import TestClient
 
 from core.metadata_engine import (
@@ -22,21 +22,16 @@ client = TestClient(app)
 
 def make_jpeg(with_gps: bool = True) -> bytes:
     """Creates a real JPEG carrying EXIF camera data and (optionally) GPS."""
-    image = Image.new("RGB", (64, 48), (120, 30, 30))
-    exif = Image.Exif()
-    exif[0x010F] = "SNMKCam"
-    exif[0x0110] = "Model X"
-    exif[0x0131] = "SNMK Test Software"
-    exif[0x013B] = "Test Artist"
-    exif[0x8298] = "(c) SNMK"
+    image = pyvips.Image.black(64, 48, bands=3)
+    groups = {"0th": {271: b"SNMKCam", 272: b"Model X", 305: b"SNMK Test Software",
+                      315: b"Test Artist", 33432: b"(c) SNMK"}}
     if with_gps:
-        exif[0x8825] = {
-            1: "N", 2: (12.0, 30.0, 30.0),
-            3: "E", 4: (77.0, 35.0, 0.0),
-            5: 0, 6: 920.0, 29: "2026:12:08",
-        }
-    buffer = io.BytesIO()
-    image.save(buffer, format="JPEG", exif=exif.tobytes())
+        groups["GPS"] = {1: b"N", 2: ((12, 1), (30, 1), (30, 1)),
+                         3: b"E", 4: ((77, 1), (35, 1), (0, 1)),
+                         5: 0, 6: (920, 1), 29: b"2026:12:08"}
+    from io import BytesIO
+    buffer = BytesIO()
+    piexif.insert(piexif.dump(groups), image.jpegsave_buffer(), buffer)
     return buffer.getvalue()
 
 
@@ -50,7 +45,7 @@ def jpeg_file(tmp_path):
 def test_engine_info_is_truthful():
     info = engine_info()
     assert info["available"] is True
-    assert info["engine"] in ("exiftool", "pillow")
+    assert info["engine"] in ("exiftool", "libvips")
     assert info["version"]
     assert isinstance(info["limitations"], list)
 
@@ -113,8 +108,7 @@ def test_removal_is_verified_and_original_preserved(jpeg_file, tmp_path):
     with open(jpeg_file, "rb") as fh:
         current_hash = hashlib.sha256(fh.read()).hexdigest()
     assert current_hash == original_hash
-    with Image.open(cleaned) as image:
-        image.verify()
+    assert pyvips.Image.new_from_file(str(cleaned), fail_on="error").avg() >= 0
 
 
 def test_gps_only_removal_keeps_camera_data(jpeg_file, tmp_path):
@@ -211,8 +205,7 @@ def test_full_api_workflow():
         download = client.get(f"/api/metadata/{analysis_id}/download")
         assert download.status_code == 200
         assert "image_metadata_removed" in download.headers.get("content-disposition", "")
-        with Image.open(io.BytesIO(download.content)) as image:
-            image.verify()
+        assert pyvips.Image.new_from_buffer(download.content, "", fail_on="error").avg() >= 0
 
         assert client.get(f"/api/metadata/{analysis_id}/export/json").status_code == 200
         assert client.get(f"/api/metadata/{analysis_id}/export/csv").status_code == 200
