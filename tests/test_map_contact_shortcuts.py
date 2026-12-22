@@ -23,12 +23,18 @@ def test_contact_shortcuts():
                 <main id="viewMap" class="active">
                   <div class="map-workspace"><div>
                     <button class="map-tab-btn">Network Overview</button>
-                  </div></div>
+                  </div>
+                    <div class="map-tab-pane" id="overview"><div id="mapLeafletContainer"></div></div>
+                    <div class="map-tab-pane" id="geolocation"></div>
+                  </div>
                 </main>
                 <script type="module">
                   import {mount} from '/static/map-workspace.js';
                   window.apiFetch = (url, options) => fetch(url, options);
-                  window.switchMapTab = () => {};
+                  window.switchMapTab = name => {
+                    document.querySelectorAll('.map-tab-pane').forEach(pane =>
+                      pane.classList.toggle('active', pane.id === name));
+                  };
                   const view = document.querySelector('main');
                   mount(view, view.firstElementChild, async () => {});
                 </script>""")
@@ -57,6 +63,12 @@ def test_contact_shortcuts():
             ):
                 page.goto("http://localhost/?mapMode=network-overview#/map")
                 group = page.get_by_role("group", name="MAP shortcuts")
+                expect(group).to_be_visible()
+                page.locator("#snmkMap summary").click()
+                page.get_by_role("button", name="Network Geolocation", exact=True).click()
+                expect(page.locator("#overview")).to_be_hidden()
+                expect(group.get_by_role("button", name="My Location")).to_be_visible()
+                expect(group.get_by_role("button", name="Shared Coordinates")).to_be_visible()
                 group.get_by_role("button", name=label).click()
                 expect(group).to_be_hidden()
                 entry = page.locator("#smPanel form input").first
