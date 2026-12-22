@@ -1,9 +1,9 @@
 """Tests for forensic case management and Autopsy-compatible result import."""
 
-import io
 import json
 
-from PIL import Image
+import piexif
+import pyvips
 from fastapi.testclient import TestClient
 
 from core.database import db
@@ -14,18 +14,16 @@ client = TestClient(app)
 
 
 def make_jpeg(with_gps: bool = True) -> bytes:
-    image = Image.new("RGB", (48, 32), (30, 90, 60))
-    exif = Image.Exif()
-    exif[0x010F] = "SNMKCam"
-    exif[0x0110] = "Model X"
+    image = pyvips.Image.black(48, 32, bands=3)
+    groups = {"0th": {271: b"SNMKCam", 272: b"Model X", 305: b"SNMK Test Software",
+                      315: b"Test Artist", 33432: b"(c) SNMK"}}
     if with_gps:
-        exif[0x8825] = {
-            1: "N", 2: (12.0, 30.0, 30.0),
-            3: "E", 4: (77.0, 35.0, 0.0),
-            5: 0, 6: 920.0, 29: "2026:12:08",
-        }
-    buffer = io.BytesIO()
-    image.save(buffer, format="JPEG", exif=exif.tobytes())
+        groups["GPS"] = {1: b"N", 2: ((12, 1), (30, 1), (30, 1)),
+                         3: b"E", 4: ((77, 1), (35, 1), (0, 1)),
+                         5: 0, 6: (920, 1), 29: b"2026:12:08"}
+    from io import BytesIO
+    buffer = BytesIO()
+    piexif.insert(piexif.dump(groups), image.jpegsave_buffer(), buffer)
     return buffer.getvalue()
 
 

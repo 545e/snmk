@@ -129,14 +129,14 @@ class KillChainReportGenerator:
                 hf.write(html_content)
             generated_files["html"] = html_path
 
-        # 5. PDF Report (via reportlab)
+        # 5. PDF Report (via Typst)
         if "pdf" in formats:
             pdf_path = os.path.join(self.output_dir, f"{report_id}.pdf")
             try:
                 self._render_pdf(pdf_path, meta, findings, attack_paths, avg_risk, avg_conf)
                 generated_files["pdf"] = pdf_path
             except Exception:
-                # If reportlab encounters an issue, fallback record is kept
+                # If Typst encounters an issue, fallback record is kept
                 logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
 
         summary_dict = {
@@ -515,11 +515,11 @@ pre {{
         avg_risk: float,
         avg_conf: float,
     ) -> None:
-        """Renders native PDF report using reportlab."""
-        from reportlab.lib import colors
-        from reportlab.lib.pagesizes import letter
-        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-        from reportlab.platypus import (
+        """Renders native PDF report using Typst."""
+        from reports.pdf_layout import colors
+        from reports.pdf_layout import letter
+        from reports.pdf_layout import ParagraphStyle, getSampleStyleSheet
+        from reports.pdf_layout import (
             Paragraph,
             SimpleDocTemplate,
             Spacer,
