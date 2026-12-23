@@ -1839,8 +1839,9 @@ const VIEW_CONTAINER_MAP = {
     'kill_chain': 'viewKillChain',
     'cyber_kill_chain': 'viewKillChain',
     'killchain': 'viewKillChain',
-    'map': 'viewMap',
+    'map': 'viewMapV4',
     'map_v4': 'viewMapV4',
+    'map_legacy': 'viewMap',
     'mobile_intel': 'viewMobileIntel',
     'web_security_headers': 'viewWebSecurityHeaders',
     'compliance': 'viewCompliance',
@@ -1889,8 +1890,9 @@ const VIEW_CONTAINER_MAP = {
 };
 
 const BREADCRUMB_MAP = {
-    'map': 'MAP',
+    'map': 'MAP / Investigation workspace',
     'map_v4': 'MAP / Investigation workspace',
+    'map_legacy': 'MAP / Legacy network workspace',
     'dashboard': 'VAPT Assessment Dashboard',
     'assessments': 'VAPT Operations / Assessments & Scans',
     'assets': 'VAPT Operations / Asset Inventory',
@@ -3690,7 +3692,7 @@ function switchWorkspace(ws) {
 }
 
 function toggleNotifications() {
-    alert('SNMK Notifications: All 17 specialist agents online. 0 pending alerts.');
+    alert('SNMK Notifications: no notification feed is configured in this build. Open Specialist Agents for the current agent status.');
 }
 
 function globalSearch(query) {
