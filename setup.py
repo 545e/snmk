@@ -30,6 +30,10 @@ setup(
     ],
     python_requires=">=3.10",
     install_requires=[
+        "typst>=0.15.2,<0.16",
+        "pyvips[binary]>=3.2.0",
+        "piexif==1.1.3",
+        "pypdf>=6.0",
         # FastAPI 0.163+ requires Python >= 3.11; Python 3.10 keeps the last
         # release line that still supports it.
         "fastapi>=0.163.2,<0.167.0; python_version >= '3.11'",

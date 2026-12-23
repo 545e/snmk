@@ -48,7 +48,6 @@ def _load_scapy() -> bool:
         SCAPY_AVAILABLE = _scapy_loaded
     return bool(_scapy_loaded)
 
-
 @dataclass
 class PacketRecord:
     packet_number: int

@@ -1240,8 +1240,8 @@ class ReportGenerator:
         show_details, show_executive = self._normalize_mode(mode)
         import io
         try:
-            from reportlab.lib.pagesizes import letter
-            from reportlab.platypus import (
+            from reports.pdf_layout import letter
+            from reports.pdf_layout import (
                 HRFlowable,
                 KeepTogether,
                 PageBreak,
@@ -1251,34 +1251,15 @@ class ReportGenerator:
                 Table,
                 TableStyle,
             )
-            from reportlab.platypus.tableofcontents import TableOfContents
-            from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-            from reportlab.lib import colors
+            from reports.pdf_layout import TableOfContents
+            from reports.pdf_layout import getSampleStyleSheet, ParagraphStyle
+            from reports.pdf_layout import colors
         except ImportError:
-            # Fallback if reportlab unavailable: return empty bytes
+            # Fallback if Typst unavailable: return empty bytes
             return b""
 
-        class _TocDocTemplate(SimpleDocTemplate):
-            """Registers PDF outline bookmarks and TOC entries for H1/H2."""
-
-            def beforeDocument(self):
-                self._toc_key = 0
-
-            def afterFlowable(self, flowable):
-                if not isinstance(flowable, Paragraph):
-                    return
-                level = {"H1": 0, "H2": 1}.get(getattr(flowable.style, "name", ""))
-                if level is None:
-                    return
-                text = flowable.getPlainText()
-                self._toc_key += 1
-                key = f"toc-{self._toc_key}"
-                self.canv.bookmarkPage(key)
-                self.canv.addOutlineEntry(text, key, level=level, closed=False)
-                self.notify("TOCEntry", (level, text, self.page, key))
-
         buf = io.BytesIO()
-        doc = _TocDocTemplate(
+        doc = SimpleDocTemplate(
             buf,
             pagesize=letter,
             rightMargin=36,
@@ -1381,13 +1362,7 @@ class ReportGenerator:
         if s.status.value != "COMPLETED":
             story.append(Paragraph("Assessment incomplete. Results may be partial.", cover_heading))
 
-        # Automatic table of contents: multiBuild fills the page numbers,
-        # and _TocDocTemplate adds the matching PDF bookmarks.
         toc = TableOfContents()
-        toc.levelStyles = [
-            ParagraphStyle('TOC1', parent=body_style, fontSize=10, leading=14, leftIndent=0),
-            ParagraphStyle('TOC2', parent=body_style, fontSize=8.5, leading=12, leftIndent=14),
-        ]
         story.append(Paragraph("Table of Contents", cover_heading))
         story.append(toc)
         story.append(PageBreak())
@@ -1577,7 +1552,7 @@ class ReportGenerator:
                 widths = [288, 120, 60, 60] if len(group.headers) == 4 else [368, 80, 80]
                 if group.title == "Subdomains":
                     widths = [202, 176, 90, 60]
-                # Limit ReportLab's work per table without dropping observations.
+                # Limit Typst's work per table without dropping observations.
                 for first in range(0, len(group.rows), 200):
                     rows = [group.headers]
                     for row in group.rows[first:first + 200]:
@@ -1596,15 +1571,5 @@ class ReportGenerator:
                     ]))
                     story.append(inventory)
 
-        def footer(canvas, document):
-            canvas.saveState()
-            canvas.setFillColor(colors.HexColor("#475569"))
-            canvas.setFont("Helvetica", 8)
-            canvas.drawString(42, 21, "SNMK   /   CONFIDENTIAL     -     Authorized assessment")
-            canvas.drawRightString(570, 21, f"Page {document.page}")
-            canvas.restoreState()
-
-        # Build document
-        # multiBuild is required for the TOC page numbers (it re-runs until stable).
-        doc.multiBuild(story, onFirstPage=footer, onLaterPages=footer)
+        doc.build(story)
         return buf.getvalue()

@@ -67,6 +67,7 @@ python3 -m pip install -r requirements.txt
 
 # Register snmk / swa CLI
 echo "[+] Registering snmk / swa CLI command ..."
+python3 -c "import pyvips, piexif, typst, pypdf; pyvips.Image.black(1, 1).jpegsave_buffer(); typst.compile(b'SNMK', ignore_system_fonts=True)"
 python3 -m pip install -e .
 
 chmod +x run.sh || true

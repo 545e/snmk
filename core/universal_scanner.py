@@ -21,6 +21,7 @@ import logging
 import os
 import re
 import shutil
+import subprocess
 import socket
 import tempfile
 import urllib.parse
@@ -34,11 +35,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from core.tls_policy import inspection_context
 
 # Third-party parsers with safe import fallbacks
-try:
-    from PIL import Image
-    PIL_AVAILABLE = True
-except ImportError:
-    PIL_AVAILABLE = False
+from core.image_codec import exif_groups, read_image, value_of
 
 try:
     import pypdf
@@ -52,11 +49,7 @@ try:
 except ImportError:
     DOCX_AVAILABLE = False
 
-try:
-    import pytesseract
-    TESSERACT_AVAILABLE = True
-except ImportError:
-    TESSERACT_AVAILABLE = False
+TESSERACT = shutil.which("tesseract")
 
 from core.alert_manager import alert_manager
 from core.database import db
@@ -830,59 +823,61 @@ class UniversalScannerEngine:
     # -------------------------------------------------------------------------
     def _analyze_image(self, job: UniversalScanJob, record: UploadedFileRecord):
         """Audits images for EXIF metadata privacy leaks, GPS tags, and appended polyglot payloads."""
-        if not PIL_AVAILABLE:
-            return
-
+        data = None
         try:
-            with Image.open(record.storage_path) as img:
-                info = img._getexif() if hasattr(img, "_getexif") else None
-                if info:
-                    # 1. GPS Location Leak Detection
-                    gps_info = info.get(34853)  # GPSInfo tag ID
-                    if gps_info:
-                        job.findings.append(UniversalFinding(
-                            scan_id=job.id,
-                            file_id=record.id,
-                            finding_title="Geolocation Privacy Leak: GPS Coordinates in EXIF",
-                            severity="MEDIUM",
-                            confidence="CONFIRMED",
-                            description="Image contains embedded GPS metadata, exposing precise physical latitude, longitude, and elevation.",
-                            evidence=f"GPSInfo tag present in {record.original_filename}",
-                            remediation="Strip EXIF metadata using an image processing pipeline or 'exiftool -all=' before publishing images.",
-                            scanner_name="SNMK Image EXIF Auditor",
-                            location=record.original_filename,
-                            cwe_id="CWE-200",
-                            cvss_score=5.5
-                        ))
+            data, image, fmt, _, _, _ = read_image(record.storage_path, 50 * 1024 * 1024, 80000000)
+            groups = exif_groups(data, image, fmt)
+            info = {key: value_of(value) for key, value in groups["0th"].items()}
+            if info or groups["GPS"]:
+                # 1. GPS Location Leak Detection
+                gps_info = groups["GPS"]  # GPSInfo tag ID
+                if gps_info:
+                    job.findings.append(UniversalFinding(
+                        scan_id=job.id,
+                        file_id=record.id,
+                        finding_title="Geolocation Privacy Leak: GPS Coordinates in EXIF",
+                        severity="MEDIUM",
+                        confidence="CONFIRMED",
+                        description="Image contains embedded GPS metadata, exposing precise physical latitude, longitude, and elevation.",
+                        evidence=f"GPSInfo tag present in {record.original_filename}",
+                        remediation="Strip EXIF metadata using an image processing pipeline or 'exiftool -all=' before publishing images.",
+                        scanner_name="SNMK Image EXIF Auditor",
+                        location=record.original_filename,
+                        cwe_id="CWE-200",
+                        cvss_score=5.5
+                    ))
 
-                    # 2. Camera & Software Details
-                    model = info.get(272)  # Model
-                    software = info.get(305)  # Software
-                    if model or software:
-                        job.findings.append(UniversalFinding(
-                            scan_id=job.id,
-                            file_id=record.id,
-                            finding_title=f"Device / Software Metadata Disclosed ({software or model})",
-                            severity="INFORMATIONAL",
-                            confidence="CONFIRMED",
-                            description="Image preserves hardware and editing software tags in EXIF headers.",
-                            evidence=f"Device: {model or 'N/A'}, Software: {software or 'N/A'}",
-                            remediation="Strip device serial numbers and software version metadata.",
-                            scanner_name="SNMK Image EXIF Auditor",
-                            location=record.original_filename,
-                            cwe_id="CWE-200",
-                            cvss_score=2.0
-                        ))
+                # 2. Camera & Software Details
+                model = info.get(272)  # Model
+                software = info.get(305)  # Software
+                if model or software:
+                    job.findings.append(UniversalFinding(
+                        scan_id=job.id,
+                        file_id=record.id,
+                        finding_title=f"Device / Software Metadata Disclosed ({software or model})",
+                        severity="INFORMATIONAL",
+                        confidence="CONFIRMED",
+                        description="Image preserves hardware and editing software tags in EXIF headers.",
+                        evidence=f"Device: {model or 'N/A'}, Software: {software or 'N/A'}",
+                        remediation="Strip device serial numbers and software version metadata.",
+                        scanner_name="SNMK Image EXIF Auditor",
+                        location=record.original_filename,
+                        cwe_id="CWE-200",
+                        cvss_score=2.0
+                    ))
         except Exception as e:
-            logger.debug(f"Pillow EXIF note on {safe_log_text(record.original_filename)}: {safe_log_text(e)}")
+            logger.debug(f"Image EXIF note on {safe_log_text(record.original_filename)}: {safe_log_text(e)}")
 
         # 3. Polyglot / Appended Payload Detection (Past official EOF)
         self._check_image_appended_payload(job, record)
 
         # 4. OCR / Text Extraction (Screenshots with exposed credentials)
-        if TESSERACT_AVAILABLE:
+        if TESSERACT and data is not None:
             try:
-                ocr_text = pytesseract.image_to_string(Image.open(record.storage_path))
+                ocr_text = subprocess.run(
+                    [TESSERACT, "stdin", "stdout"], input=data, capture_output=True,
+                    check=True, timeout=30,
+                ).stdout.decode("utf-8", errors="replace")
                 if ocr_text:
                     self._scan_text_for_secrets(job, record, ocr_text, source="OCR Extraction")
             except Exception as e:

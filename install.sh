@@ -34,6 +34,7 @@ fi
 echo "[+] Upgrading pip and installing requirements..."
 python3 -m pip install --upgrade pip
 python3 -m pip install -r requirements.txt
+python3 -c "import pyvips, piexif, typst, pypdf; pyvips.Image.black(1, 1).jpegsave_buffer(); typst.compile(b'SNMK', ignore_system_fonts=True)"
 python3 -m pip install -e .
 
 chmod +x run.sh || true

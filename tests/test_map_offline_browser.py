@@ -142,3 +142,75 @@ def test_network_strip_returns_to_phone_and_email_after_module_retry():
         expect(page.locator("#smState")).to_have_text("redacted")
         assert "mobile" in requests and "email" in requests
         browser.close()
+
+
+def test_network_streets_and_visible_location_actions():
+    requests = []
+    errors = []
+
+    def serve(route):
+        url = urlsplit(route.request.url)
+        if url.hostname == "tile.openstreetmap.org":
+            requests.append(url.path)
+            if len(requests) == 1:
+                route.abort()
+            else:
+                route.fulfill(content_type="image/svg+xml", body=(
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">'
+                    '<rect width="256" height="256" fill="green"/></svg>'))
+        elif url.hostname != "localhost":
+            route.abort()
+        elif url.path == "/":
+            route.fulfill(content_type="text/html", body="""
+                <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+                <main class="active"><div id="legacy">
+                <div id="mapLeafletContainer" style="height:360px"></div>
+                <div><button id="streets"></button><span id="note"></span></div>
+                </div></main>
+                <script src="/static/vendor/leaflet/leaflet.js"></script>
+                <script src="/static/map-basemap.js"></script>
+                <script type="module">
+                  import {mount} from '/static/map-workspace.js';
+                  window.switchMapTab = () => {};
+                  let map;
+                  mount(document.querySelector("main"), document.querySelector("#legacy"), async () => {
+                    map ??= window.snmkBaseMap(document.querySelector("#mapLeafletContainer"),
+                      document.querySelector("#streets"), document.querySelector("#note"));
+                    map.setView([12, 74], 6, {animate:false});
+                  });
+                </script>""")
+        else:
+            asset = (STATIC / url.path.removeprefix("/static/")).resolve()
+            if asset.is_relative_to(STATIC) and asset.is_file():
+                route.fulfill(path=asset)
+            else:
+                route.fulfill(status=404)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.set_default_timeout(8000)
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        page.route("**/*", serve)
+        page.goto("http://localhost/?mapMode=network-overview#/map")
+        group = page.get_by_role("group", name="MAP shortcuts")
+        for title in ("My Location", "Shared Coordinates"):
+            expect(group.get_by_role("button", name=title)).to_be_in_viewport()
+        expect(page.locator("#streets")).to_have_text("Show street map")
+        assert not requests
+        page.locator("#streets").click()
+        expect(page.locator("#note")).to_contain_text("Some street tiles")
+        assert len(requests) > 1
+        page.reload()
+        expect(page.locator("#note")).to_contain_text("Street map active")
+        expect(page.locator(".leaflet-tile-loaded").first).to_be_visible()
+        page.locator("#streets").click()
+        page.reload()
+        expect(page.locator("#streets")).to_have_text("Show street map")
+        group.get_by_role("button", name="Shared Coordinates").click()
+        page.get_by_label("Latitude").fill("12.5")
+        page.get_by_label("Longitude").fill("74.5")
+        page.get_by_role("button", name="Preview", exact=True).click()
+        expect(page.locator("#smPanel output")).to_contain_text("12.5, 74.5")
+        assert not errors
+        browser.close()

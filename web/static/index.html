@@ -421,7 +421,7 @@
                 <button class="swa-action-btn" id="notificationBellBtn" onclick="toggleNotifications()" title="Notifications (0)">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                 </button>
-                <button class="swa-action-btn ai-copilot-btn" onclick="toggleAiCopilotDrawer()" title="AI Security Copilot">
+                <button type="button" class="swa-action-btn ai-copilot-btn" id="aiCopilotToggle" aria-controls="aiCopilotDrawer" aria-expanded="false" onclick="toggleAiCopilotDrawer()" title="AI Security Copilot">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"></path></svg>
                     <span>Copilot</span>
                 </button>
@@ -1755,7 +1755,7 @@
 
                 <!-- TAB: Overview -->
                 <div class="map-tab-pane active" id="tabPane_overview">
-                    <div style="display:grid; grid-template-columns: 2fr 1fr; gap: 16px;">
+                    <div class="smOverviewGrid">
                         <div>
                             <h3 style="font-size:14px; margin:0 0 10px 0; color:#38bdf8;">Interactive Global Geolocation & Connection Map</h3>
                             <div id="mapLeafletContainer"></div>
@@ -7386,7 +7386,7 @@ Content-Type: application/json
     </div><!-- /swa-main-shell -->
 
     <!-- AI Security Copilot Slide-out Drawer -->
-    <aside class="swa-ai-drawer" id="aiCopilotDrawer" aria-label="AI copilot drawer">
+    <aside class="swa-ai-drawer" id="aiCopilotDrawer" hidden aria-label="AI copilot drawer">
         <div class="swa-ai-drawer-header">
             <div class="swa-ai-drawer-title">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2.2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"></path></svg>
@@ -7396,7 +7396,7 @@ Content-Type: application/json
                 <button class="btn btn-xs btn-outline" onclick="openAddAgentModal()" title="Add AI Agent" style="padding: 3px 8px; font-size: 11px;">+ Add Agent</button>
                 <button class="btn btn-xs btn-outline" onclick="openManageAgentsModal()" title="Manage AI Agents" style="padding: 3px 8px; font-size: 11px;">⚙</button>
                 <button class="btn btn-xs btn-outline" onclick="clearCopilotChat()" title="Clear Chat" style="padding: 3px 8px; font-size: 11px;">🗑</button>
-                <button class="swa-ai-drawer-close" onclick="toggleAiCopilotDrawer()">&times;</button>
+                <button type="button" class="swa-ai-drawer-close" aria-label="Close AI Copilot" onclick="toggleAiCopilotDrawer()">&times;</button>
             </div>
         </div>
 
@@ -7427,7 +7427,7 @@ Content-Type: application/json
         </div>
 
         <div class="swa-ai-drawer-input-row">
-            <textarea id="aiCopilotInput" class="swa-ai-input" placeholder="Ask AI copilot a security question (Enter sends, Shift+Enter new line)..." rows="1" onkeydown="handleCopilotKeydown(event)"></textarea>
+            <textarea id="aiCopilotInput" aria-label="Message AI Copilot" class="swa-ai-input" placeholder="Ask AI copilot a security question (Enter sends, Shift+Enter new line)..." rows="1" onkeydown="handleCopilotKeydown(event)"></textarea>
             <button class="swa-ai-send-btn" id="aiCopilotSendBtn" onclick="sendAiCopilotMessage()"><span id="copilotSendBtnText">Send</span></button>
         </div>
     </aside>

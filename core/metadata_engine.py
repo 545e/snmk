@@ -6,7 +6,7 @@ Inspects, classifies and removes image metadata.
 Two engines are supported, in priority order:
 
 1. ``exiftool`` - full format coverage when the binary is installed.
-2. ``pillow``   - built-in fallback (JPEG/PNG/TIFF/WebP) using Pillow's EXIF
+2. ``libvips``   - built-in fallback (JPEG/PNG/TIFF/WebP) using libvips's EXIF
                   support. It can read, rewrite and strip EXIF/GPS/ICC/XMP
                   metadata but has narrower format coverage.
 
@@ -35,6 +35,7 @@ import tempfile  # nosec B404 - used only with fixed argv lists
 from datetime import datetime, timezone
 from typing import Any
 
+from core.image_codec import clean_copy, exif_groups, read_image, tag_name, value_of
 from core.error_sanitizer import safe_log_text
 
 MAX_FILE_SIZE_MB = int(os.environ.get("METADATA_MAX_FILE_SIZE_MB", "50"))
@@ -100,13 +101,13 @@ def _find_exiftool() -> str | None:
 def engine_info() -> dict[str, Any]:
     """Reports the active engine and its real capabilities."""
     exiftool = _find_exiftool()
-    pillow_version = None
+    libvips_version = None
     try:
-        import PIL
+        import pyvips
 
-        pillow_version = PIL.__version__
+        libvips_version = ".".join(str(pyvips.version(i)) for i in range(3))
     except Exception:  # noqa: BLE001
-        pillow_version = None
+        libvips_version = None
 
     if exiftool:
         version = "unknown"
@@ -125,23 +126,23 @@ def engine_info() -> dict[str, Any]:
             "read_formats": sorted(_IMAGE_FORMATS),
             "write_formats": sorted(_IMAGE_FORMATS),
             "limitations": ["Removal is format-dependent; verification always re-reads the output."],
-            "pillow_version": pillow_version,
+            "libvips_version": libvips_version,
         }
 
-    if pillow_version:
+    if libvips_version:
         return {
             "available": True,
-            "engine": "pillow",
-            "version": pillow_version,
+            "engine": "libvips",
+            "version": libvips_version,
             "path": None,
             "read_formats": ["JPEG", "PNG", "TIFF", "WEBP", "GIF", "BMP"],
             "write_formats": ["JPEG", "PNG", "TIFF", "WEBP"],
             "limitations": [
-                "ExifTool is not installed; Pillow is the fallback engine.",
+                "ExifTool is not installed; libvips is the fallback engine.",
                 "HEIC/HEIF/AVIF and RAW formats are not supported by this engine.",
                 "Selective EXIF removal re-encodes the image.",
             ],
-            "pillow_version": pillow_version,
+            "libvips_version": libvips_version,
         }
 
     return {
@@ -151,8 +152,8 @@ def engine_info() -> dict[str, Any]:
         "path": None,
         "read_formats": [],
         "write_formats": [],
-        "limitations": ["Neither ExifTool nor Pillow is available."],
-        "pillow_version": None,
+        "limitations": ["Neither ExifTool nor libvips is available."],
+        "libvips_version": None,
     }
 
 
@@ -162,11 +163,6 @@ def engine_info() -> dict[str, Any]:
 
 def validate_image(path: str, allowed_root: str | None = None) -> dict[str, Any]:
     """Validates size, integrity, format and dimensions from the actual bytes."""
-    try:
-        from PIL import Image
-    except ImportError as exc:  # pragma: no cover
-        raise MetadataError("METADATA_ENGINE_UNAVAILABLE", "Pillow is not installed.") from exc
-
     path = _contained_path(path, allowed_root)
     size = os.path.getsize(path)
     if size > MAX_FILE_SIZE_MB * 1024 * 1024:
@@ -175,23 +171,15 @@ def validate_image(path: str, allowed_root: str | None = None) -> dict[str, Any]
         raise MetadataError("METADATA_INVALID_FILE", "File is empty.")
 
     try:
-        with Image.open(path) as image:
-            image.verify()
-        with Image.open(path) as image:
-            width, height = image.size
-            fmt = (image.format or "").upper()
-            if width * height > MAX_PIXELS:
-                raise MetadataError("METADATA_RESOURCE_LIMIT", "Image dimensions exceed the processing limit.")
-            if fmt not in _IMAGE_FORMATS:
-                raise MetadataError("METADATA_FORMAT_UNSUPPORTED", f"Unsupported image format: {fmt or 'unknown'}")
-            return {
-                "format": fmt,
-                "width": width,
-                "height": height,
-                "mode": image.mode,
-                "mime_type": Image.MIME.get(fmt, "application/octet-stream"),
-                "file_size": size,
-            }
+        _, image, fmt, width, height, mode = read_image(path, MAX_FILE_SIZE_MB * 1024 * 1024, MAX_PIXELS)
+        if fmt not in _IMAGE_FORMATS:
+            raise MetadataError("METADATA_FORMAT_UNSUPPORTED", f"Unsupported image format: {fmt}")
+        if image is not None:
+            image.avg()
+        return {"format": fmt, "width": width, "height": height, "mode": mode,
+                "mime_type": "image/" + fmt.lower(), "file_size": size}
+    except OverflowError as exc:
+        raise MetadataError("METADATA_RESOURCE_LIMIT", str(exc)) from exc
     except MetadataError:
         raise
     except Exception as exc:  # noqa: BLE001
@@ -199,7 +187,7 @@ def validate_image(path: str, allowed_root: str | None = None) -> dict[str, Any]
 
 
 # ---------------------------------------------------------------------------
-# Extraction (Pillow engine)
+# Extraction (libvips engine)
 # ---------------------------------------------------------------------------
 
 def _normalize_value(value: Any) -> Any:
@@ -254,9 +242,7 @@ def _decimal_to_dms(value: float, positive: str, negative: str) -> str:
 
 
 def _gps_block(gps_ifd: dict[int, Any]) -> dict[str, Any]:
-    from PIL import ExifTags
-
-    named = {ExifTags.GPSTAGS.get(tag_id, str(tag_id)): value for tag_id, value in gps_ifd.items()}
+    named = {tag_name("GPS", key): value_of(value) for key, value in gps_ifd.items()}
     latitude = _rational_to_degrees(named.get("GPSLatitude"))
     longitude = _rational_to_degrees(named.get("GPSLongitude"))
     lat_ref = str(named.get("GPSLatitudeRef") or "N").upper()
@@ -294,7 +280,7 @@ def extract_metadata(path: str, mask_serials: bool = True, allowed_root: str | N
     path = _contained_path(path, allowed_root)
     if info["engine"] == "exiftool":
         return _extract_with_exiftool(path, info, mask_serials)
-    return _extract_with_pillow(path, info, mask_serials, allowed_root)
+    return _extract_with_libvips(path, info, mask_serials, allowed_root)
 
 
 def _extract_with_exiftool(path: str, info: dict[str, Any], mask_serials: bool) -> dict[str, Any]:
@@ -382,10 +368,9 @@ def _gps_from_exiftool(exiftool: str, path: str) -> dict[str, Any]:
     }
 
 
-def _extract_with_pillow(
+def _extract_with_libvips(
     path: str, info: dict[str, Any], mask_serials: bool, allowed_root: str | None = None
 ) -> dict[str, Any]:
-    from PIL import ExifTags, Image
 
     # Inline, unconditional containment guard before any filesystem access.
     root = os.path.normpath(os.path.realpath(str(allowed_root or tempfile.gettempdir())))
@@ -396,75 +381,63 @@ def _extract_with_pillow(
     entries: list[dict[str, Any]] = []
     gps: dict[str, Any] = {"found": False, "valid": False}
 
-    with Image.open(path) as image:
-        file_entries = [
-            ("File", "FileName", os.path.basename(path)),
-            ("File", "FileSize", os.path.getsize(path)),
-            ("File", "ImageFormat", image.format),
-            ("File", "ImageMode", image.mode),
-            ("File", "ImageWidth", image.size[0]),
-            ("File", "ImageHeight", image.size[1]),
-        ]
-        for group, tag, value in file_entries:
+    data, image, fmt, width, height, mode = read_image(path, MAX_FILE_SIZE_MB * 1024 * 1024, MAX_PIXELS)
+    file_entries = [
+        ("File", "FileName", os.path.basename(path)),
+        ("File", "FileSize", os.path.getsize(path)),
+        ("File", "ImageFormat", fmt),
+        ("File", "ImageMode", mode),
+        ("File", "ImageWidth", width),
+        ("File", "ImageHeight", height),
+    ]
+    for group, tag, value in file_entries:
+        entries.append({
+            "category": "File & Image", "group": group, "tag": tag,
+            "raw_value": _normalize_value(value), "formatted_value": str(value),
+            "sensitive": False,
+        })
+
+    groups = exif_groups(data, image, fmt)
+    for group, ifd_name in (("0th", "IFD0"), ("Exif", "Exif"), ("Interop", "Interop")):
+        for tag_id, value in groups.get(group, {}).items():
+            name = tag_name(group, tag_id)
+            value = value_of(value)
+            display = _normalize_value(value)
+            if mask_serials and "serial" in name.lower():
+                display = "[MASKED]"
             entries.append({
-                "category": "File & Image", "group": group, "tag": tag,
-                "raw_value": _normalize_value(value), "formatted_value": str(value),
-                "sensitive": False,
+                "category": _tag_category(name, ifd_name),
+                "group": ifd_name,
+                "tag": name,
+                "raw_value": _normalize_value(value),
+                "formatted_value": display,
+                "sensitive": bool(_SENSITIVE_TAG.search(name)),
             })
 
-        exif = image.getexif()
+    gps_ifd = groups.get("GPS")
+    if gps_ifd:
+        gps = _gps_block(gps_ifd)
+        for name, value in sorted(gps["raw"].items()):
+            entries.append({
+                "category": "GPS", "group": "GPS", "tag": name,
+                "raw_value": value, "formatted_value": str(value),
+                "sensitive": True,
+            })
 
-        def _safe_ifd(ifd_id: int) -> dict:
-            # Pillow raises KeyError for an absent sub-IFD on some versions
-            # (observed on the CI Python 3.10 runners).
-            try:
-                return exif.get_ifd(ifd_id) or {}
-            except (KeyError, ValueError):
-                return {}
-
-        for ifd_name, ifd in (
-            ("IFD0", dict(exif)),
-            ("Exif", _safe_ifd(ExifTags.IFD.Exif) if hasattr(ExifTags, "IFD") else {}),
-            ("Interop", _safe_ifd(ExifTags.IFD.Interop) if hasattr(ExifTags, "IFD") else {}),
-        ):
-            for tag_id, value in (ifd or {}).items():
-                name = ExifTags.TAGS.get(tag_id, str(tag_id))
-                display = _normalize_value(value)
-                if mask_serials and "serial" in name.lower():
-                    display = "[MASKED]"
-                entries.append({
-                    "category": _tag_category(name, ifd_name),
-                    "group": ifd_name,
-                    "tag": name,
-                    "raw_value": _normalize_value(value),
-                    "formatted_value": display,
-                    "sensitive": bool(_SENSITIVE_TAG.search(name)),
-                })
-
-        if hasattr(ExifTags, "IFD"):
-            gps_ifd = _safe_ifd(ExifTags.IFD.GPSInfo)
-            if gps_ifd:
-                gps = _gps_block(gps_ifd)
-                for name, value in sorted(gps["raw"].items()):
-                    entries.append({
-                        "category": "GPS", "group": "GPS", "tag": name,
-                        "raw_value": value, "formatted_value": str(value),
-                        "sensitive": True,
-                    })
-
-        # Non-EXIF embedded metadata (XMP / IPTC / ICC / comments).
-        extras = {
-            "ICC Profile": "icc_profile" in image.info,
-            "XMP Packet": bool(image.info.get("xmp") or image.info.get("XML:com.adobe.xmp")),
-            "Photoshop/IPTC": bool(image.info.get("photoshop") or image.info.get("iptc")),
-            "Embedded Comment": bool(image.info.get("comment")),
-        }
-        for name, present in extras.items():
-            if present:
-                entries.append({
-                    "category": "Other Embedded", "group": "Embedded", "tag": name,
-                    "raw_value": "present", "formatted_value": "present", "sensitive": False,
-                })
+    # Non-EXIF embedded metadata (XMP / IPTC / ICC / comments).
+    fields = image.get_fields() if image is not None else []
+    extras = {
+        "ICC Profile": "icc-profile-data" in fields,
+        "XMP Packet": "xmp-data" in fields,
+        "Photoshop/IPTC": "iptc-data" in fields or "photoshop-data" in fields,
+        "Embedded Comment": any("comment" in field.lower() for field in fields),
+    }
+    for name, present in extras.items():
+        if present:
+            entries.append({
+                "category": "Other Embedded", "group": "Embedded", "tag": name,
+                "raw_value": "present", "formatted_value": "present", "sensitive": False,
+            })
 
     categories = sorted({e["category"] for e in entries})
     return {
@@ -540,7 +513,6 @@ def remove_metadata(
     allowed_root: str | None = None,
 ) -> dict[str, Any]:
     """Writes a cleaned copy. The source file is never touched."""
-    from PIL import Image
 
     # Inline, unconditional containment guards: both paths must stay inside
     # the allowed root before any file is opened.
@@ -557,65 +529,22 @@ def remove_metadata(
     if os.path.abspath(source) == os.path.abspath(destination):
         raise MetadataError("METADATA_REMOVAL_FAILED", "Refusing to overwrite the original file.")
 
-    with Image.open(source) as image:
-        fmt = (image.format or "").upper()
-        image.load()
-
-        if strategy == "all":
-            with open(source, "rb") as fh:
-                raw = fh.read()
-            if fmt == "JPEG":
-                cleaned = _strip_jpeg_segments(raw, True, True, True, True)
-                with open(destination, "wb") as fh:
-                    fh.write(cleaned)
-                return {"strategy": strategy, "method": "jpeg_segment_strip", "format": fmt}
-            if fmt == "PNG":
-                cleaned = _strip_png_chunks(raw, True)
-                with open(destination, "wb") as fh:
-                    fh.write(cleaned)
-                return {"strategy": strategy, "method": "png_chunk_strip", "format": fmt}
-
-        # Selective removal (or a non-lossless format): rebuild the image.
-        new_image = image.copy()
-        exif = image.getexif()
-        from PIL import ExifTags
-
-        gps_ifd_id = ExifTags.IFD.GPSInfo if hasattr(ExifTags, "IFD") else 0x8825
-
-        if strategy == "all":
-            save_kwargs: dict[str, Any] = {}
-        elif strategy == "gps":
-            if gps_ifd_id in exif:
-                del exif[gps_ifd_id]
-            save_kwargs = {"exif": exif.tobytes()}
-        elif strategy == "exif":
-            save_kwargs = {}
-        elif strategy in ("camera", "copyright"):
-            target_tags = set()
-            for tag_id, value in dict(exif).items():
-                name = ExifTags.TAGS.get(tag_id, "")
-                lower = name.lower()
-                if strategy == "camera" and any(k in lower for k in ("make", "model", "lens", "serial")):
-                    target_tags.add(tag_id)
-                if strategy == "copyright" and any(k in lower for k in ("artist", "copyright", "owner")):
-                    target_tags.add(tag_id)
-            for tag_id in target_tags:
-                if tag_id in exif:
-                    del exif[tag_id]
-            save_kwargs = {"exif": exif.tobytes()}
-        else:  # xmp / iptc are dropped by saving only pixel data + exif
-            save_kwargs = {"exif": exif.tobytes()}
-
-        if fmt == "JPEG":
-            try:
-                # "keep" preserves the original quantization tables, but only
-                # works when saving from the original JPEG object.
-                image.save(destination, format="JPEG", quality="keep", **save_kwargs)
-            except (ValueError, OSError):
-                new_image.save(destination, format="JPEG", quality=95, **save_kwargs)
-        else:
-            new_image.save(destination, format=fmt, **save_kwargs)
-        return {"strategy": strategy, "method": "pillow_reencode", "format": fmt}
+    validate_image(source, root)
+    raw, image, fmt, _, _, _ = read_image(source, MAX_FILE_SIZE_MB * 1024 * 1024, MAX_PIXELS)
+    if strategy == "all" and fmt == "JPEG":
+        cleaned = _strip_jpeg_segments(raw, True, True, True, True)
+        method = "jpeg_segment_strip"
+    elif strategy == "all" and fmt == "PNG":
+        cleaned = _strip_png_chunks(raw, True)
+        method = "png_chunk_strip"
+    else:
+        cleaned = clean_copy(raw, image, fmt, strategy)
+        method = "libvips"
+    if os.path.exists(destination) and os.path.samefile(source, destination):
+        raise MetadataError("METADATA_REMOVAL_FAILED", "Refusing to overwrite original file.")
+    with open(destination, "wb") as stream:
+        stream.write(cleaned)
+    return {"strategy": strategy, "method": method, "format": fmt}
 
 
 # ---------------------------------------------------------------------------
