@@ -1,4 +1,4 @@
-/* SNMK MAP workspace - compact enterprise design system */
+/* SNMK MAP workspace - compact enterprise design system (merged with main layout fixes) */
 #snmkMap {
   --bg: #070f1d;
   --panel: #101e33;
@@ -159,6 +159,7 @@ body:has(#viewMap.active) #appSidebar .swa-sidebar-link {
 }
 #snmkMap nav button:hover { background: var(--panel-2); }
 #snmkMap details { position: relative; }
+/* Anchor More to the full navigation width even when it wraps to a new row. */
 #snmkMap details > div {
   position: absolute;
   right: 0;
@@ -239,7 +240,7 @@ body:has(#viewMap.active) #appSidebar .swa-sidebar-link {
 }
 #snmkMap .smPrivacy h2:first-child { align-self: start; }
 #snmkMap img:not(.leaflet-tile):not(.snmk-world) { max-width: 100%; }
-#snmkMap .smPrivacy img { display: none; }
+#snmkMap .smPrivacy img { width: min(100%, 200px); align-self: center; }
 #snmkMap .smPrivacy button { width: 100%; margin-top: 10px; }
 #snmkMap article > button,
 #snmkMap section > button {
@@ -263,6 +264,13 @@ body:has(#viewMap.active) #appSidebar .swa-sidebar-link {
 }
 #snmkMap button:disabled { opacity: 0.5; cursor: not-allowed; }
 #viewMap:has(#snmkMap) { container-type: inline-size; }
+#viewMap .smOverviewGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+#viewMap .smOverviewGrid > * { min-width: 0; }
 body:has(#viewMap.active) #globalContextBar { padding-block: 3px; }
 body:has(#viewMap.active) #globalContextBar .ctx-item { padding-block: 2px; }
 @container (max-width:1000px) {
@@ -271,6 +279,7 @@ body:has(#viewMap.active) #globalContextBar .ctx-item { padding-block: 2px; }
 }
 @container (max-width:810px) {
   #snmkMap .smGrid { display: block; }
+  #viewMap .smOverviewGrid { grid-template-columns: minmax(0, 1fr); }
   #snmkMap form { flex-wrap: wrap; }
   #snmkMap form input { min-width: 48%; }
   #snmkMap select { max-width: 44%; }
@@ -292,7 +301,7 @@ body:has(#viewMap.active) #globalContextBar .ctx-item { padding-block: 2px; }
   #snmkMap .smGrid small { display: inline-block; }
 }
 
-#snmkMap .smMoreMenu { min-width: min(300px, 92vw); padding: 6px; }
+#snmkMap .smMoreMenu { width: min(300px, 100%); max-height: 55vh; overflow-y: auto; padding: 6px; }
 #snmkMap .smNavGroup { padding: 4px 0 6px; border-bottom: 1px solid var(--line); }
 #snmkMap .smNavGroup:last-child { border-bottom: 0; }
 #snmkMap .smNavGroup h2 {
@@ -304,6 +313,8 @@ body:has(#viewMap.active) #globalContextBar .ctx-item { padding-block: 2px; }
   padding: 6px 8px 3px;
 }
 #snmkMap .smNavGroup button { border-radius: 4px; border-bottom: 0; }
+#snmkMap .smNavGroup button[aria-pressed="true"] { box-shadow: inset 3px 0 var(--blue); }
+#snmkMap [hidden] { display: none !important; }
 
 #snmkMap .smPhoneForm { align-items: flex-end; flex-wrap: wrap; }
 #snmkMap .smPhoneField {
@@ -321,6 +332,10 @@ body:has(#viewMap.active) #globalContextBar .ctx-item { padding-block: 2px; }
   font-variant-numeric: tabular-nums;
 }
 #snmkMap .smPhoneForm :is(input, select, button) { min-height: 38px; }
+@media (max-width: 600px), (any-pointer: coarse) {
+  #snmkMap :is(button, input, select, summary),
+  #snmkMap .smPhoneForm :is(input, select, button) { min-height: 44px; }
+}
 #snmkMap .smPhoneForm :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 @media (max-width: 600px) {
   #snmkMap .smPhoneForm select, #snmkMap .smPhoneField {

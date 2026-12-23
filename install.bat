@@ -78,6 +78,8 @@ if %errorlevel% neq 0 (
 
 :: Register swa console command locally
 echo [+] Registering snmk / swa CLI command in environment...
+%PY_CMD% -c "import pyvips, piexif, typst, pypdf; pyvips.Image.black(1, 1).jpegsave_buffer(); typst.compile(b'SNMK', ignore_system_fonts=True)"
+if errorlevel 1 exit /b 1
 %PY_CMD% -m pip install -e .
 
 set "CLI_STATUS=registered"

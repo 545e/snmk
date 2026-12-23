@@ -1723,11 +1723,9 @@ async def launch_scan(config: ScanConfig):
         if not scope_res.is_allowed:
             raise HTTPException(status_code=403, detail=f"Target Scope Refusal: {scope_res.reason}")
 
-
-
-
-
-
+    # Load the worker before persisting a pending job. An import failure must
+    # not leave an assessment that no worker can start.
+    from agents.orchestrator import SWAOrchestrator
 
     job = ScanJob(
 

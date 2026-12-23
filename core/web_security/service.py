@@ -355,10 +355,10 @@ Secrets were redacted before storage.</p>
 
     @staticmethod
     def _pdf(scan: dict[str, Any]) -> bytes:
-        from reportlab.lib import colors
-        from reportlab.lib.pagesizes import A4
-        from reportlab.lib.styles import getSampleStyleSheet
-        from reportlab.platypus import (
+        from reports.pdf_layout import colors
+        from reports.pdf_layout import A4
+        from reports.pdf_layout import getSampleStyleSheet
+        from reports.pdf_layout import (
             Paragraph,
             SimpleDocTemplate,
             Spacer,

@@ -206,11 +206,11 @@ class MapReportGenerator:
 </html>"""
 
     def to_pdf(self, data: dict[str, Any]) -> bytes:
-        """Compiles ReportLab PDF document."""
-        from reportlab.lib import colors
-        from reportlab.lib.pagesizes import letter
-        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-        from reportlab.platypus import (
+        """Compiles Typst PDF document."""
+        from reports.pdf_layout import colors
+        from reports.pdf_layout import letter
+        from reports.pdf_layout import ParagraphStyle, getSampleStyleSheet
+        from reports.pdf_layout import (
             Paragraph,
             SimpleDocTemplate,
             Spacer,

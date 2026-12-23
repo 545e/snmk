@@ -13,7 +13,7 @@
     "database.read"
   ],
   "dependencies": [
-    "reportlab>=4.0.0"
+    "typst>=0.15.2,<0.16.0"
   ],
   "configuration_schema": {
     "type": "object",
