@@ -61,8 +61,13 @@
       var value = obj[key];
       var path = prefix ? prefix + "." + key : key;
       if (value && typeof value === "object" && !Array.isArray(value)) flatten(value, path, out, depth + 1);
-      else if (Array.isArray(value)) out.push([path, value.slice(0, 12).join(", ")]);
-      else out.push([path, value]);
+      else if (Array.isArray(value)) {
+        var items = value.slice(0, 12).map(function (item) {
+          if (item && typeof item === "object") return item.name || item.interface_name || item.ipv4 || item.address || JSON.stringify(item).slice(0, 80);
+          return String(item);
+        });
+        out.push([path, items.join(", ") + (value.length > 12 ? " …" : "")]);
+      } else out.push([path, value]);
     });
     return out;
   }
@@ -541,7 +546,9 @@
               : '<div class="v4-note">' + esc(geo.reason || "") + "</div>") +
             "</div>";
           setHtml(root, "#v4IpOut", resultCard(env, html));
-          if (d.geolocatable && geo.approx_latitude !== undefined && geo.approx_longitude !== undefined) NS.addMarker("approximate", [geo.approx_latitude, geo.approx_longitude], "Approximate network region (not a person)");
+          var geoLat = geo.latitude !== undefined ? geo.latitude : geo.approx_latitude;
+          var geoLon = geo.longitude !== undefined ? geo.longitude : geo.approx_longitude;
+          if (d.geolocatable && geoLat !== undefined && geoLon !== undefined) NS.addMarker("approximate", [geoLat, geoLon], "Approximate network region (not a person)");
         } catch (error) {
           showError(root, "#v4IpOut", error);
         } finally {
@@ -1159,6 +1166,7 @@
       }
       el(root, "#v4WifiGo").onclick = async function () {
         busy(el(root, "#v4WifiGo"), true);
+        try {
         setHtml(root, "#v4WifiOut", '<div class="v4-note">Reading local posture and public network metadata…</div>');
         var settled = await Promise.allSettled([
           api("/api/network/local-info"),
@@ -1171,8 +1179,13 @@
         var publicIp = pub && (pub.ip || pub.public_ip || (pub.data && pub.data.ip));
         var intel = null;
         if (publicIp) {
-          try { intel = await api("/api/network/ip-intelligence?ip=" + encodeURIComponent(publicIp)); }
-          catch (error) { intel = { error: error && error.message ? error.message : "Unavailable" }; }
+          // External ISP/ASN/GeoIP lookups can be slow; bound them so the panel
+          // always finishes with partial, honest results instead of hanging.
+          var controller = new AbortController();
+          var timer = setTimeout(function () { controller.abort(); }, 8000);
+          try { intel = await api("/api/network/ip-intelligence?ip=" + encodeURIComponent(publicIp), { signal: controller.signal }); }
+          catch (error) { intel = { error: error && error.name === "AbortError" ? "timed out after 8 seconds" : (error && error.message ? error.message : "Unavailable") }; }
+          finally { clearTimeout(timer); }
         }
         last = { local: local, public: pub, wifi: wifi, intelligence: intel, at: new Date().toISOString() };
         var html = "";
@@ -1196,7 +1209,9 @@
         }
         html += '<div class="v4-note">Collected ' + esc(last.at) + ". Values describe the server\'s network path, not the location of any person.</div>";
         setHtml(root, "#v4WifiOut", html);
-        busy(el(root, "#v4WifiGo"), false);
+        } finally {
+          busy(el(root, "#v4WifiGo"), false);
+        }
       };
       el(root, "#v4WifiCopy").onclick = function () {
         if (!last) { NS.toast("Nothing to copy yet"); return; }
