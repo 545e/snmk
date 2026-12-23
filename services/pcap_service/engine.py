@@ -18,23 +18,6 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional, Set, Tuple
 from core.error_sanitizer import safe_error
 
-# Scapy with safe fallbacks
-try:
-    from scapy.all import (
-        ARP,
-        DNS,
-        ICMP,
-        IP,
-        IPv6,
-        TCP,
-        UDP,
-        Raw,
-        rdpcap,
-    )
-    SCAPY_AVAILABLE = True
-except Exception:
-    SCAPY_AVAILABLE = False
-
 
 @dataclass
 class PacketRecord:
@@ -147,7 +130,10 @@ class PcapAnalyzerEngine:
             file_size_bytes=file_size
         )
 
-        if not SCAPY_AVAILABLE:
+        # Scapy is optional. Keep startup independent of capture support.
+        try:
+            from scapy.all import ARP, DNS, ICMP, IP, IPv6, TCP, UDP, Raw, rdpcap
+        except Exception:
             result.status = "FAILED"
             result.findings.append(PcapFinding(
                 analysis_id=result.id,

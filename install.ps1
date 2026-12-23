@@ -69,6 +69,8 @@ Write-Host "[+] Installing dependencies from requirements.txt ..." -ForegroundCo
 
 # Register snmk / swa CLI
 Write-Host "[+] Registering snmk CLI console entry point ..." -ForegroundColor Cyan
+& $runPy -c "import pyvips, piexif, typst, pypdf; pyvips.Image.black(1, 1).jpegsave_buffer(); typst.compile(b'SNMK', ignore_system_fonts=True)"
+if ($LASTEXITCODE -ne 0) { throw "PDF or image runtime unavailable" }
 & $runPy -m pip install -e .
 
 Write-Host ""

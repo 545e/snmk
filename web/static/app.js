@@ -152,14 +152,30 @@ function formatDate(dateStr) {
 }
 
 
-function openAiCopilotDrawer() {
+let copilotReturnFocus = null;
+
+function setAiCopilotDrawer(open) {
     const drawer = document.getElementById("aiCopilotDrawer") || document.getElementById("copilotDrawer");
-    if (drawer && !drawer.classList.contains("open")) {
-        drawer.classList.add("open");
+    if (!drawer || drawer.classList.contains("open") === open) return;
+
+    const trigger = document.getElementById("aiCopilotToggle");
+    trigger?.setAttribute("aria-expanded", String(open));
+    drawer.hidden = !open;
+    drawer.classList.toggle("open", open);
+    if (open) {
+        copilotReturnFocus = document.activeElement;
+        document.getElementById("aiCopilotInput")?.focus({ preventScroll: true });
         loadAiAgents();
-        const input = document.getElementById("aiCopilotInput");
-        if (input) setTimeout(() => input.focus(), 150);
+    } else {
+        const previous = copilotReturnFocus;
+        copilotReturnFocus = null;
+        const target = previous?.isConnected && previous !== document.body ? previous : trigger;
+        target?.focus({ preventScroll: true });
     }
+}
+
+function openAiCopilotDrawer() {
+    setAiCopilotDrawer(true);
 }
 
 // =========================================================================
@@ -1367,15 +1383,15 @@ async function testSavedAgentInDashboard(agentId, btnEl, badgeEl) {
 
 function toggleAiCopilotDrawer() {
     const drawer = document.getElementById("aiCopilotDrawer") || document.getElementById("copilotDrawer");
-    if (drawer) {
-        drawer.classList.toggle("open");
-        if (drawer.classList.contains("open")) {
-            loadAiAgents();
-            const input = document.getElementById("aiCopilotInput");
-            if (input) setTimeout(() => input.focus(), 150);
-        }
-    }
+    if (drawer) setAiCopilotDrawer(!drawer.classList.contains("open"));
 }
+
+document.getElementById("aiCopilotDrawer")?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) {
+        event.stopPropagation();
+        setAiCopilotDrawer(false);
+    }
+});
 
 function handleCopilotKeydown(event) {
     if (event.key === "Enter" && !event.shiftKey) {
@@ -18440,7 +18456,11 @@ async function fetchToolHealthSummary() {
 }
 
 function updateToolHealthIndicators(data) {
-    if (!data) return;
+    const hasCounts = Number.isInteger(data?.healthy) && Number.isInteger(data?.total_monitored)
+        && data.healthy >= 0 && data.healthy <= data.total_monitored;
+    if (!hasCounts) {
+        data = {nav_text: 'Unavailable — check tool health', overall_status: 'UNKNOWN'};
+    }
     const btn = document.getElementById('topNavToolHealthBtn');
     const textEl = document.getElementById('topNavToolHealthText');
     const pillEl = document.getElementById('socNavToolHealthPill');
@@ -18450,8 +18470,10 @@ function updateToolHealthIndicators(data) {
         .filter(key => Number.isInteger(data[key]) && data[key] > 0)
         .map(key => `${data[key]} ${key}`).join(' · ') || 'No current tool health data';
     if (btn) btn.title = breakdown + ' — Open diagnostics';
-    if (textEl) textEl.textContent = data.nav_text || `${data.healthy}/${data.total_monitored} Tools Healthy`;
-    if (pillEl) pillEl.textContent = data.nav_text ? data.nav_text.split(' ')[0] : `${data.healthy}/${data.total_monitored}`;
+    const label = typeof data.nav_text === 'string' && data.nav_text.trim()
+        ? data.nav_text.trim() : `${data.healthy}/${data.total_monitored} Tools Healthy`;
+    if (textEl) textEl.textContent = label;
+    if (pillEl) pillEl.textContent = label.split(' ')[0];
 
     const isHealthy = data.overall_status === 'HEALTHY';
     const isDegraded = data.overall_status === 'DEGRADED';
@@ -18465,13 +18487,13 @@ function updateToolHealthIndicators(data) {
 
     if (tdcBadge) {
         tdcBadge.className = 'tool-status-badge ' + (isHealthy ? 'status-badge-healthy' : (isDegraded ? 'status-badge-degraded' : 'status-badge-unavailable'));
-        tdcBadge.textContent = textEl?.textContent || data.nav_text || breakdown;
+        tdcBadge.textContent = label;
     }
 
     const popoverBadge = document.getElementById('popoverHeaderBadge');
     if (popoverBadge) {
         popoverBadge.className = 'tool-status-badge ' + (isHealthy ? 'status-badge-healthy' : (isDegraded ? 'status-badge-degraded' : 'status-badge-unavailable'));
-        popoverBadge.textContent = data.overall_status;
+        popoverBadge.textContent = data.overall_status || 'UNKNOWN';
     }
 }
 
