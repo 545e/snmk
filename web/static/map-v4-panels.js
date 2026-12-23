@@ -1,5 +1,6 @@
-/* SNMK V4 MAP inspectors: Location, Phone, Email, Website, IP Address,
-   File Forensics, Threat Intel and Evidence. */
+/* SNMK V4 MAP inspectors. Primary navigation: Mobile Number, Email,
+   My Location, Wi-Fi & ISP, Shared Location, Network Geolocation,
+   File Forensics and More Tools (Threat Intel, Evidence and launchers). */
 (function (NS) {
   "use strict";
 
@@ -10,7 +11,7 @@
   var badge = U.stateBadge;
   var kv = U.kv;
   var PANELS = (NS.panels = NS.panels || {});
-  NS.panelOrder = ["location", "phone", "email", "website", "ip", "file", "threat_intel", "evidence"];
+  NS.panelOrder = ["phone", "email", "location", "wifi", "shared", "network", "file", "more"];
 
   function el(root, selector) {
     return root.querySelector(selector);
@@ -104,12 +105,12 @@
   // 1. Location
   // -------------------------------------------------------------------------
   PANELS.location = {
-    title: "Location",
+    title: "My Location",
     footer: "Coordinates are parsed locally. External geocoding needs consent.",
     render: function () {
       return (
         '<div class="v4-panel" id="v4LocationPanel">' +
-        '<h2>Location</h2><p class="v4-lead">One-shot device location, shared coordinates or an authorized address.</p>' +
+        '<h2>My Location</h2><p class="v4-lead">One-shot device location, shared coordinates or an authorized address.</p>' +
         '<div class="v4-seg" role="group" aria-label="Location input type">' +
         '<button type="button" data-lmode="mine" aria-pressed="true">My Location</button>' +
         '<button type="button" data-lmode="shared" aria-pressed="false">Shared Coordinates</button>' +
@@ -337,11 +338,11 @@
   // 2. Phone
   // -------------------------------------------------------------------------
   PANELS.phone = {
-    title: "Phone",
+    title: "Mobile Number",
     footer: "Numbering-plan metadata only. No subscriber, owner or current location.",
     render: function () {
       return (
-        '<h2>Phone</h2><p class="v4-lead">Validate an international number against numbering-plan metadata.</p>' +
+        '<h2>Mobile Number</h2><p class="v4-lead">Validate an international number against numbering-plan metadata.</p>' +
         '<div class="v4-field"><label for="v4PhoneRegion">Country</label><select id="v4PhoneRegion"><option value="IN">India (+91)</option></select></div>' +
         '<div class="v4-field"><label for="v4PhoneNumber">Number</label><input id="v4PhoneNumber" type="tel" inputmode="tel" maxlength="40" autocomplete="off" placeholder="+91 98765 43210 or local number" /></div>' +
         '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4PhoneGo">Analyze number</button><button type="button" class="v4-btn" id="v4PhoneClear">Clear</button></div>' +
@@ -707,7 +708,8 @@
         });
         el(root, "#v4FileOut").querySelectorAll("[data-threat-hash]").forEach(function (button) {
           button.onclick = function () {
-            NS.selectTab("threat_intel");
+            if (typeof NS.openMoreTool === "function") NS.openMoreTool("threat_intel");
+            else NS.selectTab("more");
             var input = document.getElementById("v4ThreatHash");
             if (input) input.value = button.dataset.threatHash;
           };
@@ -1128,6 +1130,215 @@
         el(root, "#v4EvCase").value = event.detail.caseId;
         caseId = event.detail.caseId;
         renderAiShare();
+      });
+    },
+  };
+
+  // -------------------------------------------------------------------------
+  // 9. Wi-Fi & ISP
+  // -------------------------------------------------------------------------
+  PANELS.wifi = {
+    title: "Wi-Fi & ISP",
+    footer: "Device, server, ISP and infrastructure regions are different sources and are labelled separately.",
+    render: function () {
+      return (
+        '<h2>Wi-Fi &amp; ISP</h2><p class="v4-lead">Connection information for this device and the authorized network it uses.</p>' +
+        '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4WifiGo">Collect connection information</button><button type="button" class="v4-btn" id="v4WifiCopy">Copy</button></div>' +
+        '<div id="v4WifiOut" aria-live="polite"><div class="v4-empty">Nothing collected yet. Information is read once, only when you ask.</div></div>' +
+        '<div class="v4-note">No Wi-Fi password is read, no neighbouring device is tracked, and an ISP region is never presented as a person\'s location.</div>'
+      );
+    },
+    bind: function (root) {
+      var last = null;
+      function section(title, source, state, rows) {
+        return '<div class="v4-card"><div class="v4-row" style="justify-content:space-between"><b>' + esc(title) + "</b>" + badge(state) + "</div>" +
+          '<div class="v4-mono" style="color:var(--v4-text-2);margin:4px 0">' + esc(source) + "</div>" + kv(rows) + "</div>";
+      }
+      function rowsOf(obj) {
+        return flatten(obj).filter(function (row) { return row[1] !== "" && row[1] !== null; }).slice(0, 40);
+      }
+      el(root, "#v4WifiGo").onclick = async function () {
+        busy(el(root, "#v4WifiGo"), true);
+        setHtml(root, "#v4WifiOut", '<div class="v4-note">Reading local posture and public network metadata…</div>');
+        var settled = await Promise.allSettled([
+          api("/api/network/local-info"),
+          api("/api/network/public-ip"),
+          api("/api/network/wifi"),
+        ]);
+        var local = settled[0].status === "fulfilled" ? settled[0].value : null;
+        var pub = settled[1].status === "fulfilled" ? settled[1].value : null;
+        var wifi = settled[2].status === "fulfilled" ? settled[2].value : null;
+        var publicIp = pub && (pub.ip || pub.public_ip || (pub.data && pub.data.ip));
+        var intel = null;
+        if (publicIp) {
+          try { intel = await api("/api/network/ip-intelligence?ip=" + encodeURIComponent(publicIp)); }
+          catch (error) { intel = { error: error && error.message ? error.message : "Unavailable" }; }
+        }
+        last = { local: local, public: pub, wifi: wifi, intelligence: intel, at: new Date().toISOString() };
+        var html = "";
+        html += local && local.posture
+          ? section("Device and local network", "fastapi server host · local posture", "available", rowsOf(local.posture))
+          : '<div class="v4-warning">Local posture unavailable' + (settled[0].status === "rejected" ? ": " + esc(settled[0].reason && settled[0].reason.message) : "") + "</div>";
+        html += wifi && wifi.success && wifi.wifi
+          ? section("Wi-Fi link", "host wireless interface", "available", rowsOf(wifi.wifi))
+          : '<div class="v4-card"><div class="v4-row" style="justify-content:space-between"><b>Wi-Fi link</b>' + badge("unavailable") + '</div><div class="v4-note">' + esc((wifi && (wifi.message || wifi.detail)) || "No active Wi-Fi interface was detected on the server host.") + "</div></div>";
+        html += pub
+          ? section("Public address", "internet service provider vantage point", "available", rowsOf(pub))
+          : '<div class="v4-warning">Public address unavailable' + (settled[1].status === "rejected" ? ": " + esc(settled[1].reason && settled[1].reason.message) : "") + "</div>";
+        if (intel && !intel.error) {
+          html += section("ISP, ASN and approximate region", "network metadata provider (approximate)", "approximate", [].concat(rowsOf(intel.isp || {}), rowsOf(intel.bgp || {}), rowsOf(intel.geolocation || {})));
+          var geo = intel.geolocation || {};
+          if (geo.latitude !== undefined && geo.longitude !== undefined) {
+            NS.addMarker("approximate", [Number(geo.latitude), Number(geo.longitude)], "Approximate network infrastructure region (not a person)");
+          }
+        } else if (intel && intel.error) {
+          html += '<div class="v4-warning">ISP metadata unavailable: ' + esc(intel.error) + "</div>";
+        }
+        html += '<div class="v4-note">Collected ' + esc(last.at) + ". Values describe the server\'s network path, not the location of any person.</div>";
+        setHtml(root, "#v4WifiOut", html);
+        busy(el(root, "#v4WifiGo"), false);
+      };
+      el(root, "#v4WifiCopy").onclick = function () {
+        if (!last) { NS.toast("Nothing to copy yet"); return; }
+        var text = JSON.stringify(last, null, 2);
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { NS.toast("Connection information copied"); }, function () { NS.toast("Clipboard unavailable"); });
+      };
+    },
+  };
+
+  // -------------------------------------------------------------------------
+  // 10. Shared Location
+  // -------------------------------------------------------------------------
+  PANELS.shared = {
+    title: "Shared Location",
+    footer: "User-supplied coordinates stay unverified until an authorized comparison supports them.",
+    render: function () {
+      return (
+        '<h2>Shared Location</h2><p class="v4-lead">Paste or type coordinates you are authorized to use, plot them and record a case note.</p>' +
+        '<div class="v4-field"><label for="v4ShCombined">Coordinates (decimal or DMS)</label><input id="v4ShCombined" placeholder="12.9716, 77.5946 or 12°58\'17.8&quot;N 77°35\'40.6&quot;E" /></div>' +
+        '<div class="v4-row"><div class="v4-field" style="flex:1"><label for="v4ShLat">Latitude</label><input id="v4ShLat" inputmode="decimal" placeholder="-90 … 90" /></div>' +
+        '<div class="v4-field" style="flex:1"><label for="v4ShLon">Longitude</label><input id="v4ShLon" inputmode="decimal" placeholder="-180 … 180" /></div></div>' +
+        '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4ShPreview">Parse &amp; preview</button>' +
+        '<button type="button" class="v4-btn" id="v4ShPlot">Plot point</button>' +
+        '<button type="button" class="v4-btn" id="v4ShCopy">Copy</button>' +
+        '<button type="button" class="v4-btn" id="v4ShMeasure">Measure</button>' +
+        '<button type="button" class="v4-btn" id="v4ShCompare">Compare</button></div>' +
+        '<div id="v4ShOut" aria-live="polite"></div>' +
+        '<div class="v4-field"><label for="v4ShNote">Case note (kept in this browser until saved)</label><textarea id="v4ShNote" maxlength="2000"></textarea></div>' +
+        '<div class="v4-row"><button type="button" class="v4-btn" id="v4ShSaveNote">Add note</button><span class="v4-note" id="v4ShNoteOut" style="margin:0;border:0;padding:0"></span></div>' +
+        '<div class="v4-note">Shared coordinates are not live tracking. No invitation is sent and nothing is collected without explicit permission.</div>'
+      );
+    },
+    bind: function (root) {
+      function read() {
+        var combined = el(root, "#v4ShCombined").value;
+        if (combined.trim()) return U.parseCoordinates(combined);
+        var lat = el(root, "#v4ShLat").value;
+        var lon = el(root, "#v4ShLon").value;
+        if (lat === "" || lon === "") return null;
+        return U.parseCoordinates(lat + ", " + lon);
+      }
+      el(root, "#v4ShPreview").onclick = function () {
+        var parsed = read();
+        if (!parsed) { setHtml(root, "#v4ShOut", '<div class="v4-error">Invalid coordinates. Use decimal pairs or DMS; latitude −90…90, longitude −180…180.</div>'); return; }
+        setHtml(root, "#v4ShOut", '<div class="v4-card">' + badge("available") + kv([["Latitude", parsed.lat], ["Longitude", parsed.lng], ["CRS", "WGS84 (EPSG:4326)"], ["Source", "user-supplied"], ["Verification", "unverified"]]) + "</div>");
+      };
+      el(root, "#v4ShPlot").onclick = function () {
+        var parsed = read();
+        if (!parsed) { setHtml(root, "#v4ShOut", '<div class="v4-error">Nothing to plot: coordinates are invalid.</div>'); return; }
+        NS.addMarker("unverified", [parsed.lat, parsed.lng], "Shared coordinates (user-supplied)");
+        setHtml(root, "#v4ShOut", '<div class="v4-card">' + badge("unverified") + kv([["Latitude", parsed.lat], ["Longitude", parsed.lng], ["Plotted", new Date().toISOString()], ["Note", "marker colour means unverified, not untrusted"]]) + "</div>");
+      };
+      el(root, "#v4ShCopy").onclick = function () {
+        var parsed = read();
+        if (!parsed) return;
+        var text = parsed.lat + ", " + parsed.lng;
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { NS.toast("Copied " + text); }, function () { NS.toast(text); });
+      };
+      el(root, "#v4ShMeasure").onclick = function () { document.getElementById("v4Measure").click(); };
+      el(root, "#v4ShCompare").onclick = function () { document.getElementById("v4Compare").click(); };
+      el(root, "#v4ShSaveNote").onclick = function () {
+        var parsed = read();
+        var note = el(root, "#v4ShNote").value.trim();
+        if (!parsed) { setText(root, "#v4ShNoteOut", "Add valid coordinates first."); return; }
+        if (!note) { setText(root, "#v4ShNoteOut", "Write a note first."); return; }
+        var rows = [];
+        try { rows = JSON.parse(sessionStorage.getItem("snmk_v4_notes") || "[]"); } catch (e) { rows = []; }
+        rows.unshift({ latitude: parsed.lat, longitude: parsed.lng, note: note, at: new Date().toISOString(), case_id: S.caseId || "" });
+        try { sessionStorage.setItem("snmk_v4_notes", JSON.stringify(rows.slice(0, 40))); } catch (e) { /* storage may be full */ }
+        setText(root, "#v4ShNoteOut", "Note kept in this session · " + rows.length + " total.");
+      };
+    },
+  };
+
+  // -------------------------------------------------------------------------
+  // 11. Network Geolocation (website record + IP classification)
+  // -------------------------------------------------------------------------
+  PANELS.network = {
+    title: "Network Geolocation",
+    footer: "Approximate infrastructure location only. No URL is fetched and no external host is probed.",
+    render: function () {
+      return (
+        '<h2>Network Geolocation</h2><p class="v4-lead">Authorized asset record or local IP classification.</p>' +
+        '<div class="v4-seg" role="group" aria-label="Network input type">' +
+        '<button type="button" data-netmode="website" aria-pressed="true">Domain / authorized asset</button>' +
+        '<button type="button" data-netmode="ip" aria-pressed="false">IP address</button></div>' +
+        '<div data-netsection="website">' + PANELS.website.render() + "</div>" +
+        '<div data-netsection="ip" hidden>' + PANELS.ip.render() + "</div>"
+      );
+    },
+    bind: function (root) {
+      PANELS.website.bind(root);
+      PANELS.ip.bind(root);
+      all(root, "[data-netmode]").forEach(function (button) {
+        button.onclick = function () {
+          all(root, "[data-netmode]").forEach(function (b) { b.setAttribute("aria-pressed", b === button ? "true" : "false"); });
+          all(root, "[data-netsection]").forEach(function (section) { section.hidden = section.dataset.netsection !== button.dataset.netmode; });
+        };
+      });
+    },
+  };
+
+  // -------------------------------------------------------------------------
+  // 12. More Tools (Threat Intel, Evidence and platform launchers)
+  // -------------------------------------------------------------------------
+  PANELS.more = {
+    title: "More Tools",
+    footer: "Existing modules remain available. Nothing is hidden, only grouped.",
+    render: function () {
+      return (
+        '<h2>More Tools</h2><p class="v4-lead">Threat intelligence, digital evidence and the rest of the platform.</p>' +
+        '<div class="v4-row" style="flex-wrap:wrap;gap:8px">' +
+        '<button type="button" class="v4-tool" data-more="threat_intel" style="flex:1;min-width:170px">Threat Intelligence<br><span style="font-weight:400;font-size:10.5px">Existing hash reports only</span></button>' +
+        '<button type="button" class="v4-tool" data-more="evidence" style="flex:1;min-width:170px">Digital Evidence<br><span style="font-weight:400;font-size:10.5px">Evidence, custody and exports</span></button>' +
+        "</div>" +
+        '<h3>Open in the platform</h3><div class="v4-row" style="flex-wrap:wrap;gap:8px" id="v4MoreViews">' +
+        '<button type="button" class="v4-btn" data-view="evidence">Evidence explorer</button>' +
+        '<button type="button" class="v4-btn" data-view="reports">Reports</button>' +
+        '<button type="button" class="v4-btn" data-view="api_keys">API keys</button>' +
+        '<button type="button" class="v4-btn" data-view="integrations">Integrations</button>' +
+        '<button type="button" class="v4-btn" data-view="settings">Settings</button>' +
+        '<button type="button" class="v4-btn" data-view="map">Legacy MAP</button>' +
+        "</div>" +
+        '<div id="v4MoreHost"></div>'
+      );
+    },
+    bind: function (root) {
+      var host = el(root, "#v4MoreHost");
+      function open(key) {
+        var panel = PANELS[key];
+        if (!panel || !host) return;
+        host.innerHTML = '<div class="v4-row" style="justify-content:space-between"><h3 style="margin:0">' + esc(panel.title) + '</h3><button type="button" class="v4-btn" id="v4MoreBack">Back to tools</button></div><div id="v4MoreInner"></div>';
+        var inner = el(host, "#v4MoreInner");
+        inner.innerHTML = panel.render();
+        if (panel.bind) panel.bind(inner);
+        el(host, "#v4MoreBack").onclick = function () { host.innerHTML = ""; };
+        host.scrollIntoView({ block: "start" });
+      }
+      NS.openMoreTool = open;
+      all(root, "[data-more]").forEach(function (button) { button.onclick = function () { open(button.dataset.more); }; });
+      all(root, "[data-view]").forEach(function (button) {
+        button.onclick = function () { if (typeof window.navToView === "function") window.navToView(button.dataset.view); };
       });
     },
   };

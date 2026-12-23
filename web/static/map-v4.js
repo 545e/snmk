@@ -166,7 +166,7 @@
     measureLayer: null,
     tiles: null,
     tileKey: "",
-    activeTab: "location",
+    activeTab: "phone",
     consent: false,
     measure: false,
     compare: false,
@@ -260,8 +260,8 @@
       if (S.tiles) { S.map.removeLayer(S.tiles); S.tiles = null; }
       if (S.hybridLabels) { S.map.removeLayer(S.hybridLabels); S.hybridLabels = null; }
       S.tileKey = "offline";
-      if (S.offlineOverlay) S.offlineOverlay.setOpacity(0.55);
-      setStatus("Layer: offline outline · no external request · " + utcNow());
+      setMapPlaceholder("Offline mode", "No imagery is requested. Coordinate tools, markers and evidence still work.", "retry");
+      setStatus("Layer: offline · no external request · " + utcNow());
       return;
     }
     var layer = tileLayer(key);
@@ -278,9 +278,20 @@
       return;
     }
     if (S.tiles) S.map.removeLayer(S.tiles);
-    // The bundled outline is an offline fallback, not a decoration over live tiles.
-    if (S.offlineOverlay) S.offlineOverlay.setOpacity(0);
     S.tiles = layer.addTo(S.map);
+    var tiles = layer;
+    var tileErrors = 0;
+    tiles.on("tileerror", function () {
+      tileErrors += 1;
+      if (S.tiles !== tiles) return;
+      setMapPlaceholder("Map imagery unavailable", "The tile provider did not return imagery for " + key + ". Check the provider URL, credentials or network connection. Coordinates and offline tools still work.", "retry");
+      setStatus("Layer " + key + " · imagery unavailable");
+    });
+    tiles.on("tileload", function () {
+      if (S.tiles !== tiles || tileErrors) return;
+      setMapPlaceholder(null);
+      setStatus("Layer " + key + " · imagery rendered · " + utcNow());
+    });
     if (key === "hybrid") {
       var labels = tileLayer("street");
       if (labels) {
@@ -315,15 +326,38 @@
     applyLayer((select && select.value) || "street");
   }
 
+  function setMapPlaceholder(title, detail, actions) {
+    var node = document.getElementById("v4MapPlaceholder");
+    if (!node) return;
+    if (!title) {
+      node.hidden = true;
+      node.innerHTML = "";
+      return;
+    }
+    node.hidden = false;
+    node.innerHTML =
+      '<div class="v4-map-placeholder-card" role="status">' +
+      "<b>" + esc(title) + "</b>" +
+      '<p>' + esc(detail || "") + "</p>" +
+      '<div class="v4-row">' +
+      (actions === "retry" ? '<button type="button" class="v4-btn primary" id="v4MapRetry">Retry imagery</button>' : "") +
+      '<button type="button" class="v4-btn" id="v4MapLoadStreet">Load street imagery</button>' +
+      '<button type="button" class="v4-btn ghost" id="v4MapProviderSettings">Provider settings</button>' +
+      "</div></div>";
+    var retry = document.getElementById("v4MapRetry");
+    if (retry) retry.onclick = function () { applyLayer((document.getElementById("v4LayerSelect") || {}).value || "street"); };
+    var street = document.getElementById("v4MapLoadStreet");
+    if (street) street.onclick = function () { loadTiles(false); };
+    var settings = document.getElementById("v4MapProviderSettings");
+    if (settings) settings.onclick = function () { if (typeof window.navToView === "function") window.navToView("integrations"); };
+  }
+
   function offlineBase() {
     if (!S.map) return;
-    // Bundled world outline: an honest offline fallback with no external request.
-    try {
-      // The bundled SVG is a square Web Mercator world, so use full Mercator bounds.
-      S.offlineOverlay = global.L.imageOverlay("/static/map-world.svg", [[-85.0511, -180], [85.0511, 180]], { opacity: 0.55, interactive: false }).addTo(S.map);
-    } catch (e) {
-      /* the grid stays as fallback */
-    }
+    // No world-outline placeholder: a miniature outline on a large panel reads
+    // as a broken map. Show an honest empty state with real actions instead.
+    S.offlineOverlay = null;
+    setMapPlaceholder("Map imagery not loaded", "No tiles were requested. Load street imagery, or stay offline and use the coordinate tools.", "retry");
   }
 
   function buildShell(root) {
@@ -346,6 +380,7 @@
       '<div class="v4-map-body">' +
       '<div class="v4-map-canvas" id="v4MapCanvas">' +
       '<div id="v4Map" role="application" aria-label="Interactive map. Use arrow keys to pan and plus or minus to zoom."></div>' +
+      '<div class="v4-map-placeholder" id="v4MapPlaceholder" hidden></div>' +
       '<div class="v4-map-toolbar" role="toolbar" aria-label="Map tools">' +
       '<div class="v4-map-search"><input id="v4SearchInput" type="text" placeholder="Coordinates or authorized address" aria-label="Search coordinates or authorized address" />' +
       '<label class="v4-note" style="margin:0;border:0;padding:0;font-size:10px;display:flex;gap:4px;align-items:center"><input type="checkbox" id="v4SearchConsent" /> external</label>' +
@@ -358,7 +393,7 @@
       '<button type="button" class="v4-tool" id="v4Measure" aria-pressed="false" title="Measure distance">Measure</button>' +
       '<button type="button" class="v4-tool" id="v4Compare" aria-pressed="false" title="Compare two points">Compare</button>' +
       '<select class="v4-tool" id="v4LayerSelect" aria-label="Map layer" style="padding:0 6px">' +
-      '<option value="offline">Offline outline</option><option value="street">Street</option><option value="satellite">Satellite</option><option value="hybrid">Hybrid</option><option value="terrain">Terrain</option>' +
+      '<option value="street" selected>Street</option><option value="satellite">Satellite</option><option value="hybrid">Hybrid</option><option value="terrain">Terrain</option><option value="offline">Offline (no imagery)</option>' +
       "</select>" +
       '<button type="button" class="v4-tool" id="v4Export" disabled title="Export depends on the map provider licence">Export</button>' +
       "</div>" +
@@ -369,10 +404,10 @@
         })
         .join("") +
       "</div>" +
-      '<div class="v4-map-status" id="v4MapStatus" role="status" aria-live="polite">Offline outline · no external request</div>' +
+      '<div class="v4-map-status" id="v4MapStatus" role="status" aria-live="polite">Map imagery not loaded</div>' +
       '<div class="v4-map-toast" id="v4MapToast" role="status" aria-live="polite"></div>' +
       '<div class="v4-card" id="v4Consent" style="position:absolute;z-index:520;left:12px;right:12px;bottom:12px;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
-      '<span style="font-size:11.5px;color:var(--v4-text-2);flex:1;min-width:200px">The offline outline makes no external request. Loading street or satellite tiles discloses the viewed area to the tile provider.</span>' +
+      '<span style="font-size:11.5px;color:var(--v4-text-2);flex:1;min-width:200px">Loading street or satellite tiles discloses the viewed area to the tile provider. Staying offline makes no external request.</span>' +
       '<button type="button" class="v4-btn primary" id="v4ConsentLoad">Load street tiles</button>' +
       '<button type="button" class="v4-btn" id="v4ConsentRemember">Always this session</button>' +
       '<button type="button" class="v4-btn ghost" id="v4ConsentOffline">Stay offline</button>' +
@@ -794,9 +829,24 @@
     loadCapabilities();
     loadContext();
 
+    if (S.consent) {
+      var rememberedLayer = document.getElementById("v4LayerSelect");
+      if (rememberedLayer && rememberedLayer.value === "offline") rememberedLayer.value = "street";
+      applyLayer((rememberedLayer && rememberedLayer.value) || "street");
+    }
+
     var initial = new URL(location.href).searchParams.get("mapTab");
-    if (initial && NS.panels[initial]) selectTab(initial, true);
+    var moreTool = null;
+    // Keep old deep links working after the V4 primary navigation regroup.
+    var aliases = { website: "network", ip: "network", threat_intel: "more", evidence: "more" };
+    if (aliases[initial]) {
+      if (initial === "threat_intel" || initial === "evidence") moreTool = initial;
+      initial = aliases[initial];
+    }
+    var order = NS.panelOrder || Object.keys(NS.panels);
+    if (initial && NS.panels[initial] && order.indexOf(initial) >= 0) selectTab(initial, true);
     else selectTab(S.activeTab, true);
+    if (moreTool && typeof NS.openMoreTool === "function") NS.openMoreTool(moreTool);
   }
 
   NS.init = init;
