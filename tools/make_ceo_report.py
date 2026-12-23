@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Generate a simple, CEO-readable PDF explaining the SNMK project end to end."""
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import mm
-from reportlab.lib import colors
-from reportlab.platypus import (BaseDocTemplate, PageTemplate, Frame, Paragraph, Spacer,
-                                Table, TableStyle, Flowable)
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reports.pdf_layout import A4
+from reports.pdf_layout import mm
+from reports.pdf_layout import colors
+from reports.pdf_layout import (SimpleDocTemplate, HRFlowable, Paragraph, Spacer,
+                                Table, TableStyle)
+from reports.pdf_layout import getSampleStyleSheet, ParagraphStyle
 
 from pathlib import Path as _Path
 # Generated reports live with the other report artifacts, not in tools/.
@@ -43,74 +43,24 @@ CELLB= S("CELLB", fontName="Helvetica-Bold", fontSize=9.5, leading=13, textColor
 SMALL= S("SMALL", fontName="Helvetica", fontSize=8.5, leading=12, textColor=MUTE)
 WHITEB = S("WHITEB", fontName="Helvetica-Bold", fontSize=10, leading=13, textColor=colors.white)
 
-class HR(Flowable):
-    def __init__(self, w, color=LINE, thick=0.8):
-        super().__init__(); self.w=w; self.color=color; self.thick=thick
-    def wrap(self, *a): return (self.w, self.thick+6)
-    def draw(self):
-        self.canv.setStrokeColor(self.color); self.canv.setLineWidth(self.thick)
-        self.canv.line(0,3,self.w,3)
+def HR(w, color=LINE, thick=0.8):
+    return HRFlowable(w, thick, color)
 
-class Pill(Flowable):
-    """A colored rounded label used as a section tag."""
-    def __init__(self, text, color, w=150*mm):
-        super().__init__(); self.text=text; self.color=color; self.w=w
-    def wrap(self,*a): return (self.w, 9*mm)
-    def draw(self):
-        c=self.canv
-        c.setFillColor(self.color); c.roundRect(0,0,self.w,7*mm,2*mm,fill=1,stroke=0)
-        c.setFillColor(colors.white); c.setFont("Helvetica-Bold",11)
-        c.drawString(4*mm,2.1*mm,self.text)
 
-class Arch(Flowable):
-    """Simple colorful architecture diagram: user -> browser UI -> API -> engines/db."""
-    def __init__(self, w): super().__init__(); self.w=w; self.h=92*mm
-    def wrap(self,*a): return (self.w, self.h)
-    def _box(self,c,x,y,w,h,fill,title,lines,tcol=colors.white):
-        c.setFillColor(fill); c.roundRect(x,y,w,h,2.4*mm,fill=1,stroke=0)
-        c.setFillColor(tcol); c.setFont("Helvetica-Bold",9.3); c.drawString(x+3*mm,y+h-5.2*mm,title)
-        c.setFont("Helvetica",7.4)
-        yy=y+h-9.4*mm
-        for ln in lines:
-            c.drawString(x+3*mm,yy,ln); yy-=3.3*mm
-    def _arrow(self,c,x1,y1,x2,y2):
-        c.setStrokeColor(MUTE); c.setLineWidth(1.1); c.line(x1,y1,x2,y2)
-        import math
-        ang=math.atan2(y2-y1,x2-x1); L=2.2*mm
-        c.setFillColor(MUTE)
-        c.lines([(x2,y2,x2-L*math.cos(ang-0.4),y2-L*math.sin(ang-0.4)),
-                 (x2,y2,x2-L*math.cos(ang+0.4),y2-L*math.sin(ang+0.4))])
-    def draw(self):
-        c=self.canv; W=self.w; H=self.h
-        c.setFillColor(BGSOFT); c.roundRect(0,0,W,H,3*mm,fill=1,stroke=0)
-        colw=(W-16*mm)/3.0
-        x1=5*mm; x2=x1+colw+3*mm; x3=x2+colw+3*mm
-        # row 1: user + browser
-        self._box(c,x1,H-28*mm,colw,22*mm,INDIGO,"1. Security Analyst",
-                  ["Opens the dashboard","in a web browser","Types a website to check"])
-        self._box(c,x2,H-28*mm,colw,22*mm,BLUE,"2. Dashboard (UI)",
-                  ["Single-page web app","Shows findings, charts,","reports — no install"])
-        self._box(c,x3,H-28*mm,colw,22*mm,CYAN,"3. API Engine",
-                  ["Fast Python server","Runs scans in background","Returns live results"])
-        # row 2: engines
-        self._box(c,x1,H-62*mm,colw,26*mm,PURPLE,"4. Scanning Engines",
-                  ["SQL Injection tester","Cross-site scripting (XSS)","Directory fuzzer, Recon","+ optional pro tools"])
-        self._box(c,x2,H-62*mm,colw,26*mm,AMBER,"5. OWASP Top 10 + AI",
-                  ["Grades every finding","Adds fix / mitigation","Optional AI assistant"])
-        self._box(c,x3,H-62*mm,colw,26*mm,GREEN,"6. Database (saved)",
-                  ["Every scan stored on disk","Survives restart / reopen","History always available"])
-        # row 3: outputs
-        self._box(c,x1,H-86*mm,colw*3+6*mm,18*mm,TEAL,"7. Reports & Exports",
-                  ["One click: PDF, HTML, Word, CSV, JSON, SARIF.",
-                   "Each finding shows severity, OWASP category, CWE and a recommended fix."])
-        # arrows
-        midy=H-17*mm
-        self._arrow(c,x1+colw,midy,x2,midy)
-        self._arrow(c,x2+colw,midy,x3,midy)
-        self._arrow(c,x3+colw/2,H-28*mm,x3+colw/2,H-36*mm)      # api -> db col
-        self._arrow(c,x1+colw/2,H-28*mm,x1+colw/2,H-36*mm)      # ui col down
-        self._arrow(c,x2+colw/2,H-28*mm,x2+colw/2,H-36*mm)
-        self._arrow(c,x2+colw/2,H-62*mm,x2+colw/2,H-68*mm)      # engines -> reports
+def Pill(text, color, w=150*mm):
+    return Paragraph(text, S("Label", fontName="Bold", fontSize=11, textColor=color))
+
+
+def Arch(w):
+    return chip_table([
+        ("1. Security Analyst", " ".join(["Opens the dashboard","in a web browser","Types a website to check"])),
+        ("2. Dashboard (UI)", " ".join(["Single-page web app","Shows findings, charts,","reports — no install"])),
+        ("3. API Engine", " ".join(["Fast Python server","Runs scans in background","Returns live results"])),
+        ("4. Scanning Engines", " ".join(["SQL Injection tester","Cross-site scripting (XSS)","Directory fuzzer, Recon","+ optional pro tools"])),
+        ("5. OWASP Top 10 + AI", " ".join(["Grades every finding","Adds fix / mitigation","Optional AI assistant"])),
+        ("6. Database (saved)", " ".join(["Every scan stored on disk","Survives restart / reopen","History always available"])),
+    ])
+
 
 def chip_table(rows):
     data=[[Paragraph(f"<b>{a}</b>", CELLB), Paragraph(b, CELL)] for a,b in rows]
@@ -136,22 +86,10 @@ def status_table(rows):
     t.setStyle(TableStyle(sty)); return t
 
 # ---- document ----
-def header_footer(canv, doc):
-    canv.saveState()
-    canv.setFillColor(INK); canv.rect(0, A4[1]-6*mm, A4[0], 6*mm, fill=1, stroke=0)
-    canv.setFillColor(MUTE); canv.setFont("Helvetica",8)
-    canv.drawString(18*mm, 10*mm, "SNMK — Executive Overview")
-    canv.drawRightString(A4[0]-18*mm, 10*mm, f"Page {doc.page}")
-    canv.setStrokeColor(LINE); canv.line(18*mm,13*mm,A4[0]-18*mm,13*mm)
-    canv.restoreState()
-
-
-
 if __name__ == "__main__":
-    doc = BaseDocTemplate(OUT, pagesize=A4,
+    doc = SimpleDocTemplate(OUT, pagesize=A4,
                           leftMargin=18*mm, rightMargin=18*mm, topMargin=16*mm, bottomMargin=16*mm)
-    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="main")
-    doc.addPageTemplates([PageTemplate(id="all", frames=[frame], onPage=header_footer)])
+    doc.footer = "SNMK — Executive Overview"
     W = doc.width
 
     story=[]

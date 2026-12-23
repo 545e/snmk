@@ -1,6 +1,6 @@
 const css = document.createElement("link");
 css.rel = "stylesheet";
-css.href = "/static/map-workspace.css?v=5";
+css.href = "/static/map-workspace.css?v=6";
 document.head.append(css);
 const paths = [
   "M3 4l4-1 3 6-3 2q2 4 6 6l2-3 6 3-1 4C11 22 2 13 3 4Z",
@@ -78,11 +78,15 @@ export function mount(view, legacy, network) {
   }
   const strip = legacy.querySelector(".map-tab-btn")?.parentElement;
   const networkMap = legacy.querySelector("#mapLeafletContainer");
-  if (networkMap) networkMap.before(shortcuts);
+  // The map itself is inside the Overview tab. Keep shortcuts outside the
+  // switchable panes so they remain available on Geolocation and other tabs.
+  const overview = networkMap?.closest(".map-tab-pane");
+  if (overview && overview !== legacy) overview.before(shortcuts);
+  else if (networkMap) networkMap.before(shortcuts);
   else if (strip && strip !== legacy) strip.before(shortcuts);
   else legacy.prepend(shortcuts);
   const panel = $("#smPanel");
-  const status = (t) => ($("[role=status]").textContent = t);
+  const status = (t) => ($(":scope > [role=status]").textContent = t);
   let mode = -1,
     generation = 0,
     abort,
@@ -693,7 +697,11 @@ export function mount(view, legacy, network) {
     leaf?.remove();
     leaf = null;
     mode = i;
-    $("details").open = false;
+    const menu = $("details");
+    if (menu.open && menu.contains(document.activeElement)) {
+      $("summary").focus({ preventScroll: true });
+    }
+    menu.open = false;
     panel.replaceChildren();
     all("nav button").forEach((b) =>
       b.setAttribute("aria-pressed", String(Number(b.dataset.mode) === i)),
@@ -715,7 +723,10 @@ export function mount(view, legacy, network) {
       history.pushState(null, "", url);
     }
     if (net) {
-      network().catch(() => status("Network information unavailable"));
+      const active = generation;
+      network().catch(() => {
+        if (active === generation) status("Network information unavailable");
+      });
       window.switchMapTab(i === 6 ? "geolocation" : "overview");
       return;
     }
@@ -740,14 +751,18 @@ export function mount(view, legacy, network) {
     if (b) change(Number(b.dataset.mode));
   };
   root.onkeydown = (e) => {
-    if (e.key === "Escape") $("details").open = false;
+    if (e.key === "Escape" && $("details").open) {
+      $("details").open = false;
+      $("summary").focus();
+      return;
+    }
     if (
       !e.target.closest("nav button") ||
       !["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)
     )
       return;
     e.preventDefault();
-    const i = Number(e.target.dataset.mode);
+    const i = Number(e.target.closest("nav button").dataset.mode);
     const j =
       e.key === "Home"
         ? 0

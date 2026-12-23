@@ -48,7 +48,7 @@ echo [+] Python environment detected:
 echo.
 
 :: Auto check essential dependencies
-%PY_CMD% -c "import fastapi, uvicorn, httpx, pydantic, bs4" >nul 2>&1
+%PY_CMD% -c "import fastapi, uvicorn, httpx, pydantic, bs4, pyvips, piexif, typst, pypdf" >nul 2>&1
 if %errorlevel% neq 0 (
     echo [WARN] Python dependencies missing. Installing now from requirements.txt...
     %PY_CMD% -m pip install -r requirements.txt

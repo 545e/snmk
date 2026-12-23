@@ -31,7 +31,7 @@ Write-Host "[+] Python environment detected: " -NoNewline -ForegroundColor Green
 & $pyCmd --version
 
 # Check requirements
-& $pyCmd -c "import fastapi, uvicorn, httpx, pydantic, bs4" 2>$null
+& $pyCmd -c "import fastapi, uvicorn, httpx, pydantic, bs4, pyvips, piexif, typst, pypdf" 2>$null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "[!] Dependencies missing. Installing now from requirements.txt..." -ForegroundColor Yellow
     & $pyCmd -m pip install -r requirements.txt

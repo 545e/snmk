@@ -10,6 +10,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     git \
     dnsutils \
+    libffi8 \
+    tesseract-ocr \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root dedicated security user and group
@@ -18,7 +20,8 @@ RUN groupadd -r swa && useradd -r -g swa -d /app -s /sbin/nologin -c "SWA System
 # Install Python requirements
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+    pip install --no-cache-dir -r requirements.txt && \
+    python -c "import pyvips, piexif, typst, pypdf; pyvips.Image.black(1, 1).jpegsave_buffer(); typst.compile(b'SNMK', ignore_system_fonts=True)"
 
 # Copy source code and prepare data directory
 COPY . .
