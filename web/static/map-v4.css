@@ -1715,3 +1715,50 @@
   .v4-workspace-head { min-height: 58px; }
   .v4-inspector { min-width: 0; }
 }
+
+
+/* SNMK MAP Traffic Flows — evidence-backed conversation table */
+.v4-flow-panel { min-width: 0; }
+.v4-flow-table-wrap {
+  overflow-x: auto;
+  margin: 12px 0 8px;
+  border: 1px solid var(--v4-border);
+  border-radius: 8px;
+  background: rgba(3, 12, 28, .42);
+}
+.v4-flow-table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.v4-flow-table th,
+.v4-flow-table td {
+  padding: 9px 8px;
+  border-bottom: 1px solid rgba(42, 86, 130, .55);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.v4-flow-table th {
+  color: var(--v4-text-2);
+  background: #071326;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.v4-flow-table td { color: var(--v4-text); }
+.v4-flow-table tbody tr:hover { background: rgba(0, 218, 255, .06); }
+.v4-flow-table tbody tr:last-child td { border-bottom: 0; }
+.v4-flow-empty {
+  color: var(--v4-text-2) !important;
+  text-align: center !important;
+  white-space: normal !important;
+  padding: 28px 18px !important;
+}
+.v4-flow-table .v4-state {
+  display: inline-flex;
+  min-width: 72px;
+  justify-content: center;
+}
