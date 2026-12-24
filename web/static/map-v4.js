@@ -554,9 +554,147 @@
   }
 
   var LOW_ACCURACY_THRESHOLD_M = 1000;
-  var GOOD_ACCURACY_TARGET_M = 50;
+  var GOOD_ACCURACY_TARGET_M = 20;
+  var IMPROVE_TIMEOUT_MS = 60000;
   NS.LOW_ACCURACY_THRESHOLD_M = LOW_ACCURACY_THRESHOLD_M;
   NS.GOOD_ACCURACY_TARGET_M = GOOD_ACCURACY_TARGET_M;
+  NS.IMPROVE_TIMEOUT_MS = IMPROVE_TIMEOUT_MS;
+
+  // Shared reusable geolocation service (honest accuracy, zero silent IP fallback)
+  var _geoState = { watchId: null, timer: null, attemptId: 0, startedAt: 0, best: null };
+
+  function classifyAccuracy(meters) {
+    if (typeof meters !== "number" || !isFinite(meters) || meters < 0) {
+      return { key: "unavailable", label: "Accuracy unavailable", low: false };
+    }
+    if (meters <= 10) return { key: "very_high", label: "Very high accuracy", low: false };
+    if (meters <= 50) return { key: "high", label: "High accuracy", low: false };
+    if (meters <= 100) return { key: "moderate", label: "Moderate accuracy", low: false };
+    if (meters <= 1000) return { key: "approximate", label: "Approximate location", low: false };
+    return { key: "low", label: "LOW ACCURACY — EXACT POSITION UNAVAILABLE", low: true };
+  }
+
+  function validatePosition(pos) {
+    if (!pos || !pos.coords) return null;
+    var c = pos.coords;
+    if (typeof c.latitude !== "number" || !isFinite(c.latitude) || c.latitude < -90 || c.latitude > 90) return null;
+    if (typeof c.longitude !== "number" || !isFinite(c.longitude) || c.longitude < -180 || c.longitude > 180) return null;
+    var ts = (typeof pos.timestamp === "number" && isFinite(pos.timestamp) && pos.timestamp > 0) ? pos.timestamp : Date.now();
+    // Reject readings older than 2 minutes as stale
+    if (Date.now() - ts > 120000) return null;
+    var acc = (typeof c.accuracy === "number" && isFinite(c.accuracy) && c.accuracy >= 0) ? c.accuracy : null;
+    return {
+      latitude: c.latitude,
+      longitude: c.longitude,
+      accuracy: acc,
+      altitude: (typeof c.altitude === "number" && isFinite(c.altitude)) ? c.altitude : null,
+      altitudeAccuracy: (typeof c.altitudeAccuracy === "number" && isFinite(c.altitudeAccuracy)) ? c.altitudeAccuracy : null,
+      heading: (typeof c.heading === "number" && isFinite(c.heading)) ? c.heading : null,
+      speed: (typeof c.speed === "number" && isFinite(c.speed)) ? c.speed : null,
+      timestamp: new Date(ts).toISOString(),
+      rawTimestamp: ts,
+      source: "Browser Device Geolocation",
+      quality: classifyAccuracy(acc),
+    };
+  }
+
+  function stopGeoWatch() {
+    _geoState.attemptId += 1;
+    if (_geoState.timer !== null) { clearTimeout(_geoState.timer); _geoState.timer = null; }
+    if (_geoState.watchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(_geoState.watchId);
+      _geoState.watchId = null;
+    }
+  }
+
+  async function queryGeoPermission() {
+    if (!navigator.permissions || !navigator.permissions.query) return "prompt/unavailable";
+    try {
+      var st = await navigator.permissions.query({ name: "geolocation" });
+      return st && st.state ? st.state : "unknown";
+    } catch (e) {
+      return "unavailable";
+    }
+  }
+
+  function platformGuidance() {
+    var ua = (navigator.userAgent || "").toLowerCase();
+    if (ua.indexOf("android") >= 0) return "Android: Enable Location + allow browser permission + enable Precise Location.";
+    if (ua.indexOf("iphone") >= 0 || ua.indexOf("ipad") >= 0) return "iOS: Settings → Privacy & Security → Location Services → Browser → While Using + Precise Location.";
+    return "Windows: Settings → Privacy & Security → Location. Note: desktops without GPS hardware report coarse Wi-Fi/OS estimates.";
+  }
+
+  NS.geo = {
+    classifyAccuracy: classifyAccuracy,
+    validatePosition: validatePosition,
+    stopWatch: stopGeoWatch,
+    queryPermission: queryGeoPermission,
+    platformGuidance: platformGuidance,
+    isWatching: function () { return _geoState.watchId !== null; },
+    acquireOnce: function (onOk, onErr) {
+      if (!navigator.geolocation) { if (onErr) onErr({ code: 0, message: "Browser does not support Geolocation API." }); return; }
+      stopGeoWatch();
+      var myId = _geoState.attemptId;
+      var started = Date.now();
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          if (myId !== _geoState.attemptId) return;
+          var clean = validatePosition(pos);
+          if (!clean) { if (onErr) onErr({ code: 2, message: "Received malformed or stale location reading." }); return; }
+          clean.elapsedMs = Date.now() - started;
+          if (onOk) onOk(clean);
+        },
+        function (err) {
+          if (myId !== _geoState.attemptId) return;
+          if (onErr) onErr(err);
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+      );
+    },
+    improveAccuracy: function (onUpdate, onDone, onErr) {
+      if (!navigator.geolocation) { if (onErr) onErr({ code: 0, message: "Browser does not support Geolocation API." }); return; }
+      stopGeoWatch();
+      var myId = _geoState.attemptId;
+      _geoState.startedAt = Date.now();
+      _geoState.best = null;
+      _geoState.watchId = navigator.geolocation.watchPosition(
+        function (pos) {
+          if (myId !== _geoState.attemptId) return;
+          var clean = validatePosition(pos);
+          if (!clean) return;
+          clean.elapsedMs = Date.now() - _geoState.startedAt;
+          if (!_geoState.best || (clean.accuracy !== null && (_geoState.best.accuracy === null || clean.accuracy < _geoState.best.accuracy))) {
+            _geoState.best = clean;
+          }
+          if (onUpdate) onUpdate(_geoState.best, clean);
+          if (clean.accuracy !== null && clean.accuracy <= GOOD_ACCURACY_TARGET_M) {
+            var best = _geoState.best;
+            stopGeoWatch();
+            if (onDone) onDone(best, "target_reached");
+          }
+        },
+        function (err) {
+          if (myId !== _geoState.attemptId) return;
+          stopGeoWatch();
+          if (onErr) onErr(err);
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+      );
+      _geoState.timer = setTimeout(function () {
+        if (myId !== _geoState.attemptId) return;
+        var best = _geoState.best;
+        stopGeoWatch();
+        if (onDone) onDone(best, "timeout_60s");
+      }, IMPROVE_TIMEOUT_MS);
+    },
+  };
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", function () { if (document.hidden) stopGeoWatch(); });
+  }
+  if (typeof global.addEventListener === "function") {
+    global.addEventListener("pagehide", stopGeoWatch);
+  }
 
   function fitMapToAccuracy(latlng, accuracy) {
     if (!S.map) return;
@@ -1058,6 +1196,7 @@
   function selectTab(key, skipHistory) {
     if (!NS.panels[key]) return;
     if (S.activeTab === key && S.panelsBuilt) return;
+    stopGeoWatch();
     S.activeTab = key;
     document.querySelectorAll("#v4Tabs [data-tab]").forEach(function (button) {
       var active = button.dataset.tab === key;
