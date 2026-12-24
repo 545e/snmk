@@ -1101,7 +1101,8 @@
       '<button type="button" class="v4-btn ghost v4-icon-btn" id="v4InspectorToggle" aria-pressed="true" title="Toggle inspector (\\)" aria-label="Toggle inspector">' +
       '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>' +
       "</div></header>" +
-      '<nav class="v4-tabs" id="v4Tabs" role="tablist" aria-label="MAP investigation tabs"></nav>' +
+      '<nav class="v4-tabs" id="v4Tabs" role="tablist" aria-label="MAP investigation tabs"></nav> +
+      "<nav class=\"v4-feature-rail\" id=\"v4FeatureRail\" aria-label=\"Network intelligence features\">\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"overview\">Network Overview</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"packets\">Packet Analyzer</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"flows\">Traffic Flows</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"origin\">Network Origin</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"geolocation\">Geolocation &amp; Coordinates</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"devices\">Device Discovery</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"topology\">Network Topology</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"dns\">DNS Intelligence</button>\n    </nav>" +' +
       '<div class="v4-map-body">' +
       '<div class="v4-map-canvas" id="v4MapCanvas">' +
       '<div class="v4-map-stage" id="v4MapStage">' +
@@ -1727,6 +1728,34 @@
     S.map.on("moveend zoomend", updateStatusBar);
 
     buildTabs();
+    var featureRail = document.getElementById("v4FeatureRail");
+    if (featureRail && !featureRail.dataset.bound) {
+      featureRail.dataset.bound = "1";
+      featureRail.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-v4-feature]");
+        if (!button) return;
+        var feature = button.dataset.v4Feature;
+        if (feature === "flows") {
+          selectTab("flows");
+          return;
+        }
+        var legacyTabs = {
+          overview: "overview",
+          packets: "packets",
+          origin: "origin",
+          geolocation: "geolocation",
+          devices: "devices",
+          topology: "topology",
+          dns: "dns",
+        };
+        if (legacyTabs[feature] && typeof global.navToView === "function") {
+          global.navToView("map_legacy");
+          global.setTimeout(function () {
+            if (typeof global.switchMapTab === "function") global.switchMapTab(legacyTabs[feature]);
+          }, 0);
+        }
+      });
+    }
     buildPanels();
     bindShell();
     sizeShell();
