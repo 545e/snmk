@@ -1254,23 +1254,48 @@
       );
     },
     bind: function (root) {
+      var combined = el(root, "#v4ShCombined");
+      var lat = el(root, "#v4ShLat");
+      var lon = el(root, "#v4ShLon");
+      var out = el(root, "#v4ShOut");
+      function refresh() {
+        out.textContent = "";
+        setText(root, "#v4ShNoteOut", "");
+        var empty = !combined.value.trim() && !lat.value.trim() && !lon.value.trim();
+        if (empty) out.textContent = "Enter a coordinate pair above or fill both fields. The example is a placeholder.";
+        ["Preview", "Plot", "Copy"].forEach(function (action) {
+          el(root, "#v4Sh" + action).disabled = empty;
+        });
+      }
+      [combined, lat, lon].forEach(function (field) {
+        field.oninput = refresh;
+      });
+      refresh();
       function read() {
-        var combined = el(root, "#v4ShCombined").value;
-        if (combined.trim()) return U.parseCoordinates(combined);
-        var lat = el(root, "#v4ShLat").value;
-        var lon = el(root, "#v4ShLon").value;
-        if (lat === "" || lon === "") return null;
-        return U.parseCoordinates(lat + ", " + lon);
+        var pair = combined.value.trim();
+        var a = lat.value.trim();
+        var b = lon.value.trim();
+        if (pair && (a || b)) {
+          out.textContent = "Use either the combined entry or the separate fields. Clear the other input first.";
+          return null;
+        }
+        if (!pair && (!a || !b)) {
+          out.textContent = "Enter both latitude and longitude.";
+          return null;
+        }
+        var parsed = U.parseCoordinates(pair || (a + ", " + b));
+        if (!parsed) out.textContent = "Invalid coordinates. Use latitude −90 to 90 and longitude −180 to 180. DMS minutes and seconds must be below 60.";
+        return parsed;
       }
       el(root, "#v4ShPreview").onclick = function () {
         var parsed = read();
-        if (!parsed) { setHtml(root, "#v4ShOut", '<div class="v4-error">Invalid coordinates. Use decimal pairs or DMS; latitude −90…90, longitude −180…180.</div>'); return; }
+        if (!parsed) return;
         setHtml(root, "#v4ShOut", '<div class="v4-card">' + badge("available") + kv([["Latitude", parsed.lat], ["Longitude", parsed.lng], ["CRS", "WGS84 (EPSG:4326)"], ["Source", "user-supplied"], ["Verification", "unverified"]]) + "</div>");
       };
       el(root, "#v4ShPlot").onclick = function () {
         var parsed = read();
-        if (!parsed) { setHtml(root, "#v4ShOut", '<div class="v4-error">Nothing to plot: coordinates are invalid.</div>'); return; }
-        NS.addMarker("unverified", [parsed.lat, parsed.lng], "Shared coordinates (user-supplied)", null, {
+        if (!parsed) return;
+        var marker = NS.addMarker("unverified", [parsed.lat, parsed.lng], "Shared coordinates (user-supplied)", null, {
           replace_key: "shared_" + parsed.lat.toFixed(5) + "_" + parsed.lng.toFixed(5),
           source_type: "user_shared",
           source_provider: "Manual / authorized input",
@@ -1280,6 +1305,11 @@
           layer_key: "shared",
           limitations: "Manually entered or shared coordinates require independent verification before treating as evidence.",
         });
+        if (!marker || !S.map) {
+          out.textContent = "Map unavailable. Retry when the map is ready.";
+          return;
+        }
+        S.map.setView([parsed.lat, parsed.lng], 14);
         setHtml(root, "#v4ShOut", '<div class="v4-card">' + badge("unverified") + kv([["Latitude", parsed.lat], ["Longitude", parsed.lng], ["Plotted", new Date().toISOString()], ["Note", "marker colour means unverified, not untrusted"]]) + "</div>");
       };
       el(root, "#v4ShCopy").onclick = function () {

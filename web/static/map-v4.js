@@ -109,7 +109,8 @@
   }
 
   function parseCoordinates(text) {
-    var raw = String(text || "").trim();
+    var raw = String(text || "").trim().replace(/−/g, "-")
+      .replace(/[′’]/g, "'").replace(/[″”]/g, '"');
     var pair = raw.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
     if (pair) {
       var lat = Number(pair[1]);
@@ -121,13 +122,18 @@
     var values = {};
     var match;
     var count = 0;
+    var end = 0;
     while ((match = re.exec(raw))) {
+      var gap = raw.slice(end, match.index).trim();
+      if (gap && (!count || (gap !== "," && gap !== ";"))) return null;
+      if (Number(match[2]) >= 60 || Number(match[3]) >= 60) return null;
+      end = re.lastIndex;
       count += 1;
       var value = Number(match[1]) + Number(match[2] || 0) / 60 + Number(match[3] || 0) / 3600;
       if (match[4].toUpperCase() === "S" || match[4].toUpperCase() === "W") value = -value;
       values[match[4].toUpperCase()] = value;
     }
-    if (count !== 2) return null;
+    if (count !== 2 || raw.slice(end).trim()) return null;
     var latitude = "N" in values ? values.N : values.S;
     var longitude = "E" in values ? values.E : values.W;
     if (latitude === undefined || longitude === undefined) return null;
