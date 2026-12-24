@@ -38,12 +38,12 @@
         })();
     </script>
     <meta name="description" content="SNMK — Authorized Vulnerability Assessment and Penetration Testing platform.">
-    <link rel="stylesheet" href="styles.css?v=3.6.0">
-    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.9">
+    <link rel="stylesheet" href="styles.css?v=3.6.1-layoutfix20261224">
+    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.10-layoutfix20261224">
     <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="map.css?v=2.2.0">
-    <link rel="stylesheet" href="snmk-v4.css?v=4.0.0-20261222">
-    <link rel="stylesheet" href="map-v4.css?v=4.0.0-20261222">
+    <link rel="stylesheet" href="snmk-v4.css?v=4.1.1-20261224">
+    <link rel="stylesheet" href="map-v4.css?v=4.4.1-20261224">
     <!-- Bootstrap the configurable API base URL, then the centralized client.
          api-client.js must load before any script that issues API calls. -->
     <script src="/api/client-config.js"></script>
@@ -544,6 +544,7 @@
                 </div>
                 <div class="soc-kpi-body">
                     <div class="soc-kpi-number" id="socKpiVulnsTotal">&mdash; <span class="soc-kpi-unit">Findings</span></div>
+                    <div class="soc-kpi-unit" style="margin-top:-6px;">All assessments &middot; deduplicated</div>
                     <div class="soc-kpi-subtags">
                         <span class="sev-tag sev-crit" id="socKpiVulnsSeverity">Loading&hellip;</span>
                     </div>
@@ -9068,8 +9069,8 @@ Content-Type: application/json
 
 
     <script src="app.js?v=3.6.6"></script>
-    <script src="map-v4.js?v=4.0.0-20261222"></script>
-    <script src="map-v4-panels.js?v=4.0.0-20261222"></script>
+    <script src="map-v4.js?v=4.4.1-20261224"></script>
+    <script src="map-v4-panels.js?v=4.4.0-20261224"></script>
     <script src="plugins.js?v=1.0.0"></script>
     <script src="digital_forensics.js"></script>
 <script src="security_modules.js?v=1.0.0"></script>

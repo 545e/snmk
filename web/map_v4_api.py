@@ -160,6 +160,38 @@ def _ensure_schema() -> None:
                     sha256 TEXT NOT NULL,
                     manifest_json TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS v4_map_observations (
+                    observation_id TEXT PRIMARY KEY,
+                    marker_id TEXT NOT NULL,
+                    marker_type TEXT NOT NULL,
+                    source_type TEXT NOT NULL,
+                    source_provider TEXT NOT NULL DEFAULT '',
+                    latitude REAL,
+                    longitude REAL,
+                    geometry_json TEXT,
+                    accuracy_meters REAL,
+                    geographic_precision TEXT NOT NULL DEFAULT 'unknown',
+                    verification_status TEXT NOT NULL DEFAULT 'unverified',
+                    confidence_description TEXT NOT NULL DEFAULT '',
+                    observed_at TEXT NOT NULL,
+                    expires_at TEXT,
+                    workspace_id TEXT NOT NULL DEFAULT 'ws_default',
+                    project_id TEXT NOT NULL DEFAULT '',
+                    assessment_id TEXT NOT NULL DEFAULT '',
+                    case_id TEXT NOT NULL DEFAULT '',
+                    evidence_id TEXT NOT NULL DEFAULT '',
+                    authorized_asset_id TEXT NOT NULL DEFAULT '',
+                    authorized_subject_reference TEXT NOT NULL DEFAULT '',
+                    consent_reference TEXT NOT NULL DEFAULT '',
+                    privacy_classification TEXT NOT NULL DEFAULT 'internal',
+                    display_label TEXT NOT NULL DEFAULT '',
+                    masked_identifiers_json TEXT NOT NULL DEFAULT '{}',
+                    limitations TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_v4_obs_marker ON v4_map_observations(marker_id);
+                CREATE INDEX IF NOT EXISTS idx_v4_obs_type ON v4_map_observations(marker_type);
+                CREATE INDEX IF NOT EXISTS idx_v4_obs_case ON v4_map_observations(case_id, observed_at);
                 """
             )
             conn.commit()
@@ -231,9 +263,83 @@ def _get_float(key: str, default: float) -> float:
         return float(default)
 
 
-def _provider(name: str, configured: bool, reason: str = "") -> dict[str, Any]:
+def _vault_provider_status(provider_id: str) -> dict[str, Any] | None:
+    """Read non-secret status metadata for a provider from the integration vault.
+
+    Never returns decrypted API keys or raw credentials.
+    """
+    try:
+        with _connection() as conn:
+            row = conn.execute(
+                "SELECT id, provider_id, category, display_name, enabled, status, last_tested_at, last_error "
+                "FROM integrations WHERE lower(provider_id) = lower(?) ORDER BY updated_at DESC LIMIT 1",
+                (provider_id,),
+            ).fetchone()
+        if not row:
+            return None
+        return dict(row)
+    except Exception:
+        return None
+
+
+def _vt_status_detail() -> dict[str, Any]:
+    """Return unified truthful status for VirusTotal across env and vault."""
+    env_key = get_str("SNMK_VT_API_KEY")
+    env_enabled = get_bool("SNMK_VT_ENABLED", False) and bool(env_key)
+    if env_enabled:
+        return {
+            "name": "VirusTotal hash reports",
+            "id": "virustotal",
+            "category": "threat_intel",
+            "state": "CONFIGURED",
+            "reason": "",
+            "source": "environment",
+            "last_tested_at": None,
+        }
+    vault = _vault_provider_status("virustotal")
+    if vault:
+        raw_status = str(vault.get("status") or "UNKNOWN").upper()
+        enabled = bool(vault.get("enabled", 0))
+        if not enabled:
+            state = "DISABLED"
+            reason = "Disabled in Settings → Integrations"
+        elif raw_status in ("AUTHENTICATION_FAILED", "AUTH_FAILED"):
+            state = "AUTHENTICATION_FAILED"
+            reason = str(vault.get("last_error") or "Invalid API key or unauthorized access (HTTP 401/403). Verify the VirusTotal v3 64-char hex key in Settings → Integrations.")
+        elif raw_status in ("CONNECTED", "VERIFIED", "HEALTHY", "OK"):
+            state = "CONNECTED"
+            reason = ""
+        elif raw_status in ("RATE_LIMITED",):
+            state = "RATE_LIMITED"
+            reason = str(vault.get("last_error") or "Provider rate limit reached.")
+        else:
+            state = raw_status if raw_status in ("CONFIGURED", "UNAVAILABLE", "DISABLED") else "UNAVAILABLE"
+            reason = str(vault.get("last_error") or "Not yet verified.")
+        return {
+            "name": "VirusTotal hash reports",
+            "id": "virustotal",
+            "category": "threat_intel",
+            "state": state,
+            "reason": reason,
+            "source": "vault",
+            "last_tested_at": vault.get("last_tested_at"),
+        }
+    return {
+        "name": "VirusTotal hash reports",
+        "id": "virustotal",
+        "category": "threat_intel",
+        "state": "DISABLED",
+        "reason": "Requires SNMK_VT_ENABLED + key or a valid VirusTotal credential in Settings → Integrations",
+        "source": "none",
+        "last_tested_at": None,
+    }
+
+
+def _provider(name: str, configured: bool, reason: str = "", category: str = "map", provider_id: str = "") -> dict[str, Any]:
     return {
         "name": name,
+        "id": provider_id or re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_"),
+        "category": category,
         "state": "CONFIGURED" if configured else "DISABLED",
         "reason": "" if configured else (reason or "Not configured on the server"),
     }
@@ -243,20 +349,25 @@ def _provider(name: str, configured: bool, reason: str = "") -> dict[str, Any]:
 def capabilities(response: Response) -> dict[str, Any]:
     """Role-appropriate availability of providers and layers. Never returns secrets."""
     _no_store(response)
+    street_ok = bool(get_str("SNMK_STREET_TILES_URL") or get_bool("OPENSTREETMAP_ENABLED", True))
+    sat_ok = bool(get_str("SNMK_SATELLITE_TILES_URL"))
+    terrain_ok = bool(get_str("SNMK_TERRAIN_TILES_URL"))
     layers = {
-        "street": bool(get_str("SNMK_STREET_TILES_URL") or get_bool("OPENSTREETMAP_ENABLED", True)),
-        "satellite": bool(get_str("SNMK_SATELLITE_TILES_URL")),
-        "terrain": bool(get_str("SNMK_TERRAIN_TILES_URL")),
-        "hybrid": bool(get_str("SNMK_SATELLITE_TILES_URL")),
+        "street": street_ok,
+        "dark": street_ok,
+        "light": street_ok,
+        "satellite": sat_ok,
+        "terrain": terrain_ok,
+        "hybrid": sat_ok,
         "offline": bool(get_str("SNMK_OFFLINE_TILES_DIR")),
     }
     providers = [
-        _provider("OpenStreetMap streets", layers["street"], "Set SNMK_STREET_TILES_URL or OPENSTREETMAP_ENABLED"),
-        _provider("Satellite imagery", layers["satellite"], "Set SNMK_SATELLITE_TILES_URL to a licensed service"),
-        _provider("Terrain", layers["terrain"], "Set SNMK_TERRAIN_TILES_URL"),
-        _provider("Geocoder", bool(get_str("SNMK_GEOCODER_URL")) and get_bool("SNMK_EXTERNAL_LOOKUPS", False), "Requires SNMK_GEOCODER_URL and SNMK_EXTERNAL_LOOKUPS=true"),
-        _provider("VirusTotal hash reports", get_bool("SNMK_VT_ENABLED", False) and bool(get_str("SNMK_VT_API_KEY")), "Requires SNMK_VT_ENABLED and a server-side key"),
-        _provider("AI assistant", get_bool("SNMK_AI_ENABLED", False) and bool(get_str("SNMK_AI_MODEL")), "Requires SNMK_AI_ENABLED and a model"),
+        _provider("OpenStreetMap streets", street_ok, "Set SNMK_STREET_TILES_URL or OPENSTREETMAP_ENABLED", "map", "osm_streets"),
+        _provider("Satellite imagery", sat_ok, "Set SNMK_SATELLITE_TILES_URL to a licensed service", "map", "satellite"),
+        _provider("Terrain", terrain_ok, "Set SNMK_TERRAIN_TILES_URL", "map", "terrain"),
+        _provider("Geocoder", bool(get_str("SNMK_GEOCODER_URL")) and get_bool("SNMK_EXTERNAL_LOOKUPS", False), "Requires SNMK_GEOCODER_URL and SNMK_EXTERNAL_LOOKUPS=true", "geocoding", "geocoder"),
+        _vt_status_detail(),
+        _provider("AI assistant", get_bool("SNMK_AI_ENABLED", False) and bool(get_str("SNMK_AI_MODEL")), "Requires SNMK_AI_ENABLED and a model", "ai", "ai_assistant"),
     ]
     return {
         "map_enabled": get_bool("SNMK_MAP_ENABLED", True),
@@ -297,8 +408,211 @@ def capabilities(response: Response) -> dict[str, Any]:
         "default_zoom": max(2, min(get_int("SNMK_MAP_DEFAULT_ZOOM", 12), 18)),
         "region_label": get_str("SNMK_MAP_REGION_LABEL", "Demo region · Visakhapatnam"),
         "providers": providers,
-        "reason_codes": ["NOT_CONFIGURED", "EXTERNAL_LOOKUPS_DISABLED", "CONSENT_REQUIRED", "PROVIDER_TIMEOUT", "PROVIDER_UNAVAILABLE", "NO_EXISTING_REPORT", "QUOTA_EXHAUSTED"],
+        "marker_types": ["my_location", "verified", "approximate", "unverified", "asset", "evidence", "threat", "historical"],
+        "reason_codes": ["NOT_CONFIGURED", "EXTERNAL_LOOKUPS_DISABLED", "CONSENT_REQUIRED", "AUTHENTICATION_FAILED", "PROVIDER_TIMEOUT", "PROVIDER_UNAVAILABLE", "NO_EXISTING_REPORT", "QUOTA_EXHAUSTED"],
     }
+
+
+@map_router.get("/providers")
+def map_providers(response: Response) -> dict[str, Any]:
+    """Unified authoritative provider registry across map, geocoding, network, forensics, threat_intel, and AI."""
+    _no_store(response)
+    caps = capabilities(response)
+    counts: dict[str, int] = {}
+    for p in caps["providers"]:
+        st = str(p.get("state") or "DISABLED").upper()
+        counts[st] = counts.get(st, 0) + 1
+    return {
+        "providers": caps["providers"],
+        "summary": counts,
+        "total": len(caps["providers"]),
+        "timestamp": _utc(),
+    }
+
+
+@map_router.get("/health")
+def map_health(response: Response) -> dict[str, Any]:
+    """Truthful MAP subsystem health check."""
+    _no_store(response)
+    _ensure_schema()
+    db_ok = True
+    obs_count = 0
+    try:
+        with _connection() as conn:
+            obs_count = int(conn.execute("SELECT COUNT(*) FROM v4_map_observations").fetchone()[0])
+    except Exception:
+        db_ok = False
+    vt = _vt_status_detail()
+    return {
+        "status": "HEALTHY" if db_ok else "DEGRADED",
+        "version": "4.4.0",
+        "database_ok": db_ok,
+        "observations_count": obs_count,
+        "evidence_root_writable": _evidence_root().exists(),
+        "virustotal_status": vt["state"],
+        "timestamp": _utc(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Structured Geographic Observations & Markers (V4.4)
+# ---------------------------------------------------------------------------
+
+_ALLOWED_MARKER_TYPES = Literal[
+    "my_location", "verified", "approximate", "unverified", "asset", "evidence", "threat", "historical"
+]
+
+
+class ObservationCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    observation_id: str | None = Field(default=None, max_length=120)
+    marker_id: str | None = Field(default=None, max_length=120)
+    marker_type: _ALLOWED_MARKER_TYPES
+    source_type: str = Field(min_length=1, max_length=80)
+    source_provider: str = Field(default="", max_length=120)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    geometry: dict[str, Any] | None = None
+    accuracy_meters: float | None = Field(default=None, gt=0.0, le=20_000_000.0)
+    geographic_precision: str = Field(default="unknown", max_length=60)
+    verification_status: str = Field(default="unverified", max_length=60)
+    confidence_description: str = Field(default="", max_length=300)
+    observed_at: str | None = Field(default=None, max_length=64)
+    expires_at: str | None = Field(default=None, max_length=64)
+    workspace_id: str = Field(default="ws_default", max_length=80)
+    project_id: str = Field(default="", max_length=80)
+    assessment_id: str = Field(default="", max_length=80)
+    case_id: str = Field(default="", max_length=80)
+    evidence_id: str = Field(default="", max_length=80)
+    authorized_asset_id: str = Field(default="", max_length=120)
+    authorized_subject_reference: str = Field(default="", max_length=120)
+    consent_reference: str = Field(default="", max_length=120)
+    privacy_classification: str = Field(default="internal", max_length=40)
+    display_label: str = Field(default="", max_length=200)
+    masked_identifiers: dict[str, str] = Field(default_factory=dict)
+    limitations: str = Field(default="", max_length=500)
+
+
+def _format_observation_row(row: sqlite3.Row) -> dict[str, Any]:
+    item = dict(row)
+    item["geometry"] = json.loads(item.pop("geometry_json") or "null")
+    item["masked_identifiers"] = json.loads(item.pop("masked_identifiers_json") or "{}")
+    return item
+
+
+@map_router.get("/markers")
+def list_map_markers(
+    response: Response,
+    case_id: str | None = Query(default=None, max_length=80),
+    marker_type: str | None = Query(default=None, max_length=40),
+    limit: int = Query(default=200, ge=1, le=500),
+) -> dict[str, Any]:
+    _no_store(response)
+    _ensure_schema()
+    clauses: list[str] = []
+    params: list[Any] = []
+    if case_id:
+        clauses.append("case_id = ?")
+        params.append(case_id)
+    if marker_type:
+        clauses.append("marker_type = ?")
+        params.append(marker_type)
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    params.append(limit)
+    with _connection() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM v4_map_observations {where} ORDER BY observed_at DESC LIMIT ?",
+            params,
+        ).fetchall()
+    items = [_format_observation_row(r) for r in rows]
+    return {"markers": items, "count": len(items), "timestamp": _utc()}
+
+
+@map_router.get("/markers/{marker_id}")
+def get_map_marker(marker_id: str, response: Response) -> dict[str, Any]:
+    _no_store(response)
+    _ensure_schema()
+    with _connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM v4_map_observations WHERE marker_id = ? OR observation_id = ? ORDER BY observed_at DESC LIMIT 1",
+            (marker_id, marker_id),
+        ).fetchone()
+    if not row:
+        raise _error("MARKER_NOT_FOUND", "No geographic observation found for that marker id", 404)
+    return {"marker": _format_observation_row(row)}
+
+
+@map_router.post("/observations")
+def create_map_observation(body: ObservationCreateRequest, request: Request, response: Response) -> dict[str, Any]:
+    _write_guard(request)
+    _no_store(response)
+    _ensure_schema()
+    obs_id = (body.observation_id or f"obs_{uuid.uuid4().hex[:16]}").strip()
+    marker_id = (body.marker_id or obs_id).strip()
+    now = _utc()
+    observed_at = body.observed_at or now
+    with _connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO v4_map_observations (
+                observation_id, marker_id, marker_type, source_type, source_provider,
+                latitude, longitude, geometry_json, accuracy_meters, geographic_precision,
+                verification_status, confidence_description, observed_at, expires_at,
+                workspace_id, project_id, assessment_id, case_id, evidence_id,
+                authorized_asset_id, authorized_subject_reference, consent_reference,
+                privacy_classification, display_label, masked_identifiers_json, limitations, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(observation_id) DO UPDATE SET
+                marker_id = excluded.marker_id,
+                marker_type = excluded.marker_type,
+                source_type = excluded.source_type,
+                source_provider = excluded.source_provider,
+                latitude = excluded.latitude,
+                longitude = excluded.longitude,
+                geometry_json = excluded.geometry_json,
+                accuracy_meters = excluded.accuracy_meters,
+                geographic_precision = excluded.geographic_precision,
+                verification_status = excluded.verification_status,
+                confidence_description = excluded.confidence_description,
+                observed_at = excluded.observed_at,
+                expires_at = excluded.expires_at,
+                case_id = excluded.case_id,
+                evidence_id = excluded.evidence_id,
+                display_label = excluded.display_label,
+                masked_identifiers_json = excluded.masked_identifiers_json,
+                limitations = excluded.limitations
+            """,
+            (
+                obs_id, marker_id, body.marker_type, body.source_type, body.source_provider,
+                body.latitude, body.longitude, json.dumps(body.geometry) if body.geometry is not None else None,
+                body.accuracy_meters, body.geographic_precision, body.verification_status,
+                body.confidence_description, observed_at, body.expires_at,
+                body.workspace_id, body.project_id, body.assessment_id, body.case_id,
+                body.evidence_id, body.authorized_asset_id, body.authorized_subject_reference,
+                body.consent_reference, body.privacy_classification, body.display_label,
+                json.dumps(body.masked_identifiers), body.limitations, now,
+            ),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM v4_map_observations WHERE observation_id = ?", (obs_id,)).fetchone()
+    return {"marker": _format_observation_row(row), "deduplicated": bool(body.observation_id)}
+
+
+@map_router.delete("/markers/{marker_id}")
+def delete_map_marker(marker_id: str, request: Request, response: Response) -> dict[str, Any]:
+    """Removes a map observation marker. Never deletes stored evidence records."""
+    _write_guard(request)
+    _no_store(response)
+    _ensure_schema()
+    with _connection() as conn:
+        cur = conn.execute(
+            "DELETE FROM v4_map_observations WHERE marker_id = ? OR observation_id = ?",
+            (marker_id, marker_id),
+        )
+        conn.commit()
+    if cur.rowcount == 0:
+        raise _error("MARKER_NOT_FOUND", "No marker found with that id", 404)
+    return {"deleted": cur.rowcount, "marker_id": marker_id, "evidence_preserved": True}
 
 
 # ---------------------------------------------------------------------------
@@ -1016,6 +1330,18 @@ async def reputation_hash(body: ReputationRequest, response: Response) -> dict[s
             source="VirusTotal existing reports only",
             verification="no report",
             warnings=["No report exists. This does not mean the file is safe."],
+        )
+    if res.status_code in (401, 403):
+        return _envelope(
+            "threat_intel",
+            {
+                "state": "AUTHENTICATION_FAILED",
+                "reason_code": "AUTHENTICATION_FAILED",
+                "provider": "VirusTotal",
+                "message": "Invalid API key or unauthorized access (HTTP " + str(res.status_code) + ").",
+            },
+            source="VirusTotal",
+            verification="unavailable",
         )
     if res.status_code == 429:
         return _envelope("threat_intel", {"state": "FAILED", "reason_code": "QUOTA_EXHAUSTED", "provider": "VirusTotal"}, source="VirusTotal", verification="unavailable")

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SNMK V4.4 — Actual Browser Verification Gallery</title>
+<style>
+  body { margin:0; font-family:Inter,system-ui,sans-serif; background:#06112B; color:#F4F8FF; }
+  header { padding:24px 32px; background:#07182F; border-bottom:1px solid #2A5682; }
+  h1 { margin:0 0 6px; font-size:22px; color:#00DAFF; }
+  p.sub { margin:0; color:#9EB1CC; font-size:13px; }
+  .summary { padding:16px 32px; }
+  table { border-collapse:collapse; width:100%; max-width:720px; background:#0D2141; border:1px solid #2A5682; border-radius:8px; overflow:hidden; }
+  td { padding:7px 12px; border-bottom:1px solid rgba(42,86,130,.5); font-size:13px; }
+  td.ok { color:#25D6A2; font-weight:600; }
+  td.bad { color:#FF5364; font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(460px,1fr)); gap:18px; padding:16px 32px 40px; }
+  .card { margin:0; background:#0D2141; border:1px solid #2A5682; border-radius:10px; overflow:hidden; }
+  .card img { width:100%; display:block; background:#06112B; }
+  figcaption { padding:12px 14px; }
+  figcaption h3 { margin:0 0 4px; font-size:14px; color:#F4F8FF; }
+  figcaption p { margin:0; font-size:12px; color:#9EB1CC; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SNMK V4.4 — Interactive GIS &amp; Stabilization Gallery</h1>
+  <p class="sub">Real headless Chromium screenshots from http://127.0.0.1:8000 · Synthetic marker data · Zero mockups</p>
+</header>
+<section class="summary">
+  <table><tr><td>default_tab_phone</td><td class='ok'>PASS</td></tr>
+<tr><td>telegram_removed</td><td class='ok'>PASS</td></tr>
+<tr><td>v44_marker_engine_loaded</td><td class='ok'>PASS</td></tr>
+<tr><td>marker_deduplication</td><td class='ok'>PASS</td></tr>
+<tr><td>blue_marker_click_sync</td><td class='ok'>PASS</td></tr>
+<tr><td>amber_marker_click_sync</td><td class='ok'>PASS</td></tr>
+<tr><td>violet_marker_click_sync</td><td class='ok'>PASS</td></tr>
+<tr><td>dashboard_1920x1080</td><td class='ok'>PASS</td></tr>
+<tr><td>dashboard_1440x900</td><td class='ok'>PASS</td></tr>
+<tr><td>dashboard_1366x768</td><td class='ok'>PASS</td></tr>
+<tr><td>dashboard_1024x768</td><td class='ok'>PASS</td></tr>
+<tr><td>dashboard_768x1024</td><td class='ok'>PASS</td></tr>
+<tr><td>dashboard_390x844</td><td class='ok'>PASS</td></tr>
+<tr><td>map_390x844</td><td class='ok'>PASS</td></tr></table>
+  <p class="sub" style="margin-top:10px;">Page errors: 0</p>
+</section>
+<main class="grid"><figure class="card">
+          <img src="screenshots/v44/01-dashboard-1440.png" alt="Dashboard (1440×900)" loading="lazy">
+          <figcaption><h3>Dashboard (1440×900)</h3><p>Global shell, KPI cards, and honest posture metrics.</p></figcaption>
+        </figure>
+<figure class="card">
+          <img src="screenshots/v44/02-sidebar-collapsed-1440.png" alt="Collapsed Sidebar (1440×900)" loading="lazy">
+          <figcaption><h3>Collapsed Sidebar (1440×900)</h3><p>Compact icon-only sidebar without label spill.</p></figcaption>
+        </figure>
+<figure class="card">
+          <img src="screenshots/v44/03-map-default-mobile-1440.png" alt="MAP Default Tab: Mobile Number" loading="lazy">
+          <figcaption><h3>MAP Default Tab: Mobile Number</h3><p>Horizontal navigation with Mobile Number selected first and Telegram removed.</p></figcaption>
+        </figure>
+<figure class="card">
+          <img src="screenshots/v44/04-map-multi-markers-1440.png" alt="Interactive Source-Specific Markers" loading="lazy">
+          <figcaption><h3>Interactive Source-Specific Markers</h3><p>5 distinct markers (Blue Device, Amber ISP + dashed radius, Violet Evidence, Orange Shared, Cyan Asset) with deduplication verified.</p></figcaption>
+        </figure>
+<figure class="card">
+          <img src="screenshots/v44/05-blue-marker-clicked.png" alt="Blue Device Marker Clicked" loading="lazy">
+          <figcaption><h3>Blue Device Marker Clicked</h3><p>Rich popup with actions and My Location inspector card synced.</p></figcaption>
+        </figure>
+<figure class="card">
+          <img src="screenshots/v44/06-amber-isp-marker-clicked.png" alt="Amber ISP Region Marker Clicked" loading="lazy">
+          <figcaption><h3>Amber ISP Region Marker Clicked</h3><p>Shows approximate ISP metadata and syncs to Wi-Fi & ISP tab.</p></figcaption>
+        </figure>
+<figure class="card">
+          <img src="screenshots/v44/07-violet-evidence-marker-clicked.png" alt="Violet Evidence GPS Marker Clicked" loading="lazy">
+          <figcaption><h3>Violet Evidence GPS Marker Clicked</h3><p>Embedded metadata marker linked to File Forensics tab.</p></figcaption>
+        </figure>
+<figure class="card">
+          <img src="screenshots/v44/08-layers-panel-and-labels.png" alt="Layers & Markers Panel" loading="lazy">
+          <figcaption><h3>Layers & Markers Panel</h3><p>Layer toggles, marker search, Fit Visible, Reset View, Clear Markers, and floating labels.</p></figcaption>
+        </figure>
+<figure class="card">
+          <img src="screenshots/v44/09-map-dark-street.png" alt="Dark Street Mode" loading="lazy">
+          <figcaption><h3>Dark Street Mode</h3><p>Dark street tile filter matching Midnight Blue + Electric Cyan palette.</p></figcaption>
+        </figure>
+<figure class="card">
+          <img src="screenshots/v44/10-map-mobile-390.png" alt="Mobile Responsive MAP (390×844)" loading="lazy">
+          <figcaption><h3>Mobile Responsive MAP (390×844)</h3><p>Compact responsive mobile layout without horizontal overflow.</p></figcaption>
+        </figure></main>
+</body>
+</html>

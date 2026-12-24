@@ -574,7 +574,20 @@
           setHtml(root, "#v4IpOut", resultCard(env, html));
           var geoLat = geo.latitude !== undefined ? geo.latitude : geo.approx_latitude;
           var geoLon = geo.longitude !== undefined ? geo.longitude : geo.approx_longitude;
-          if (d.geolocatable && geoLat !== undefined && geoLon !== undefined) NS.addMarker("approximate", [geoLat, geoLon], "Approximate network region (not a person)");
+          if (d.geolocatable && geoLat !== undefined && geoLon !== undefined) {
+            var ipRadiusM = geo.accuracy_radius_km ? Number(geo.accuracy_radius_km) * 1000 : null;
+            NS.addMarker("approximate", [geoLat, geoLon], "IP region · " + (d.address || "network"), ipRadiusM, {
+              replace_key: "ip_" + String(d.address || "lookup"),
+              source_type: "ip_geolocation",
+              source_provider: geo.source || "IP Geolocation dataset",
+              geographic_precision: geo.precision || "city / region (approximate)",
+              verification_status: "Approximate network metadata",
+              confidence_description: geo.accuracy_radius_km ? "Provider-supplied radius ±" + geo.accuracy_radius_km + " km" : "No accuracy radius supplied",
+              inspector_tab: "network",
+              layer_key: "network",
+              limitations: "Network infrastructure region only — never a building or person location.",
+            });
+          }
         } catch (error) {
           showError(root, "#v4IpOut", error);
         } finally {
@@ -750,7 +763,17 @@
         el(root, "#v4FileOut").querySelectorAll("[data-plot-gps]").forEach(function (button) {
           button.onclick = function () {
             var parts = button.dataset.plotGps.split(",").map(Number);
-            NS.addMarker("evidence", [parts[0], parts[1]], "Embedded evidence GPS");
+            NS.addMarker("evidence", [parts[0], parts[1]], "Embedded evidence GPS" + (d.filename ? " · " + d.filename : ""), null, {
+              replace_key: "evidence_" + String(d.sha256 || d.job_id || parts.join("_")),
+              source_type: "file_embedded_gps",
+              source_provider: "Local file metadata parser",
+              geographic_precision: "embedded EXIF/metadata coordinates",
+              verification_status: "Embedded metadata (not verified current location)",
+              evidence_id: d.job_id || "",
+              inspector_tab: "file",
+              layer_key: "evidence",
+              limitations: "Coordinates were extracted from file metadata. They do not establish a person's current location.",
+            });
             S.map.setView([parts[0], parts[1]], 13);
           };
         });
@@ -1228,7 +1251,18 @@
           html += section("ISP, ASN and approximate region", "network metadata provider (approximate)", "approximate", [].concat(rowsOf(intel.isp || {}), rowsOf(intel.bgp || {}), rowsOf(intel.geolocation || {})));
           var geo = intel.geolocation || {};
           if (geo.latitude !== undefined && geo.longitude !== undefined) {
-            NS.addMarker("approximate", [Number(geo.latitude), Number(geo.longitude)], "Approximate network infrastructure region (not a person)");
+            var ispRadiusM = geo.accuracy_radius_km ? Number(geo.accuracy_radius_km) * 1000 : null;
+            NS.addMarker("approximate", [Number(geo.latitude), Number(geo.longitude)], "ISP region · " + ((intel.isp && (intel.isp.org || intel.isp.isp)) || "Network infrastructure"), ispRadiusM, {
+              replace_key: "wifi_isp_region",
+              source_type: "isp_geolocation",
+              source_provider: (intel.isp && (intel.isp.isp || intel.isp.org)) || "Network metadata provider",
+              geographic_precision: "ISP / region (approximate)",
+              verification_status: "Approximate network region",
+              confidence_description: geo.accuracy_radius_km ? "Provider-supplied radius ±" + geo.accuracy_radius_km + " km" : "No accuracy radius supplied",
+              inspector_tab: "wifi",
+              layer_key: "isp",
+              limitations: "Shows the ISP's registered/routed region — NOT the router's physical address or device GPS.",
+            });
           }
         } else if (intel && intel.error) {
           html += '<div class="v4-warning">ISP metadata unavailable: ' + esc(intel.error) + "</div>";
@@ -1287,7 +1321,16 @@
       el(root, "#v4ShPlot").onclick = function () {
         var parsed = read();
         if (!parsed) { setHtml(root, "#v4ShOut", '<div class="v4-error">Nothing to plot: coordinates are invalid.</div>'); return; }
-        NS.addMarker("unverified", [parsed.lat, parsed.lng], "Shared coordinates (user-supplied)");
+        NS.addMarker("unverified", [parsed.lat, parsed.lng], "Shared coordinates (user-supplied)", null, {
+          replace_key: "shared_" + parsed.lat.toFixed(5) + "_" + parsed.lng.toFixed(5),
+          source_type: "user_shared",
+          source_provider: "Manual / authorized input",
+          geographic_precision: "user-supplied coordinates",
+          verification_status: "Unverified supplied coordinates",
+          inspector_tab: "shared",
+          layer_key: "shared",
+          limitations: "Manually entered or shared coordinates require independent verification before treating as evidence.",
+        });
         setHtml(root, "#v4ShOut", '<div class="v4-card">' + badge("unverified") + kv([["Latitude", parsed.lat], ["Longitude", parsed.lng], ["Plotted", new Date().toISOString()], ["Note", "marker colour means unverified, not untrusted"]]) + "</div>");
       };
       el(root, "#v4ShCopy").onclick = function () {

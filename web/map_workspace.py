@@ -82,9 +82,15 @@ def regions():
 
 @router.post("/mobile")
 def mobile(body: Mobile):
-    import phonenumbers as pn
-    from phonenumbers import carrier, geocoder
-    from phonenumbers import timezone as zones
+    try:
+        import phonenumbers as pn
+        from phonenumbers import carrier, geocoder
+        from phonenumbers import timezone as zones
+    except ImportError as exc:
+        raise HTTPException(
+            503,
+            "Mobile numbering library 'phonenumbers' is not installed in this Python environment. Start SNMK with E:\\SNMK\\venv\\Scripts\\python.exe or install phonenumbers.",
+        ) from exc
 
     if body.region not in pn.SUPPORTED_REGIONS or not re.fullmatch(
         r" *\+?[0-9() .-]+", body.number

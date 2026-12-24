@@ -136,14 +136,84 @@
   }
 
   var MARKER_STYLES = {
-    my_location: { color: "#2F7BFF", label: "My device location" },
-    verified: { color: "#25D6A2", label: "Verified authorized location" },
-    approximate: { color: "#FFB000", label: "Approximate geographic information" },
-    unverified: { color: "#FF8A3D", label: "Unverified supplied coordinates" },
-    evidence: { color: "#A879FF", label: "Embedded evidence coordinates" },
-    threat: { color: "#FF5364", label: "Confirmed threat-associated infrastructure" },
-    historical: { color: "#8A97A8", label: "Historical evidence" },
+    my_location: {
+      color: "#2F7BFF",
+      label: "My device location",
+      layer: "my_location",
+      tab: "location",
+      verification: "Device GPS (browser)",
+      icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>',
+    },
+    verified: {
+      color: "#25D6A2",
+      label: "Verified authorized location",
+      layer: "assets",
+      tab: "location",
+      verification: "Verified",
+      icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><path d="m9 10 2 2 4-4"/></svg>',
+    },
+    approximate: {
+      color: "#FFB000",
+      label: "Approximate ISP / network region",
+      layer: "isp",
+      tab: "wifi",
+      verification: "Approximate",
+      icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M5 12.6a11 11 0 0 1 14 0"/><path d="M8.5 16a6 6 0 0 1 7 0"/><path d="M2 9.2a16 16 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1"/></svg>',
+    },
+    unverified: {
+      color: "#FF8A3D",
+      label: "Unverified shared coordinates",
+      layer: "shared",
+      tab: "shared",
+      verification: "Unverified",
+      icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
+    },
+    asset: {
+      color: "#00DAFF",
+      label: "Authorized asset / infrastructure",
+      layer: "assets",
+      tab: "network",
+      verification: "Infrastructure",
+      icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></svg>',
+    },
+    evidence: {
+      color: "#A879FF",
+      label: "Embedded GPS evidence",
+      layer: "evidence",
+      tab: "file",
+      verification: "Embedded metadata",
+      icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
+    },
+    threat: {
+      color: "#FF5364",
+      label: "Confirmed threat infrastructure",
+      layer: "threat",
+      tab: "network",
+      verification: "Evidence-backed threat",
+      icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>',
+    },
+    historical: {
+      color: "#8A97A8",
+      label: "Historical / inactive location",
+      layer: "historical",
+      tab: "location",
+      verification: "Historical",
+      icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    },
   };
+
+  var LAYER_DEFS = [
+    { key: "my_location", label: "My Location", color: "#2F7BFF" },
+    { key: "shared", label: "Shared Locations", color: "#FF8A3D" },
+    { key: "assets", label: "Authorized Assets", color: "#00DAFF" },
+    { key: "network", label: "Network Infrastructure", color: "#00DAFF" },
+    { key: "isp", label: "ISP Regions", color: "#FFB000" },
+    { key: "evidence", label: "Evidence Locations", color: "#A879FF" },
+    { key: "historical", label: "Historical Locations", color: "#8A97A8" },
+    { key: "threat", label: "Verified Threat Infrastructure", color: "#FF5364" },
+    { key: "accuracy", label: "Accuracy Areas", color: "#9EB1CC" },
+    { key: "labels", label: "Marker Labels", color: "#F4F8FF" },
+  ];
 
   // Professional 16px stroke icons for the eight primary MAP options.
   var TAB_ICONS = {
@@ -176,6 +246,22 @@
     initialized: false,
     map: null,
     markers: null,
+    layerGroups: {},
+    layerVisible: {
+      my_location: true,
+      shared: true,
+      assets: true,
+      network: true,
+      isp: true,
+      evidence: true,
+      historical: true,
+      threat: true,
+      accuracy: true,
+      labels: false,
+    },
+    markerRecords: {},
+    markerSeq: 0,
+    selectedMarkerId: null,
     measureLayer: null,
     tiles: null,
     tileKey: "",
@@ -224,7 +310,15 @@
   }
 
   function layerLabel(key) {
-    var labels = { street: "Street", satellite: "Satellite", hybrid: "Hybrid", terrain: "Terrain", offline: "Offline" };
+    var labels = {
+      street: "Street",
+      dark: "Dark street",
+      light: "Light street",
+      satellite: "Satellite",
+      hybrid: "Hybrid",
+      terrain: "Terrain",
+      offline: "Offline",
+    };
     return labels[key] || "Street";
   }
 
@@ -260,6 +354,202 @@
   }
   NS.updateStatusBar = updateStatusBar;
 
+  function dataAge(iso) {
+    if (!iso) return "just now";
+    var ts = Date.parse(iso);
+    if (!isFinite(ts)) return "unknown";
+    var sec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+    if (sec < 60) return sec + "s ago";
+    if (sec < 3600) return Math.round(sec / 60) + "m ago";
+    if (sec < 86400) return Math.round(sec / 3600) + "h ago";
+    return Math.round(sec / 86400) + "d ago";
+  }
+
+  function formatAccuracy(meters) {
+    if (!meters || !isFinite(meters) || meters <= 0) return "Not supplied";
+    return meters >= 1000 ? "±" + (meters / 1000).toFixed(2) + " km" : "±" + Math.round(meters) + " m";
+  }
+
+  function ensureLayerGroups() {
+    if (!S.map) return;
+    LAYER_DEFS.forEach(function (def) {
+      if (def.key === "labels") return;
+      if (!S.layerGroups[def.key]) {
+        S.layerGroups[def.key] = global.L.layerGroup();
+        if (S.layerVisible[def.key] !== false) S.layerGroups[def.key].addTo(S.map);
+      }
+    });
+  }
+
+  function makeMarkerIcon(kind, label, selected) {
+    var style = MARKER_STYLES[kind] || MARKER_STYLES.unverified;
+    var showLabel = !!S.layerVisible.labels && !!label;
+    var html =
+      '<div class="v4-gis-pin' + (selected ? " is-selected" : "") + '" style="--pin-color:' + style.color + '" data-kind="' + esc(kind) + '">' +
+      '<span class="v4-gis-pin-core">' + style.icon + "</span>" +
+      (showLabel ? '<span class="v4-gis-pin-label">' + esc(label) + "</span>" : "") +
+      "</div>";
+    return global.L.divIcon({
+      className: "v4-gis-icon-wrap",
+      html: html,
+      iconSize: [30, 30],
+      iconAnchor: [15, 15],
+      popupAnchor: [0, -16],
+    });
+  }
+
+  function renderSelectedMarkerInspector(record) {
+    if (!record) return;
+    var tabKey = record.inspector_tab || (MARKER_STYLES[record.kind] && MARKER_STYLES[record.kind].tab) || "location";
+    if (NS.panels && NS.panels[tabKey]) selectTab(tabKey);
+    var host = document.getElementById("v4Panel-" + tabKey);
+    if (!host) return;
+    var existing = host.querySelector(".v4-selected-marker-card");
+    if (existing) existing.remove();
+    var style = MARKER_STYLES[record.kind] || MARKER_STYLES.unverified;
+    var card = document.createElement("div");
+    card.className = "v4-result v4-selected-marker-card";
+    card.setAttribute("data-marker-id", record.marker_id);
+    card.innerHTML =
+      '<div class="v4-row" style="justify-content:space-between;align-items:center">' +
+      '<span class="v4-badge" style="border-color:' + style.color + ';color:' + style.color + '">' + esc(style.label) + "</span>" +
+      '<button type="button" class="v4-btn ghost" data-dismiss-marker-card style="padding:2px 8px;font-size:11px">Close</button>' +
+      "</div>" +
+      '<h3 style="margin:6px 0 4px;font-size:14px">' + esc(record.label) + "</h3>" +
+      kv([
+        ["Marker ID", record.marker_id],
+        ["Source", record.source_provider || record.source_type],
+        ["Coordinates", record.lat.toFixed(6) + ", " + record.lng.toFixed(6)],
+        ["Address", record.address || ""],
+        ["Precision", record.geographic_precision],
+        ["Accuracy", record.accuracy ? formatAccuracy(record.accuracy) : "Not supplied"],
+        ["Verification", record.verification_status],
+        ["Confidence", record.confidence_description || ""],
+        ["Observed", record.observed_at + " (" + dataAge(record.observed_at) + ")"],
+        ["Case", record.case_id || ""],
+        ["Evidence", record.evidence_id || ""],
+        ["Asset", record.authorized_asset_id || ""],
+        ["Limitations", record.limitations || ""],
+      ]);
+    var dismiss = card.querySelector("[data-dismiss-marker-card]");
+    if (dismiss) dismiss.onclick = function () { card.remove(); };
+    host.insertBefore(card, host.firstChild);
+    var scrollArea = document.getElementById("v4PanelArea");
+    if (scrollArea) scrollArea.scrollTop = 0;
+  }
+
+  function buildPopupHtml(record) {
+    var style = MARKER_STYLES[record.kind] || MARKER_STYLES.unverified;
+    return (
+      '<div class="v4-popup-card" data-marker-id="' + esc(record.marker_id) + '">' +
+      '<div class="v4-popup-head" style="border-left:3px solid ' + style.color + ';padding-left:8px">' +
+      '<div class="v4-popup-type" style="color:' + style.color + '">' + esc(style.label) + "</div>" +
+      '<div class="v4-popup-title">' + esc(record.label) + "</div>" +
+      "</div>" +
+      '<div class="v4-popup-grid">' +
+      '<span>Source</span><b>' + esc(record.source_provider || record.source_type) + "</b>" +
+      '<span>Coordinates</span><b class="v4-mono">' + record.lat.toFixed(6) + ", " + record.lng.toFixed(6) + "</b>" +
+      (record.address ? '<span>Address</span><b>' + esc(record.address) + "</b>" : "") +
+      '<span>Precision</span><b>' + esc(record.geographic_precision) + "</b>" +
+      '<span>Accuracy</span><b>' + esc(record.accuracy ? formatAccuracy(record.accuracy) : "Not supplied") + "</b>" +
+      '<span>Status</span><b>' + esc(record.verification_status) + "</b>" +
+      (record.confidence_description ? '<span>Confidence</span><b>' + esc(record.confidence_description) + "</b>" : "") +
+      '<span>Observed</span><b class="v4-mono">' + esc(record.observed_at.slice(0, 19).replace("T", " ")) + " · " + esc(dataAge(record.observed_at)) + "</b>" +
+      (record.case_id ? '<span>Case</span><b>' + esc(record.case_id) + "</b>" : "") +
+      (record.evidence_id ? '<span>Evidence</span><b>' + esc(record.evidence_id) + "</b>" : "") +
+      (record.authorized_asset_id ? '<span>Asset</span><b>' + esc(record.authorized_asset_id) + "</b>" : "") +
+      (record.limitations ? '<span>Limitations</span><b>' + esc(record.limitations) + "</b>" : "") +
+      "</div>" +
+      '<div class="v4-popup-actions">' +
+      '<button type="button" class="v4-btn primary" data-p-act="details">View Details</button>' +
+      '<button type="button" class="v4-btn" data-p-act="copy">Copy</button>' +
+      '<button type="button" class="v4-btn" data-p-act="center">Center</button>' +
+      '<button type="button" class="v4-btn" data-p-act="zoom">Zoom</button>' +
+      '<button type="button" class="v4-btn" data-p-act="draft">Add to Draft</button>' +
+      '<button type="button" class="v4-btn ghost" data-p-act="hide">Hide</button>' +
+      '<button type="button" class="v4-btn ghost" data-p-act="close">Close</button>' +
+      "</div></div>"
+    );
+  }
+
+  function bindPopupActions(popupEl, record) {
+    if (!popupEl) return;
+    popupEl.querySelectorAll("[data-p-act]").forEach(function (btn) {
+      btn.onclick = function (event) {
+        event.stopPropagation();
+        var act = btn.getAttribute("data-p-act");
+        if (act === "details") {
+          renderSelectedMarkerInspector(record);
+        } else if (act === "copy") {
+          var txt = record.lat.toFixed(6) + ", " + record.lng.toFixed(6);
+          (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
+            function () { toast("Copied " + txt); },
+            function () { toast(txt); }
+          );
+        } else if (act === "center") {
+          S.map && S.map.panTo([record.lat, record.lng]);
+        } else if (act === "zoom") {
+          var targetZoom = record.accuracy && record.accuracy < 250 ? 16 : record.accuracy && record.accuracy < 2000 ? 14 : record.kind === "approximate" ? 10 : 15;
+          S.map && S.map.setView([record.lat, record.lng], targetZoom);
+        } else if (act === "draft") {
+          var rows = [];
+          try { rows = JSON.parse(sessionStorage.getItem("snmk_v4_drafts") || "[]"); } catch (e) { rows = []; }
+          rows.unshift({ marker: { marker_id: record.marker_id, type: record.kind, label: record.label, lat: record.lat, lng: record.lng, source: record.source_provider, accuracy: record.accuracy, verification: record.verification_status }, case_id: S.caseId || "", at: new Date().toISOString() });
+          try { sessionStorage.setItem("snmk_v4_drafts", JSON.stringify(rows.slice(0, 40))); } catch (e) {}
+          toast("Marker added to session draft (" + rows.length + " item(s)).");
+        } else if (act === "hide") {
+          removeMarker(record.marker_id);
+          toast("Marker hidden from map. Stored evidence is preserved.");
+        } else if (act === "close") {
+          S.map && S.map.closePopup();
+        }
+      };
+    });
+  }
+
+  function selectMarker(markerId, syncInspector) {
+    if (S.selectedMarkerId && S.markerRecords[S.selectedMarkerId]) {
+      var prev = S.markerRecords[S.selectedMarkerId];
+      if (prev.marker) prev.marker.setIcon(makeMarkerIcon(prev.kind, prev.label, false));
+    }
+    S.selectedMarkerId = markerId;
+    var rec = S.markerRecords[markerId];
+    if (!rec) return;
+    if (rec.marker) rec.marker.setIcon(makeMarkerIcon(rec.kind, rec.label, true));
+    S.lastMarker = { kind: rec.kind, latlng: global.L.latLng(rec.lat, rec.lng), label: rec.label };
+    S.accuracy = rec.accuracy || null;
+    updateStatusBar();
+    if (syncInspector !== false) renderSelectedMarkerInspector(rec);
+  }
+  NS.selectMarker = selectMarker;
+
+  function removeMarker(markerId) {
+    var rec = S.markerRecords[markerId];
+    if (!rec) return;
+    if (rec.marker && S.layerGroups[rec.layer_key]) S.layerGroups[rec.layer_key].removeLayer(rec.marker);
+    if (rec.circle && S.layerGroups.accuracy) S.layerGroups.accuracy.removeLayer(rec.circle);
+    if (S.markers && rec.marker) S.markers.removeLayer(rec.marker);
+    if (S.selectedMarkerId === markerId) S.selectedMarkerId = null;
+    delete S.markerRecords[markerId];
+    updateMarkerCount();
+  }
+  NS.removeMarker = removeMarker;
+
+  function updateMarkerCount() {
+    var el = document.getElementById("v4MarkerCountBadge");
+    var count = Object.keys(S.markerRecords).length;
+    if (el) el.textContent = count ? String(count) : "0";
+  }
+
+  function refreshMarkerLabels() {
+    Object.keys(S.markerRecords).forEach(function (id) {
+      var rec = S.markerRecords[id];
+      if (rec && rec.marker) {
+        rec.marker.setIcon(makeMarkerIcon(rec.kind, rec.label, S.selectedMarkerId === id));
+      }
+    });
+  }
+
   function requestDeviceLocation(button) {
     if (!navigator.geolocation) {
       toast("This browser has no geolocation support. Enter coordinates instead.");
@@ -271,12 +561,22 @@
         if (button) button.disabled = false;
         var latlng = [position.coords.latitude, position.coords.longitude];
         var accuracy = position.coords.accuracy || null;
-        addMarker("my_location", latlng, "My device location", accuracy);
+        addMarker("my_location", latlng, "My device location", accuracy, {
+          replace_key: "browser_device_location",
+          source_type: "browser_geolocation",
+          source_provider: "Browser Geolocation API",
+          geographic_precision: accuracy && accuracy < 100 ? "device-level" : "approximate device area",
+          verification_status: "Browser-reported (explicit permission)",
+          confidence_description: accuracy ? "Provider-supplied radius " + formatAccuracy(accuracy) : "No accuracy supplied",
+          inspector_tab: "location",
+          layer_key: "my_location",
+          limitations: "Reflects browser/device position only — separate from ISP and FastAPI server location.",
+        });
         if (S.map) {
           var zoom = accuracy && accuracy < 120 ? 16 : accuracy && accuracy < 1200 ? 14 : 12;
           S.map.setView(latlng, zoom);
         }
-        toast("Device location plotted" + (accuracy ? " · accuracy ±" + Math.round(accuracy) + " m" : "") + ". Only this request was made.");
+        toast("Device location plotted" + (accuracy ? " · accuracy " + formatAccuracy(accuracy) : "") + ". Only this request was made.");
       },
       function (error) {
         if (button) button.disabled = false;
@@ -290,46 +590,120 @@
   }
   NS.requestDeviceLocation = requestDeviceLocation;
 
-  function addMarker(kind, latlng, label, accuracy) {
-    if (!S.map || !S.markers) return null;
-    // Callers pass either [lat, lng] or a Leaflet LatLng; normalise once so the
-    // popup can always read numeric .lat/.lng.
+  function addMarker(kind, latlng, label, accuracy, meta) {
+    if (!S.map) return null;
+    ensureLayerGroups();
     var point = Array.isArray(latlng) ? global.L.latLng(Number(latlng[0]), Number(latlng[1])) : latlng;
     if (!point || !isFinite(point.lat) || !isFinite(point.lng)) {
       toast("No valid coordinates to plot");
       return null;
     }
+    var info = meta || {};
     var style = MARKER_STYLES[kind] || MARKER_STYLES.unverified;
-    var marker = global.L.circleMarker(point, {
-      radius: 8,
-      color: "#06112B",
-      weight: 2,
-      fillColor: style.color,
-      fillOpacity: 0.95,
-    });
-    marker.bindPopup(
-      "<b>" + esc(style.label) + "</b><br>" +
-        esc(label || "") +
-        "<br><span class=\"v4-mono\">" + point.lat.toFixed(6) + ", " + point.lng.toFixed(6) + "</span>" +
-        (accuracy ? "<br>Accuracy ±" + Math.round(accuracy) + " m" : "") +
-        "<br><span class=\"v4-mono\">" + esc(utcNow()) + "</span>"
-    );
-    marker.addTo(S.markers);
-    if (accuracy) {
-      global.L.circle(point, { radius: accuracy, color: style.color, weight: 1, fillOpacity: 0.08, fillColor: style.color }).addTo(S.markers);
+    var layerKey = info.layer_key || style.layer || "shared";
+    var markerId = info.marker_id || info.observation_id || (info.replace_key ? "rk_" + info.replace_key : "mk_" + (++S.markerSeq) + "_" + kind);
+
+    // Deduplicate: replace outdated observation for the same marker_id / replace_key
+    if (S.markerRecords[markerId]) {
+      removeMarker(markerId);
     }
-    S.lastMarker = { kind: kind, latlng: point, label: label || style.label };
-    S.accuracy = accuracy || null;
+
+    var record = {
+      marker_id: markerId,
+      kind: kind,
+      layer_key: layerKey,
+      lat: point.lat,
+      lng: point.lng,
+      label: label || style.label,
+      accuracy: (typeof accuracy === "number" && isFinite(accuracy) && accuracy > 0) ? accuracy : null,
+      source_type: info.source_type || kind,
+      source_provider: info.source_provider || style.label,
+      address: info.address || "",
+      geographic_precision: info.geographic_precision || (kind === "approximate" ? "region / city (approximate)" : kind === "evidence" ? "embedded metadata" : "supplied coordinates"),
+      verification_status: info.verification_status || style.verification || "Unverified",
+      confidence_description: info.confidence_description || "",
+      observed_at: info.observed_at || new Date().toISOString(),
+      case_id: info.case_id || S.caseId || "",
+      evidence_id: info.evidence_id || "",
+      authorized_asset_id: info.authorized_asset_id || "",
+      inspector_tab: info.inspector_tab || style.tab || "location",
+      limitations: info.limitations || (kind === "approximate" ? "Approximate network/ISP region — not a precise building or person location." : ""),
+      marker: null,
+      circle: null,
+    };
+
+    var marker = global.L.marker(point, {
+      icon: makeMarkerIcon(kind, record.label, false),
+      title: record.label,
+      riseOnHover: true,
+    });
+    marker.bindTooltip(
+      '<div class="v4-tip"><b>' + esc(record.label) + "</b><br><span>" + esc(style.label) + " · " + esc(record.source_provider) + " · " + esc(record.verification_status) + "</span></div>",
+      { direction: "top", offset: [0, -14], opacity: 0.96 }
+    );
+    marker.bindPopup(buildPopupHtml(record), {
+      maxWidth: 320,
+      autoPanPaddingTopLeft: [18, 64],
+      autoPanPaddingBottomRight: [18, 42],
+      className: "v4-gis-popup",
+    });
+    marker.on("click", function () {
+      selectMarker(record.marker_id, true);
+    });
+    marker.on("popupopen", function (ev) {
+      bindPopupActions(ev.popup.getElement(), record);
+    });
+
+    if (!S.layerGroups[layerKey]) {
+      S.layerGroups[layerKey] = global.L.layerGroup().addTo(S.map);
+    }
+    marker.addTo(S.layerGroups[layerKey]);
+    record.marker = marker;
+
+    // Only draw an accuracy circle when a real numeric accuracy value was supplied
+    if (record.accuracy) {
+      var circle = global.L.circle(point, {
+        radius: record.accuracy,
+        color: style.color,
+        weight: 1.5,
+        dashArray: kind === "approximate" ? "6 4" : null,
+        fillOpacity: 0.08,
+        fillColor: style.color,
+      });
+      circle.bindPopup(
+        '<div class="v4-popup-card"><div class="v4-popup-title">' + esc(record.label) + " — accuracy area</div>" +
+        '<div class="v4-popup-grid"><span>Source</span><b>' + esc(record.source_provider) + "</b>" +
+        '<span>Radius</span><b>' + esc(formatAccuracy(record.accuracy)) + "</b>" +
+        '<span>Note</span><b>Approximate area — does not imply the entire area is verified.</b></div></div>'
+      );
+      if (!S.layerGroups.accuracy) S.layerGroups.accuracy = global.L.layerGroup().addTo(S.map);
+      circle.addTo(S.layerGroups.accuracy);
+      record.circle = circle;
+    }
+
+    S.markerRecords[markerId] = record;
+    S.lastMarker = { kind: kind, latlng: point, label: record.label };
+    S.accuracy = record.accuracy;
     updateStatusBar();
+    updateMarkerCount();
     return marker;
   }
   NS.addMarker = addMarker;
 
   function clearMarkers() {
+    Object.keys(S.layerGroups).forEach(function (k) {
+      if (S.layerGroups[k]) S.layerGroups[k].clearLayers();
+    });
     if (S.markers) S.markers.clearLayers();
     if (S.measureLayer) S.measureLayer.clearLayers();
+    S.markerRecords = {};
+    S.selectedMarkerId = null;
     S.measurePoints = [];
     S.comparePoints = [];
+    S.lastMarker = null;
+    S.accuracy = null;
+    updateMarkerCount();
+    updateStatusBar();
   }
   NS.clearMarkers = clearMarkers;
 
@@ -348,7 +722,8 @@
     }
     var street = urls.street || (caps.osm_default === false ? "" : OSM);
     if (!street) return null;
-    return global.L.tileLayer(street, { maxZoom: 19, attribution: esc(caps.attribution || "OpenStreetMap contributors") });
+    var className = key === "dark" ? "v4-tiles-dark" : key === "light" ? "v4-tiles-light" : "";
+    return global.L.tileLayer(street, { maxZoom: 19, noWrap: true, className: className, attribution: esc(caps.attribution || "OpenStreetMap contributors") });
   }
 
   function applyLayer(key) {
@@ -489,12 +864,31 @@
       '<button type="button" class="v4-tool primary" id="v4SearchBtn" title="Search (Enter)">Go</button></div>' +
       '<span class="v4-toolbar-spacer"></span>' +
       '<select class="v4-tool v4-layer-select" id="v4LayerSelect" aria-label="Map layer">' +
-      '<option value="street" selected>Street</option><option value="satellite">Satellite</option><option value="hybrid">Hybrid</option><option value="terrain">Terrain</option><option value="offline">Offline (no imagery)</option>' +
+      '<option value="street" selected>Street</option><option value="dark">Dark street</option><option value="light">Light street</option><option value="satellite">Satellite</option><option value="hybrid">Hybrid</option><option value="terrain">Terrain</option><option value="offline">Offline (no imagery)</option>' +
       "</select>" +
+      '<button type="button" class="v4-tool" id="v4LayersBtn" title="Layers & Markers" aria-label="Layers and markers" aria-expanded="false">Layers <span class="v4-count-pill" id="v4MarkerCountBadge">0</span></button>' +
       '<button type="button" class="v4-tool v4-icon-btn" id="v4Fullscreen" title="Fullscreen" aria-label="Fullscreen">' +
       '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>' +
       '<button type="button" class="v4-tool v4-icon-btn" id="v4MapSettings" title="Map settings" aria-label="Map settings" aria-expanded="false">' +
       '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>' +
+      "</div>" +
+      '<div class="v4-toolbar-panel v4-layers-panel" id="v4LayersPanel" hidden>' +
+      '<div class="v4-row" style="justify-content:space-between"><b style="font-size:12px">Layers &amp; Markers</b><button type="button" class="v4-tool" id="v4LayersClose" aria-label="Close">×</button></div>' +
+      '<input type="text" class="v4-layer-search" id="v4MarkerSearch" placeholder="Search markers…" aria-label="Search markers" />' +
+      '<div class="v4-layer-toggles" id="v4LayerToggles">' +
+      LAYER_DEFS.map(function (def) {
+        var checked = S.layerVisible[def.key] !== false ? " checked" : "";
+        return '<label class="v4-layer-row"><input type="checkbox" data-layer-key="' + esc(def.key) + '"' + checked + ' /><span class="v4-swatch" style="background:' + def.color + '"></span><span>' + esc(def.label) + "</span></label>";
+      }).join("") +
+      "</div>" +
+      '<div class="v4-row" style="flex-wrap:wrap;gap:6px;margin-top:8px">' +
+      '<button type="button" class="v4-tool" id="v4LayersAll">Show All</button>' +
+      '<button type="button" class="v4-tool" id="v4LayersNone">Hide All</button>' +
+      '<button type="button" class="v4-tool" id="v4FitMarkers">Fit Visible</button>' +
+      '<button type="button" class="v4-tool" id="v4ResetView">Reset View</button>' +
+      '<button type="button" class="v4-tool" id="v4ClearSessionMarkers" title="Clears map markers only; does not delete stored evidence">Clear Markers</button>' +
+      "</div>" +
+      '<div class="v4-note" style="margin:6px 0 0">Clearing map markers never deletes stored evidence.</div>' +
       "</div>" +
       '<div class="v4-toolbar-panel" id="v4ToolbarPanel" hidden>' +
       '<div class="v4-row" style="justify-content:space-between"><b style="font-size:12px">Map tools</b><button type="button" class="v4-tool" id="v4ToolsClose" aria-label="Close">×</button></div>' +
@@ -617,6 +1011,8 @@
     document.querySelectorAll("#v4PanelArea [data-panel]").forEach(function (panel) {
       panel.hidden = panel.dataset.panel !== key;
     });
+    var scrollArea = document.getElementById("v4PanelArea");
+    if (scrollArea) scrollArea.scrollTop = 0;
     var footer = document.getElementById("v4FooterNote");
     if (footer) footer.textContent = NS.panels[key].footer || "Actions apply to the selected item only.";
     if (!skipHistory) {
@@ -665,9 +1061,13 @@
 
     var settings = document.getElementById("v4MapSettings");
     var toolbarPanel = document.getElementById("v4ToolbarPanel");
+    var layersBtn = document.getElementById("v4LayersBtn");
+    var layersPanel = document.getElementById("v4LayersPanel");
     if (settings && toolbarPanel) settings.onclick = function () {
       var open = toolbarPanel.hidden;
       toolbarPanel.hidden = !open;
+      if (layersPanel) layersPanel.hidden = true;
+      if (layersBtn) layersBtn.setAttribute("aria-expanded", "false");
       settings.setAttribute("aria-expanded", open ? "true" : "false");
     };
     var toolsClose = document.getElementById("v4ToolsClose");
@@ -675,6 +1075,80 @@
       toolbarPanel.hidden = true;
       if (settings) settings.setAttribute("aria-expanded", "false");
     };
+    if (layersBtn && layersPanel) layersBtn.onclick = function () {
+      var open = layersPanel.hidden;
+      layersPanel.hidden = !open;
+      if (toolbarPanel) toolbarPanel.hidden = true;
+      if (settings) settings.setAttribute("aria-expanded", "false");
+      layersBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    var layersClose = document.getElementById("v4LayersClose");
+    if (layersClose && layersPanel) layersClose.onclick = function () {
+      layersPanel.hidden = true;
+      if (layersBtn) layersBtn.setAttribute("aria-expanded", "false");
+    };
+    var layerToggles = document.getElementById("v4LayerToggles");
+    if (layerToggles) layerToggles.addEventListener("change", function (event) {
+      var input = event.target.closest("[data-layer-key]");
+      if (!input) return;
+      var key = input.getAttribute("data-layer-key");
+      S.layerVisible[key] = !!input.checked;
+      if (key === "labels") {
+        refreshMarkerLabels();
+        return;
+      }
+      var group = S.layerGroups[key];
+      if (!group || !S.map) return;
+      if (input.checked) group.addTo(S.map);
+      else S.map.removeLayer(group);
+    });
+    var setAllLayers = function (visible) {
+      LAYER_DEFS.forEach(function (def) {
+        if (def.key === "labels") return;
+        S.layerVisible[def.key] = visible;
+        var cb = document.querySelector('#v4LayerToggles [data-layer-key="' + def.key + '"]');
+        if (cb) cb.checked = visible;
+        var g = S.layerGroups[def.key];
+        if (g && S.map) {
+          if (visible) g.addTo(S.map);
+          else S.map.removeLayer(g);
+        }
+      });
+    };
+    var allBtn = document.getElementById("v4LayersAll");
+    if (allBtn) allBtn.onclick = function () { setAllLayers(true); };
+    var noneBtn = document.getElementById("v4LayersNone");
+    if (noneBtn) noneBtn.onclick = function () { setAllLayers(false); };
+    var fitBtn = document.getElementById("v4FitMarkers");
+    if (fitBtn) fitBtn.onclick = function () {
+      var pts = [];
+      Object.keys(S.markerRecords).forEach(function (id) {
+        var r = S.markerRecords[id];
+        if (r && S.layerVisible[r.layer_key] !== false) pts.push([r.lat, r.lng]);
+      });
+      if (!pts.length) { toast("No visible markers to fit."); return; }
+      if (pts.length === 1) S.map.setView(pts[0], 14);
+      else S.map.fitBounds(pts, { padding: [48, 48], maxZoom: 15 });
+    };
+    var resetBtn = document.getElementById("v4ResetView");
+    if (resetBtn) resetBtn.onclick = function () { S.map && S.map.setView(S.initialCenter, S.initialZoom); };
+    var clearBtn = document.getElementById("v4ClearSessionMarkers");
+    if (clearBtn) clearBtn.onclick = function () {
+      clearMarkers();
+      toast("Session markers cleared. Stored evidence is untouched.");
+    };
+    var markerSearch = document.getElementById("v4MarkerSearch");
+    if (markerSearch) markerSearch.addEventListener("input", function () {
+      var q = markerSearch.value.trim().toLowerCase();
+      Object.keys(S.markerRecords).forEach(function (id) {
+        var r = S.markerRecords[id];
+        if (!r || !r.marker) return;
+        var el = r.marker.getElement();
+        if (!el) return;
+        var match = !q || (r.label + " " + r.source_provider + " " + r.kind + " " + r.marker_id).toLowerCase().indexOf(q) >= 0;
+        el.style.opacity = match ? "1" : "0.18";
+      });
+    });
 
     var zoomIn = document.getElementById("v4ZoomIn");
     if (zoomIn) zoomIn.onclick = function () { S.map && S.map.zoomIn(); };
@@ -880,7 +1354,12 @@
       if (select) {
         Array.from(select.options).forEach(function (option) {
           if (option.value === "offline") return;
-          var available = option.value === "street" ? caps.layers.street : option.value === "satellite" ? caps.layers.satellite : option.value === "hybrid" ? caps.layers.hybrid : caps.layers.terrain;
+          var available = option.value === "street" ? caps.layers.street
+            : option.value === "dark" ? (caps.layers.dark !== undefined ? caps.layers.dark : caps.layers.street)
+            : option.value === "light" ? (caps.layers.light !== undefined ? caps.layers.light : caps.layers.street)
+            : option.value === "satellite" ? caps.layers.satellite
+            : option.value === "hybrid" ? caps.layers.hybrid
+            : caps.layers.terrain;
           option.disabled = !available;
           option.textContent = option.textContent.replace(/ \(unavailable\)$/, "") + (available ? "" : " (unavailable)");
         });
@@ -907,12 +1386,21 @@
     try {
       var cases = await api("/api/forensics/cases?limit=100");
       var rows = cases.cases || cases.items || (Array.isArray(cases) ? cases : []);
-      S.caseOptions = rows;
+      // Deduplicate strictly by unique case_id (never by title alone)
+      var seenIds = {};
+      var uniqueRows = rows.filter(function (row) {
+        var id = String(row.id || row.case_id || "").trim();
+        if (!id || seenIds[id]) return false;
+        seenIds[id] = true;
+        return true;
+      });
+      S.caseOptions = uniqueRows;
       var select = document.getElementById("v4CaseSelect");
       if (select) {
-        select.innerHTML = '<option value="">No case selected</option>' + rows.map(function (row) {
+        select.innerHTML = '<option value="">No case selected</option>' + uniqueRows.map(function (row) {
           var id = row.id || row.case_id;
-          return '<option value="' + esc(id) + '">' + esc((row.case_number ? row.case_number + " · " : "") + (row.case_name || row.name || id)) + "</option>";
+          var label = (row.case_number ? row.case_number + " · " : "") + (row.case_name || row.name || id) + (row.status ? " [" + row.status + "]" : "");
+          return '<option value="' + esc(id) + '" title="' + esc(id) + '">' + esc(label) + "</option>";
         }).join("");
         var announceCase = function (value) {
           S.caseId = value;
@@ -967,9 +1455,16 @@
     S.initialized = true;
     buildShell(root);
 
-    S.map = global.L.map("v4Map", { zoomControl: false, preferCanvas: true, worldCopyJump: true });
+    S.map = global.L.map("v4Map", {
+      zoomControl: false,
+      preferCanvas: true,
+      worldCopyJump: false,
+      maxBounds: [[-85.0511, -180], [85.0511, 180]],
+      maxBoundsViscosity: 1.0,
+    });
     global.L.control.scale({ imperial: false, position: "bottomleft" }).addTo(S.map);
     S.markers = global.L.layerGroup().addTo(S.map);
+    ensureLayerGroups();
     S.measureLayer = global.L.layerGroup().addTo(S.map);
     S.map.on("click", onMapClick);
     S.map.on("moveend zoomend", updateStatusBar);

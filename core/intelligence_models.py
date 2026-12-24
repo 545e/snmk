@@ -176,6 +176,7 @@ class GlobalSecurityContext(BaseModel):
     pending_approvals_count: int = 0
     posture_score: float = 88.0
     posture_grade: str = "B"
+    posture_total: int = 0
     latest_findings_count: int = 0
     last_completion_timestamp: str | None = None
 

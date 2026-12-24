@@ -1,0 +1,21 @@
+{
+  "overflow": {
+    "dashboard_1920x1080": "PASS",
+    "dashboard_1440x900": "PASS",
+    "dashboard_1366x768": "PASS",
+    "dashboard_1024x768": "PASS",
+    "dashboard_768x1024": "PASS",
+    "dashboard_390x844": "PASS",
+    "map_390x844": "PASS"
+  },
+  "checks": {
+    "default_tab_phone": "PASS",
+    "telegram_removed": "PASS",
+    "v44_marker_engine_loaded": "PASS",
+    "marker_deduplication": "PASS",
+    "blue_marker_click_sync": "PASS",
+    "amber_marker_click_sync": "PASS",
+    "violet_marker_click_sync": "PASS"
+  },
+  "console_errors": []
+}
