@@ -11,7 +11,7 @@
   var badge = U.stateBadge;
   var kv = U.kv;
   var PANELS = (NS.panels = NS.panels || {});
-  NS.panelOrder = ["phone", "email", "location", "wifi", "shared", "network", "file", "more"];
+  NS.panelOrder = ["phone", "email", "location", "wifi", "shared", "network", "file", "threat_intel", "evidence", "more"];
 
   function saveSessionNote(parsed, note) {
     S.notes = Array.isArray(S.notes) ? S.notes : [];
@@ -346,20 +346,617 @@
   // -------------------------------------------------------------------------
   // 2. Phone
   // -------------------------------------------------------------------------
-  PANELS.phone = {
-    title: "Mobile Number",
-    footer: "Numbering-plan metadata only. No subscriber, owner or current location.",
+  PANELS.mobile_geo = {
+    title: "Mobile GPS",
+    footer: "Foreground device GPS only with explicit permission. No silent or background tracking.",
     render: function () {
       return (
-        '<h2>Mobile Number</h2><p class="v4-lead">Validate an international number against numbering-plan metadata.</p>' +
+        '<h2>Mobile GPS &amp; Geolocation</h2>' +
+        '<p class="v4-sub">Explicit device GPS reading, optional foreground watch (stops when you leave this tab), authorized enrolled devices, and expiring voluntary sharing.</p>' +
+        '<div class="v4-card"><b>A. This Device Mobile GPS</b>' +
+        '<div class="v4-row" style="margin-top:8px;flex-wrap:wrap;gap:6px">' +
+        '<button type="button" class="v4-btn primary" id="v45GeoRequest">Get Current GPS</button>' +
+        '<button type="button" class="v4-btn" id="v45GeoWatch" aria-pressed="false">Start Foreground Watch</button>' +
+        '<button type="button" class="v4-btn" id="v45GeoCenter" disabled>Center Map</button>' +
+        '<button type="button" class="v4-btn" id="v45GeoCopy" disabled>Copy</button>' +
+        '<button type="button" class="v4-btn" id="v45GeoSave" disabled>Save to Case</button>' +
+        '<button type="button" class="v4-btn ghost" id="v45GeoClear">Clear</button>' +
+        '</div>' +
+        '<div id="v45GeoHttpsNote" class="v4-note" style="margin-top:6px" hidden></div>' +
+        '<div id="v45GeoAccuracyBadge" style="margin-top:6px" hidden></div>' +
+        '<div id="v45GeoOut" class="v4-note" style="margin-top:8px">No GPS reading yet. Browser asks explicit permission only when you click.</div></div>' +
+        '<div class="v4-card" style="margin-top:10px"><b>B. Authorized Enrolled Mobile Devices</b>' +
+        '<div class="v4-field" style="margin-top:8px"><label for="v45DevLabel">Device label</label><input id="v45DevLabel" placeholder="e.g. Authorized Field Phone (synthetic)" /></div>' +
+        '<div class="v4-field"><label for="v45DevPlat">Platform</label><select id="v45DevPlat"><option value="android">Android</option><option value="ios">iOS</option><option value="tablet">Tablet</option><option value="other">Other</option></select></div>' +
+        '<label class="v4-row" style="font-size:12px;gap:6px;margin:6px 0"><input type="checkbox" id="v45DevConsent" /> Device owner gave explicit consent</label>' +
+        '<div class="v4-row"><button type="button" class="v4-btn primary" id="v45DevAdd">Enroll Device</button><button type="button" class="v4-btn" id="v45DevRefresh">Refresh</button></div>' +
+        '<div id="v45DevList" style="margin-top:8px"></div></div>' +
+        '<div class="v4-card" style="margin-top:10px"><b>C. Voluntary Sharing Sessions</b>' +
+        '<div id="v45SharePolicy" class="v4-note" style="margin-top:6px">Checking policy…</div>' +
+        '<div class="v4-row" style="margin-top:8px;gap:6px"><input id="v45ShareLabel" placeholder="Session label" style="flex:1" /><button type="button" class="v4-btn" id="v45ShareCreate">Create Session</button></div>' +
+        '<div id="v45ShareList" style="margin-top:8px"></div></div>'
+      );
+    },
+    bind: function (root) {
+      var geoOut = el(root, "#v45GeoOut");
+      var accBadge = el(root, "#v45GeoAccuracyBadge");
+      var httpsNote = el(root, "#v45GeoHttpsNote");
+      var reqBtn = el(root, "#v45GeoRequest");
+      var watchBtn = el(root, "#v45GeoWatch");
+      var centerBtn = el(root, "#v45GeoCenter");
+      var copyBtn = el(root, "#v45GeoCopy");
+      var saveBtn = el(root, "#v45GeoSave");
+      var lastGps = null;
+      var watchId = null;
+
+      if (httpsNote && location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        httpsNote.hidden = false;
+        httpsNote.textContent = "Note: Mobile browsers require HTTPS for GPS access. Use an HTTPS origin on Android/iOS.";
+      }
+
+      var accuracyLevel = function (m) {
+        if (!m || !isFinite(m)) return { label: "Accuracy unknown", cls: "revoked" };
+        if (m <= 30) return { label: "High precision GPS (±" + Math.round(m) + " m)", cls: "reported" };
+        if (m <= 150) return { label: "Medium precision (±" + Math.round(m) + " m)", cls: "" };
+        return { label: "Coarse / network-assisted (±" + Math.round(m) + " m)", cls: "revoked" };
+      };
+
+      var applyPosition = function (pos, recenter) {
+        var c = pos.coords;
+        var ts = new Date(pos.timestamp).toISOString();
+        lastGps = {
+          latitude: c.latitude,
+          longitude: c.longitude,
+          accuracy: c.accuracy || null,
+          altitude: c.altitude,
+          heading: c.heading,
+          speed: c.speed,
+          timestamp: ts,
+        };
+        if (accBadge) {
+          var lvl = accuracyLevel(c.accuracy);
+          accBadge.hidden = false;
+          accBadge.innerHTML = '<span class="v45-fresh-pill ' + lvl.cls + '">' + esc(lvl.label) + "</span>";
+        }
+        if (geoOut) {
+          geoOut.innerHTML = kv([
+            ["Latitude", c.latitude.toFixed(6)],
+            ["Longitude", c.longitude.toFixed(6)],
+            ["Accuracy", c.accuracy ? "±" + Math.round(c.accuracy) + " m" : "Not supplied"],
+            ["Altitude", c.altitude !== null ? Math.round(c.altitude) + " m" : "Unavailable"],
+            ["Heading", c.heading !== null ? Math.round(c.heading) + "°" : "Unavailable"],
+            ["Speed", c.speed !== null ? c.speed.toFixed(1) + " m/s" : "Unavailable"],
+            ["Timestamp", ts],
+            ["Mode", watchId !== null ? "Foreground watch (active)" : "One-shot GPS reading"],
+            ["Source", "Device GPS / Browser Geolocation API"],
+          ]);
+        }
+        if (centerBtn) centerBtn.disabled = false;
+        if (copyBtn) copyBtn.disabled = false;
+        if (saveBtn) saveBtn.disabled = false;
+        NS.addMarker("my_location", [c.latitude, c.longitude], "Mobile GPS (explicit)", c.accuracy || null, {
+          replace_key: "browser_device_location",
+          source_type: "browser_geolocation",
+          source_provider: "Device GPS / Browser Geolocation API",
+          geographic_precision: c.accuracy && c.accuracy <= 30 ? "high-precision device GPS" : "device-reported location",
+          verification_status: "Device-reported (explicit permission)",
+          confidence_description: c.accuracy ? "Provider-supplied radius ±" + Math.round(c.accuracy) + " m" : "No accuracy supplied",
+          observed_at: ts,
+          inspector_tab: "mobile_geo",
+          layer_key: "my_location",
+          limitations: "Device-reported accuracy only; never guarantees exact physical position.",
+        });
+        if (recenter && S.map) S.map.setView([c.latitude, c.longitude], c.accuracy && c.accuracy < 150 ? 16 : 13);
+      };
+
+      var showGeoError = function (err) {
+        var msg = err && err.code === 1 ? "Permission denied by browser/device."
+          : err && err.code === 2 ? "GPS position unavailable. Check device location services."
+          : err && err.code === 3 ? "GPS request timed out. Retry near open sky or check permissions."
+          : "Geolocation failed.";
+        if (geoOut) geoOut.innerHTML = '<div class="v4-error">' + esc(msg) + "</div>";
+      };
+
+      var stopWatch = function () {
+        if (watchId !== null && navigator.geolocation) {
+          navigator.geolocation.clearWatch(watchId);
+          watchId = null;
+        }
+        if (watchBtn) {
+          watchBtn.textContent = "Start Foreground Watch";
+          watchBtn.setAttribute("aria-pressed", "false");
+        }
+      };
+      root._stopGpsWatch = stopWatch;
+
+      if (reqBtn) reqBtn.onclick = function () {
+        if (!navigator.geolocation) {
+          if (geoOut) geoOut.textContent = "Geolocation API unavailable in this browser.";
+          return;
+        }
+        busy(reqBtn, true);
+        navigator.geolocation.getCurrentPosition(
+          function (pos) { busy(reqBtn, false); applyPosition(pos, true); },
+          function (err) { busy(reqBtn, false); showGeoError(err); },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+      };
+
+      if (watchBtn) watchBtn.onclick = function () {
+        if (!navigator.geolocation) {
+          if (geoOut) geoOut.textContent = "Geolocation API unavailable in this browser.";
+          return;
+        }
+        if (watchId !== null) {
+          stopWatch();
+          NS.toast("Foreground GPS watch stopped.");
+          return;
+        }
+        watchId = navigator.geolocation.watchPosition(
+          function (pos) { applyPosition(pos, false); },
+          function (err) { showGeoError(err); stopWatch(); },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+        watchBtn.textContent = "Stop Foreground Watch";
+        watchBtn.setAttribute("aria-pressed", "true");
+        NS.toast("Foreground GPS watch active — stops automatically when you leave this page.");
+      };
+
+      if (centerBtn) centerBtn.onclick = function () {
+        if (lastGps && S.map) S.map.setView([lastGps.latitude, lastGps.longitude], lastGps.accuracy && lastGps.accuracy < 150 ? 16 : 13);
+      };
+
+      if (copyBtn) copyBtn.onclick = function () {
+        if (!lastGps) return;
+        var text = lastGps.latitude.toFixed(6) + ", " + lastGps.longitude.toFixed(6);
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+          function () { NS.toast("Copied " + text); },
+          function () { NS.toast(text); }
+        );
+      };
+
+      if (saveBtn) saveBtn.onclick = async function () {
+        if (!lastGps) return;
+        busy(saveBtn, true);
+        try {
+          var res = await api("/api/map/observations", {
+            body: {
+              observation_id: "gps_" + Date.now(),
+              marker_id: "rk_browser_device_location",
+              marker_type: "my_location",
+              source_type: "browser_geolocation",
+              source_provider: "Device GPS / Browser Geolocation API",
+              latitude: lastGps.latitude,
+              longitude: lastGps.longitude,
+              accuracy_meters: lastGps.accuracy && lastGps.accuracy > 0 ? lastGps.accuracy : null,
+              geographic_precision: lastGps.accuracy && lastGps.accuracy <= 30 ? "high-precision device GPS" : "device-reported location",
+              verification_status: "device-reported (explicit permission)",
+              observed_at: lastGps.timestamp,
+              case_id: S.caseId || "",
+              display_label: "Mobile GPS reading",
+              limitations: "Device-reported accuracy only; never guarantees exact physical position.",
+            },
+          });
+          NS.toast("GPS observation saved" + (S.caseId ? " to case " + S.caseId : "") + " (" + ((res.marker && res.marker.observation_id) || "ok") + ").");
+        } catch (err) {
+          NS.toast(err.message || "Failed to save GPS observation.");
+        } finally {
+          busy(saveBtn, false);
+        }
+      };
+
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden && watchId !== null) stopWatch();
+      });
+
+      var clearBtn = el(root, "#v45GeoClear");
+      if (clearBtn) clearBtn.onclick = function () {
+        stopWatch();
+        lastGps = null;
+        if (centerBtn) centerBtn.disabled = true;
+        if (copyBtn) copyBtn.disabled = true;
+        if (saveBtn) saveBtn.disabled = true;
+        if (accBadge) { accBadge.hidden = true; accBadge.innerHTML = ""; }
+        if (geoOut) geoOut.textContent = "GPS reading cleared.";
+        if (typeof NS.removeMarker === "function") NS.removeMarker("rk_browser_device_location");
+      };
+      var loadMobileState = async function () {
+        try {
+          var st = await api("/api/map/mobile-geo/status");
+          var pol = st.policy || {};
+          setHtml(root, "#v45SharePolicy",
+            'Sharing: <b>' + (pol.sharing_enabled ? "ENABLED" : "DISABLED") + "</b> · " +
+            'Consent required: <b>' + (pol.consent_required ? "YES" : "NO") + "</b> · " +
+            'TTL: <b>' + esc(pol.session_ttl_minutes) + " min</b> · " +
+            'Background tracking: <b>OFF</b>' +
+            '<br><span style="opacity:.8">' + esc(pol.https_note || "") + "</span>"
+          );
+        } catch (e) {
+          setHtml(root, "#v45SharePolicy", '<div class="v4-note">Status unavailable.</div>');
+        }
+        try {
+          var devs = await api("/api/map/mobile-geo/devices");
+          var rows = devs.devices || [];
+          setHtml(root, "#v45DevList", rows.length
+            ? rows.map(function (d) {
+              return '<div class="v45-device-item"><div><b>' + esc(d.label) + '</b> <span class="v45-fresh-pill ' + esc(d.online_state) + '">' + esc(d.online_state) + '</span><br><span class="v4-note">' + esc(d.platform) + ' · freshness: ' + esc(d.freshness) + (d.last_accuracy_m ? " · ±" + Math.round(d.last_accuracy_m) + "m" : "") + '</span></div>' +
+                (!d.revoked ? '<button type="button" class="v4-btn ghost" data-revoke-dev="' + esc(d.device_id) + '">Revoke</button>' : "") + "</div>";
+            }).join("")
+            : '<div class="v4-note">No enrolled devices yet.</div>');
+          el(root, "#v45DevList").querySelectorAll("[data-revoke-dev]").forEach(function (btn) {
+            btn.onclick = async function () {
+              try {
+                await api("/api/map/mobile-geo/devices/" + encodeURIComponent(btn.dataset.revokeDev) + "/revoke", { method: "POST", body: {} });
+                NS.toast("Device location permission revoked.");
+                loadMobileState();
+              } catch (err) { NS.toast(err.message || "Revoke failed"); }
+            };
+          });
+        } catch (e) { setHtml(root, "#v45DevList", '<div class="v4-note">Unable to load devices.</div>'); }
+        try {
+          var ses = await api("/api/map/mobile-geo/sessions");
+          var srows = ses.sessions || [];
+          setHtml(root, "#v45ShareList", srows.length
+            ? srows.map(function (s) {
+              return '<div class="v45-device-item"><div><b>' + esc(s.label) + '</b> <span class="v45-fresh-pill ' + (s.active ? "reported" : "revoked") + '">' + (s.active ? "active" : "ended") + '</span><br><span class="v4-note">Expires ' + esc(String(s.expires_at).slice(0, 19).replace("T", " ")) + '</span></div>' +
+                (s.active ? '<button type="button" class="v4-btn ghost" data-revoke-ses="' + esc(s.session_id) + '">Revoke</button>' : "") + "</div>";
+            }).join("")
+            : '<div class="v4-note">No sharing sessions.</div>');
+          el(root, "#v45ShareList").querySelectorAll("[data-revoke-ses]").forEach(function (btn) {
+            btn.onclick = async function () {
+              try {
+                await api("/api/map/mobile-geo/sessions/" + encodeURIComponent(btn.dataset.revokeSes) + "/revoke", { method: "POST", body: {} });
+                NS.toast("Sharing session revoked.");
+                loadMobileState();
+              } catch (err) { NS.toast(err.message || "Revoke failed"); }
+            };
+          });
+        } catch (e) { /* ignore */ }
+      };
+      var addBtn = el(root, "#v45DevAdd");
+      if (addBtn) addBtn.onclick = async function () {
+        var label = (el(root, "#v45DevLabel").value || "").trim();
+        var plat = el(root, "#v45DevPlat").value || "unknown";
+        var consent = !!el(root, "#v45DevConsent").checked;
+        if (!label) { NS.toast("Enter a device label."); return; }
+        try {
+          await api("/api/map/mobile-geo/devices", { body: { label: label, platform: plat, consent_granted: consent, case_id: S.caseId || "" } });
+          el(root, "#v45DevLabel").value = "";
+          el(root, "#v45DevConsent").checked = false;
+          NS.toast("Device enrolled with explicit consent.");
+          loadMobileState();
+        } catch (err) { NS.toast(err.message || "Enroll failed"); }
+      };
+      var refBtn = el(root, "#v45DevRefresh");
+      if (refBtn) refBtn.onclick = loadMobileState;
+      var shBtn = el(root, "#v45ShareCreate");
+      if (shBtn) shBtn.onclick = async function () {
+        var label = (el(root, "#v45ShareLabel").value || "").trim() || "Voluntary share";
+        try {
+          await api("/api/map/mobile-geo/sessions", { body: { label: label } });
+          el(root, "#v45ShareLabel").value = "";
+          NS.toast("Expiring sharing session created.");
+          loadMobileState();
+        } catch (err) { NS.toast(err.message || "Sharing disabled or failed"); }
+      };
+      root._loadMobileState = loadMobileState;
+    },
+    shown: function () {
+      var host = document.getElementById("v4Panel-mobile_geo");
+      if (host && typeof host._loadMobileState === "function") host._loadMobileState();
+    },
+  };
+
+  PANELS.phone = {
+    title: "Mobile Number",
+    footer: "Numbering metadata, explicit device GPS, and voluntary Shared GPS are kept separate.",
+    render: function () {
+      return (
+        '<h2>Mobile Intelligence</h2>' +
+        '<div class="v45-subtabs" role="tablist" aria-label="Mobile intelligence modes">' +
+        '<button type="button" class="v45-subtab is-active" role="tab" aria-selected="true" data-mob-sub="number">Mobile Number</button>' +
+        '<button type="button" class="v45-subtab" role="tab" aria-selected="false" data-mob-sub="gps">Mobile GPS</button>' +
+        '<button type="button" class="v45-subtab" role="tab" aria-selected="false" data-mob-sub="shared">Shared GPS</button>' +
+        '</div>' +
+        '<div data-mob-pane="number">' +
+        '<p class="v4-lead">Validate an international number against numbering-plan metadata.</p>' +
         '<div class="v4-field"><label for="v4PhoneRegion">Country</label><select id="v4PhoneRegion"><option value="IN">India (+91)</option></select></div>' +
         '<div class="v4-field"><label for="v4PhoneNumber">Number</label><input id="v4PhoneNumber" type="tel" inputmode="tel" maxlength="40" autocomplete="off" placeholder="+91 98765 43210 or local number" /></div>' +
         '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4PhoneGo">Analyze number</button><button type="button" class="v4-btn" id="v4PhoneCopy">Copy result</button><button type="button" class="v4-btn" id="v4PhoneClear">Clear</button></div>' +
         '<div id="v4PhoneOut" aria-live="polite"></div>' +
-        '<div class="v4-note">A phone number alone cannot establish identity, home address, family or device location. Results are masked.</div>'
+        '<div class="v4-note">A phone number alone cannot establish identity, home address, family or device location. Results are masked.</div>' +
+        '</div>' +
+        '<div data-mob-pane="gps" hidden>' +
+        '<p class="v4-lead">Actual device-reported GPS coordinates with explicit browser permission — never derived from a phone number.</p>' +
+        '<div class="v4-card">' +
+        '<dl class="v4-kv">' +
+        '<dt>Location source</dt><dd>Device GPS / OS location</dd>' +
+        '<dt>Latitude / Longitude</dt><dd id="v45MGpsCoords">Awaiting location</dd>' +
+        '<dt>Accuracy</dt><dd id="v45MGpsAcc">Awaiting measurement</dd>' +
+        '<dt>Permission</dt><dd id="v45MGpsPerm">Required</dd>' +
+        '<dt>Map layer</dt><dd><div class="v4-row" style="gap:4px;flex-wrap:wrap">' +
+        '<button type="button" class="v4-btn ghost" data-mgps-layer="street" style="padding:2px 7px;font-size:11px">Street</button>' +
+        '<button type="button" class="v4-btn ghost" data-mgps-layer="satellite" style="padding:2px 7px;font-size:11px">Satellite</button>' +
+        '<button type="button" class="v4-btn ghost" data-mgps-layer="hybrid" style="padding:2px 7px;font-size:11px">Hybrid</button>' +
+        '<button type="button" class="v4-btn ghost" data-mgps-keys style="padding:2px 7px;font-size:11px;color:#00daff">API Keys</button>' +
+        '</div></dd>' +
+        '</dl>' +
+        '<div class="v4-row" style="margin-top:8px;flex-wrap:wrap;gap:6px">' +
+        '<button type="button" class="v4-btn primary" id="v45MGpsGet">Get Current GPS</button>' +
+        '<button type="button" class="v4-btn" id="v45MGpsWatch" aria-pressed="false">Start Watch</button>' +
+        '<button type="button" class="v4-btn" id="v45MGpsCenter" disabled>Recenter</button>' +
+        '<button type="button" class="v4-btn" id="v45MGpsCopy" disabled>Copy</button>' +
+        '<button type="button" class="v4-btn" id="v45MGpsSave" disabled>Save to Case</button>' +
+        '<button type="button" class="v4-btn ghost" id="v45MGpsClear">Clear</button>' +
+        '</div>' +
+        '<div id="v45MGpsHttps" class="v4-note" style="margin-top:6px" hidden></div>' +
+        '<div id="v45MGpsDetail" style="margin-top:8px"></div>' +
+        '</div>' +
+        '</div>' +
+        '<div data-mob-pane="shared" hidden>' +
+        '<p class="v4-lead">Voluntary location shared from another authorized mobile device with explicit consent, expiry, and revocation.</p>' +
+        '<div class="v4-card"><b>Authorized Enrolled Devices</b>' +
+        '<div class="v4-field" style="margin-top:8px"><label for="v45SDevLabel">Device label</label><input id="v45SDevLabel" placeholder="e.g. Authorized Field Phone" /></div>' +
+        '<div class="v4-field"><label for="v45SDevPlat">Platform</label><select id="v45SDevPlat"><option value="android">Android</option><option value="ios">iOS</option><option value="tablet">Tablet</option><option value="other">Other</option></select></div>' +
+        '<label class="v4-row" style="font-size:12px;gap:6px;margin:6px 0"><input type="checkbox" id="v45SDevConsent" /> Device owner gave explicit consent</label>' +
+        '<div class="v4-row"><button type="button" class="v4-btn primary" id="v45SDevAdd">Enroll Device</button><button type="button" class="v4-btn" id="v45SDevRefresh">Refresh</button></div>' +
+        '<div id="v45SDevList" style="margin-top:8px"></div></div>' +
+        '<div class="v4-card" style="margin-top:10px"><b>Expiring Sharing Sessions</b>' +
+        '<div id="v45SSharePolicy" class="v4-note" style="margin-top:6px">Checking policy…</div>' +
+        '<div class="v4-row" style="margin-top:8px;gap:6px"><input id="v45SShareLabel" placeholder="Session label" style="flex:1" /><button type="button" class="v4-btn" id="v45SShareCreate">Create Session</button></div>' +
+        '<div id="v45SShareList" style="margin-top:8px"></div></div>' +
+        '</div>'
       );
     },
     bind: function (root) {
+      var loadShared = async function () {
+        try {
+          var st = await api("/api/map/mobile-geo/status");
+          var pol = st.policy || {};
+          setHtml(root, "#v45SSharePolicy",
+            'Sharing: <b>' + (pol.sharing_enabled ? "ENABLED" : "DISABLED") + "</b> · " +
+            'Consent required: <b>' + (pol.consent_required ? "YES" : "NO") + "</b> · " +
+            'TTL: <b>' + esc(pol.session_ttl_minutes) + " min</b> · Background tracking: <b>OFF</b>"
+          );
+        } catch (e) { setHtml(root, "#v45SSharePolicy", '<div class="v4-note">Status unavailable.</div>'); }
+        try {
+          var devs = await api("/api/map/mobile-geo/devices");
+          var rows = devs.devices || [];
+          setHtml(root, "#v45SDevList", rows.length
+            ? rows.map(function (d) {
+              return '<div class="v45-device-item"><div><b>' + esc(d.label) + '</b> <span class="v45-fresh-pill ' + esc(d.online_state) + '">' + esc(d.online_state) + '</span><br><span class="v4-note">' + esc(d.platform) + ' · freshness: ' + esc(d.freshness) + '</span></div>' +
+                (!d.revoked ? '<button type="button" class="v4-btn ghost" data-s-revoke-dev="' + esc(d.device_id) + '">Revoke</button>' : "") + "</div>";
+            }).join("")
+            : '<div class="v4-note">No enrolled devices yet.</div>');
+          el(root, "#v45SDevList").querySelectorAll("[data-s-revoke-dev]").forEach(function (btn) {
+            btn.onclick = async function () {
+              try {
+                await api("/api/map/mobile-geo/devices/" + encodeURIComponent(btn.dataset.sRevokeDev) + "/revoke", { method: "POST", body: {} });
+                NS.toast("Device location permission revoked.");
+                loadShared();
+              } catch (err) { NS.toast(err.message || "Revoke failed"); }
+            };
+          });
+        } catch (e) { setHtml(root, "#v45SDevList", '<div class="v4-note">Unable to load devices.</div>'); }
+        try {
+          var ses = await api("/api/map/mobile-geo/sessions");
+          var srows = ses.sessions || [];
+          setHtml(root, "#v45SShareList", srows.length
+            ? srows.map(function (s) {
+              return '<div class="v45-device-item"><div><b>' + esc(s.label) + '</b> <span class="v45-fresh-pill ' + (s.active ? "reported" : "revoked") + '">' + (s.active ? "active" : "ended") + '</span><br><span class="v4-note">Expires ' + esc(String(s.expires_at).slice(0, 19).replace("T", " ")) + '</span></div>' +
+                (s.active ? '<button type="button" class="v4-btn ghost" data-s-revoke-ses="' + esc(s.session_id) + '">Revoke</button>' : "") + "</div>";
+            }).join("")
+            : '<div class="v4-note">No active sharing sessions.</div>');
+          el(root, "#v45SShareList").querySelectorAll("[data-s-revoke-ses]").forEach(function (btn) {
+            btn.onclick = async function () {
+              try {
+                await api("/api/map/mobile-geo/sessions/" + encodeURIComponent(btn.dataset.sRevokeSes) + "/revoke", { method: "POST", body: {} });
+                NS.toast("Sharing session revoked.");
+                loadShared();
+              } catch (err) { NS.toast(err.message || "Revoke failed"); }
+            };
+          });
+        } catch (e) { /* ignore */ }
+      };
+
+      // Sub-tab switcher inside Mobile Number
+      root.querySelectorAll("[data-mob-sub]").forEach(function (btn) {
+        btn.onclick = function () {
+          var target = btn.getAttribute("data-mob-sub");
+          root.querySelectorAll("[data-mob-sub]").forEach(function (b) {
+            var on = b.getAttribute("data-mob-sub") === target;
+            b.classList.toggle("is-active", on);
+            b.setAttribute("aria-selected", on ? "true" : "false");
+          });
+          root.querySelectorAll("[data-mob-pane]").forEach(function (pane) {
+            pane.hidden = pane.getAttribute("data-mob-pane") !== target;
+          });
+          if (target === "shared") loadShared();
+        };
+      });
+
+      // Layer quick switchers inside Mobile GPS
+      root.querySelectorAll("[data-mgps-layer]").forEach(function (btn) {
+        btn.onclick = function () {
+          var lk = btn.getAttribute("data-mgps-layer");
+          if (typeof NS.applyLayer === "function") NS.applyLayer(lk);
+          var sel = document.getElementById("v4LayerSelect");
+          if (sel && sel.querySelector('option[value="' + lk + '"]')) sel.value = lk;
+        };
+      });
+
+      root.querySelectorAll("[data-mgps-keys]").forEach(function (btn) {
+        btn.onclick = function () {
+          if (typeof window.navToView === "function") window.navToView("api_keys");
+          else if (typeof NS.selectTab === "function") NS.selectTab("more");
+        };
+      });
+
+      // Mobile GPS controls
+      var mCoords = el(root, "#v45MGpsCoords");
+      var mAcc = el(root, "#v45MGpsAcc");
+      var mPerm = el(root, "#v45MGpsPerm");
+      var mDetail = el(root, "#v45MGpsDetail");
+      var mHttps = el(root, "#v45MGpsHttps");
+      var mGet = el(root, "#v45MGpsGet");
+      var mWatch = el(root, "#v45MGpsWatch");
+      var mCenter = el(root, "#v45MGpsCenter");
+      var mCopy = el(root, "#v45MGpsCopy");
+      var mSave = el(root, "#v45MGpsSave");
+      var mClear = el(root, "#v45MGpsClear");
+      var lastMGps = null;
+      var mWatchId = null;
+
+      if (mHttps && location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        mHttps.hidden = false;
+        mHttps.textContent = "HTTPS required on mobile browsers for device GPS access.";
+      }
+
+      var applyMGps = function (pos, recenter) {
+        var c = pos.coords;
+        var ts = new Date(pos.timestamp).toISOString();
+        lastMGps = { latitude: c.latitude, longitude: c.longitude, accuracy: c.accuracy || null, altitude: c.altitude, heading: c.heading, speed: c.speed, timestamp: ts };
+        if (mCoords) mCoords.textContent = c.latitude.toFixed(6) + ", " + c.longitude.toFixed(6);
+        if (mAcc) mAcc.textContent = c.accuracy ? "±" + Math.round(c.accuracy) + " m" : "Not supplied";
+        if (mPerm) mPerm.textContent = "Granted (device-reported)";
+        if (mCenter) mCenter.disabled = false;
+        if (mCopy) mCopy.disabled = false;
+        if (mSave) mSave.disabled = false;
+        if (mDetail) {
+          mDetail.innerHTML = kv([
+            ["Timestamp", ts],
+            ["Altitude", c.altitude !== null ? Math.round(c.altitude) + " m" : "Unavailable"],
+            ["Heading", c.heading !== null ? Math.round(c.heading) + "°" : "Unavailable"],
+            ["Speed", c.speed !== null ? c.speed.toFixed(1) + " m/s" : "Unavailable"],
+            ["Mode", mWatchId !== null ? "Foreground watch" : "One-shot reading"],
+          ]);
+        }
+        NS.addMarker("my_location", [c.latitude, c.longitude], "Mobile GPS (explicit)", c.accuracy || null, {
+          replace_key: "browser_device_location",
+          source_type: "browser_geolocation",
+          source_provider: "Device GPS / OS location",
+          geographic_precision: c.accuracy && c.accuracy <= 30 ? "high-precision device GPS" : "device-reported location",
+          verification_status: "Device-reported (explicit permission)",
+          confidence_description: c.accuracy ? "Provider-supplied radius ±" + Math.round(c.accuracy) + " m" : "No accuracy supplied",
+          observed_at: ts,
+          inspector_tab: "phone",
+          layer_key: "my_location",
+          limitations: "Actual device-reported coordinates only; never derived from a phone number.",
+        });
+        if (recenter && S.map) S.map.setView([c.latitude, c.longitude], c.accuracy && c.accuracy < 150 ? 16 : 13);
+      };
+
+      var stopMWatch = function () {
+        if (mWatchId !== null && navigator.geolocation) {
+          navigator.geolocation.clearWatch(mWatchId);
+          mWatchId = null;
+        }
+        if (mWatch) { mWatch.textContent = "Start Watch"; mWatch.setAttribute("aria-pressed", "false"); }
+      };
+
+      var showMGpsErr = function (err) {
+        var msg = err && err.code === 1 ? "Permission denied." : err && err.code === 2 ? "Position unavailable." : err && err.code === 3 ? "Request timed out." : "GPS failed.";
+        if (mPerm) mPerm.textContent = msg;
+        if (mDetail) mDetail.innerHTML = '<div class="v4-error">' + esc(msg) + "</div>";
+      };
+
+      if (mGet) mGet.onclick = function () {
+        if (!navigator.geolocation) { if (mPerm) mPerm.textContent = "Unsupported in this browser"; return; }
+        busy(mGet, true);
+        navigator.geolocation.getCurrentPosition(
+          function (pos) { busy(mGet, false); applyMGps(pos, true); },
+          function (err) { busy(mGet, false); showMGpsErr(err); },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+      };
+      if (mWatch) mWatch.onclick = function () {
+        if (!navigator.geolocation) { if (mPerm) mPerm.textContent = "Unsupported in this browser"; return; }
+        if (mWatchId !== null) { stopMWatch(); NS.toast("Foreground GPS watch stopped."); return; }
+        mWatchId = navigator.geolocation.watchPosition(
+          function (pos) { applyMGps(pos, false); },
+          function (err) { showMGpsErr(err); stopMWatch(); },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+        mWatch.textContent = "Stop Watch";
+        mWatch.setAttribute("aria-pressed", "true");
+        NS.toast("Foreground GPS watch active — stops when tab is hidden.");
+      };
+      document.addEventListener("visibilitychange", function () { if (document.hidden && mWatchId !== null) stopMWatch(); });
+      if (mCenter) mCenter.onclick = function () {
+        if (lastMGps && S.map) S.map.setView([lastMGps.latitude, lastMGps.longitude], lastMGps.accuracy && lastMGps.accuracy < 150 ? 16 : 13);
+      };
+      if (mCopy) mCopy.onclick = function () {
+        if (!lastMGps) return;
+        var text = lastMGps.latitude.toFixed(6) + ", " + lastMGps.longitude.toFixed(6);
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { NS.toast("Copied " + text); }, function () { NS.toast(text); });
+      };
+      if (mSave) mSave.onclick = async function () {
+        if (!lastMGps) return;
+        busy(mSave, true);
+        try {
+          await api("/api/map/observations", {
+            body: {
+              observation_id: "gps_" + Date.now(),
+              marker_id: "rk_browser_device_location",
+              marker_type: "my_location",
+              source_type: "browser_geolocation",
+              source_provider: "Device GPS / OS location",
+              latitude: lastMGps.latitude,
+              longitude: lastMGps.longitude,
+              accuracy_meters: lastMGps.accuracy && lastMGps.accuracy > 0 ? lastMGps.accuracy : null,
+              geographic_precision: "device-reported GPS",
+              verification_status: "device-reported (explicit permission)",
+              observed_at: lastMGps.timestamp,
+              case_id: S.caseId || "",
+              display_label: "Mobile GPS reading",
+              limitations: "Actual device-reported coordinates only; never derived from a phone number.",
+            },
+          });
+          NS.toast("Mobile GPS observation saved.");
+        } catch (err) { NS.toast(err.message || "Save failed"); } finally { busy(mSave, false); }
+      };
+      if (mClear) mClear.onclick = function () {
+        stopMWatch();
+        lastMGps = null;
+        if (mCoords) mCoords.textContent = "Awaiting location";
+        if (mAcc) mAcc.textContent = "Awaiting measurement";
+        if (mPerm) mPerm.textContent = "Required";
+        if (mDetail) mDetail.innerHTML = "";
+        if (mCenter) mCenter.disabled = true;
+        if (mCopy) mCopy.disabled = true;
+        if (mSave) mSave.disabled = true;
+        if (typeof NS.removeMarker === "function") NS.removeMarker("rk_browser_device_location");
+      };
+
+      // Shared GPS controls
+      var sAdd = el(root, "#v45SDevAdd");
+      if (sAdd) sAdd.onclick = async function () {
+        var label = (el(root, "#v45SDevLabel").value || "").trim();
+        var plat = el(root, "#v45SDevPlat").value || "unknown";
+        var consent = !!el(root, "#v45SDevConsent").checked;
+        if (!label) { NS.toast("Enter a device label."); return; }
+        try {
+          await api("/api/map/mobile-geo/devices", { body: { label: label, platform: plat, consent_granted: consent, case_id: S.caseId || "" } });
+          el(root, "#v45SDevLabel").value = "";
+          el(root, "#v45SDevConsent").checked = false;
+          NS.toast("Authorized device enrolled.");
+          loadShared();
+        } catch (err) { NS.toast(err.message || "Enroll failed"); }
+      };
+      var sRef = el(root, "#v45SDevRefresh");
+      if (sRef) sRef.onclick = loadShared;
+      var sCreate = el(root, "#v45SShareCreate");
+      if (sCreate) sCreate.onclick = async function () {
+        var label = (el(root, "#v45SShareLabel").value || "").trim() || "Voluntary Shared GPS";
+        try {
+          await api("/api/map/mobile-geo/sessions", { body: { label: label } });
+          el(root, "#v45SShareLabel").value = "";
+          NS.toast("Expiring sharing session created.");
+          loadShared();
+        } catch (err) { NS.toast(err.message || "Sharing disabled or failed"); }
+      };
+
+      // Existing Mobile Number analysis handler
       el(root, "#v4PhoneGo").onclick = async function () {
         var number = el(root, "#v4PhoneNumber").value.trim();
         if (!number) return;
@@ -1199,8 +1796,9 @@
     render: function () {
       return (
         '<h2>Wi-Fi &amp; ISP</h2><p class="v4-lead">Connection information for this device and the authorized network it uses.</p>' +
-        '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4WifiGo">Collect connection information</button><button type="button" class="v4-btn" id="v4WifiCopy">Copy</button></div>' +
+        '<div class="v4-row" style="flex-wrap:wrap;gap:6px"><button type="button" class="v4-btn primary" id="v4WifiGo">Collect connection information</button><button type="button" class="v4-btn" id="v45TopoGo">Discover Topology</button><button type="button" class="v4-btn" id="v4WifiCopy">Copy</button></div>' +
         '<div id="v4WifiOut" aria-live="polite"><div class="v4-empty">Nothing collected yet. Information is read once, only when you ask.</div></div>' +
+        '<div id="v45TopoOut" style="margin-top:10px"></div>' +
         '<div class="v4-note">No Wi-Fi password is read, no neighbouring device is tracked, and an ISP region is never presented as a person\'s location.</div>'
       );
     },
@@ -1271,6 +1869,32 @@
         setHtml(root, "#v4WifiOut", html);
         } finally {
           busy(el(root, "#v4WifiGo"), false);
+        }
+      };
+      var topoBtn = el(root, "#v45TopoGo");
+      if (topoBtn) topoBtn.onclick = async function () {
+        busy(topoBtn, true);
+        try {
+          var t = await api("/api/map/network/topology");
+          var r = t.router || {};
+          var ap = t.access_point || {};
+          var devs = t.devices || [];
+          var devIcons = { android: "📱", iphone: "📱", tablet: "📟", laptop: "💻", desktop: "🖥️", printer: "🖨️", server: "🗄️", iot: "📷", unknown: "🔌" };
+          var html = '<div class="v4-card"><b>Authorized Network Topology</b>' +
+            '<div class="v45-topo-tree">' +
+            '<div class="v45-topo-node router">🌐 ' + esc(r.label || "Gateway") + ' <span class="v4-mono">' + esc(r.ip || "") + '</span></div>' +
+            '<div class="v45-topo-node ap">↳ 📶 ' + esc(ap.label || "Access Point") + (ap.band ? ' <span class="v4-note">' + esc(ap.band) + '</span>' : "") + '</div>' +
+            (devs.length ? devs.map(function (d) {
+              return '<div class="v45-topo-node dev">　↳ ' + (devIcons[d.device_type] || "🔌") + ' <b>' + esc(d.name) + '</b> <span class="v4-mono">' + esc(d.ip) + '</span> <span class="v4-note">' + esc(d.manufacturer) + ' · ' + esc(d.device_type) + '</span></div>';
+            }).join("") : '<div class="v4-note" style="margin:6px 0 0 18px">No local devices returned (client isolation or firewall may hide devices).</div>') +
+            '</div>' +
+            (t.limitations ? '<div class="v4-note" style="margin-top:6px">' + esc(t.limitations.join(" ")) + '</div>' : "") +
+            '</div>';
+          setHtml(root, "#v45TopoOut", html);
+        } catch (err) {
+          showError(root, "#v45TopoOut", err);
+        } finally {
+          busy(topoBtn, false);
         }
       };
       el(root, "#v4WifiCopy").onclick = function () {
@@ -1401,6 +2025,16 @@
         '<button type="button" class="v4-btn" data-view="settings">Settings</button>' +
         '<button type="button" class="v4-btn" data-view="map_legacy">Legacy network MAP</button>' +
         "</div>" +
+        '<h3>API Keys &amp; Map Providers</h3>' +
+        '<div class="v4-card"><div id="v45ProviderStatusList" class="v4-note">Checking provider status…</div>' +
+        '<div class="v4-note" style="margin-top:8px">Env templates (keep secrets server-side; never commit keys):<br>' +
+        '<span class="v4-mono">SNMK_SATELLITE_TILES_URL=https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=YOUR_KEY</span><br>' +
+        '<span class="v4-mono">SNMK_TERRAIN_TILES_URL=</span> · <span class="v4-mono">SNMK_GEOCODER_URL=</span> · <span class="v4-mono">IP2LOCATION_API_KEY=</span></div>' +
+        '<div class="v4-row" style="margin-top:8px;gap:6px">' +
+        '<button type="button" class="v4-btn primary" id="v45ProvRefresh">Refresh Status</button>' +
+        '<button type="button" class="v4-btn" data-view="api_keys">Manage API Keys</button>' +
+        '<button type="button" class="v4-btn" data-view="integrations">Integrations Vault</button>' +
+        '</div></div>' +
         '<div id="v4MoreHost"></div>'
       );
     },
@@ -1418,9 +2052,32 @@
       }
       NS.openMoreTool = open;
       all(root, "[data-more]").forEach(function (button) { button.onclick = function () { open(button.dataset.more); }; });
+      var loadProvStatus = async function () {
+        var box = el(root, "#v45ProviderStatusList");
+        if (!box) return;
+        try {
+          var data = await api("/api/map/providers");
+          var list = data.providers || [];
+          box.innerHTML = list.map(function (p) {
+            var st = String(p.state || "DISABLED").toUpperCase();
+            var cls = st === "CONFIGURED" || st === "CONNECTED" ? "reported" : st === "AUTHENTICATION_FAILED" ? "revoked" : "";
+            return '<div class="v45-device-item"><div><b>' + esc(p.name) + '</b> <span class="v45-fresh-pill ' + cls + '">' + esc(st) + '</span>' +
+              (p.reason ? '<br><span class="v4-note">' + esc(p.reason) + "</span>" : "") + "</div></div>";
+          }).join("") || '<div class="v4-note">No providers returned.</div>';
+        } catch (err) {
+          box.textContent = "Provider status unavailable.";
+        }
+      };
+      var provRef = el(root, "#v45ProvRefresh");
+      if (provRef) provRef.onclick = loadProvStatus;
+      root._loadProvStatus = loadProvStatus;
       all(root, "[data-view]").forEach(function (button) {
         button.onclick = function () { if (typeof window.navToView === "function") window.navToView(button.dataset.view); };
       });
+    },
+    shown: function () {
+      var host = document.getElementById("v4Panel-more");
+      if (host && typeof host._loadProvStatus === "function") host._loadProvStatus();
     },
   };
 

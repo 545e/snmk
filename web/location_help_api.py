@@ -67,7 +67,7 @@ async def safe_advice(request: AdviceRequest, client) -> dict:
     result["ai_status"] = "unavailable"
     try:
         await asyncio.wait_for(_ai_slots.acquire(), timeout=1)
-    except TimeoutError:
+    except (asyncio.TimeoutError, TimeoutError):
         return result
     try:
         payload = {"topic": request.topic, "permitted_advice": {key: ADVICE[key] for key in permitted}}

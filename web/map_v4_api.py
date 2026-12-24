@@ -191,6 +191,39 @@ def _ensure_schema() -> None:
                 CREATE INDEX IF NOT EXISTS idx_v4_obs_marker ON v4_map_observations(marker_id);
                 CREATE INDEX IF NOT EXISTS idx_v4_obs_type ON v4_map_observations(marker_type);
                 CREATE INDEX IF NOT EXISTS idx_v4_obs_case ON v4_map_observations(case_id, observed_at);
+                CREATE TABLE IF NOT EXISTS v45_mobile_devices (
+                    device_id TEXT PRIMARY KEY,
+                    label TEXT NOT NULL,
+                    platform TEXT NOT NULL DEFAULT 'unknown',
+                    consent_granted INTEGER NOT NULL DEFAULT 0,
+                    consent_expires_at TEXT,
+                    revoked INTEGER NOT NULL DEFAULT 0,
+                    last_lat REAL,
+                    last_lon REAL,
+                    last_accuracy_m REAL,
+                    last_altitude_m REAL,
+                    last_heading REAL,
+                    last_speed REAL,
+                    last_reported_at TEXT,
+                    source TEXT NOT NULL DEFAULT 'device_reported',
+                    case_id TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS v45_sharing_sessions (
+                    session_id TEXT PRIMARY KEY,
+                    token_hash TEXT NOT NULL,
+                    label TEXT NOT NULL,
+                    consent_required INTEGER NOT NULL DEFAULT 1,
+                    approved INTEGER NOT NULL DEFAULT 0,
+                    revoked INTEGER NOT NULL DEFAULT 0,
+                    expires_at TEXT NOT NULL,
+                    last_lat REAL,
+                    last_lon REAL,
+                    last_accuracy_m REAL,
+                    last_reported_at TEXT,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_v45_sessions_exp ON v45_sharing_sessions(expires_at, revoked);
                 """
             )
             conn.commit()
@@ -1776,4 +1809,366 @@ async def ai_summary(case_id: str, body: AiSummaryRequest, request: Request, res
         "requires_human_review": True,
         "shared_context": [{"evidence_id": c["evidence_id"], "fields": sorted(c)} for c in context],
         "citation_check": "resolved against selected evidence",
+    }
+
+
+# ---------------------------------------------------------------------------
+# SNMK V4.5 — Mobile Geolocation, Voluntary Sharing & Network Topology
+# ---------------------------------------------------------------------------
+
+
+def _location_policy() -> dict[str, Any]:
+    return {
+        "sharing_enabled": get_bool("LOCATION_SHARING_ENABLED", False),
+        "consent_required": get_bool("LOCATION_CONSENT_REQUIRED", True),
+        "session_ttl_minutes": max(1, min(get_int("LOCATION_SESSION_TTL_MINUTES", 15), 1440)),
+        "background_tracking": False,
+        "background_tracking_env_ignored": get_bool("LOCATION_BACKGROUND_TRACKING", False),
+        "https_note": "Mobile browsers require HTTPS (or localhost) for the Geolocation API.",
+    }
+
+
+def _freshness_label(iso_ts: str | None) -> str:
+    if not iso_ts:
+        return "never"
+    try:
+        dt = datetime.fromisoformat(iso_ts.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        age = max(0.0, (datetime.now(timezone.utc) - dt).total_seconds())
+        if age < 300:
+            return "fresh"
+        if age < 3600:
+            return "recent"
+        return "stale"
+    except Exception:
+        return "unknown"
+
+
+class MobileDeviceCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str = Field(min_length=1, max_length=120)
+    platform: Literal["android", "ios", "desktop", "tablet", "other", "unknown"] = "unknown"
+    consent_granted: bool = False
+    case_id: str = Field(default="", max_length=80)
+
+
+class MobileDeviceReportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    latitude: float = Field(ge=-90.0, le=90.0)
+    longitude: float = Field(ge=-180.0, le=180.0)
+    accuracy_meters: float | None = Field(default=None, gt=0.0, le=500_000.0)
+    altitude_meters: float | None = Field(default=None, ge=-500.0, le=100_000.0)
+    heading: float | None = Field(default=None, ge=0.0, le=360.0)
+    speed: float | None = Field(default=None, ge=0.0, le=1000.0)
+    source: str = Field(default="device_reported", max_length=60)
+
+
+class SharingSessionCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str = Field(min_length=1, max_length=120)
+    ttl_minutes: int | None = Field(default=None, ge=1, le=240)
+
+
+def _format_mobile_device(row: sqlite3.Row) -> dict[str, Any]:
+    item = dict(row)
+    item["consent_granted"] = bool(item.get("consent_granted"))
+    item["revoked"] = bool(item.get("revoked"))
+    item["freshness"] = _freshness_label(item.get("last_reported_at"))
+    item["online_state"] = "revoked" if item["revoked"] else ("reported" if item["freshness"] in ("fresh", "recent") else "offline")
+    item["precision_note"] = "Device-reported accuracy only; never a guarantee of exact physical position."
+    return item
+
+
+@map_router.get("/mobile-geo/status")
+def mobile_geo_status(response: Response) -> dict[str, Any]:
+    _no_store(response)
+    _ensure_schema()
+    policy = _location_policy()
+    now = _utc()
+    with _connection() as conn:
+        devices_total = int(conn.execute("SELECT COUNT(*) FROM v45_mobile_devices").fetchone()[0])
+        devices_active = int(conn.execute("SELECT COUNT(*) FROM v45_mobile_devices WHERE revoked = 0 AND consent_granted = 1").fetchone()[0])
+        sessions_active = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM v45_sharing_sessions WHERE revoked = 0 AND expires_at > ?",
+                (now,),
+            ).fetchone()[0]
+        )
+    return {
+        "policy": policy,
+        "devices_total": devices_total,
+        "devices_active": devices_active,
+        "sessions_active": sessions_active,
+        "timestamp": now,
+    }
+
+
+@map_router.get("/mobile-geo/devices")
+def list_mobile_devices(response: Response, case_id: str | None = Query(default=None, max_length=80)) -> dict[str, Any]:
+    _no_store(response)
+    _ensure_schema()
+    with _connection() as conn:
+        if case_id:
+            rows = conn.execute(
+                "SELECT * FROM v45_mobile_devices WHERE case_id = ? ORDER BY created_at DESC",
+                (case_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM v45_mobile_devices ORDER BY created_at DESC").fetchall()
+    items = [_format_mobile_device(r) for r in rows]
+    return {"devices": items, "count": len(items), "timestamp": _utc()}
+
+
+@map_router.post("/mobile-geo/devices")
+def register_mobile_device(body: MobileDeviceCreateRequest, request: Request, response: Response) -> dict[str, Any]:
+    _write_guard(request)
+    _no_store(response)
+    _ensure_schema()
+    policy = _location_policy()
+    if policy["consent_required"] and not body.consent_granted:
+        raise _error("CONSENT_REQUIRED", "Explicit device-owner consent is required to enroll a mobile device.", 403)
+    device_id = f"mdev_{uuid.uuid4().hex[:12]}"
+    now = _utc()
+    with _connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO v45_mobile_devices (
+                device_id, label, platform, consent_granted, revoked, source, case_id, created_at
+            ) VALUES (?, ?, ?, ?, 0, 'device_reported', ?, ?)
+            """,
+            (device_id, body.label.strip(), body.platform, 1 if body.consent_granted else 0, body.case_id.strip(), now),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM v45_mobile_devices WHERE device_id = ?", (device_id,)).fetchone()
+    return {"device": _format_mobile_device(row)}
+
+
+@map_router.post("/mobile-geo/devices/{device_id}/report")
+def report_mobile_device_location(
+    device_id: str, body: MobileDeviceReportRequest, request: Request, response: Response
+) -> dict[str, Any]:
+    _write_guard(request)
+    _no_store(response)
+    _ensure_schema()
+    now = _utc()
+    with _connection() as conn:
+        row = conn.execute("SELECT * FROM v45_mobile_devices WHERE device_id = ?", (device_id,)).fetchone()
+        if not row:
+            raise _error("DEVICE_NOT_FOUND", "Enrolled mobile device not found.", 404)
+        if row["revoked"] or not row["consent_granted"]:
+            raise _error("CONSENT_REVOKED", "Location sharing permission for this device is missing or revoked.", 403)
+        conn.execute(
+            """
+            UPDATE v45_mobile_devices
+            SET last_lat = ?, last_lon = ?, last_accuracy_m = ?, last_altitude_m = ?,
+                last_heading = ?, last_speed = ?, last_reported_at = ?, source = ?
+            WHERE device_id = ?
+            """,
+            (
+                body.latitude, body.longitude, body.accuracy_meters, body.altitude_meters,
+                body.heading, body.speed, now, body.source, device_id,
+            ),
+        )
+        conn.commit()
+        updated = conn.execute("SELECT * FROM v45_mobile_devices WHERE device_id = ?", (device_id,)).fetchone()
+    return {"device": _format_mobile_device(updated)}
+
+
+@map_router.post("/mobile-geo/devices/{device_id}/revoke")
+def revoke_mobile_device(device_id: str, request: Request, response: Response) -> dict[str, Any]:
+    _write_guard(request)
+    _no_store(response)
+    _ensure_schema()
+    with _connection() as conn:
+        cur = conn.execute(
+            "UPDATE v45_mobile_devices SET revoked = 1, consent_granted = 0 WHERE device_id = ?",
+            (device_id,),
+        )
+        conn.commit()
+    if cur.rowcount == 0:
+        raise _error("DEVICE_NOT_FOUND", "Enrolled mobile device not found.", 404)
+    return {"device_id": device_id, "revoked": True, "timestamp": _utc()}
+
+
+@map_router.get("/mobile-geo/sessions")
+def list_sharing_sessions(response: Response) -> dict[str, Any]:
+    _no_store(response)
+    _ensure_schema()
+    now = _utc()
+    with _connection() as conn:
+        rows = conn.execute(
+            "SELECT session_id, label, consent_required, approved, revoked, expires_at, "
+            "last_lat, last_lon, last_accuracy_m, last_reported_at, created_at "
+            "FROM v45_sharing_sessions ORDER BY created_at DESC LIMIT 50"
+        ).fetchall()
+    items = []
+    for r in rows:
+        d = dict(r)
+        d["active"] = (not d["revoked"]) and (str(d["expires_at"]) > now)
+        d["consent_required"] = bool(d["consent_required"])
+        d["approved"] = bool(d["approved"])
+        d["revoked"] = bool(d["revoked"])
+        items.append(d)
+    return {"sessions": items, "count": len(items), "policy": _location_policy(), "timestamp": now}
+
+
+@map_router.post("/mobile-geo/sessions")
+def create_sharing_session(body: SharingSessionCreateRequest, request: Request, response: Response) -> dict[str, Any]:
+    _write_guard(request)
+    _no_store(response)
+    _ensure_schema()
+    policy = _location_policy()
+    if not policy["sharing_enabled"]:
+        raise _error(
+            "SHARING_DISABLED",
+            "Voluntary location sharing is disabled. Set LOCATION_SHARING_ENABLED=true only after administrator approval.",
+            503,
+        )
+    if policy["background_tracking_env_ignored"]:
+        raise _error("BACKGROUND_TRACKING_FORBIDDEN", "Background tracking is disabled by design in SNMK V4.5.", 409)
+    from datetime import timedelta
+
+    ttl = min(body.ttl_minutes or policy["session_ttl_minutes"], 240)
+    now_dt = datetime.now(timezone.utc)
+    expires_at = (now_dt + timedelta(minutes=ttl)).isoformat(timespec="seconds")
+    session_id = f"share_{uuid.uuid4().hex[:12]}"
+    raw_token = uuid.uuid4().hex + uuid.uuid4().hex
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    with _connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO v45_sharing_sessions (
+                session_id, token_hash, label, consent_required, approved, revoked, expires_at, created_at
+            ) VALUES (?, ?, ?, 1, 0, 0, ?, ?)
+            """,
+            (session_id, token_hash, body.label.strip(), expires_at, now_dt.isoformat(timespec="seconds")),
+        )
+        conn.commit()
+    return {
+        "session": {
+            "session_id": session_id,
+            "label": body.label.strip(),
+            "expires_at": expires_at,
+            "ttl_minutes": ttl,
+            "consent_required": True,
+            "approved": False,
+            "revoked": False,
+            "active": True,
+        },
+        "note": "Session created. Recipient must explicitly approve location access before any reading is shared. Token is not stored in plaintext.",
+    }
+
+
+@map_router.post("/mobile-geo/sessions/{session_id}/revoke")
+def revoke_sharing_session(session_id: str, request: Request, response: Response) -> dict[str, Any]:
+    _write_guard(request)
+    _no_store(response)
+    _ensure_schema()
+    with _connection() as conn:
+        cur = conn.execute("UPDATE v45_sharing_sessions SET revoked = 1 WHERE session_id = ?", (session_id,))
+        conn.commit()
+    if cur.rowcount == 0:
+        raise _error("SESSION_NOT_FOUND", "Sharing session not found.", 404)
+    return {"session_id": session_id, "revoked": True, "timestamp": _utc()}
+
+
+def _classify_device_icon(name: str, vendor: str, device_type: str = "") -> str:
+    blob = f"{name} {vendor} {device_type}".lower()
+    if any(k in blob for k in ("iphone", "ipad", "apple mobile")):
+        return "iphone" if "ipad" not in blob else "tablet"
+    if any(k in blob for k in ("android", "pixel", "samsung", "oneplus", "xiaomi", "redmi", "phone")):
+        return "android"
+    if any(k in blob for k in ("tablet", "tab ")):
+        return "tablet"
+    if any(k in blob for k in ("printer", "hp ", "epson", "canon", "brother")):
+        return "printer"
+    if any(k in blob for k in ("laptop", "macbook", "thinkpad", "notebook")):
+        return "laptop"
+    if any(k in blob for k in ("desktop", "workstation", "pc ")):
+        return "desktop"
+    if any(k in blob for k in ("server", "nas", "linux", "ubuntu", "debian", "docker")):
+        return "server"
+    if any(k in blob for k in ("iot", "esp", "raspberry", "camera", "sensor", "echo", "nest", "smart")):
+        return "iot"
+    return "unknown"
+
+
+@map_router.get("/network/topology")
+def get_network_topology(response: Response) -> dict[str, Any]:
+    """Build an authorized local Router -> Access Point -> Connected Devices topology."""
+    _no_store(response)
+    raw_devices: list[dict[str, Any]] = []
+    wifi_info: dict[str, Any] | None = None
+    discovery_error = ""
+    try:
+        from core.network.discovery import discovery_engine
+
+        found = discovery_engine.discover_local_devices() or []
+        raw_devices = [d.dict() if hasattr(d, "dict") else dict(d) for d in found]
+    except Exception as exc:
+        discovery_error = f"Local discovery unavailable: {type(exc).__name__}"
+    try:
+        from core.network.wifi_engine import wifi_engine
+
+        w = wifi_engine.get_wifi_intelligence()
+        wifi_info = w.dict() if w and hasattr(w, "dict") else (dict(w) if isinstance(w, dict) else None)
+    except Exception:
+        wifi_info = None
+
+    # Deduplicate by MAC (preferred) or IP
+    seen: set[str] = set()
+    devices: list[dict[str, Any]] = []
+    gateway_ip = ""
+    for d in raw_devices:
+        ip = str(d.get("ip_address") or d.get("ip") or "").strip()
+        mac = str(d.get("mac_address") or d.get("mac") or "").strip().lower()
+        key = mac or ip
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        name = str(d.get("hostname") or d.get("name") or ip or "Unknown device")
+        vendor = str(d.get("vendor") or d.get("manufacturer") or "")
+        dtype = _classify_device_icon(name, vendor, str(d.get("device_type") or ""))
+        if not gateway_ip and str(d.get("role") or "").lower() == "gateway":
+            gateway_ip = ip
+        devices.append(
+            {
+                "id": key,
+                "name": name,
+                "ip": ip,
+                "mac": mac or "unavailable",
+                "manufacturer": vendor or "Unknown",
+                "device_type": dtype,
+                "status": str(d.get("status") or "observed"),
+                "interface": str(d.get("interface") or ""),
+                "first_seen": str(d.get("first_seen") or _utc()),
+                "last_seen": str(d.get("last_seen") or _utc()),
+            }
+        )
+
+    ap_node = {
+        "id": "access_point",
+        "label": (wifi_info.get("ssid") if wifi_info else None) or "Local Access Point",
+        "bssid": (wifi_info.get("bssid") if wifi_info else None) or "not reported",
+        "band": (wifi_info.get("band") if wifi_info else None) or "",
+        "channel": (wifi_info.get("channel") if wifi_info else None) or "",
+    }
+    router_node = {
+        "id": "router_gateway",
+        "label": "Authorized Gateway / Router",
+        "ip": gateway_ip or (wifi_info.get("gateway") if wifi_info else "") or "local gateway",
+    }
+    return {
+        "router": router_node,
+        "access_point": ap_node,
+        "devices": devices,
+        "device_count": len(devices),
+        "discovery_error": discovery_error,
+        "limitations": [
+            "Discovery is limited to the host's authorized local network scope.",
+            "Client isolation, randomized MAC addresses, and host firewalls can hide or obscure devices.",
+            "Wi-Fi/ARP discovery does not reveal a device's exact physical GPS location.",
+        ],
+        "timestamp": _utc(),
     }
