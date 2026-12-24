@@ -651,9 +651,9 @@
         '<label class="v4-row" style="font-size:12px;gap:6px;margin:6px 0"><input type="checkbox" id="v45SDevConsent" /> Device owner gave explicit consent</label>' +
         '<div class="v4-row"><button type="button" class="v4-btn primary" id="v45SDevAdd">Enroll Device</button><button type="button" class="v4-btn" id="v45SDevRefresh">Refresh</button></div>' +
         '<div id="v45SDevList" style="margin-top:8px"></div></div>' +
-        '<div class="v4-card" style="margin-top:10px"><b>Expiring Sharing Sessions</b>' +
+        '<div class="v4-card" style="margin-top:10px"><b>Request GPS Location (Consent Link)</b>' +
         '<div id="v45SSharePolicy" class="v4-note" style="margin-top:6px">Checking policy…</div>' +
-        '<div class="v4-row" style="margin-top:8px;gap:6px"><input id="v45SShareLabel" placeholder="Session label" style="flex:1" /><button type="button" class="v4-btn" id="v45SShareCreate">Create Session</button></div>' +
+        '<div class="v4-row" style="margin-top:8px;gap:6px"><input id="v45SShareLabel" placeholder="Session label (e.g. Field Phone)" style="flex:1" /><button type="button" class="v4-btn primary" id="v45SShareCreate">Request GPS Location</button></div>' +
         '<div id="v45SShareList" style="margin-top:8px"></div></div>' +
         '</div>'
       );
@@ -693,10 +693,34 @@
           var srows = ses.sessions || [];
           setHtml(root, "#v45SShareList", srows.length
             ? srows.map(function (s) {
-              return '<div class="v45-device-item"><div><b>' + esc(s.label) + '</b> <span class="v45-fresh-pill ' + (s.active ? "reported" : "revoked") + '">' + (s.active ? "active" : "ended") + '</span><br><span class="v4-note">Expires ' + esc(String(s.expires_at).slice(0, 19).replace("T", " ")) + '</span></div>' +
-                (s.active ? '<button type="button" class="v4-btn ghost" data-s-revoke-ses="' + esc(s.session_id) + '">Revoke</button>' : "") + "</div>";
+              var hasLoc = s.last_lat !== null && s.last_lat !== undefined && s.last_lon !== null && s.last_lon !== undefined;
+              return '<div class="v45-device-item"><div><b>' + esc(s.label) + '</b> <span class="v45-fresh-pill ' + (hasLoc ? "reported" : s.active ? "" : "revoked") + '">' + (hasLoc ? "shared" : s.active ? "awaiting" : "ended") + '</span><br>' +
+                '<span class="v4-note">' + (hasLoc ? (Number(s.last_lat).toFixed(5) + ", " + Number(s.last_lon).toFixed(5) + (s.last_accuracy_m ? " (±" + Math.round(s.last_accuracy_m) + "m)" : "")) : ("Expires " + esc(String(s.expires_at).slice(0, 19).replace("T", " ")))) + '</span></div>' +
+                '<div class="v4-row" style="gap:4px">' +
+                (hasLoc ? '<button type="button" class="v4-btn primary" data-s-plot-ses="' + esc(s.session_id) + '" style="padding:2px 7px;font-size:11px">Plot</button>' : "") +
+                (s.active ? '<button type="button" class="v4-btn ghost" data-s-revoke-ses="' + esc(s.session_id) + '">Revoke</button>' : "") + "</div></div>";
             }).join("")
             : '<div class="v4-note">No active sharing sessions.</div>');
+          el(root, "#v45SShareList").querySelectorAll("[data-s-plot-ses]").forEach(function (btn) {
+            btn.onclick = function () {
+              var match = srows.find(function (x) { return x.session_id === btn.dataset.sPlotSes; });
+              if (!match) return;
+              var lat = Number(match.last_lat);
+              var lon = Number(match.last_lon);
+              var acc = match.last_accuracy_m ? Number(match.last_accuracy_m) : null;
+              NS.addMarker("unverified", [lat, lon], "Shared Mobile GPS · " + match.label, acc, {
+                replace_key: "shared_" + match.session_id,
+                source_type: "shared_mobile_gps",
+                source_provider: "Consent-based mobile sharing",
+                geographic_precision: acc ? "device-reported (±" + Math.round(acc) + " m)" : "device-reported",
+                verification_status: "Voluntarily shared (explicit consent)",
+                observed_at: match.last_reported_at || new Date().toISOString(),
+                inspector_tab: "phone",
+                layer_key: "shared",
+              });
+              if (typeof NS.fitMapToAccuracy === "function") NS.fitMapToAccuracy([lat, lon], acc);
+            };
+          });
           el(root, "#v45SShareList").querySelectorAll("[data-s-revoke-ses]").forEach(function (btn) {
             btn.onclick = async function () {
               try {

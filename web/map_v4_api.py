@@ -2228,3 +2228,60 @@ def get_network_topology(response: Response) -> dict[str, Any]:
         ],
         "timestamp": _utc(),
     }
+
+
+class SharingSubmitRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=16, max_length=128)
+    consent: bool = False
+    declined: bool = False
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    accuracy_meters: float | None = Field(default=None, gt=0.0, le=500_000.0)
+
+
+@map_router.post("/mobile-geo/sessions/{session_id}/submit")
+def submit_sharing_session(session_id: str, body: SharingSubmitRequest, response: Response) -> dict[str, Any]:
+    """Single-use consent-based location submission from a mobile browser."""
+    _no_store(response)
+    _ensure_schema()
+    now = _utc()
+    token_hash = hashlib.sha256(body.token.encode("utf-8")).hexdigest()
+    with _connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM v45_sharing_sessions WHERE session_id = ?",
+            (session_id,),
+        ).fetchone()
+        if not row:
+            raise _error("SESSION_NOT_FOUND", "Sharing session not found.", 404)
+        if row["token_hash"] != token_hash:
+            raise _error("INVALID_TOKEN", "Invalid sharing token.", 403)
+        if row["revoked"]:
+            raise _error("SESSION_REVOKED", "This sharing session was revoked.", 410)
+        if str(row["expires_at"]) <= now:
+            raise _error("SESSION_EXPIRED", "This sharing session has expired.", 410)
+        if row["approved"]:
+            raise _error("ALREADY_SUBMITTED", "Location has already been shared for this single-use link.", 409)
+        if body.declined:
+            conn.execute("UPDATE v45_sharing_sessions SET revoked = 1 WHERE session_id = ?", (session_id,))
+            conn.commit()
+            return {"session_id": session_id, "declined": True, "note": "Location sharing declined."}
+        if not body.consent or body.latitude is None or body.longitude is None:
+            raise _error("CONSENT_REQUIRED", "Explicit consent and valid coordinates are required.", 403)
+        conn.execute(
+            """
+            UPDATE v45_sharing_sessions
+            SET approved = 1, last_lat = ?, last_lon = ?, last_accuracy_m = ?, last_reported_at = ?
+            WHERE session_id = ?
+            """,
+            (body.latitude, body.longitude, body.accuracy_meters, now, session_id),
+        )
+        conn.commit()
+    return {
+        "session_id": session_id,
+        "shared": True,
+        "latitude": body.latitude,
+        "longitude": body.longitude,
+        "accuracy_meters": body.accuracy_meters,
+        "reported_at": now,
+    }
