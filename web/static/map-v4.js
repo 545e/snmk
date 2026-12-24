@@ -553,6 +553,32 @@
     });
   }
 
+  var LOW_ACCURACY_THRESHOLD_M = 1000;
+  var GOOD_ACCURACY_TARGET_M = 50;
+  NS.LOW_ACCURACY_THRESHOLD_M = LOW_ACCURACY_THRESHOLD_M;
+  NS.GOOD_ACCURACY_TARGET_M = GOOD_ACCURACY_TARGET_M;
+
+  function fitMapToAccuracy(latlng, accuracy) {
+    if (!S.map) return;
+    var pt = Array.isArray(latlng) ? global.L.latLng(Number(latlng[0]), Number(latlng[1])) : latlng;
+    if (!pt || !isFinite(pt.lat) || !isFinite(pt.lng)) return;
+    if (typeof accuracy === "number" && isFinite(accuracy) && accuracy > 0) {
+      var dLat = accuracy / 111320;
+      var cosLat = Math.max(0.1, Math.cos((pt.lat * Math.PI) / 180));
+      var dLng = accuracy / (111320 * cosLat);
+      var bounds = global.L.latLngBounds(
+        [Math.max(-85, pt.lat - dLat), Math.max(-180, pt.lng - dLng)],
+        [Math.min(85, pt.lat + dLat), Math.min(180, pt.lng + dLng)]
+      );
+      var capZoom = accuracy > LOW_ACCURACY_THRESHOLD_M ? 11 : accuracy > 150 ? 14 : 16;
+      S.map.fitBounds(bounds, { padding: [36, 36], maxZoom: capZoom, animate: false });
+      return;
+    }
+    // No accuracy supplied — do not zoom to misleading street-level
+    S.map.setView(pt, 10);
+  }
+  NS.fitMapToAccuracy = fitMapToAccuracy;
+
   function requestDeviceLocation(button) {
     if (!navigator.geolocation) {
       toast("This browser has no geolocation support. Enter coordinates instead.");
@@ -563,32 +589,38 @@
       function (position) {
         if (button) button.disabled = false;
         var latlng = [position.coords.latitude, position.coords.longitude];
-        var accuracy = position.coords.accuracy || null;
-        addMarker("my_location", latlng, "My device location", accuracy, {
+        var accuracy = (typeof position.coords.accuracy === "number" && isFinite(position.coords.accuracy)) ? position.coords.accuracy : null;
+        var isLowAcc = accuracy !== null && accuracy > LOW_ACCURACY_THRESHOLD_M;
+        var lim = isLowAcc
+          ? "LOW ACCURACY — EXACT POSITION UNAVAILABLE. Browser/OS returned a coarse " + formatAccuracy(accuracy) + " estimate (not a building-level GPS fix). Never substituted with IP geolocation."
+          : "Reflects browser/device position only — separate from ISP, Wi-Fi, phone metadata, and FastAPI server location.";
+        addMarker("my_location", latlng, isLowAcc ? "Device location (low accuracy)" : "My device location", accuracy, {
           replace_key: "browser_device_location",
           source_type: "browser_geolocation",
           source_provider: "Browser Geolocation API",
-          geographic_precision: accuracy && accuracy < 100 ? "device-level" : "approximate device area",
-          verification_status: "Browser-reported (explicit permission)",
+          geographic_precision: isLowAcc ? "LOW ACCURACY (" + formatAccuracy(accuracy) + ")" : (accuracy && accuracy < 100 ? "device-level GPS" : "approximate device area"),
+          verification_status: isLowAcc ? "LOW ACCURACY — EXACT POSITION UNAVAILABLE" : "Browser-reported (explicit permission)",
           confidence_description: accuracy ? "Provider-supplied radius " + formatAccuracy(accuracy) : "No accuracy supplied",
-          inspector_tab: "location",
+          observed_at: new Date(position.timestamp || Date.now()).toISOString(),
+          inspector_tab: "phone",
           layer_key: "my_location",
-          limitations: "Reflects browser/device position only — separate from ISP and FastAPI server location.",
+          limitations: lim,
         });
-        if (S.map) {
-          var zoom = accuracy && accuracy < 120 ? 16 : accuracy && accuracy < 1200 ? 14 : 12;
-          S.map.setView(latlng, zoom);
-        }
-        toast("Device location plotted" + (accuracy ? " · accuracy " + formatAccuracy(accuracy) : "") + ". Only this request was made.");
+        fitMapToAccuracy(latlng, accuracy);
+        toast(
+          isLowAcc
+            ? "LOW ACCURACY — EXACT POSITION UNAVAILABLE (" + formatAccuracy(accuracy) + "). Map fitted to full uncertainty circle."
+            : "Device location plotted" + (accuracy ? " · accuracy " + formatAccuracy(accuracy) : "") + "."
+        );
       },
       function (error) {
         if (button) button.disabled = false;
         var reason = error && error.code === 1 ? "Permission denied"
           : error && error.code === 2 ? "Position unavailable"
-          : error && error.code === 3 ? "Request timed out" : "Location failed";
-        toast(reason + ". You can still enter coordinates manually.");
+          : error && error.code === 3 ? "Request timed out (30s)" : "Location failed";
+        toast(reason + ". Device GPS was NOT replaced with IP geolocation.");
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+      { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
     );
   }
   NS.requestDeviceLocation = requestDeviceLocation;
@@ -717,16 +749,41 @@
     var layers = caps.layers || {};
     if (key === "satellite" || key === "hybrid") {
       if (!layers.satellite || !urls.satellite) return null;
-      return global.L.tileLayer(urls.satellite, { maxZoom: 19, attribution: esc(caps.attribution || "") });
+      return global.L.tileLayer(urls.satellite, {
+        maxZoom: 20,
+        maxNativeZoom: 19,
+        tileSize: 256,
+        detectRetina: true,
+        noWrap: true,
+        crossOrigin: true,
+        attribution: esc(caps.attribution || "MapTiler / licensed satellite provider"),
+      });
     }
     if (key === "terrain") {
       if (!layers.terrain || !urls.terrain) return null;
-      return global.L.tileLayer(urls.terrain, { maxZoom: 17, attribution: esc(caps.attribution || "") });
+      return global.L.tileLayer(urls.terrain, {
+        maxZoom: 19,
+        maxNativeZoom: 17,
+        tileSize: 256,
+        detectRetina: true,
+        noWrap: true,
+        crossOrigin: true,
+        attribution: esc(caps.attribution || ""),
+      });
     }
     var street = urls.street || (caps.osm_default === false ? "" : OSM);
     if (!street) return null;
     var className = key === "dark" ? "v4-tiles-dark" : key === "light" ? "v4-tiles-light" : "";
-    return global.L.tileLayer(street, { maxZoom: 19, noWrap: true, className: className, attribution: esc(caps.attribution || "OpenStreetMap contributors") });
+    return global.L.tileLayer(street, {
+      maxZoom: 20,
+      maxNativeZoom: 19,
+      tileSize: 256,
+      detectRetina: true,
+      noWrap: true,
+      crossOrigin: true,
+      className: className,
+      attribution: esc(caps.attribution || "OpenStreetMap contributors"),
+    });
   }
 
   function applyLayer(key) {
