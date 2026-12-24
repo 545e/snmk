@@ -46,6 +46,10 @@ def test_integration_dashboard(tmp_path):
         assert not calls
         page.click("#snmk46 > summary")
         page.wait_for_selector("tbody td")
+        assert page.locator("#snmk46 svg[aria-hidden=true]").count() == 4
+        assert page.locator("[data-refresh]").evaluate(
+            "btn => getComputedStyle(btn.parentElement).display"
+        ) == "flex"
         assert "Email" in page.inner_text("[data-error]")
         assert "Available" in page.inner_text("[data-health]")
         page.click('[data-group="Configured"]')
@@ -68,10 +72,23 @@ def test_integration_dashboard(tmp_path):
         page.get_by_role("button", name="Measure").click()
         assert "90°" in page.inner_text("[data-distance]")
         assert sorted(calls) == ["health", "providers", "status"]
+        page.fill("[data-from]", "0,0")
+        page.fill("[data-to]", "1,0")
+        page.get_by_role("button", name="Measure").click()
+        assert "bearing 0°" in page.inner_text("[data-distance]")
+        axe = STATIC.parents[1] / "frontend/node_modules/axe-core/axe.min.js"
+        if axe.exists():
+            page.add_script_tag(path=axe)
         for width, theme in [(320, "dark"), (1280, "light")]:
             page.set_viewport_size({"width": width, "height": 900})
             page.evaluate("t => document.documentElement.dataset.theme=t", theme)
             assert page.evaluate("document.body.scrollWidth <= innerWidth")
+            if axe.exists():
+                violations = page.evaluate("""async () => {
+                    const report = await axe.run(document.querySelector("#snmk46"));
+                    return report.violations.map(v => [v.id, v.nodes.map(n => n.target)]);
+                }""")
+                assert not violations
         assert not errors
         browser.close()
 
