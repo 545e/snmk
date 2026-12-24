@@ -32,6 +32,7 @@ def _patch(monkeypatch, payload=None, error=None):
 
 
 def test_running_instance_is_reused(monkeypatch):
+    monkeypatch.setattr(launcher, "dashboard_matches", lambda port: port == 8001)
     _patch(monkeypatch, payload={"app": "SNMK", "status": "HEALTHY"})
     assert launcher.find_running_instance(8001) == 8001
 

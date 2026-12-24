@@ -5,6 +5,8 @@ Execute this script to start the background Web UI on http://127.0.0.1:8000
 Automatically opens browser and manages port conflicts.
 """
 
+from http.client import HTTPConnection, HTTPException
+from pathlib import Path
 import logging
 import sys
 import os
@@ -43,8 +45,28 @@ def find_available_port(start_port: int = 8000, max_attempts: int = 10, host: st
             return p
     raise RuntimeError(f"No free port found from {start_port} to {min(65535, start_port + max_attempts - 1)}. Set SWA_PORT to a free port.")
 
+
+def dashboard_matches(port: int) -> bool:
+    """Compare raw static files. The root page rewrites asset URLs at runtime."""
+    static = Path(__file__).resolve().parent / "web" / "static"
+    # Direct loopback requests avoid proxies and never follow redirects.
+    connection = HTTPConnection("127.0.0.1", port, timeout=1.5)
+    try:
+        for name in ("index.html", "map-v4.js", "map-v4.css", "app.js"):
+            expected = (static / name).read_bytes()
+            connection.request("GET", "/static/" + name)
+            with connection.getresponse() as response:
+                if response.status != 200 or response.read(len(expected) + 1) != expected:
+                    return False
+        return True
+    except (HTTPException, OSError):
+        return False
+    finally:
+        connection.close()
+
+
 def find_running_instance(start_port: int = 8000, max_attempts: int = 10, host: str = "127.0.0.1") -> int | None:
-    """Returns the port of an already-running SNMK server, if any.
+    """Return the port of an SNMK server serving this dashboard and MAP build.
 
     Launching a second copy used to open a second dashboard on the next free
     port, which looked like "multiple screens" of the same application.
@@ -61,7 +83,9 @@ def find_running_instance(start_port: int = 8000, max_attempts: int = 10, host: 
                 if resp.status == 200:
                     payload = json.loads(resp.read().decode("utf-8", errors="replace"))
                     if str(payload.get("app", "")).upper() == "SNMK":
-                        return p
+                        if dashboard_matches(p):
+                            return p
+                        print(f"[i] Skipping SNMK on port {p}: dashboard or MAP files differ or could not be verified.")
         except Exception:
             continue
     return None
@@ -108,8 +132,8 @@ def open_browser(url: str, delay: float = 0.1):
 if __name__ == "__main__":
     banner = """
   ==============================================
-   SNMK — Autonomous Cybersecurity Platform
-   Autonomous Multi-Agent Pentesting Platform
+   SNMK — Authorized VAPT Platform
+   Assessment Dashboard and MAP V4
   ==============================================
     """
     print(banner)
