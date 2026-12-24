@@ -22,7 +22,10 @@ def test_map_workspace_keeps_the_approved_v45_shell_contract():
 
     # Mobile Number must remain the first, selected workspace.
     assert 'activeTab: "phone"' in controller
-    assert 'NS.panelOrder = ["phone", "email", "location", "wifi", "shared", "network", "file", "more"]' in panels
+    assert 'NS.panelOrder = ["phone", "email", "location", "wifi", "shared", "network", "flows", "file", "more"]' in panels
+    assert 'title: "Traffic Flows"' in panels
+    assert '/api/network/flows' in panels
+    assert ".v4-flow-table" in css
     assert 'title: "Mobile Number"' in panels
     assert 'data-mob-sub="gps"' in panels
     assert 'data-mob-sub="shared"' in panels
