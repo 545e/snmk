@@ -747,6 +747,7 @@
   NS.addMarker = addMarker;
 
   function clearMarkers() {
+    if (NS.clearMobileGPS) NS.clearMobileGPS();
     clearLocation();
     Object.keys(S.layerGroups).forEach(function (k) {
       if (S.layerGroups[k]) S.layerGroups[k].clearLayers();
@@ -1051,6 +1052,7 @@
   function selectTab(key, skipHistory) {
     if (!NS.panels[key]) return;
     if (S.activeTab === key && S.panelsBuilt) return;
+    if (key !== "phone" && NS.stopMobileGPS) NS.stopMobileGPS();
     S.activeTab = key;
     document.querySelectorAll("#v4Tabs [data-tab]").forEach(function (button) {
       var active = button.dataset.tab === key;
@@ -1293,6 +1295,7 @@
   }
 
   function setInspector(open) {
+    if (!open && NS.stopMobileGPS) NS.stopMobileGPS();
     var inspector = document.getElementById("v4Inspector");
     var toggle = document.getElementById("v4InspectorToggle");
     if (!inspector) return;

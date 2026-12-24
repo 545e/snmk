@@ -304,11 +304,30 @@
         '<div class="v4-field"><label for="v4PhoneRegion">Country</label><select id="v4PhoneRegion"><option value="IN">India (+91)</option></select></div>' +
         '<div class="v4-field"><label for="v4PhoneNumber">Number</label><input id="v4PhoneNumber" type="tel" inputmode="tel" maxlength="40" autocomplete="off" placeholder="+91 98765 43210 or local number" /></div>' +
         '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4PhoneGo">Analyze number</button><button type="button" class="v4-btn" id="v4PhoneCopy">Copy result</button><button type="button" class="v4-btn" id="v4PhoneClear">Clear</button></div>' +
+        '<details class="v4-gps" id="v4Gps"><summary>Mobile GPS · share or view a location</summary><div id="v4GpsBody"></div></details>' +
         '<div id="v4PhoneOut" aria-live="polite"></div>' +
         '<div class="v4-note">Device and Wi-Fi markers are separate map layers. This check does not locate a phone or identify its owner.</div>'
       );
     },
     bind: function (root) {
+      var gps = el(root, "#v4Gps");
+      var host = el(root, "#v4GpsBody");
+      gps.ontoggle = async function () {
+        if (!gps.open) {
+          if (NS.stopMobileGPS) NS.stopMobileGPS();
+          return;
+        }
+        if (host.dataset.loaded) return;
+        host.dataset.loaded = "1";
+        host.textContent = "Loading location controls…";
+        try {
+          var module = await import("./mobile-location.js");
+          module.mountGPS(host, NS);
+        } catch (error) {
+          delete host.dataset.loaded;
+          host.textContent = "Location controls unavailable. Close and reopen to retry.";
+        }
+      };
       var input = el(root, "#v4PhoneNumber");
       var region = el(root, "#v4PhoneRegion");
       var copy = el(root, "#v4PhoneCopy");
