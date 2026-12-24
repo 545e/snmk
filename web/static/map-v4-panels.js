@@ -1088,57 +1088,239 @@
   // -------------------------------------------------------------------------
   PANELS.email = {
     title: "Email",
-    footer: "Syntax only. No test message is sent and no mailbox is contacted.",
+    footer: "Email addresses are never treated as location evidence. HIBP requires explicit consent & key.",
     render: function () {
       return (
-        '<h2>Email</h2><p class="v4-lead">Syntax, domain normalization and mail-routing status.</p>' +
-        '<div class="v4-field"><label for="v4EmailAddress">Address</label><input id="v4EmailAddress" type="email" maxlength="320" autocomplete="off" placeholder="user@example.com" /></div>' +
-        '<div class="v4-field"><label for="v4DkimSelector">DKIM selector (optional, checked only with approved DNS access)</label><input id="v4DkimSelector" maxlength="63" placeholder="selector" /></div>' +
-        '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4EmailGo">Analyze email</button><button type="button" class="v4-btn" id="v4EmailClear">Clear</button></div>' +
+        '<div class="v4-row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">' +
+        '<h2 style="margin:0">Email Security &amp; Breach Monitor</h2>' +
+        '<span id="v45EmailModePill" class="v45-fresh-pill reported">FREE MODE</span>' +
+        '</div>' +
+        '<p class="v4-lead">Local syntax validation, smart typo suggestions (e.g. gamail.com), HIBP v3 breach checks, header/EML &amp; phishing review, and account protection checklist.</p>' +
+        '<div class="v4-field"><label for="v4EmailAddress">Email Address</label><input id="v4EmailAddress" type="email" maxlength="320" autocomplete="off" placeholder="user@example.com" /></div>' +
+        '<div id="v45EmailTypoBox" class="v45-low-acc-banner" hidden></div>' +
+        '<div class="v4-row" style="flex-wrap:wrap;gap:6px;margin:6px 0">' +
+        '<button type="button" class="v4-btn primary" id="v4EmailGo">Analyze Email</button>' +
+        '<button type="button" class="v4-btn" id="v45EmailBreachBtn">Check Breaches</button>' +
+        '<button type="button" class="v4-btn" id="v45EmailRptBtn" disabled>Export JSON</button>' +
+        '<button type="button" class="v4-btn ghost" id="v4EmailClear">Clear</button>' +
+        '</div>' +
+        '<div class="v4-card" style="margin:6px 0;font-size:11.5px">' +
+        '<label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;line-height:1.35"><input type="checkbox" id="v45EmailConsent" style="width:auto;flex:0 0 auto;margin-top:2px" /><span>Consent to send email to Have I Been Pwned (when API key is configured)</span></label>' +
+        '<label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;line-height:1.35;margin-top:6px"><input type="checkbox" id="v45EmailOwner" style="width:auto;flex:0 0 auto;margin-top:2px" /><span>I am authorized / own this email address</span></label>' +
+        '</div>' +
         '<div id="v4EmailOut" aria-live="polite"></div>' +
-        '<div class="v4-note">Mailbox existence and ownership are never inferred from syntax.</div>'
+        '<div id="v45EmailBreachOut" style="margin-top:8px" aria-live="polite"></div>' +
+        '<details class="v4-card" style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Header &amp; Phishing Awareness Analyzer</summary>' +
+        '<textarea id="v45EmailHdrInput" rows="3" placeholder="Paste raw email headers or message text (read-only local check)…" style="width:100%;box-sizing:border-box;margin-top:6px;background:#06112b;color:#f4f8ff;border:1px solid #2a5682;border-radius:6px;padding:6px"></textarea>' +
+        '<div class="v4-row" style="margin-top:6px;gap:6px;flex-wrap:wrap">' +
+        '<button type="button" class="v4-btn" id="v45EmailHdrBtn">Analyze Headers</button>' +
+        '<button type="button" class="v4-btn" id="v45EmailPhishBtn">Check Phishing Signs</button>' +
+        '<label class="v4-btn ghost" style="cursor:pointer">Upload .eml<input type="file" id="v45EmailEmlInput" accept=".eml,message/rfc822" hidden /></label>' +
+        '</div><div id="v45EmailHdrOut" style="margin-top:6px"></div></details>' +
+        '<details class="v4-card" style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Account Protection Checklist <span id="v45ChkPct" class="v4-note">(0%)</span></summary>' +
+        '<div id="v45EmailChecklist" style="margin-top:6px"></div></details>' +
+        '<div class="v4-note" style="margin-top:8px">Official breach portal (no email sent in URL): <a href="https://haveibeenpwned.com/" target="_blank" rel="noopener noreferrer" style="color:#00daff">Have I Been Pwned</a> · <button type="button" class="v4-btn ghost" id="v45EmailKeysBtn" style="padding:2px 6px;font-size:11px">Configure API Key</button></div>'
       );
     },
     bind: function (root) {
+      var lastReport = null;
+      var typoBox = el(root, "#v45EmailTypoBox");
+      var addrInput = el(root, "#v4EmailAddress");
+      var rptBtn = el(root, "#v45EmailRptBtn");
+      var chkBox = el(root, "#v45EmailChecklist");
+      var chkPct = el(root, "#v45ChkPct");
+
+      var keysBtn = el(root, "#v45EmailKeysBtn");
+      if (keysBtn) keysBtn.onclick = function () {
+        if (typeof window.navToView === "function") window.navToView("api_keys");
+      };
+
+      var loadEmailMode = async function () {
+        var pill = el(root, "#v45EmailModePill");
+        if (!pill) return;
+        try {
+          var st = await api("/api/email-security/status");
+          var apiOn = st.hibp_status === "CONFIGURED";
+          pill.textContent = apiOn ? "API MODE" : "FREE MODE";
+          pill.className = "v45-fresh-pill " + (apiOn ? "reported" : "");
+          pill.title = apiOn ? "HIBP API key configured" : "Free local mode active — no API key required";
+        } catch (e) { /* keep FREE MODE */ }
+      };
+      loadEmailMode();
+
+      var emlInput = el(root, "#v45EmailEmlInput");
+      if (emlInput) emlInput.onchange = async function () {
+        var f = emlInput.files && emlInput.files[0];
+        if (!f) return;
+        setHtml(root, "#v45EmailHdrOut", '<div class="v4-note">Inspecting .eml locally (read-only)…</div>');
+        try {
+          var fd = new FormData();
+          fd.append("file", f);
+          var res = await api("/api/email-security/eml/analyze", { method: "POST", body: fd });
+          var h = res.headers || {};
+          var att = (res.attachments || []).map(function (a) { return a.filename + " (" + a.size_bytes + " B)"; }).join(", ");
+          setHtml(root, "#v45EmailHdrOut", kv([
+            ["EML file", res.source_filename],
+            ["From", h.from],
+            ["Reply-To", h.reply_to],
+            ["SPF / DKIM / DMARC", (res.spf || "?") + " / " + (res.dkim || "?") + " / " + (res.dmarc || "?")],
+            ["Attachments", att || "None"],
+          ]) + ((res.warnings || []).length ? '<div class="v4-warning" style="margin-top:4px">' + esc(res.warnings.join(" · ")) + "</div>" : "") +
+            '<div class="v4-note" style="margin-top:4px">' + esc(res.note || "") + "</div>");
+        } catch (err) {
+          showError(root, "#v45EmailHdrOut", err);
+        } finally {
+          emlInput.value = "";
+        }
+      };
+
+      var loadChecklist = async function () {
+        if (!chkBox) return;
+        try {
+          var data = await api("/api/email-security/checklist");
+          var items = data.items || [];
+          var renderPct = function () {
+            var checked = chkBox.querySelectorAll("input:checked").length;
+            if (chkPct) chkPct.textContent = "(" + (items.length ? Math.round((checked / items.length) * 100) : 0) + "% · " + checked + "/" + items.length + ")";
+          };
+          chkBox.innerHTML = items.map(function (it) {
+            return '<label style="display:flex;align-items:flex-start;gap:8px;font-size:11.5px;margin:4px 0;cursor:pointer;line-height:1.35"><input type="checkbox" data-chk-id="' + esc(it.id) + '" style="width:auto;flex:0 0 auto;margin-top:2px" /><span>' + esc(it.label) + "</span></label>";
+          }).join("");
+          chkBox.addEventListener("change", renderPct);
+          renderPct();
+        } catch (e) { chkBox.textContent = "Checklist unavailable."; }
+      };
+      loadChecklist();
+
       el(root, "#v4EmailGo").onclick = async function () {
-        var address = el(root, "#v4EmailAddress").value.trim();
+        var address = addrInput.value.trim();
         if (!address) return;
         busy(el(root, "#v4EmailGo"), true);
+        if (typoBox) { typoBox.hidden = true; typoBox.innerHTML = ""; }
         try {
-          // Reuse the pre-existing compatibility route; wrap its payload in
-          // the V4 display envelope on the client.
-          var d = await api("/api/map/email/validate", { body: { address: address } });
-          var env = {
-            module: "email",
-            source: "local syntax validation",
-            collected_at_utc: new Date().toISOString(),
-            verification: "syntax only",
-            confidence_basis: "email-validator",
-            precision: "domain",
-            privacy_class: "personal-data",
-            warnings: ["Mailbox existence and ownership are not checked."],
-            data: d,
-          };
-          remember(env);
-          var routing =
-            '<div class="v4-card"><h3 style="margin-top:0">Mail routing</h3>' +
-            '<div class="v4-timeline"><ul class="v4-timeline">' +
-            "<li><b>Sender</b>local input, masked " + esc(d.masked || "") + "</li>" +
-            "<li><b>Domain</b>" + esc(d.domain || "") + " · " + esc(d.ascii || "") + " · " + (d.international ? "SMTPUTF8 required" : "ASCII only") + "</li>" +
-            "<li><b>MX records</b>" + badge("unavailable") + " not queried in this build</li>" +
-            "<li><b>SPF / DMARC / DKIM</b>" + badge("unavailable") + " requires approved DNS access</li>" +
-            "<li><b>Mailbox</b>" + badge("unavailable") + " existence and ownership unknown</li>" +
-            "</ul></div></div>";
-          setHtml(root, "#v4EmailOut", resultCard(env, routing));
-        } catch (error) {
-          showError(root, "#v4EmailOut", error);
+          var v = await api("/api/email-security/validate", { body: { email: address } });
+          lastReport = { email: address, status: v.status, breaches: [], recommendations: [] };
+          if (rptBtn) rptBtn.disabled = false;
+          if (v.typo_suggestion && typoBox) {
+            var sugg = v.typo_suggestion.suggested_domain;
+            var localPart = address.split("@")[0] || "";
+            typoBox.hidden = false;
+            typoBox.innerHTML = '<b>' + esc(v.typo_suggestion.message) + '</b><br>' +
+              '<span style="font-size:11px">' + esc(v.typo_suggestion.note) + '</span>' +
+              '<div class="v4-row" style="margin-top:6px;gap:6px">' +
+              '<button type="button" class="v4-btn primary" id="v45TypoUse" style="padding:2px 8px;font-size:11px">Use ' + esc(sugg) + '</button>' +
+              '<button type="button" class="v4-btn ghost" id="v45TypoKeep" style="padding:2px 8px;font-size:11px">Keep original</button></div>';
+            var useBtn = el(typoBox, "#v45TypoUse");
+            if (useBtn) useBtn.onclick = function () { addrInput.value = localPart + "@" + sugg; typoBox.hidden = true; el(root, "#v4EmailGo").click(); };
+            var keepBtn = el(typoBox, "#v45TypoKeep");
+            if (keepBtn) keepBtn.onclick = function () { typoBox.hidden = true; };
+          }
+          var html = '<div class="v4-card"><b>Validation Overview</b>' + kv([
+            ["Status", v.status],
+            ["Masked email", v.masked_email || "—"],
+            ["Domain", v.domain || "—"],
+            ["ASCII domain", v.normalized_domain || "—"],
+            ["Provider", v.recognized_provider || "Unknown"],
+            ["Domain security", v.domain_status || "DOMAIN_NOT_CHECKED"],
+            ["Ownership", v.ownership_status || "OWNERSHIP_UNVERIFIED"],
+            ["Breach lookup", v.breach_status || "NOT_CHECKED"],
+            ["Source", v.source || "local"],
+          ]) + (v.reason ? '<div class="v4-error" style="margin-top:6px">' + esc(v.reason) + "</div>" : "") +
+            '<div class="v4-note" style="margin-top:6px">' + esc(v.limitations || "") + "</div></div>";
+          setHtml(root, "#v4EmailOut", html);
+        } catch (err) {
+          showError(root, "#v4EmailOut", err);
         } finally {
           busy(el(root, "#v4EmailGo"), false);
         }
       };
+
+      el(root, "#v45EmailBreachBtn").onclick = async function () {
+        var address = addrInput.value.trim();
+        if (!address) { NS.toast("Enter an email address first."); return; }
+        var consent = !!el(root, "#v45EmailConsent").checked;
+        var owner = !!el(root, "#v45EmailOwner").checked;
+        busy(el(root, "#v45EmailBreachBtn"), true);
+        try {
+          var res = await api("/api/email-security/check-breaches", {
+            body: { email: address, consent: consent, ownership_verified: owner },
+          });
+          lastReport = Object.assign({ email: address }, res);
+          if (rptBtn) rptBtn.disabled = false;
+          if (res.status === "NOT_CONFIGURED") {
+            setHtml(root, "#v45EmailBreachOut", '<div class="v4-card"><b>Have I Been Pwned</b> ' + badge("unavailable") +
+              '<p class="v4-note" style="margin:6px 0">' + esc(res.message) + '</p>' +
+              '<div class="v4-row" style="gap:6px;flex-wrap:wrap">' +
+              '<a class="v4-btn primary" href="https://haveibeenpwned.com/" target="_blank" rel="noopener noreferrer">Check on Have I Been Pwned</a>' +
+              '<button type="button" class="v4-btn" data-open-keys>Configure API Key</button></div></div>');
+            var okBtn = el(root, "[data-open-keys]");
+            if (okBtn) okBtn.onclick = function () { if (typeof window.navToView === "function") window.navToView("api_keys"); };
+            return;
+          }
+          var bList = res.breaches || [];
+          var pr = res.priority || {};
+          var html = '<div class="v4-card"><b>Breach Check: ' + esc(res.status) + '</b>' +
+            (res.message ? '<div class="v4-note" style="margin-top:4px">' + esc(res.message) + "</div>" : "") +
+            (pr.priority ? '<div style="margin-top:6px">Priority: <span class="v45-fresh-pill ' + (pr.priority === "URGENT" || pr.priority === "HIGH" ? "revoked" : "") + '">' + esc(pr.priority) + "</span></div>" : "") +
+            (bList.length ? bList.map(function (b) {
+              return '<div class="v45-device-item" style="display:block;margin-top:6px"><b>' + esc(b.title) + '</b> (' + esc(b.breach_date || "date unknown") + ')<br>' +
+                '<span class="v4-note">' + esc((b.data_classes || []).join(", ")) + '</span></div>';
+            }).join("") : "") + "</div>";
+          setHtml(root, "#v45EmailBreachOut", html);
+        } catch (err) {
+          showError(root, "#v45EmailBreachOut", err);
+        } finally {
+          busy(el(root, "#v45EmailBreachBtn"), false);
+        }
+      };
+
+      el(root, "#v45EmailHdrBtn").onclick = async function () {
+        var text = (el(root, "#v45EmailHdrInput").value || "").trim();
+        if (!text) return;
+        try {
+          var res = await api("/api/email-security/analyze-headers", { body: { headers: text } });
+          var h = res.headers || {};
+          setHtml(root, "#v45EmailHdrOut", kv([
+            ["From", h.from], ["Reply-To", h.reply_to], ["SPF", res.spf], ["DKIM", res.dkim], ["DMARC", res.dmarc],
+          ]) + ((res.warnings || []).length ? '<div class="v4-warning" style="margin-top:4px">' + esc(res.warnings.join(" · ")) + "</div>" : ""));
+        } catch (err) { showError(root, "#v45EmailHdrOut", err); }
+      };
+
+      el(root, "#v45EmailPhishBtn").onclick = async function () {
+        var text = (el(root, "#v45EmailHdrInput").value || "").trim();
+        if (!text) return;
+        try {
+          var res = await api("/api/email-security/phishing-check", { body: { message: text } });
+          var inds = res.indicators || [];
+          setHtml(root, "#v45EmailHdrOut", inds.length
+            ? inds.map(function (i) { return '<div class="v4-warning" style="margin-top:4px"><b>' + esc(i.code) + ":</b> " + esc(i.description) + "</div>"; }).join("")
+            : '<div class="v4-note">No common phishing cues detected (not a guarantee of safety).</div>');
+        } catch (err) { showError(root, "#v45EmailHdrOut", err); }
+      };
+
+      if (rptBtn) rptBtn.onclick = async function () {
+        if (!lastReport) return;
+        try {
+          var r = await api("/api/email-security/report", { body: { format: "json", payload: lastReport } });
+          var blob = new Blob([JSON.stringify(r.content, null, 2)], { type: "application/json" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = (r.report_id || "snmk-email-report") + ".json";
+          a.click();
+          URL.revokeObjectURL(url);
+          NS.toast("Privacy-safe report exported.");
+        } catch (err) { NS.toast(err.message || "Export failed"); }
+      };
+
       el(root, "#v4EmailClear").onclick = function () {
-        el(root, "#v4EmailAddress").value = "";
+        addrInput.value = "";
+        lastReport = null;
+        if (rptBtn) rptBtn.disabled = true;
+        if (typoBox) { typoBox.hidden = true; typoBox.innerHTML = ""; }
         setHtml(root, "#v4EmailOut", "");
+        setHtml(root, "#v45EmailBreachOut", "");
+        setHtml(root, "#v45EmailHdrOut", "");
       };
     },
   };
