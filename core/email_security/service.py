@@ -419,8 +419,7 @@ async def check_hibp_breaches(
     try:
         async with httpx.AsyncClient(base_url="https://haveibeenpwned.com", timeout=timeout) as client:
             res = await client.get(
-                f"/api/v3/breachedaccount/{encoded}",
-                params={"truncateResponse": "false"},
+                f"/api/v3/breachedaccount/{encoded}?truncateResponse=false",
                 headers=headers,
             )
     except Exception:
