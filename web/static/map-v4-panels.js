@@ -1282,11 +1282,13 @@
           var bList = res.breaches || [];
           var pr = res.priority || {};
           var html = '<div class="v4-card"><b>Breach Check: ' + esc(res.status) + '</b>' +
+            (res.masked_email ? '<div class="v4-note" style="margin-top:4px">Email: ' + esc(res.masked_email) + "</div>" : "") +
             (res.message ? '<div class="v4-note" style="margin-top:4px">' + esc(res.message) + "</div>" : "") +
             (pr.priority ? '<div style="margin-top:6px">Priority: <span class="v45-fresh-pill ' + (pr.priority === "URGENT" || pr.priority === "HIGH" ? "revoked" : "") + '">' + esc(pr.priority) + "</span></div>" : "") +
             (bList.length ? bList.map(function (b) {
-              return '<div class="v45-device-item" style="display:block;margin-top:6px"><b>' + esc(b.title) + '</b> (' + esc(b.breach_date || "date unknown") + ')<br>' +
-                '<span class="v4-note">' + esc((b.data_classes || []).join(", ")) + '</span></div>';
+              return '<div class="v45-device-item" style="display:block;margin-top:6px"><b>' + esc(b.name || b.title || "Unknown breach") + '</b><br>' +
+                '<span class="v4-note">Breach date: ' + esc(b.breach_date || "unknown") + ' · Added: ' + esc(b.added_date || "unknown") + ' · Modified: ' + esc(b.modified_date || "unknown") + '</span><br>' +
+                '<span class="v4-note">Exposed data: ' + esc((b.data_classes || []).join(", ") || "not reported") + '</span></div>';
             }).join("") : "") + "</div>";
           setHtml(root, "#v45EmailBreachOut", html);
         } catch (err) {
