@@ -336,3 +336,185 @@ h3 {
 .swa-view {
   min-width: 0;
 }
+
+/* ==========================================================================
+   Layout owner (V4.1 dashboard regression fix)
+
+   Root cause of the sidebar-to-content gap: .swa-viewport already pads
+   the content area (24px/28px in styles.css), and the nested
+   .app-container added a SECOND 24px/28px padding plus
+   max-width: 1520px with margin: 0 auto. The sidebar width was therefore
+   not the only offset: content started 56px after the sidebar at
+   <=1536px, and 112px+ at 1920px where the 1520px cap kicked in and the
+   box was auto-centred inside the already-padded viewport.
+   Fix: exactly one spacing owner (.swa-viewport, 20px inline) and a
+   neutral inner container. This applies to every view inside the
+   container, not just the dashboard.
+   ========================================================================== */
+.swa-viewport {
+  padding: 20px 20px 40px;
+}
+
+.swa-viewport .app-container {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  width: auto;
+}
+
+/* The dashboard responsive rules in snmk-enhance.css are written as
+   @container overview queries, but no ancestor carried that container
+   name, so they never matched (KPI grid, launch row and profile pills
+   kept their desktop layout at narrow widths). Name the dashboard as
+   the overview container so those rules actually apply. */
+#viewDashboard {
+  container-type: inline-size;
+  container-name: overview;
+}
+
+/* Tables scroll inside their wrap; the wrap and card must be allowed to
+   shrink below their content instead of pushing the card wider. */
+.swa-table-card,
+.swa-table-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.swa-tools-activity-grid > * {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .swa-tools-activity-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Header controls may shrink/wrap inside the topbar instead of extending
+   past it. Wrapping itself stays governed by the existing <=1250px rule
+   in snmk-enhance.css; do not force it at desktop widths. */
+.swa-topbar,
+.swa-topbar-right,
+.swa-topbar-left {
+  min-width: 0;
+}
+
+/* ==========================================================================
+   V4.1 layout correction (2026-12-24)
+   - Sidebar width token is defined on .swa-app-layout in styles.css
+     (--swa-sidebar-w); use it here so there is one width definition.
+   - Brand block (title + badge) overflowed the fixed 64px sidebar
+     header and was clipped at the top; let the header size to content.
+   - Empty .swa-topbar-center reserved up to ~308px; release it.
+   - Topbar wraps from 1520px down (was 1250px) so selects keep readable
+     labels instead of collapsing to clipped icons at 1280-1520px.
+   - Mobile viewport padding is 16/14px (the 20px desktop rule above
+     previously overrode the mobile rule in styles.css).
+   ========================================================================== */
+.swa-sidebar {
+  width: var(--swa-sidebar-w, 232px);
+  min-width: var(--swa-sidebar-w, 232px);
+}
+
+.swa-sidebar-header {
+  height: auto;
+  min-height: 64px;
+  padding: 8px 16px;
+  box-sizing: border-box;
+}
+
+.swa-sidebar-brand {
+  padding: 0;
+  min-width: 0;
+}
+
+.swa-sidebar-brand .brand-title {
+  line-height: 1.2;
+}
+
+.swa-topbar-center {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+
+@media (max-width: 1520px) {
+  .swa-topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 64px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    row-gap: 6px;
+  }
+  .swa-topbar-right {
+    flex-wrap: wrap;
+  }
+  .swa-topbar-select-wrap {
+    flex: 0 1 auto;
+    max-width: none;
+  }
+  .swa-topbar-select {
+    max-width: none;
+  }
+}
+
+/* Collapsed sidebar: labels must hide/clip inside the 64px box instead
+   of spilling over the main content (no hiding rules existed before). */
+body.sidebar-collapsed .swa-sidebar,
+.swa-sidebar.collapsed,
+.swa-sidebar.is-collapsed {
+  overflow: hidden;
+}
+body.sidebar-collapsed .swa-sidebar .brand-title,
+body.sidebar-collapsed .swa-sidebar .brand-badge,
+body.sidebar-collapsed .swa-sidebar .swa-sidebar-group-title,
+body.sidebar-collapsed .swa-sidebar .swa-sidebar-link > span,
+body.sidebar-collapsed .swa-sidebar .swa-engine-status > span:last-child,
+.swa-sidebar.collapsed .brand-title,
+.swa-sidebar.collapsed .brand-badge,
+.swa-sidebar.collapsed .swa-sidebar-group-title,
+.swa-sidebar.collapsed .swa-sidebar-link > span,
+.swa-sidebar.collapsed .swa-engine-status > span:last-child,
+.swa-sidebar.is-collapsed .brand-title,
+.swa-sidebar.is-collapsed .brand-badge,
+.swa-sidebar.is-collapsed .swa-sidebar-group-title,
+.swa-sidebar.is-collapsed .swa-sidebar-link > span,
+.swa-sidebar.is-collapsed .swa-engine-status > span:last-child {
+  display: none;
+}
+body.sidebar-collapsed .swa-sidebar .swa-sidebar-link,
+.swa-sidebar.collapsed .swa-sidebar-link,
+.swa-sidebar.is-collapsed .swa-sidebar-link {
+  justify-content: center;
+}
+body.sidebar-collapsed .swa-sidebar .swa-sidebar-header,
+.swa-sidebar.collapsed .swa-sidebar-header,
+.swa-sidebar.is-collapsed .swa-sidebar-header {
+  justify-content: center;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+@media (max-width: 768px) {
+  .swa-viewport {
+    padding: 16px 14px 32px;
+  }
+  .swa-topbar {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .swa-topbar-right {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+  .swa-topbar-select-wrap {
+    flex: 1 1 30%;
+    min-width: 0;
+  }
+  .swa-topbar-select {
+    width: 100%;
+    min-width: 0;
+  }
+}

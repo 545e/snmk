@@ -652,11 +652,15 @@ async function loadScans(triggerBtn) {
         const workforceTotal = agentRegistryTotal || allDiscoveredAgents.length || 0;
         if (elWfReg) elWfReg.textContent = workforceTotal;
         if (elWfInit) elWfInit.textContent = workforceTotal;
-        const busyAgents = Math.min(workforceTotal, activeCount * 3);
-        if (elWfBusy) elWfBusy.textContent = busyAgents;
-        if (elWfActive) elWfActive.textContent = Math.max(0, workforceTotal - busyAgents);
-        if (elWfFailed) elWfFailed.textContent = '0';
-        if (elWfUnavail) elWfUnavail.textContent = '0';
+        // Honest state (V4.1): the registry reports registered/available
+        // agents, not runtime busy/active/failed counts. Previously these
+        // were fabricated (busy = running scans x 3, failed = 0). Show
+        // "Not reported" until the registry exposes real runtime state.
+        const notReported = '\u2014';
+        if (elWfBusy) { elWfBusy.textContent = notReported; elWfBusy.title = 'Runtime state not reported by the agent registry'; }
+        if (elWfActive) { elWfActive.textContent = notReported; elWfActive.title = 'Runtime state not reported by the agent registry'; }
+        if (elWfFailed) { elWfFailed.textContent = notReported; elWfFailed.title = 'Runtime state not reported by the agent registry'; }
+        if (elWfUnavail) { elWfUnavail.textContent = notReported; elWfUnavail.title = 'Runtime state not reported by the agent registry'; }
 
         // Render Recent Assessments Table (#recentScansTableBody)
         const recentTbody = document.getElementById('recentScansTableBody');
@@ -9490,9 +9494,17 @@ async function loadGlobalContext(targetScanId) {
 
         const postureEl = document.getElementById('ctxPostureGrade');
         if (postureEl) {
-            postureEl.textContent = `Grade ${ctx.posture_grade} (${Math.round(ctx.posture_score)}/100)`;
-            postureEl.style.borderColor = ctx.posture_score >= 80 ? '#3fb950' : (ctx.posture_score >= 60 ? '#f0883e' : '#f85149');
-            postureEl.style.color = ctx.posture_score >= 80 ? '#3fb950' : (ctx.posture_score >= 60 ? '#f0883e' : '#f85149');
+            if (!Number(ctx.posture_total || 0)) {
+                postureEl.textContent = 'Not assessed';
+                postureEl.style.borderColor = '';
+                postureEl.style.color = '';
+                postureEl.title = 'No scored findings recorded; no grade claimed.';
+            } else {
+                postureEl.textContent = `Grade ${ctx.posture_grade} (${Math.round(ctx.posture_score)}/100)`;
+                postureEl.style.borderColor = ctx.posture_score >= 80 ? '#3fb950' : (ctx.posture_score >= 60 ? '#f0883e' : '#f85149');
+                postureEl.style.color = ctx.posture_score >= 80 ? '#3fb950' : (ctx.posture_score >= 60 ? '#f0883e' : '#f85149');
+                postureEl.title = '';
+            }
         }
 
         const apprEl = document.getElementById('ctxPendingApprovals');
@@ -15285,15 +15297,29 @@ function syncSocMetrics(targetScanId) {
             const med = canonicalCounts ? (canonicalCounts.MEDIUM || 0)
                 : uniqueFindings.filter(f => (f.severity || '').toLowerCase() === 'medium').length;
 
+            // Total must use the SAME scope as the severity counts above.
+            // Previously the total came from the deduplicated latest-scan
+            // page while crit/high/med came from the canonical global
+            // posture, rendering e.g. "5 Findings" beside "1 CRITICAL ·
+            // 11 HIGH" (12 severity findings inside a total of 5).
+            const canonicalCountTotal = canonicalCounts
+                ? Object.values(canonicalCounts).reduce((sum, n) => sum + (Number(n) || 0), 0)
+                : 0;
+            const scopeTotal = canonicalCounts
+                ? (Number(postureData && postureData.total) > 0
+                    ? Number(postureData.total)
+                    : canonicalCountTotal)
+                : uniqueFindings.length;
+
             const totalEl = document.getElementById('socKpiVulnsTotal');
-            if (totalEl) totalEl.innerHTML = `${uniqueFindings.length} <span class="soc-kpi-unit">${uniqueFindings.length === 1 ? 'Finding' : 'Findings'}</span>`;
+            if (totalEl) totalEl.innerHTML = `${scopeTotal} <span class="soc-kpi-unit">${scopeTotal === 1 ? 'Finding' : 'Findings'}</span>`;
 
             // Replace the static "Loading..." severity badge and the empty
             // distribution bars with the same deduplicated counts used above.
             const sevEl = document.getElementById('socKpiVulnsSeverity');
             if (sevEl) {
-                const totalUnique = uniqueFindings.length || 1;
-                if (uniqueFindings.length === 0) {
+                const totalUnique = scopeTotal || 1;
+                if (scopeTotal === 0) {
                     const globalTotal = Number((globalMetrics && globalMetrics.total_findings) || 0);
                     sevEl.className = 'sev-tag sev-low';
                     sevEl.textContent = globalTotal > 0
@@ -15307,11 +15333,11 @@ function syncSocMetrics(targetScanId) {
                     sevEl.textContent = `${high} HIGH · ${med} MEDIUM`;
                 } else {
                     sevEl.className = 'sev-tag sev-med';
-                    sevEl.textContent = `${med} MEDIUM · ${uniqueFindings.length - med} LOW`;
+                    sevEl.textContent = `${med} MEDIUM · ${Math.max(0, scopeTotal - med)} LOW`;
                 }
                 const highPct = ((crit + high) / totalUnique) * 100;
                 const medPct = (med / totalUnique) * 100;
-                const lowPct = (Math.max(0, uniqueFindings.length - crit - high - med) / totalUnique) * 100;
+                const lowPct = (Math.max(0, scopeTotal - crit - high - med) / totalUnique) * 100;
                 const bars = [
                     ['socKpiBarHigh', highPct, `${crit + high} critical/high findings`],
                     ['socKpiBarMed', medPct, `${med} medium findings`],
@@ -16769,6 +16795,15 @@ function renderThreatIntelligence(data) {
     const tableBody = document.getElementById('kcIndicatorsTableBody');
 
     if (healthGrid && data.providers) {
+        // Status styling follows the actual provider status; latency is
+        // shown only when measured (previously always green + 25ms).
+        const statusStyle = (s) => {
+            const v = String(s || '').toLowerCase();
+            if (/(healthy|operational|ok|active|online|connected)/.test(v)) return 'background: rgba(34, 197, 94, 0.15); color: #4ade80;';
+            if (/(degrad|warn|partial|slow)/.test(v)) return 'background: rgba(245, 158, 11, 0.15); color: #fbbf24;';
+            if (/(error|fail|down|offline|unavailable)/.test(v)) return 'background: rgba(239, 68, 68, 0.15); color: #f87171;';
+            return 'background: rgba(148, 163, 184, 0.15); color: #94a3b8;';
+        };
         healthGrid.innerHTML = data.providers.map(p => `
             <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 6px; padding: 12px; display: flex; justify-content: space-between; align-items: center;">
                 <div>
@@ -16776,10 +16811,10 @@ function renderThreatIntelligence(data) {
                     <span style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p.type)}</span>
                 </div>
                 <div style="text-align: right;">
-                    <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px;">
-                        ${p.status}
+                    <span style="${statusStyle(p.status)} font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px;">
+                        ${escapeHtml(String(p.status || 'Unknown'))}
                     </span>
-                    <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">${p.latency_ms || 25}ms</div>
+                    <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">${Number.isFinite(Number(p.latency_ms)) && p.latency_ms != null && p.latency_ms !== '' ? `${p.latency_ms}ms` : 'not measured'}</div>
                 </div>
             </div>
         `).join('');
