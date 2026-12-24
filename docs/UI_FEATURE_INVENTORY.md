@@ -25,3 +25,10 @@
 - **Tabs (`#v4Tabs`)**: `v4Tab-phone`, `v4Tab-email`, `v4Tab-location`, `v4Tab-wifi`, `v4Tab-shared`, `v4Tab-network`, `v4Tab-file`, `v4Tab-more`
 - **Map Toolbar Controls**: `v4ZoomIn`, `v4ZoomOut`, `v4Recenter`, `v4MyLocation`, `v4Fullscreen`, `v4CopyCenter`
 - **Deep Forensics Button (`#v45ForenDeepBtn`)**: Triggers `/api/forensics/analyze/upload` for read-only hash, signature, entropy, and integrity checks.
+
+## Network Intelligence & Forensics Workspace
+
+- **Workspace contract:** [docs/NETWORK_INTELLIGENCE_UI.md](NETWORK_INTELLIGENCE_UI.md)
+- **Visible cards:** WAN/LAN IP, ISP, ASN, approximate network origin, authorized device inventory, throughput, latency, packet/flow counts, and network health.
+- **Visible tabs:** Network Overview, Packet Analyzer, Traffic Flows, Network Origin, Geolocation & Coordinates, Device Discovery, Network Topology, DNS Intelligence, Metadata, Routing & Path, Performance & Speed, and Wi-Fi Intelligence.
+- **Safety:** Network-origin location is approximate and separate from device GPS. Active discovery and packet capture require explicit authorization and analyst start action.
