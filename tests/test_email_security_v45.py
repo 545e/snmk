@@ -234,7 +234,7 @@ def test_hibp_user_agent_and_local_rate_limit(monkeypatch):
 
     svc._HIBP_RATE_EVENTS.clear()
     monkeypatch.setenv("HIBP_ENABLED", "true")
-    monkeypatch.setenv("HIBP_API_KEY", "SYNTHETIC_KEY")
+    monkeypatch.setenv("HIBP_API_KEY", "00000000000000000000000000000000")
     monkeypatch.setenv("HIBP_RATE_LIMIT", "1")
     monkeypatch.setenv("HIBP_RATE_WINDOW_SECONDS", "60")
     monkeypatch.delenv("HIBP_USER_AGENT", raising=False)
@@ -242,7 +242,7 @@ def test_hibp_user_agent_and_local_rate_limit(monkeypatch):
 
     first = asyncio.run(
         svc.check_hibp_breaches(
-            "rate-limit-test@example.com",
+            "account-exists@hibp-integration-tests.com",
             consent=True,
             ownership_verified=True,
         )
@@ -258,5 +258,5 @@ def test_hibp_user_agent_and_local_rate_limit(monkeypatch):
     assert first["status"] == "NO_MATCHES"
     assert second["status"] == "RATE_LIMITED"
     assert captured[0]["headers"]["user-agent"] == "SNMK-VAPT/4.5"
-    assert captured[0]["headers"]["hibp-api-key"] == "SYNTHETIC_KEY"
+    assert captured[0]["headers"]["hibp-api-key"] == "00000000000000000000000000000000"
     assert "rate-limit-test@example.com" not in str(captured)
