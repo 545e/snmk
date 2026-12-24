@@ -120,7 +120,7 @@ def run_e2e_test():
         map_v4_view = page.locator("#viewMapV4")
         assert "active" in map_v4_view.get_attribute("class"), "viewMapV4 container is not active!"
         tabs = page.locator("#v4Tabs [data-tab]")
-        assert tabs.count() == 8, f"Expected 8 primary MAP options, found {tabs.count()}"
+        assert tabs.count() == 9, f"Expected 9 primary MAP options, found {tabs.count()}"
         assert page.locator("#v4Map .leaflet-container").count() <= 1, "Duplicate Leaflet containers!"
         assert "Telegram" not in map_v4_view.inner_text(), "Telegram must not appear in the MAP interface"
         results["map_v4_workspace_active"] = "PASSED"
