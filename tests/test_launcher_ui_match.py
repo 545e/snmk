@@ -2,6 +2,7 @@
 import json
 import threading
 from contextlib import contextmanager
+from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -10,17 +11,20 @@ import run
 
 @contextmanager
 def instance(overrides):
+    static = Path(run.__file__).parent / "web" / "static"
+    responses = {
+        f"/static/{name}": (static / name).read_bytes()
+        for name in ("index.html", "app.js", "map-v4.js", "map-v4.css")
+    }
+    responses.update(overrides)
+    responses["/api/health"] = json.dumps({"app": "SNMK", "status": "HEALTHY"}).encode()
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.path == "/api/health":
-                data = json.dumps({"app": "SNMK", "status": "HEALTHY"}).encode()
-            elif self.path in overrides:
-                data = overrides[self.path]
-            elif self.path in {"/static/index.html", "/static/app.js",
-                               "/static/map-v4.js", "/static/map-v4.css"}:
-                data = (Path(run.__file__).parent / "web" / self.path[1:]).read_bytes()
-            else:
-                return self.send_error(404)
+            data = responses.get(self.path)
+            if data is None:
+                self.send_error(404)
+                return
             self.send_response(200)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -34,6 +38,19 @@ def instance(overrides):
         finally:
             server.shutdown()
             thread.join()
+
+
+def test_fixture_rejects_unlisted_paths():
+    with instance({}) as port:
+        for path in ("/static/unknown.js", "/static/../../run.py", "/static/%2e%2e/run.py"):
+            connection = HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                connection.request("GET", path)
+                with connection.getresponse() as response:
+                    assert response.status == 404
+                    response.read()
+            finally:
+                connection.close()
 
 
 def test_legacy_dashboard_is_skipped():
