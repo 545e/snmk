@@ -129,16 +129,32 @@ async def get_ip_intelligence(request: Request, ip: str | None = Query(None)):
         pub = await infra_engine.get_public_ip()
         target_ip = pub.get("ip") or "127.0.0.1"
 
-    isp_info = await infra_engine.lookup_isp_asn(target_ip)
-    geo_info = await geo_engine.lookup_ip_geolocation(target_ip)
-    bgp_info = await infra_engine.get_bgp_prefix_info(target_ip)
+    # Run the three external lookups concurrently with a hard budget.
+    # Sequentially they took ~19s (each provider call has its own timeout,
+    # but they add up); clients now get partial results within ~6s instead.
+    async def _bounded(coro, fields: dict[str, Any]) -> dict[str, Any]:
+        try:
+            info = await asyncio.wait_for(coro, timeout=6.0)
+            return info.dict()
+        except TimeoutError:
+            logger.warning("ip-intelligence lookup timed out for %s", target_ip)
+            return {**fields, "source_provider": "unavailable (provider timeout)"}
+        except Exception as exc:  # keep the endpoint usable on provider failure
+            logger.warning("ip-intelligence lookup failed for %s: %s", target_ip, safe_log_text(exc))
+            return {**fields, "source_provider": "unavailable"}
+
+    isp, geo, bgp = await asyncio.gather(
+        _bounded(infra_engine.lookup_isp_asn(target_ip), {"ip": target_ip}),
+        _bounded(geo_engine.lookup_ip_geolocation(target_ip), {"ip": target_ip}),
+        _bounded(infra_engine.get_bgp_prefix_info(target_ip), {"prefix": target_ip}),
+    )
 
     return {
         "success": True,
         "ip": target_ip,
-        "isp": isp_info.dict(),
-        "geolocation": geo_info.dict(),
-        "bgp": bgp_info.dict()
+        "isp": isp,
+        "geolocation": geo,
+        "bgp": bgp,
     }
 
 

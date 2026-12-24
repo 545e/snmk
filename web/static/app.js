@@ -29,7 +29,7 @@ function renderSubdomains(subs) {
                 <span style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 600;">${liveCount} Live HTTP</span>
                 <span style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(99, 102, 241, 0.15); color: #818cf8; font-weight: 600;">${confirmedDns} DNS Resolved</span>
             </div>
-            <input type="text" id="subdomainFilterInput" placeholder="Filter subdomains by name, IP, or server..." oninput="filterSubdomainsUI(this.value)" style="padding: 6px 12px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-title); min-width: 260px;">
+            <input type="text" id="subdomainFilterInput" aria-label="Filter subdomains by name, IP, or server" placeholder="Filter subdomains by name, IP, or server..." oninput="filterSubdomainsUI(this.value)" style="padding: 6px 12px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-title); min-width: 260px;">
         </div>
         <div id="subdomainsListWrapper" style="display: flex; flex-direction: column; gap: 8px;">
             ${subs.map((s, idx) => {
@@ -74,7 +74,14 @@ function renderSubdomains(subs) {
             }).join('')}
         </div>
     `;
-    containers.forEach(c => { c.innerHTML = html; });
+    // The same markup is mirrored into two containers; suffix the IDs per
+    // container so the page never carries duplicate element IDs. Filtering
+    // works on the shared .subdomain-card-row class, not on these IDs.
+    containers.forEach((c, i) => {
+        c.innerHTML = html
+            .replaceAll('id="subdomainFilterInput"', `id="subdomainFilterInput${i}"`)
+            .replaceAll('id="subdomainsListWrapper"', `id="subdomainsListWrapper${i}"`);
+    });
 }
 
 function filterSubdomainsUI(query) {
@@ -4947,7 +4954,20 @@ async function loadDefenses() {
             `;
         });
 
-        containers.forEach(c => { c.innerHTML = html; });
+        // Mirrored into multiple containers: suffix rule IDs (and the copy
+        // button targets that reference them) per container to avoid
+        // duplicate IDs and copy-from-the-wrong-container behaviour.
+        containers.forEach((c, i) => {
+            let scoped = html;
+            for (const prefix of ['waf_rule_', 'ids_rule_', 'siem_rule_', 'srv_rule_']) {
+                // Suffix at the END (`waf_rule_0_c1`): a prefix-side index
+                // would collide (container1/rule0 == container0/rule1).
+                scoped = scoped
+                    .replaceAll(new RegExp(`id="${prefix}(\\d+)"`, 'g'), `id="${prefix}$1_c${i}"`)
+                    .replaceAll(new RegExp(`'${prefix}(\\d+)'`, 'g'), `'${prefix}$1_c${i}'`);
+            }
+            c.innerHTML = scoped;
+        });
     } catch (e) {
         console.error("Failed to load defenses", e);
     }

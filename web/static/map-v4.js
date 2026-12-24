@@ -230,8 +230,16 @@
 
   function updateStatusBar() {
     if (!S.map) return;
-    var center = S.map.getCenter();
-    var zoom = S.map.getZoom();
+    var center;
+    var zoom;
+    try {
+      // Leaflet throws "Set map center and zoom first" until the map has
+      // finished loading; init timers can fire before that on re-entry.
+      center = S.map.getCenter();
+      zoom = S.map.getZoom();
+    } catch (e) {
+      return;
+    }
     var coords = document.getElementById("v4StatCoords");
     if (coords) coords.textContent = center.lat.toFixed(5) + ", " + center.lng.toFixed(5);
     var source = document.getElementById("v4StatSource");
