@@ -136,7 +136,7 @@ async def get_ip_intelligence(request: Request, ip: str | None = Query(None)):
         try:
             info = await asyncio.wait_for(coro, timeout=6.0)
             return info.dict()
-        except TimeoutError:
+        except (asyncio.TimeoutError, TimeoutError):
             logger.warning("ip-intelligence provider lookup timed out")
             return {**fields, "source_provider": "unavailable (provider timeout)"}
         except Exception:  # keep the endpoint usable on provider failure
