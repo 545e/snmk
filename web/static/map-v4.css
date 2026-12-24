@@ -1638,6 +1638,21 @@
   background: linear-gradient(180deg, #0b1d38 0%, var(--v4-bg) 100%);
 }
 .v4-workspace-title { min-width: 0; }
+.v4-workspace-kicker {
+  color: var(--v4-cyan);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.v4-workspace-kicker span {
+  color: var(--v4-text-2);
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: none;
+  margin-left: 6px;
+}
 .v4-workspace-sub {
   gap: 8px;
   white-space: nowrap;
