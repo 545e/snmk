@@ -350,7 +350,7 @@
         '<h2>Mobile Number</h2><p class="v4-lead">Validate an international number against numbering-plan metadata.</p>' +
         '<div class="v4-field"><label for="v4PhoneRegion">Country</label><select id="v4PhoneRegion"><option value="IN">India (+91)</option></select></div>' +
         '<div class="v4-field"><label for="v4PhoneNumber">Number</label><input id="v4PhoneNumber" type="tel" inputmode="tel" maxlength="40" autocomplete="off" placeholder="+91 98765 43210 or local number" /></div>' +
-        '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4PhoneGo">Analyze number</button><button type="button" class="v4-btn" id="v4PhoneClear">Clear</button></div>' +
+        '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4PhoneGo">Analyze number</button><button type="button" class="v4-btn" id="v4PhoneCopy">Copy result</button><button type="button" class="v4-btn" id="v4PhoneClear">Clear</button></div>' +
         '<div id="v4PhoneOut" aria-live="polite"></div>' +
         '<div class="v4-note">A phone number alone cannot establish identity, home address, family or device location. Results are masked.</div>'
       );
@@ -367,22 +367,40 @@
           var d = env.data || {};
           var rows = [
             ["Status", d.status],
+            ["Validity", d.valid ? "valid number" : "not a valid number"],
+            ["Possible", d.possible ? "yes" : "no"],
             ["Country", d.country],
+            ["Region", d.region],
             ["Number type", d.kind],
             ["Original carrier", d.carrier || "Unavailable"],
             ["Numbering area", d.area || "Unavailable"],
             ["Possible time zones", d.zones || "Unavailable"],
+            ["International (masked)", d.international],
+            ["National (masked)", d.national],
             ["Masked number", d.masked],
             ["Calling code", d.calling_code],
+            ["Metadata version", d.version],
+            ["Checked", d.checked],
             ["Source", "phonenumbers metadata"],
           ];
           var rowsHtml = rows.filter(function (r) { return r[1]; }).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("");
-          setHtml(root, "#v4PhoneOut", resultCard(env, '<dl class="v4-kv">' + rowsHtml + "</dl>"));
+          var head =
+            '<div class="v4-result-head">' +
+            '<span class="v4-result-label">Mobile Number / Results</span>' +
+            '<b class="v4-result-value">' + esc(d.masked || "Masked") + "</b>" +
+            "</div>";
+          setHtml(root, "#v4PhoneOut", head + resultCard(env, '<dl class="v4-kv">' + rowsHtml + "</dl>"));
         } catch (error) {
           showError(root, "#v4PhoneOut", error);
         } finally {
           busy(el(root, "#v4PhoneGo"), false);
         }
+      };
+      el(root, "#v4PhoneCopy").onclick = function () {
+        var env = S.lastResult;
+        if (!env || env.module !== "phone") { NS.toast("Analyze a number first"); return; }
+        var text = JSON.stringify(env.data || {}, null, 2);
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { NS.toast("Masked result copied"); }, function () { NS.toast("Clipboard unavailable"); });
       };
       el(root, "#v4PhoneClear").onclick = function () {
         el(root, "#v4PhoneNumber").value = "";
@@ -393,9 +411,17 @@
         api("/api/phone/workspace/regions").then(function (regions) {
           var select = el(root, "#v4PhoneRegion");
           if (!select || !regions) return;
-          select.innerHTML = Object.keys(regions).sort().map(function (code) {
-            return '<option value="' + esc(code) + '"' + (code === "IN" ? " selected" : "") + ">" + esc(code) + " (+" + esc(regions[code]) + ")</option>";
-          }).join("");
+          var names = null;
+          try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) { names = null; }
+          var label = function (code) {
+            try { return (names && names.of(code)) || code; } catch (e) { return code; }
+          };
+          select.innerHTML = Object.keys(regions)
+            .sort(function (a, b) { return label(a).localeCompare(label(b)); })
+            .map(function (code) {
+              return '<option value="' + esc(code) + '"' + (code === "IN" ? " selected" : "") + ">" + esc(label(code)) + " (+" + esc(regions[code]) + ")</option>";
+            }).join("");
+          select.value = "IN";
         }).catch(function () { /* keep the India default */ });
       }
     },
@@ -1333,7 +1359,7 @@
         '<button type="button" class="v4-btn" data-view="api_keys">API keys</button>' +
         '<button type="button" class="v4-btn" data-view="integrations">Integrations</button>' +
         '<button type="button" class="v4-btn" data-view="settings">Settings</button>' +
-        '<button type="button" class="v4-btn" data-view="map">Legacy MAP</button>' +
+        '<button type="button" class="v4-btn" data-view="map_legacy">Legacy network MAP</button>' +
         "</div>" +
         '<div id="v4MoreHost"></div>'
       );

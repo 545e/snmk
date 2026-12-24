@@ -1,5 +1,24 @@
 # SNMK Changelog
 
+## V4 MAP and UI honesty (2026-12-23)
+
+- MAP primary navigation regrouped to Mobile Number (default), Email, My
+  Location, Wi-Fi & ISP, Shared Location, Network Geolocation, File Forensics
+  and More Tools. Telegram removed. See `docs/V4_MAP_FINAL_NAVIGATION.md`.
+- `#/map` opens the V4 workspace; the original network workspace stays at
+  `#/map_legacy`. Old `?mapTab=` deep links are mapped to the new panels.
+- The large grey world outline was replaced with an explicit empty state, real
+  tile-load detection and a "Map imagery unavailable" retry state.
+- Marker plotting accepts `[lat, lng]` as well as Leaflet `LatLng` objects, so
+  Wi-Fi/ISP, shared location and IP markers no longer throw.
+- Static "Grade A", "100/100", "106/108", "17 agents online" and all-green
+  deployment claims were removed. The risk rating now uses the global posture,
+  and a zero-finding posture no longer claims a grade.
+- `manifest.json` is no longer rewritten to `manifest.js?v=...on` by the asset
+  versioning regex (11 broken references and 404s fixed).
+- V4 MAP provider/network calls have bounded client timeouts and partial-result
+  rendering.
+
 All notable changes made during this engineering pass (2026-12-12).
 Branches: `feat/honesty-and-inventory-pass`, `fix/pr16-flake8-lint`
 (pushed to PR #16), `perf/measured-optimization`,
