@@ -5,10 +5,27 @@ All coding agents and contributors MUST review this file and the documents below
 ## Mandatory Reading Before Editing
 
 1. [docs/FEATURE_PRESERVATION.md](docs/FEATURE_PRESERVATION.md)
-2. [docs/MAP_V4_ARCHITECTURE.md](docs/MAP_V4_ARCHITECTURE.md)
-3. [docs/UI_FEATURE_INVENTORY.md](docs/UI_FEATURE_INVENTORY.md)
-4. [docs/API_COMPATIBILITY.md](docs/API_COMPATIBILITY.md)
-5. [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md)
+2. [config/feature_inventory.json](config/feature_inventory.json)
+3. [docs/MAP_V4_ARCHITECTURE.md](docs/MAP_V4_ARCHITECTURE.md)
+4. [docs/UI_FEATURE_INVENTORY.md](docs/UI_FEATURE_INVENTORY.md)
+5. [docs/API_COMPATIBILITY.md](docs/API_COMPATIBILITY.md)
+6. [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md)
+
+## Required Agent Workflow
+
+1. Inspect the application and `config/feature_inventory.json` before editing.
+2. Review `docs/FEATURE_PRESERVATION.md`.
+3. Check the active Git branch and identify uncommitted changes.
+4. Review affected features and dependencies.
+5. Reproduce the reported issue and identify the confirmed root cause.
+6. Implement the smallest reliable correction.
+7. Run `python -m pytest tests/test_feature_preservation.py -q` and relevant module tests.
+8. Verify actual behavior, update documentation, and report limitations honestly.
+
+## Rollback Procedure
+
+- Never use `git reset --hard`, `git clean -fd`, or `git push --force` on user branches.
+- Revert individual commits safely using `git revert <commit_sha>`.
 
 ## Non-Negotiable Preservation Rules
 
