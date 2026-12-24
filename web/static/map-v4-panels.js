@@ -1268,6 +1268,13 @@
     render: function () {
       return (
         '<h2>File Forensics</h2><p class="v4-lead">One intake for images, media, documents, archives, email, logs, APK, executables and other files.</p>' +
+        '<div class="v4-row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">' +
+        '<button type="button" class="v4-btn" id="v45ForenPluginsBtn">Plugins Status</button>' +
+        '<button type="button" class="v4-btn" id="v45ForenDeepBtn" disabled title="Runs read-only hashes, signature, entropy, damaged check, secret-masked strings, archive/doc checks, and ExifTool">Deep Scan (V4.5)</button>' +
+        '<button type="button" class="v4-btn ghost" id="v45ForenFullBtn">Open Full Workspace</button>' +
+        '</div>' +
+        '<div id="v45ForenPluginsOut" hidden></div>' +
+        '<div id="v45ForenDeepOut"></div>' +
         '<div class="v4-field v4-case-field"><label for="v4FileCase">Case (shared context)</label><select id="v4FileCase" class="v4-case-select"><option value="">No case selected</option></select></div>' +
         '<div class="v4-drop" id="v4Drop" role="button" tabindex="0" aria-label="Choose or drop a file"><b>Drop a file here</b><br>or click to browse · max <span id="v4MaxMb">25</span> MB</div>' +
         '<input type="file" id="v4FileInput" class="v4-sr-only" />' +
@@ -1286,6 +1293,55 @@
       var currentJob = null;
       var results = {};
 
+      if (deepBtn) deepBtn.onclick = async function () {
+        if (!picked) return;
+        busy(deepBtn, true);
+        setHtml(root, "#v45ForenDeepOut", '<div class="v4-note">Running read-only V4.5 deep forensic analysis…</div>');
+        try {
+          var fd = new FormData();
+          fd.append("file", picked);
+          var resp = await api("/api/forensics/analyze/upload", { method: "POST", body: fd });
+          var a = resp.analysis || {};
+          var h = a.hashes || {};
+          var dmg = a.damaged_analysis || {};
+          var rows = [
+            ["File", a.original_filename],
+            ["Size", (a.size_bytes || 0) + " bytes"],
+            ["Detected type", (a.signature && a.signature.description) || "unknown"],
+            ["MIME", (a.signature && a.signature.detected_mime) || "unknown"],
+            ["Extension mismatch", a.signature && a.signature.extension_mismatch ? "YES (suspect)" : "No"],
+            ["Entropy (head)", a.entropy_sample],
+            ["Integrity", dmg.status || "OK"],
+            ["SHA-256", h.sha256],
+            ["SHA-512", h.sha512 ? h.sha512.slice(0, 32) + "…" : ""],
+            ["SHA-3-256", h.sha3_256 ? h.sha3_256.slice(0, 32) + "…" : ""],
+            ["Strings (masked)", a.strings_summary ? a.strings_summary.count + " extracted" : "0"],
+            ["Duration", (a.duration_ms || 0) + " ms"],
+          ];
+          var extra = "";
+          if (dmg.issues && dmg.issues.length) extra += '<div class="v4-warning" style="margin-top:6px">' + esc(dmg.issues.join(" · ")) + "</div>";
+          if (a.archive) extra += '<div class="v4-note" style="margin-top:6px">Archive: ' + esc(a.archive.format) + ' · ' + esc(a.archive.member_count) + ' member(s) · traversal: ' + esc((a.archive.path_traversal_entries || []).length) + (a.archive.bomb_warning ? " · BOMB WARNING" : "") + "</div>";
+          if (a.document && a.document.active_content_detected) extra += '<div class="v4-warning" style="margin-top:6px">Active document markers detected (not executed): ' + esc((a.document.active_content_markers || []).join(", ")) + "</div>";
+          if (a.embedded_gps && a.embedded_gps.latitude !== undefined) {
+            extra += '<div class="v4-note" style="margin-top:6px">Embedded EXIF GPS: ' + esc(a.embedded_gps.latitude) + ", " + esc(a.embedded_gps.longitude) + "</div>";
+            NS.addMarker("evidence", [Number(a.embedded_gps.latitude), Number(a.embedded_gps.longitude)], "Embedded EXIF GPS · " + a.original_filename, null, {
+              replace_key: "ev_" + (h.sha256 || a.original_filename),
+              source_type: "file_embedded_gps",
+              source_provider: "ExifTool",
+              geographic_precision: "embedded EXIF metadata",
+              verification_status: "Embedded metadata (not current person location)",
+              inspector_tab: "file",
+              layer_key: "evidence",
+            });
+          }
+          setHtml(root, "#v45ForenDeepOut", '<div class="v4-card" style="margin-bottom:8px"><b>V4.5 Deep Analysis</b>' + kv(rows) + extra + '<div class="v4-note" style="margin-top:6px">' + esc(a.safety_note || "") + "</div></div>");
+        } catch (err) {
+          showError(root, "#v45ForenDeepOut", err);
+        } finally {
+          busy(deepBtn, false);
+        }
+      };
+
       function maxBytes() {
         var mb = (S.capabilities && S.capabilities.max_upload_mb) || 25;
         setText(root, "#v4MaxMb", mb);
@@ -1293,12 +1349,40 @@
       }
       maxBytes();
 
+      var deepBtn = el(root, "#v45ForenDeepBtn");
+      var pluginsBtn = el(root, "#v45ForenPluginsBtn");
+      var pluginsOut = el(root, "#v45ForenPluginsOut");
+      var fullBtn = el(root, "#v45ForenFullBtn");
+
+      if (fullBtn) fullBtn.onclick = function () {
+        if (typeof window.navToView === "function") window.navToView("digital_forensics");
+        else NS.toast("Open Digital Forensics from the left sidebar.");
+      };
+      if (pluginsBtn && pluginsOut) pluginsBtn.onclick = async function () {
+        if (!pluginsOut.hidden) { pluginsOut.hidden = true; return; }
+        pluginsOut.hidden = false;
+        pluginsOut.innerHTML = '<div class="v4-note">Checking installed forensic plugins…</div>';
+        try {
+          var pd = await api("/api/forensics/plugins");
+          var items = pd.plugins || [];
+          pluginsOut.innerHTML = '<div class="v4-card" style="margin-bottom:8px"><b>Forensic Plugins (' + items.filter(function (i) { return i.status === "READY"; }).length + '/' + items.length + ' ready)</b>' +
+            items.map(function (p) {
+              var cls = p.status === "READY" ? "reported" : p.status === "NOT_INSTALLED" ? "revoked" : "";
+              return '<div class="v45-device-item"><div><b>' + esc(p.display_name) + '</b> <span class="v45-fresh-pill ' + cls + '">' + esc(p.status) + '</span>' +
+                '<br><span class="v4-note">' + esc(p.category) + (p.install_hint ? " · " + esc(p.install_hint) : "") + '</span></div></div>';
+            }).join("") + '</div>';
+        } catch (err) {
+          pluginsOut.innerHTML = '<div class="v4-error">Unable to load forensic plugins.</div>';
+        }
+      };
+
       function pick(file) {
         if (!file) return;
         if (file.size > maxBytes()) {
           setHtml(root, "#v4FileStatus", '<div class="v4-error">That file is larger than the configured limit.</div>');
           return;
         }
+        if (deepBtn) deepBtn.disabled = false;
         picked = file;
         setText(root, "#v4FilePick", file.name + " · " + file.size + " bytes");
         el(root, "#v4FileGo").disabled = false;
