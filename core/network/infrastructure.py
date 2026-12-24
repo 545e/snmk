@@ -6,8 +6,8 @@ RDAP registry allocations, BGP announced prefix data, and Reverse DNS.
 
 from __future__ import annotations
 
+import asyncio
 import logging
-import socket
 from typing import Any
 
 import httpx
@@ -94,12 +94,18 @@ class InternetInfrastructureEngine:
                 country="LOCAL"
             )
 
-        # Reverse DNS lookup
+        # Reverse DNS lookup. socket.gethostbyaddr is synchronous and can
+        # block the event loop for seconds (Windows resolver timeouts),
+        # which also delays every other request; use the async resolver
+        # with a hard 2s bound instead.
         rev_dns = None
         try:
-            rev_dns = socket.gethostbyaddr(clean_ip)[0]
+            host, _port = await asyncio.wait_for(
+                asyncio.get_running_loop().getnameinfo((clean_ip, 0), 0), timeout=2.0
+            )
+            rev_dns = host
         except Exception:
-            logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
+            logging.getLogger(__name__).debug("Reverse DNS unavailable (audited)", exc_info=True)
 
         asn = None
         asn_org = None
