@@ -1474,6 +1474,7 @@
         '<h2>File Forensics</h2><p class="v4-lead">One intake for images, media, documents, archives, email, logs, APK, executables and other files.</p>' +
         '<div class="v4-row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">' +
         '<button type="button" class="v4-btn" id="v45ForenPluginsBtn">Plugins Status</button>' +
+        '<button type="button" class="v4-btn ghost" id="v45ForenJimplBtn" title="Open Jimpl manually; SNMK never uploads evidence automatically">Open in Jimpl (manual)</button>' +
         '<button type="button" class="v4-btn" id="v45ForenDeepBtn" disabled title="Runs read-only hashes, signature, entropy, damaged check, secret-masked strings, archive/doc checks, and ExifTool">Deep Scan (V4.5)</button>' +
         '<button type="button" class="v4-btn ghost" id="v45ForenFullBtn">Open Full Workspace</button>' +
         '</div>' +
@@ -1497,6 +1498,13 @@
       var currentJob = null;
       var results = {};
       var deepBtn = el(root, "#v45ForenDeepBtn");
+      var jimplBtn = el(root, "#v45ForenJimplBtn");
+
+      if (jimplBtn) jimplBtn.onclick = function () {
+        var message = "Jimpl is an external/manual EXIF viewer. SNMK will not upload the selected evidence automatically. Continue to Jimpl?";
+        if (!window.confirm(message)) return;
+        window.open("https://jimpl.com/", "_blank", "noopener,noreferrer");
+      };
 
       if (deepBtn) deepBtn.onclick = async function () {
         if (!picked) return;
