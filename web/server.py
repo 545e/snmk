@@ -1761,8 +1761,6 @@ async def launch_scan(config: ScanConfig):
 
     # Launch in background worker
 
-
-
     orchestrator = SWAOrchestrator(job)
 
 
@@ -7633,6 +7631,13 @@ app.include_router(phone_router)
 app.include_router(email_compat_router)
 
 app.include_router(location_router)
+
+# SNMK V4 MAP workspace and case-evidence registry. Extends the existing
+# phone/email workspace endpoints; it does not replace them.
+from web.map_v4_api import case_router as v4_case_router, map_router as v4_map_router
+
+app.include_router(v4_map_router)
+app.include_router(v4_case_router)
 
 # Include Web Security Headers analysis and Clickjacking assessment (v1 API)
 from web.web_security_api import router as websec_router

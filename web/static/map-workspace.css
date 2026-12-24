@@ -1,4 +1,4 @@
-/* SNMK MAP workspace */
+/* SNMK MAP workspace - compact enterprise design system (merged with main layout fixes) */
 #snmkMap {
   --bg: #070f1d;
   --panel: #101e33;
@@ -88,6 +88,13 @@ body:has(#viewMap.active) #appSidebar .swa-sidebar-link {
 }
 @media (max-width: 760px) {
   body:has(#viewMap.active) #mainViewport { padding: 8px; }
+  body:has(#viewMap.active) .swa-topbar-right {
+    flex-wrap: nowrap !important;
+    overflow: auto;
+    max-width: 100%;
+    justify-content: start !important;
+  }
+  body:has(#viewMap.active) .swa-topbar-right > * { flex-shrink: 0; }
   #snmkMap nav { gap: 0; }
   #snmkMap article { margin-top: 8px; }
 }
@@ -151,6 +158,7 @@ body:has(#viewMap.active) #appSidebar .swa-sidebar-link {
   color: var(--ink);
 }
 #snmkMap nav button:hover { background: var(--panel-2); }
+#snmkMap details { position: relative; }
 /* Anchor More to the full navigation width even when it wraps to a new row. */
 #snmkMap details > div {
   position: absolute;
@@ -357,4 +365,5 @@ body:has(#viewMap.active) #globalContextBar .ctx-item { padding-block: 2px; }
   gap: 8px;
   margin-top: 10px;
 }
+#snmkMap .smMapTools [hidden] { display: none; }
 #snmkMap #smMapNote, .smMapTools [role="status"] { font-size: 0.9em; line-height: 1.5; }

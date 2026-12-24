@@ -82,9 +82,15 @@ def regions():
 
 @router.post("/mobile")
 def mobile(body: Mobile):
-    import phonenumbers as pn
-    from phonenumbers import carrier, geocoder
-    from phonenumbers import timezone as zones
+    try:
+        import phonenumbers as pn
+        from phonenumbers import carrier, geocoder
+        from phonenumbers import timezone as zones
+    except ImportError as exc:
+        raise HTTPException(
+            503,
+            "Mobile numbering library 'phonenumbers' is not installed in this Python environment. Start SNMK with E:\\SNMK\\venv\\Scripts\\python.exe or install phonenumbers.",
+        ) from exc
 
     if body.region not in pn.SUPPORTED_REGIONS or not re.fullmatch(
         r" *\+?[0-9() .-]+", body.number
@@ -109,13 +115,30 @@ def mobile(body: Mobile):
         if valid
         else []
     )
+    def _mask(value: str) -> str:
+        """Keep the last two digits so the format is readable but not the number."""
+        positions = [m.start() for m in re.finditer(r"\d", value)]
+        keep = set(positions[-2:])
+        return "".join(
+            ch if not ch.isdigit() or i in keep else "\u2022"
+            for i, ch in enumerate(value)
+        )
+
+    international = _mask(pn.format_number(number, pn.PhoneNumberFormat.INTERNATIONAL))
+    national = _mask(pn.format_number(number, pn.PhoneNumberFormat.NATIONAL))
     return {
         "status": "Valid format" if valid else "Possible length only",
+        "valid": valid,
+        "possible": pn.is_possible_number(number),
         "country": country,
+        "region": pn.region_code_for_number(number) or body.region,
+        "calling_code": "+" + str(number.country_code),
         "kind": kind,
         "carrier": carrier.name_for_number(number, "en") if valid else "",
         "area": area if area != country else "",
         "zones": ", ".join(tz),
+        "international": international,
+        "national": national,
         "masked": "+"
         + str(number.country_code)
         + " •••• "

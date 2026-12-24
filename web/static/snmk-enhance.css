@@ -611,13 +611,15 @@ button:disabled,
 #viewDashboard .soc-kpi-card::before { background: var(--stripe); height: 3px; }
 #viewDashboard .soc-kpi-card::after { display: none; }
 #viewDashboard .soc-kpi-card:hover { border-color: var(--stripe) !important; transform: translateY(-2px); }
-#viewDashboard .soc-kpi-header { margin: 0; gap: 8px; min-height: 38px; }
+#viewDashboard .soc-kpi-header { margin: 0; gap: 8px; min-height: 38px; min-width: 0; flex-wrap: wrap; }
 #viewDashboard .soc-kpi-title {
     color: var(--caption);
     text-transform: none;
     font-size: 14px;
     line-height: 1.35;
     letter-spacing: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 #viewDashboard .soc-kpi-icon-disc { flex-shrink: 0; color: var(--stripe); }
 #viewDashboard .soc-kpi-body { display: flex; flex-direction: column; flex: 1; gap: 10px; min-width: 0; }
