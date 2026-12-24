@@ -19,6 +19,10 @@ def test_map_workspace_keeps_the_approved_v45_shell_contract():
     assert 'id="v4MapShell"' in controller
     assert 'id="v4Tabs"' in controller
     assert 'id="v4Inspector"' in controller
+    assert 'id="v4FeatureRail"' in controller
+    for feature in ("Network Overview", "Packet Analyzer", "Traffic Flows", "Network Origin", "Geolocation &amp; Coordinates", "Device Discovery", "Network Topology", "DNS Intelligence"):
+        assert feature in controller
+    assert ".v4-feature-rail" in css
 
     # Mobile Number must remain the first, selected workspace.
     assert 'activeTab: "phone"' in controller
