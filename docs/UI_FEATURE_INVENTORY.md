@@ -32,3 +32,10 @@
 - **Visible cards:** WAN/LAN IP, ISP, ASN, approximate network origin, authorized device inventory, throughput, latency, packet/flow counts, and network health.
 - **Visible tabs:** Network Overview, Packet Analyzer, Traffic Flows, Network Origin, Geolocation & Coordinates, Device Discovery, Network Topology, DNS Intelligence, Metadata, Routing & Path, Performance & Speed, and Wi-Fi Intelligence.
 - **Safety:** Network-origin location is approximate and separate from device GPS. Active discovery and packet capture require explicit authorization and analyst start action.
+
+## Mobile GPS Tracker Tool
+
+- **Contract:** [docs/MOBILE_GPS_TRACKER_TOOL.md](MOBILE_GPS_TRACKER_TOOL.md)
+- **Modes:** My Device GPS and Shared Mobile GPS.
+- **Controls:** Get Current GPS, Improve Accuracy, Stop, Clear, Recenter, Copy, Save to Case, expiry, and Revoke.
+- **Safety:** Foreground-only, explicit consent, visible HTTPS link/QR, truthful accuracy/source/timestamp, and no hidden steghide tracking payload.
