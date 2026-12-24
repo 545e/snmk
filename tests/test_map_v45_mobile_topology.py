@@ -179,3 +179,25 @@ def test_location_help_handles_asyncio_timeout(monkeypatch):
     )
     assert out["ai_status"] == "unavailable"
     assert out["mode"] == "local_guidance"
+
+
+def test_map_config_and_providers_status_never_leak_maptiler_key(client, monkeypatch):
+    monkeypatch.setenv("MAPTILER_API_KEY", "MAPTILER_SECRET_KEY_TEST_999")
+    monkeypatch.setenv("MAP_DEFAULT_LAYER", "street")
+    monkeypatch.setenv("MAP_ENABLE_SATELLITE", "true")
+    monkeypatch.setenv("MAP_ENABLE_HYBRID", "true")
+    monkeypatch.setenv("MAP_ENABLE_TERRAIN", "true")
+
+    cfg = client.get("/api/map/config")
+    assert cfg.status_code == 200
+    assert "MAPTILER_SECRET_KEY_TEST_999" not in cfg.text
+    cbody = cfg.json()
+    assert cbody["maptiler_configured"] is True
+    assert cbody["layers"]["satellite"] is True
+    assert cbody["layers"]["hybrid"] is True
+    assert cbody["layers"]["terrain"] is True
+
+    st = client.get("/api/map/providers/status")
+    assert st.status_code == 200
+    assert "MAPTILER_SECRET_KEY_TEST_999" not in st.text
+    assert st.json()["maptiler_configured"] is True

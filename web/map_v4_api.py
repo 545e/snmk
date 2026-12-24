@@ -377,26 +377,81 @@ def _provider(name: str, configured: bool, reason: str = "", category: str = "ma
     }
 
 
+def _maptiler_urls() -> dict[str, str]:
+    key = get_str("MAPTILER_API_KEY")
+    if not key:
+        return {}
+    return {
+        "street": f"https://api.maptiler.com/maps/streets-v2/{{z}}/{{x}}/{{y}}.png?key={key}",
+        "satellite": f"https://api.maptiler.com/tiles/satellite-v2/{{z}}/{{x}}/{{y}}.jpg?key={key}",
+        "hybrid": f"https://api.maptiler.com/maps/hybrid/{{z}}/{{x}}/{{y}}.jpg?key={key}",
+        "terrain": f"https://api.maptiler.com/maps/outdoor-v2/{{z}}/{{x}}/{{y}}.png?key={key}",
+        "dark": f"https://api.maptiler.com/maps/streets-v2-dark/{{z}}/{{x}}/{{y}}.png?key={key}",
+        "light": f"https://api.maptiler.com/maps/streets-v2-light/{{z}}/{{x}}/{{y}}.png?key={key}",
+    }
+
+
+@map_router.get("/config")
+def map_config(response: Response) -> dict[str, Any]:
+    """Non-secret runtime map configuration including MapTiler feature flags."""
+    _no_store(response)
+    mt_configured = bool(get_str("MAPTILER_API_KEY"))
+    sat_url = get_str("SNMK_SATELLITE_TILES_URL")
+    ter_url = get_str("SNMK_TERRAIN_TILES_URL")
+    enable_sat = get_bool("MAP_ENABLE_SATELLITE", True)
+    enable_hyb = get_bool("MAP_ENABLE_HYBRID", True)
+    enable_ter = get_bool("MAP_ENABLE_TERRAIN", True)
+    return {
+        "default_layer": get_str("MAP_DEFAULT_LAYER", "street") or "street",
+        "maptiler_configured": mt_configured,
+        "layers": {
+            "street": bool(get_str("SNMK_STREET_TILES_URL") or mt_configured or get_bool("OPENSTREETMAP_ENABLED", True)),
+            "dark": bool(get_str("SNMK_STREET_TILES_URL") or mt_configured or get_bool("OPENSTREETMAP_ENABLED", True)),
+            "light": bool(get_str("SNMK_STREET_TILES_URL") or mt_configured or get_bool("OPENSTREETMAP_ENABLED", True)),
+            "satellite": bool(enable_sat and (sat_url or mt_configured)),
+            "hybrid": bool(enable_hyb and (sat_url or mt_configured)),
+            "terrain": bool(enable_ter and (ter_url or mt_configured)),
+            "offline": bool(get_str("SNMK_OFFLINE_TILES_DIR")),
+        },
+        "attribution": get_str("SNMK_MAP_ATTRIBUTION", "OpenStreetMap contributors" + (" · © MapTiler" if mt_configured else "")),
+        "timestamp": _utc(),
+    }
+
+
+@map_router.get("/providers/status")
+def map_providers_status(response: Response) -> dict[str, Any]:
+    """Provider health status endpoint (non-secret; mirrors /api/map/providers)."""
+    _no_store(response)
+    base = map_providers(response)
+    cfg = map_config(response)
+    base["maptiler_configured"] = cfg["maptiler_configured"]
+    base["default_layer"] = cfg["default_layer"]
+    base["layers"] = cfg["layers"]
+    return base
+
+
 @map_router.get("/capabilities")
 def capabilities(response: Response) -> dict[str, Any]:
     """Role-appropriate availability of providers and layers. Never returns secrets."""
     _no_store(response)
-    street_ok = bool(get_str("SNMK_STREET_TILES_URL") or get_bool("OPENSTREETMAP_ENABLED", True))
-    sat_ok = bool(get_str("SNMK_SATELLITE_TILES_URL"))
-    terrain_ok = bool(get_str("SNMK_TERRAIN_TILES_URL"))
+    mt_urls = _maptiler_urls()
+    street_ok = bool(get_str("SNMK_STREET_TILES_URL") or mt_urls.get("street") or get_bool("OPENSTREETMAP_ENABLED", True))
+    sat_ok = bool(get_bool("MAP_ENABLE_SATELLITE", True) and (get_str("SNMK_SATELLITE_TILES_URL") or mt_urls.get("satellite")))
+    ter_ok = bool(get_bool("MAP_ENABLE_TERRAIN", True) and (get_str("SNMK_TERRAIN_TILES_URL") or mt_urls.get("terrain")))
+    hyb_ok = bool(get_bool("MAP_ENABLE_HYBRID", True) and (get_str("SNMK_SATELLITE_TILES_URL") or mt_urls.get("hybrid")))
     layers = {
         "street": street_ok,
         "dark": street_ok,
         "light": street_ok,
         "satellite": sat_ok,
-        "terrain": terrain_ok,
-        "hybrid": sat_ok,
+        "terrain": ter_ok,
+        "hybrid": hyb_ok,
         "offline": bool(get_str("SNMK_OFFLINE_TILES_DIR")),
     }
     providers = [
         _provider("OpenStreetMap streets", street_ok, "Set SNMK_STREET_TILES_URL or OPENSTREETMAP_ENABLED", "map", "osm_streets"),
-        _provider("Satellite imagery", sat_ok, "Set SNMK_SATELLITE_TILES_URL to a licensed service", "map", "satellite"),
-        _provider("Terrain", terrain_ok, "Set SNMK_TERRAIN_TILES_URL", "map", "terrain"),
+        _provider("Satellite imagery", sat_ok, "Set MAPTILER_API_KEY or SNMK_SATELLITE_TILES_URL to a licensed service", "map", "satellite"),
+        _provider("Terrain", ter_ok, "Set MAPTILER_API_KEY or SNMK_TERRAIN_TILES_URL", "map", "terrain"),
         _provider("Geocoder", bool(get_str("SNMK_GEOCODER_URL")) and get_bool("SNMK_EXTERNAL_LOOKUPS", False), "Requires SNMK_GEOCODER_URL and SNMK_EXTERNAL_LOOKUPS=true", "geocoding", "geocoder"),
         _vt_status_detail(),
         _provider("AI assistant", get_bool("SNMK_AI_ENABLED", False) and bool(get_str("SNMK_AI_MODEL")), "Requires SNMK_AI_ENABLED and a model", "ai", "ai_assistant"),
@@ -425,9 +480,10 @@ def capabilities(response: Response) -> dict[str, Any]:
         # Browser-facing tile templates. Operators must only put origin-
         # restricted publishable tokens here, never a server-side secret.
         "tile_urls": {
-            "street": get_str("SNMK_STREET_TILES_URL"),
-            "satellite": get_str("SNMK_SATELLITE_TILES_URL"),
-            "terrain": get_str("SNMK_TERRAIN_TILES_URL"),
+            "street": get_str("SNMK_STREET_TILES_URL") or mt_urls.get("street", ""),
+            "satellite": get_str("SNMK_SATELLITE_TILES_URL") or mt_urls.get("satellite", ""),
+            "hybrid": mt_urls.get("hybrid", "") or get_str("SNMK_SATELLITE_TILES_URL"),
+            "terrain": get_str("SNMK_TERRAIN_TILES_URL") or mt_urls.get("terrain", ""),
         },
         "osm_default": get_bool("OPENSTREETMAP_ENABLED", True),
         "attribution": get_str("SNMK_MAP_ATTRIBUTION", "OpenStreetMap contributors"),
