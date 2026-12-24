@@ -13,7 +13,7 @@
 
 ## Backend API Architecture (`web/map_v4_api.py`)
 
-- **`map_router` (`/api/map/v4/*`)**:
+- **`map_router` (`/api/map/*`)**:
   - Configuration & Health: `GET /config`, `GET /providers/status`, `GET /capabilities`, `GET /providers`, `GET /health`
   - Markers & Observations: `GET /markers`, `GET /markers/{marker_id}`, `POST /observations`, `DELETE /markers/{marker_id}`
   - Phone & Location: `POST /locations/resolve`, `GET /phone/location-qr`, `POST /phone/validate`

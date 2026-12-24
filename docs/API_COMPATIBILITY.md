@@ -10,7 +10,7 @@ All FastAPI routers mounted in `web/server.py` must preserve their prefixes, HTT
 - `snort_router`, `password_audit_router`, `hydra_router`, `hardening_router`, `sca_router`
 - `ip_intel_router`, `edge_agent_router`, `notifications_router`, `bettercap_router`, `verification_router`, `zap_router`
 - `v1_router` (`/api/v1`), `kill_chain_router`, `network_router`, `phone_router`, `email_compat_router`, `location_router`
-- `v4_map_router` (`/api/map/v4`), `v4_case_router` (`/api/cases`)
+- `v4_map_router` (`/api/map`), `v4_case_router` (`/api/cases`)
 - `websec_router`, `compliance_router`, `forensics_router`, `email_security_router` (`/api/email-security`)
 
 ## Email Security API (`web/email_security_api.py`)
