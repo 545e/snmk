@@ -1394,3 +1394,31 @@
 .v4-tiles-light {
   filter: brightness(1.02) contrast(0.98) saturate(0.9);
 }
+
+/* Phone inspector */
+#v4Panel-phone {
+  padding-bottom: 3.5rem;
+  overflow-wrap: anywhere;
+}
+.v4-phone-summary .v4-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.v4-phone-status {
+  border: 1px solid currentColor;
+  padding: 3px 9px;
+  border-radius: 1rem;
+  font-size: 12px;
+}
+.v4-phone-status[data-valid="true"] { color: var(--v4-accent, #56dcca); }
+.v4-phone-summary .v4-kv {
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+  margin: 12px 0;
+  gap: 9px;
+  font-size: 13px;
+}
+.v4-phone-summary .v4-kv dd { font-family: inherit; margin: 0; }
+.v4-phone-summary small { color: var(--v4-text-2); line-height: 1.5; }
+.v4-phone-summary details { margin-top: 10px; border-top: 1px solid var(--v4-border); }
+.v4-phone-summary summary { cursor: pointer; padding: 12px 0 4px; font-weight: 600; }
