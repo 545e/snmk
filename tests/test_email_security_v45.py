@@ -255,7 +255,7 @@ def test_hibp_user_agent_and_local_rate_limit(monkeypatch):
         )
     )
 
-    assert first["status" == "NO_MATCHES"
+    assert first["status"] == "NO_MATCHES"
     assert second["status"] == "RATE_LIMITED"
     assert captured[0]["headers"]["user-agent"] == "SNMK-VAPT/4.5"
     assert captured[0]["headers"]["hibp-api-key"] == "00000000000000000000000000000000"
