@@ -83,7 +83,7 @@ _CHECKLIST_ITEMS: list[dict[str, str]] = [
     {"id": "update_software", "label": "Updated device OS and browser software"},
 ]
 
-_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_HTML_TAG_RE = re.compile(r"<[^<>]+>")
 
 
 def _utc() -> str:
@@ -191,11 +191,11 @@ def validate_email_address(raw_input: str) -> dict[str, Any]:
         }
     try:
         parsed = validate_email(trimmed, check_deliverability=False)
-    except EmailNotValidError as exc:
+    except EmailNotValidError:
         return {
             "status": "INVALID_SYNTAX",
             "valid": False,
-            "reason": str(exc),
+            "reason": "Invalid email address syntax.",
             "checked_at_utc": now,
         }
     domain = parsed.domain.lower()
@@ -403,7 +403,13 @@ async def check_hibp_breaches(
         }
 
     encoded = urllib.parse.quote(address.strip().lower(), safe="")
-    url = f"https://haveibeenpwned.com/api/v3/breachedaccount/{encoded}?truncateResponse=false"
+    if not re.fullmatch(r"[A-Za-z0-9._%+-]+", encoded):
+        return {
+            "status": "INVALID_SYNTAX",
+            "message": "Invalid email address format for breach lookup.",
+            "breaches": [],
+            "lookup_performed": False,
+        }
     headers = {
         "hibp-api-key": api_key,
         "user-agent": os.environ.get("HIBP_USER_AGENT", "SNMK-Email-Security"),
@@ -411,8 +417,12 @@ async def check_hibp_breaches(
     timeout = max(3, min(int(os.environ.get("HIBP_TIMEOUT_SECONDS", "10")), 30))
 
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            res = await client.get(url, headers=headers)
+        async with httpx.AsyncClient(base_url="https://haveibeenpwned.com", timeout=timeout) as client:
+            res = await client.get(
+                f"/api/v3/breachedaccount/{encoded}",
+                params={"truncateResponse": "false"},
+                headers=headers,
+            )
     except Exception:
         return {
             "status": "SERVICE_UNAVAILABLE",

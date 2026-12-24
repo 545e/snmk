@@ -1414,7 +1414,7 @@
       else S.map.setView(S.initialCenter, S.initialZoom);
     };
     var myLocation = document.getElementById("v4MyLocation");
-    if (myLocation) myLocation.onclick = function () { requestDeviceLocation(myLocation); };
+    if (myLocation) myLocation.onclick = function () { requestDeviceLocation(); };
     var fullscreen = document.getElementById("v4Fullscreen");
     if (fullscreen) fullscreen.onclick = function () {
       var canvas = document.getElementById("v4MapCanvas");
