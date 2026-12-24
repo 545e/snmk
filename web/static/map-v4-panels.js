@@ -2273,6 +2273,11 @@
         '<button type="button" class="v4-btn" id="v4ShCopy">Copy</button>' +
         '<button type="button" class="v4-btn" id="v4ShMeasure">Measure</button>' +
         '<button type="button" class="v4-btn" id="v4ShCompare">Compare</button></div>' +
+        '<details class="v4-card"><summary>Distance rings</summary>' +
+        '<p class="v4-note">Draw reference distances around the entered point. These are not GPS accuracy estimates. Use Offline to avoid external tiles.</p>' +
+        '<div class="v4-row"><label>Spacing <select class="v4-tool" id="v46Spacing"><option value="100">100 m</option><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="5000">5 km</option></select></label>' +
+        '<button type="button" class="v4-btn" id="v46Draw">Draw three rings</button>' +
+        '<button type="button" class="v4-btn" id="v46Erase">Clear rings</button></div></details>' +
         '<div id="v4ShOut" aria-live="polite"></div>' +
         '<div class="v4-field"><label for="v4ShNote">Case note (kept in this browser until saved)</label><textarea id="v4ShNote" maxlength="2000"></textarea></div>' +
         '<div class="v4-row"><button type="button" class="v4-btn" id="v4ShSaveNote">Add note</button><span class="v4-note" id="v4ShNoteOut" style="margin:0;border:0;padding:0"></span></div>' +
@@ -2313,6 +2318,32 @@
         if (!parsed) out.textContent = "Invalid coordinates. Use latitude −90 to 90 and longitude −180 to 180. DMS minutes and seconds must be below 60.";
         return parsed;
       }
+      el(root, "#v46Erase").onclick = function () {
+        if (S.layerGroups.ranges) S.layerGroups.ranges.clearLayers();
+        out.textContent = "Distance rings cleared.";
+      };
+      el(root, "#v46Draw").onclick = function () {
+        var point = read();
+        if (!point) return;
+        var group = S.layerGroups.ranges;
+        if (!S.map || !group || !window.L) { out.textContent = "Map unavailable."; return; }
+        if (!S.map.hasLayer(group)) { out.textContent = "Enable Distance rings in Layers first."; return; }
+        if (Math.abs(point.lat) > 85) { out.textContent = "Outside the supported map latitude range."; return; }
+        var spacing = Number(el(root, "#v46Spacing").value);
+        if (![100, 500, 1000, 5000].includes(spacing)) return;
+        group.clearLayers();
+        var outer;
+        var labels = [1, 2, 3].map(function (factor) {
+          var radius = spacing * factor;
+          outer = window.L.circle([point.lat, point.lng], {
+            radius: radius, color: "#14B8A6", weight: 2, dashArray: "6 5", fill: false
+          }).addTo(group);
+          outer.bindTooltip("Reference distance · " + U.formatDistance(radius));
+          return U.formatDistance(radius);
+        });
+        S.map.fitBounds(outer.getBounds(), { padding: [24, 24], maxZoom: 17 });
+        out.textContent = "Reference rings at " + labels.join(", ") + " around " + point.lat + ", " + point.lng;
+      };
       el(root, "#v4ShPreview").onclick = function () {
         var parsed = read();
         if (!parsed) return;
@@ -2468,3 +2499,30 @@
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { NS.toast("Latest result copied as JSON"); }, function () { NS.toast("Clipboard unavailable"); });
   };
 })(window.SNMKV4);
+
+// Mount on the normal dashboard only. Standalone inspectors do not need this module.
+(function () {
+  function setup() {
+    var grid = document.querySelector("#viewDashboard .swa-soc-kpi-grid");
+    if (!grid || document.getElementById("snmk46")) return;
+    var panel = document.createElement("details");
+    panel.id = "snmk46";
+    panel.innerHTML = '<summary>Integration dashboard <span>Provider status · MAP health · Offline tools</span></summary><div class="ops-body">Open to load local status.</div>';
+    grid.after(panel);
+    panel.ontoggle = async function () {
+      if (!panel.open || panel.dataset.loaded) return;
+      panel.dataset.loaded = "1";
+      var body = panel.querySelector(".ops-body");
+      body.textContent = "Loading dashboard…";
+      try {
+        var dashboard = await import("./integration-dashboard.js");
+        dashboard.mount(panel, body, window.SNMKV4.util);
+      } catch (error) {
+        delete panel.dataset.loaded;
+        body.textContent = "Dashboard unavailable. Close and reopen to retry.";
+      }
+    };
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup, { once: true });
+  else setup();
+})();

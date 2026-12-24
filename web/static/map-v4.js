@@ -217,6 +217,7 @@
     { key: "evidence", label: "Evidence Locations", color: "#A879FF" },
     { key: "historical", label: "Historical Locations", color: "#8A97A8" },
     { key: "threat", label: "Verified Threat Infrastructure", color: "#FF5364" },
+    { key: "ranges", label: "Distance rings", color: "#14B8A6" },
     { key: "accuracy", label: "Accuracy Areas", color: "#9EB1CC" },
     { key: "labels", label: "Marker Labels", color: "#F4F8FF" },
   ];
@@ -265,6 +266,7 @@
       evidence: true,
       historical: true,
       threat: true,
+      ranges: true,
       accuracy: true,
       labels: false,
     },
