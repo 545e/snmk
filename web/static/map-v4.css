@@ -1516,3 +1516,69 @@
   font-size: 11.5px;
   line-height: 1.4;
 }
+/* Phone inspector */
+#v4Panel-phone {
+  padding-bottom: 3.5rem;
+  overflow-wrap: anywhere;
+}
+.v4-phone-summary .v4-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.v4-phone-status {
+  border: 1px solid currentColor;
+  padding: 3px 9px;
+  border-radius: 1rem;
+  font-size: 12px;
+}
+.v4-phone-status[data-valid="true"] { color: var(--v4-accent, #56dcca); }
+.v4-phone-summary .v4-kv {
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+  margin: 12px 0;
+  gap: 9px;
+  font-size: 13px;
+}
+.v4-phone-summary .v4-kv dd { font-family: inherit; margin: 0; }
+.v4-phone-summary small { color: var(--v4-text-2); line-height: 1.5; }
+.v4-phone-summary details { margin-top: 10px; border-top: 1px solid var(--v4-border); }
+.v4-phone-summary summary { cursor: pointer; padding: 12px 0 4px; font-weight: 600; }
+
+.gps-page {
+  margin: 0;
+  background: #091425;
+  color: #edf6ff;
+  font: 16px/1.55 system-ui, sans-serif;
+}
+.gps-page main { max-width: 32rem; margin: 6vh auto; padding: 20px; }
+.v4-gps {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #385873;
+  border-radius: 12px;
+  background: #10233b;
+  color: #edf6ff;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.v4-gps summary { cursor: pointer; font-weight: 650; color: #72e6fc; }
+.v4-gps p { margin: 10px 0; font-size: 14px; }
+.v4-gps button, .v4-gps textarea {
+  box-sizing: border-box;
+  color: inherit;
+  background: #183754;
+  border: 1px solid #507799;
+  border-radius: 7px;
+  min-height: 44px;
+  padding: 8px;
+  margin: 3px 4px 3px 0;
+  font: inherit;
+  cursor: pointer;
+}
+.v4-gps button:first-child { background: #1557ac; }
+.v4-gps button:disabled { opacity: .55; cursor: default; }
+.v4-gps textarea { width: 100%; cursor: text; }
+.v4-gps output { display: block; white-space: pre-line; margin: 8px 0; color: #92f5dc; }
+.v4-gps canvas { max-width: 100%; height: auto; image-rendering: pixelated; }
+.v4-gps a { color: #91ddff; }
+.v4-gps hr { border: 0; border-top: 1px solid #385873; margin: 14px 0; }

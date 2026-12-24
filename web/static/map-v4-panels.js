@@ -507,7 +507,7 @@
         if (saveBtn) saveBtn.disabled = true;
         if (accBadge) { accBadge.hidden = true; accBadge.innerHTML = ""; }
         if (geoOut) geoOut.textContent = "GPS reading cleared.";
-        if (typeof NS.removeMarker === "function") NS.removeMarker("rk_browser_device_location");
+        NS.clearLocation();
       };
       var loadMobileState = async function () {
         try {
@@ -608,12 +608,12 @@
         '<button type="button" class="v45-subtab" role="tab" aria-selected="false" data-mob-sub="shared">Shared Mobile GPS</button>' +
         '</div>' +
         '<div data-mob-pane="number">' +
-        '<p class="v4-lead">Validate an international number against numbering-plan metadata.</p>' +
+        '<p class="v4-lead">Select a country for local numbers or enter an international number with +.</p>' +
         '<div class="v4-field"><label for="v4PhoneRegion">Country</label><select id="v4PhoneRegion"><option value="IN">India (+91)</option></select></div>' +
         '<div class="v4-field"><label for="v4PhoneNumber">Number</label><input id="v4PhoneNumber" type="tel" inputmode="tel" maxlength="40" autocomplete="off" placeholder="+91 98765 43210 or local number" /></div>' +
         '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4PhoneGo">Analyze number</button><button type="button" class="v4-btn" id="v4PhoneCopy">Copy result</button><button type="button" class="v4-btn" id="v4PhoneClear">Clear</button></div>' +
         '<div id="v4PhoneOut" aria-live="polite"></div>' +
-        '<div class="v4-note">A phone number alone cannot establish identity, home address, family or device location. Results are masked.</div>' +
+        '<div class="v4-note">Device and Wi-Fi markers are separate map layers. This check does not locate a phone or identify its owner.</div>' +
         '</div>' +
         '<div data-mob-pane="gps" hidden>' +
         '<p class="v4-lead">Actual device-reported GPS coordinates with explicit browser permission — never derived from a phone number.</p>' +
@@ -644,6 +644,7 @@
         '</div>' +
         '</div>' +
         '<div data-mob-pane="shared" hidden>' +
+        '<details class="v4-gps" id="v4Gps"><summary>QR code · share or import a snapshot</summary><div id="v4GpsBody"></div></details>' +
         '<p class="v4-lead">Voluntary location shared from another authorized mobile device with explicit consent, expiry, and revocation.</p>' +
         '<div class="v4-card"><b>Authorized Enrolled Devices</b>' +
         '<div class="v4-field" style="margin-top:8px"><label for="v45SDevLabel">Device label</label><input id="v45SDevLabel" placeholder="e.g. Authorized Field Phone" /></div>' +
@@ -745,6 +746,8 @@
           root.querySelectorAll("[data-mob-pane]").forEach(function (pane) {
             pane.hidden = pane.getAttribute("data-mob-pane") !== target;
           });
+          if (target !== "shared" && NS.stopMobileGPS) NS.stopMobileGPS();
+          if (target !== "gps") stopMWatch();
           if (target === "shared") loadShared();
         };
       });
@@ -791,6 +794,8 @@
       }
 
       var stopMWatch = function (reason) {
+        if (NS.geo) NS.geo.stopWatch();
+        if (mGet && mGet.disabled) busy(mGet, false);
         if (mImproveTimer !== null) {
           clearTimeout(mImproveTimer);
           mImproveTimer = null;
@@ -806,6 +811,7 @@
         if (reason) NS.toast(reason);
       };
 
+      NS.stopPhoneWatch = stopMWatch;
       var renderCleanReading = function (clean, recenter, modeLabel) {
         var q = clean.quality || (NS.geo && NS.geo.classifyAccuracy ? NS.geo.classifyAccuracy(clean.accuracy) : { label: "Accuracy unavailable", low: false });
         var isLowAcc = !!q.low;
@@ -824,7 +830,7 @@
             mLowAcc.innerHTML = "";
           }
         }
-        if (mCenter) mCenter.disabled = false;
+        if (mCenter) mCenter.disabled = isLowAcc || !clean.accuracy;
         if (mCopy) mCopy.disabled = false;
         if (mSave) mSave.disabled = false;
         if (mDetail) {
@@ -841,6 +847,8 @@
             ["Mode", modeLabel || "One-shot reading"],
           ]);
         }
+        NS.clearLocation();
+        if (isLowAcc || !clean.accuracy) return;
         NS.addMarker("my_location", [clean.latitude, clean.longitude], isLowAcc ? "Browser Device Geolocation (low accuracy)" : "Browser Device Geolocation", clean.accuracy, {
           replace_key: "browser_device_location",
           source_type: "browser_geolocation",
@@ -875,6 +883,7 @@
       if (mGet) mGet.onclick = function () {
         if (!NS.geo) { showMGpsErr({ code: 0 }); return; }
         if (mImprove) { mImprove.textContent = "Improve Accuracy"; mImprove.setAttribute("aria-pressed", "false"); }
+        if (mClear) mClear.click();
         busy(mGet, true);
         NS.geo.acquireOnce(
           function (clean) { busy(mGet, false); renderCleanReading(clean, true, "One-shot reading"); },
@@ -890,6 +899,7 @@
           NS.toast("Improve Accuracy cancelled.");
           return;
         }
+        if (mClear) mClear.click();
         mImprove.textContent = "Cancel Improve (60s)";
         mImprove.setAttribute("aria-pressed", "true");
         NS.geo.improveAccuracy(
@@ -910,7 +920,7 @@
           }
         );
       };
-      document.addEventListener("visibilitychange", function () { if (document.hidden && mWatchId !== null) stopMWatch(); });
+      document.addEventListener("visibilitychange", function () { if (document.hidden) stopMWatch(); });
       if (mCenter) mCenter.onclick = function () {
         if (lastMGps && typeof NS.fitMapToAccuracy === "function") {
           NS.fitMapToAccuracy([lastMGps.latitude, lastMGps.longitude], lastMGps.accuracy);
@@ -957,7 +967,7 @@
         if (mCenter) mCenter.disabled = true;
         if (mCopy) mCopy.disabled = true;
         if (mSave) mSave.disabled = true;
-        if (typeof NS.removeMarker === "function") NS.removeMarker("rk_browser_device_location");
+        NS.clearLocation();
       };
 
       // Shared GPS controls
@@ -988,44 +998,86 @@
         } catch (err) { NS.toast(err.message || "Sharing disabled or failed"); }
       };
 
-      // Existing Mobile Number analysis handler
-      el(root, "#v4PhoneGo").onclick = async function () {
-        var number = el(root, "#v4PhoneNumber").value.trim();
-        if (!number) return;
-        busy(el(root, "#v4PhoneGo"), true);
+      var gps = el(root, "#v4Gps");
+      var host = el(root, "#v4GpsBody");
+      gps.ontoggle = async function () {
+        if (!gps.open) {
+          if (NS.stopMobileGPS) NS.stopMobileGPS();
+          return;
+        }
+        if (host.dataset.loaded) return;
+        host.dataset.loaded = "1";
+        host.textContent = "Loading location controls…";
         try {
-          var env = await api("/api/map/phone/validate", { body: { number: number, region: el(root, "#v4PhoneRegion").value } });
-          remember(env);
-          var d = env.data || {};
-          var rows = [
-            ["Status", d.status],
-            ["Validity", d.valid ? "valid number" : "not a valid number"],
-            ["Possible", d.possible ? "yes" : "no"],
-            ["Country", d.country],
-            ["Region", d.region],
-            ["Number type", d.kind],
-            ["Original carrier", d.carrier || "Unavailable"],
-            ["Numbering area", d.area || "Unavailable"],
-            ["Possible time zones", d.zones || "Unavailable"],
-            ["International (masked)", d.international],
-            ["National (masked)", d.national],
-            ["Masked number", d.masked],
-            ["Calling code", d.calling_code],
-            ["Metadata version", d.version],
-            ["Checked", d.checked],
-            ["Source", "phonenumbers metadata"],
-          ];
-          var rowsHtml = rows.filter(function (r) { return r[1]; }).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("");
-          var head =
-            '<div class="v4-result-head">' +
-            '<span class="v4-result-label">Mobile Number / Results</span>' +
-            '<b class="v4-result-value">' + esc(d.masked || "Masked") + "</b>" +
-            "</div>";
-          setHtml(root, "#v4PhoneOut", head + resultCard(env, '<dl class="v4-kv">' + rowsHtml + "</dl>"));
+          var module = await import("./mobile-location.js");
+          module.mountGPS(host, NS);
         } catch (error) {
-          showError(root, "#v4PhoneOut", error);
+          delete host.dataset.loaded;
+          host.textContent = "Location controls unavailable. Close and reopen to retry.";
+        }
+      };
+      var input = el(root, "#v4PhoneNumber");
+      var region = el(root, "#v4PhoneRegion");
+      var copy = el(root, "#v4PhoneCopy");
+      var go = el(root, "#v4PhoneGo");
+      var revision = 0;
+      function resetResult() {
+        revision++;
+        if (S.lastResult && S.lastResult.module === "phone") S.lastResult = null;
+        setHtml(root, "#v4PhoneOut", "");
+        copy.disabled = true;
+        if (go.disabled) busy(go, false);
+      }
+      copy.disabled = true;
+      input.oninput = region.onchange = resetResult;
+      input.onkeydown = function (event) {
+        if (event.key === "Enter" && !event.isComposing) {
+          event.preventDefault();
+          go.click();
+        }
+      };
+      go.onclick = async function () {
+        resetResult();
+        var request = revision;
+        var number = input.value.trim();
+        if (!number) {
+          setText(root, "#v4PhoneOut", "Enter a number to check its format.");
+          input.focus();
+          return;
+        }
+        busy(go, true);
+        try {
+          var env = await api("/api/map/phone/validate", { body: { number: number, region: region.value } });
+          if (request !== revision) return;
+          var d = env.data || {};
+          var status = d.valid === true ? "Valid format" : d.valid === false ? "Invalid format" : d.status || "Unknown format";
+          var country = [d.country || d.region, d.calling_code].filter(Boolean).join(" · ");
+          var zones = Array.isArray(d.zones) ? d.zones.join(", ") : d.zones;
+          var info = kv([
+            ["Region code", d.region], ["Numbering area", d.area],
+            ["Possible length", d.possible === true ? "Yes" : d.possible === false ? "No" : null],
+            ["International", d.international], ["National", d.national],
+            ["Method", env.confidence_basis], ["Source", env.source],
+            ["Metadata version", d.version], ["Checked", env.collected_at_utc || d.checked],
+            ["Scope", env.precision], ["Privacy", env.privacy_class]
+          ]);
+          var warnings = (env.warnings || []).filter(function (w) {
+            return w !== "A number cannot establish a person's identity, home or current location.";
+          }).map(function (w) { return '<div class="v4-warning">' + esc(w) + '</div>'; }).join("");
+          setHtml(root, "#v4PhoneOut",
+            '<section class="v4-card v4-phone-summary" aria-label="Number format result">' +
+            '<div class="v4-row"><strong>' + esc(d.masked || "Number format") + '</strong>' +
+            '<span class="v4-phone-status" data-valid="' + String(d.valid === true) + '">' + esc(status) + '</span></div>' +
+            kv([["Country", country || "Unknown"], ["Number type", d.kind || "Unknown"],
+                ["Original carrier", d.carrier || "Unavailable"], ["Possible time zones", zones || "Unavailable"]]) +
+            (d.carrier ? '<small>Carrier may have changed since the number was issued.</small>' : '') +
+            warnings + '<details><summary>Technical details</summary>' + info + '</details></section>');
+          remember(env);
+          copy.disabled = false;
+        } catch (error) {
+          if (request === revision) showError(root, "#v4PhoneOut", error);
         } finally {
-          busy(el(root, "#v4PhoneGo"), false);
+          if (request === revision) busy(go, false);
         }
       };
       el(root, "#v4PhoneCopy").onclick = function () {
@@ -1035,8 +1087,9 @@
         (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { NS.toast("Masked result copied"); }, function () { NS.toast("Clipboard unavailable"); });
       };
       el(root, "#v4PhoneClear").onclick = function () {
-        el(root, "#v4PhoneNumber").value = "";
-        setHtml(root, "#v4PhoneOut", "");
+        input.value = "";
+        resetResult();
+        input.focus();
       };
       api("/api/phone/workspace/regions").then(function (regions) {
         var select = el(root, "#v4PhoneRegion");
