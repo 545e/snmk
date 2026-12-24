@@ -25,7 +25,10 @@ import re
 __all__ = ["asset_versions", "inject_asset_versions", "version_for"]
 
 _VERSION_RE = re.compile(
-    r"([A-Za-z0-9_.\-/]+\.(?:js|css))(\?v=[0-9A-Za-z._-]+)?"
+    # The extension must end the filename: without the lookahead,
+    # ``manifest.json`` matched as ``manifest.js`` and became
+    # ``manifest.js?v=0on``, a 404.
+    r"([A-Za-z0-9_.\-/]+\.(?:js|css))(?![A-Za-z0-9])(\?v=[0-9A-Za-z._-]+)?"
 )
 
 # Only these assets participate; other files are served normally.

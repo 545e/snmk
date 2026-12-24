@@ -37,8 +37,11 @@ assert len(calls) == 1
 
 
 def test_optional_capture_dependency_is_loaded_only_on_use(monkeypatch, tmp_path):
-    from services.pcap_service.engine import PcapAnalyzerEngine
+    from services.pcap_service import engine as pcap_engine
 
+    # Earlier PCAP tests may already have populated the lazy loader cache.
+    # Restore its prior value automatically after this test.
+    monkeypatch.setattr(pcap_engine, "SCAPY_AVAILABLE", None)
     original = builtins.__import__
     imports = []
 
@@ -49,7 +52,7 @@ def test_optional_capture_dependency_is_loaded_only_on_use(monkeypatch, tmp_path
         return original(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", unavailable)
-    engine = PcapAnalyzerEngine()
+    engine = pcap_engine.PcapAnalyzerEngine()
     assert not imports
     capture = tmp_path / "empty.pcap"
     capture.touch()

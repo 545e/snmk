@@ -16,7 +16,6 @@ from pydantic import BaseModel, Field
 from core.app_security import SecurityContext, require_role
 from core.error_sanitizer import safe_error
 from core.scope_policy import scope_policy
-from plugins.plugin_manager import plugin_manager
 from plugins.security import (
     PluginPermissionError,
     PluginSecurityError,
@@ -26,6 +25,22 @@ from plugins.store import plugin_store
 
 logger = logging.getLogger("snmk.api.plugins")
 router = APIRouter(prefix="/plugins", tags=["plugins"])
+
+
+class _LazyPluginManager:
+    """Import the (heavy) plugin manager on first use, not at app import."""
+
+    _real = None
+
+    def __getattr__(self, item):
+        if _LazyPluginManager._real is None:
+            from plugins.plugin_manager import plugin_manager as real
+
+            _LazyPluginManager._real = real
+        return getattr(_LazyPluginManager._real, item)
+
+
+plugin_manager = _LazyPluginManager()
 
 
 class PluginPackageRequest(BaseModel):

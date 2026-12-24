@@ -29,7 +29,7 @@ function renderSubdomains(subs) {
                 <span style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 600;">${liveCount} Live HTTP</span>
                 <span style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(99, 102, 241, 0.15); color: #818cf8; font-weight: 600;">${confirmedDns} DNS Resolved</span>
             </div>
-            <input type="text" id="subdomainFilterInput" placeholder="Filter subdomains by name, IP, or server..." oninput="filterSubdomainsUI(this.value)" style="padding: 6px 12px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-title); min-width: 260px;">
+            <input type="text" id="subdomainFilterInput" aria-label="Filter subdomains by name, IP, or server" placeholder="Filter subdomains by name, IP, or server..." oninput="filterSubdomainsUI(this.value)" style="padding: 6px 12px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-title); min-width: 260px;">
         </div>
         <div id="subdomainsListWrapper" style="display: flex; flex-direction: column; gap: 8px;">
             ${subs.map((s, idx) => {
@@ -74,7 +74,14 @@ function renderSubdomains(subs) {
             }).join('')}
         </div>
     `;
-    containers.forEach(c => { c.innerHTML = html; });
+    // The same markup is mirrored into two containers; suffix the IDs per
+    // container so the page never carries duplicate element IDs. Filtering
+    // works on the shared .subdomain-card-row class, not on these IDs.
+    containers.forEach((c, i) => {
+        c.innerHTML = html
+            .replaceAll('id="subdomainFilterInput"', `id="subdomainFilterInput${i}"`)
+            .replaceAll('id="subdomainsListWrapper"', `id="subdomainsListWrapper${i}"`);
+    });
 }
 
 function filterSubdomainsUI(query) {
@@ -645,11 +652,15 @@ async function loadScans(triggerBtn) {
         const workforceTotal = agentRegistryTotal || allDiscoveredAgents.length || 0;
         if (elWfReg) elWfReg.textContent = workforceTotal;
         if (elWfInit) elWfInit.textContent = workforceTotal;
-        const busyAgents = Math.min(workforceTotal, activeCount * 3);
-        if (elWfBusy) elWfBusy.textContent = busyAgents;
-        if (elWfActive) elWfActive.textContent = Math.max(0, workforceTotal - busyAgents);
-        if (elWfFailed) elWfFailed.textContent = '0';
-        if (elWfUnavail) elWfUnavail.textContent = '0';
+        // Honest state (V4.1): the registry reports registered/available
+        // agents, not runtime busy/active/failed counts. Previously these
+        // were fabricated (busy = running scans x 3, failed = 0). Show
+        // "Not reported" until the registry exposes real runtime state.
+        const notReported = '\u2014';
+        if (elWfBusy) { elWfBusy.textContent = notReported; elWfBusy.title = 'Runtime state not reported by the agent registry'; }
+        if (elWfActive) { elWfActive.textContent = notReported; elWfActive.title = 'Runtime state not reported by the agent registry'; }
+        if (elWfFailed) { elWfFailed.textContent = notReported; elWfFailed.title = 'Runtime state not reported by the agent registry'; }
+        if (elWfUnavail) { elWfUnavail.textContent = notReported; elWfUnavail.title = 'Runtime state not reported by the agent registry'; }
 
         // Render Recent Assessments Table (#recentScansTableBody)
         const recentTbody = document.getElementById('recentScansTableBody');
@@ -1839,7 +1850,9 @@ const VIEW_CONTAINER_MAP = {
     'kill_chain': 'viewKillChain',
     'cyber_kill_chain': 'viewKillChain',
     'killchain': 'viewKillChain',
-    'map': 'viewMap',
+    'map': 'viewMapV4',
+    'map_v4': 'viewMapV4',
+    'map_legacy': 'viewMap',
     'mobile_intel': 'viewMobileIntel',
     'web_security_headers': 'viewWebSecurityHeaders',
     'compliance': 'viewCompliance',
@@ -1888,7 +1901,9 @@ const VIEW_CONTAINER_MAP = {
 };
 
 const BREADCRUMB_MAP = {
-    'map': 'MAP',
+    'map': 'MAP / Investigation workspace',
+    'map_v4': 'MAP / Investigation workspace',
+    'map_legacy': 'MAP / Legacy network workspace',
     'dashboard': 'VAPT Assessment Dashboard',
     'assessments': 'VAPT Operations / Assessments & Scans',
     'assets': 'VAPT Operations / Asset Inventory',
@@ -2018,6 +2033,8 @@ function navToView(view, updateHash = true) {
         if (typeof loadUniversalHistory === 'function') loadUniversalHistory();
     } else if (targetContainerId === 'viewMap') {
         if (typeof initMapView === 'function') if (typeof window.initMapView === 'function') window.initMapView();
+    } else if (targetContainerId === 'viewMapV4') {
+        if (typeof window.initMapV4 === 'function') window.initMapV4();
     } else if (targetContainerId === 'viewDashboard') {
         loadScans();
         loadRecentActivity();
@@ -3686,7 +3703,7 @@ function switchWorkspace(ws) {
 }
 
 function toggleNotifications() {
-    alert('SNMK Notifications: All 17 specialist agents online. 0 pending alerts.');
+    alert('SNMK Notifications: no notification feed is configured in this build. Open Specialist Agents for the current agent status.');
 }
 
 function globalSearch(query) {
@@ -4941,7 +4958,20 @@ async function loadDefenses() {
             `;
         });
 
-        containers.forEach(c => { c.innerHTML = html; });
+        // Mirrored into multiple containers: suffix rule IDs (and the copy
+        // button targets that reference them) per container to avoid
+        // duplicate IDs and copy-from-the-wrong-container behaviour.
+        containers.forEach((c, i) => {
+            let scoped = html;
+            for (const prefix of ['waf_rule_', 'ids_rule_', 'siem_rule_', 'srv_rule_']) {
+                // Suffix at the END (`waf_rule_0_c1`): a prefix-side index
+                // would collide (container1/rule0 == container0/rule1).
+                scoped = scoped
+                    .replaceAll(new RegExp(`id="${prefix}(\\d+)"`, 'g'), `id="${prefix}$1_c${i}"`)
+                    .replaceAll(new RegExp(`'${prefix}(\\d+)'`, 'g'), `'${prefix}$1_c${i}'`);
+            }
+            c.innerHTML = scoped;
+        });
     } catch (e) {
         console.error("Failed to load defenses", e);
     }
@@ -9464,9 +9494,17 @@ async function loadGlobalContext(targetScanId) {
 
         const postureEl = document.getElementById('ctxPostureGrade');
         if (postureEl) {
-            postureEl.textContent = `Grade ${ctx.posture_grade} (${Math.round(ctx.posture_score)}/100)`;
-            postureEl.style.borderColor = ctx.posture_score >= 80 ? '#3fb950' : (ctx.posture_score >= 60 ? '#f0883e' : '#f85149');
-            postureEl.style.color = ctx.posture_score >= 80 ? '#3fb950' : (ctx.posture_score >= 60 ? '#f0883e' : '#f85149');
+            if (!Number(ctx.posture_total || 0)) {
+                postureEl.textContent = 'Not assessed';
+                postureEl.style.borderColor = '';
+                postureEl.style.color = '';
+                postureEl.title = 'No scored findings recorded; no grade claimed.';
+            } else {
+                postureEl.textContent = `Grade ${ctx.posture_grade} (${Math.round(ctx.posture_score)}/100)`;
+                postureEl.style.borderColor = ctx.posture_score >= 80 ? '#3fb950' : (ctx.posture_score >= 60 ? '#f0883e' : '#f85149');
+                postureEl.style.color = ctx.posture_score >= 80 ? '#3fb950' : (ctx.posture_score >= 60 ? '#f0883e' : '#f85149');
+                postureEl.title = '';
+            }
         }
 
         const apprEl = document.getElementById('ctxPendingApprovals');
@@ -15212,9 +15250,9 @@ function syncSocMetrics(targetScanId) {
     const findingsUrl = scanId 
         ? `/api/findings?paged=true&limit=200&offset=0&scan_id=${encodeURIComponent(scanId)}`
         : '/api/findings?paged=true&limit=200&offset=0';
-    const postureUrl = scanId
-        ? `/api/posture?scan_id=${encodeURIComponent(scanId)}`
-        : '/api/posture';
+    // The headline risk rating is always the global posture. A single empty
+    // scan must never mask open critical/high findings stored elsewhere.
+    const postureUrl = '/api/posture';
 
     // Bounded page - the SOC counters only need the current window.
     Promise.all([
@@ -15259,15 +15297,29 @@ function syncSocMetrics(targetScanId) {
             const med = canonicalCounts ? (canonicalCounts.MEDIUM || 0)
                 : uniqueFindings.filter(f => (f.severity || '').toLowerCase() === 'medium').length;
 
+            // Total must use the SAME scope as the severity counts above.
+            // Previously the total came from the deduplicated latest-scan
+            // page while crit/high/med came from the canonical global
+            // posture, rendering e.g. "5 Findings" beside "1 CRITICAL ·
+            // 11 HIGH" (12 severity findings inside a total of 5).
+            const canonicalCountTotal = canonicalCounts
+                ? Object.values(canonicalCounts).reduce((sum, n) => sum + (Number(n) || 0), 0)
+                : 0;
+            const scopeTotal = canonicalCounts
+                ? (Number(postureData && postureData.total) > 0
+                    ? Number(postureData.total)
+                    : canonicalCountTotal)
+                : uniqueFindings.length;
+
             const totalEl = document.getElementById('socKpiVulnsTotal');
-            if (totalEl) totalEl.innerHTML = `${uniqueFindings.length} <span class="soc-kpi-unit">${uniqueFindings.length === 1 ? 'Finding' : 'Findings'}</span>`;
+            if (totalEl) totalEl.innerHTML = `${scopeTotal} <span class="soc-kpi-unit">${scopeTotal === 1 ? 'Finding' : 'Findings'}</span>`;
 
             // Replace the static "Loading..." severity badge and the empty
             // distribution bars with the same deduplicated counts used above.
             const sevEl = document.getElementById('socKpiVulnsSeverity');
             if (sevEl) {
-                const totalUnique = uniqueFindings.length || 1;
-                if (uniqueFindings.length === 0) {
+                const totalUnique = scopeTotal || 1;
+                if (scopeTotal === 0) {
                     const globalTotal = Number((globalMetrics && globalMetrics.total_findings) || 0);
                     sevEl.className = 'sev-tag sev-low';
                     sevEl.textContent = globalTotal > 0
@@ -15281,11 +15333,11 @@ function syncSocMetrics(targetScanId) {
                     sevEl.textContent = `${high} HIGH · ${med} MEDIUM`;
                 } else {
                     sevEl.className = 'sev-tag sev-med';
-                    sevEl.textContent = `${med} MEDIUM · ${uniqueFindings.length - med} LOW`;
+                    sevEl.textContent = `${med} MEDIUM · ${Math.max(0, scopeTotal - med)} LOW`;
                 }
                 const highPct = ((crit + high) / totalUnique) * 100;
                 const medPct = (med / totalUnique) * 100;
-                const lowPct = (Math.max(0, uniqueFindings.length - crit - high - med) / totalUnique) * 100;
+                const lowPct = (Math.max(0, scopeTotal - crit - high - med) / totalUnique) * 100;
                 const bars = [
                     ['socKpiBarHigh', highPct, `${crit + high} critical/high findings`],
                     ['socKpiBarMed', medPct, `${med} medium findings`],
@@ -15302,9 +15354,12 @@ function syncSocMetrics(targetScanId) {
             // Use the canonical backend posture (core/scoring.py). Do NOT
             // compute a second, conflicting score in the browser. When no
             // persisted findings exist, show an honest waiting state.
-            let gradeText = 'Awaiting assessment';
+            let gradeText = postureData ? 'No findings recorded' : 'Awaiting assessment';
             let gradeColor = 'var(--text-muted)';
-            if (postureData && typeof postureData.score === 'number') {
+            // A 100/100 "Grade A" is only meaningful when findings were
+            // actually scored. With zero findings we make no grade claim.
+            const hasScoredFindings = postureData && Number(postureData.total || 0) > 0;
+            if (postureData && typeof postureData.score === 'number' && hasScoredFindings) {
                 const score = postureData.score;
                 gradeText = `Grade ${postureData.grade || '—'}`;
                 gradeColor = postureData.grade_color || '#10b981';
@@ -15346,7 +15401,7 @@ function syncSocMetrics(targetScanId) {
                 if (fillEl) fillEl.style.width = '0%';
                 const postureEl = document.getElementById('ctxPostureGrade');
                 if (postureEl) {
-                    postureEl.textContent = 'Awaiting completed assessment';
+                    postureEl.textContent = postureData ? 'No findings recorded · no grade claimed' : 'Awaiting completed assessment';
                     postureEl.style.borderColor = '';
                     postureEl.style.color = '';
                 }
@@ -15681,6 +15736,17 @@ async function recalculatePostureGrade() {
         const res = await apiFetch('/api/posture');
         const posture = await res.json();
         if (typeof posture.score !== 'number') throw new Error('Posture service returned no score');
+        if (!Number(posture.total || 0)) {
+            if (gradeEl) {
+                gradeEl.innerHTML = 'No findings recorded <span class="soc-kpi-unit">(no grade claimed)</span>';
+                gradeEl.style.color = 'var(--text-muted)';
+                gradeEl.title = 'Zero findings were scored, so a 100/100 grade would be misleading.';
+            }
+            const postureEl = document.getElementById('ctxPostureGrade');
+            if (postureEl) postureEl.textContent = 'No findings recorded';
+            showToast('No findings are recorded; no security grade is claimed.');
+            return;
+        }
         const score = posture.score;
         const grade = `Grade ${posture.grade || '—'}`;
         const color = posture.grade_color || '#10b981';
@@ -16729,6 +16795,15 @@ function renderThreatIntelligence(data) {
     const tableBody = document.getElementById('kcIndicatorsTableBody');
 
     if (healthGrid && data.providers) {
+        // Status styling follows the actual provider status; latency is
+        // shown only when measured (previously always green + 25ms).
+        const statusStyle = (s) => {
+            const v = String(s || '').toLowerCase();
+            if (/(healthy|operational|ok|active|online|connected)/.test(v)) return 'background: rgba(34, 197, 94, 0.15); color: #4ade80;';
+            if (/(degrad|warn|partial|slow)/.test(v)) return 'background: rgba(245, 158, 11, 0.15); color: #fbbf24;';
+            if (/(error|fail|down|offline|unavailable)/.test(v)) return 'background: rgba(239, 68, 68, 0.15); color: #f87171;';
+            return 'background: rgba(148, 163, 184, 0.15); color: #94a3b8;';
+        };
         healthGrid.innerHTML = data.providers.map(p => `
             <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 6px; padding: 12px; display: flex; justify-content: space-between; align-items: center;">
                 <div>
@@ -16736,10 +16811,10 @@ function renderThreatIntelligence(data) {
                     <span style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p.type)}</span>
                 </div>
                 <div style="text-align: right;">
-                    <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px;">
-                        ${p.status}
+                    <span style="${statusStyle(p.status)} font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px;">
+                        ${escapeHtml(String(p.status || 'Unknown'))}
                     </span>
-                    <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">${p.latency_ms || 25}ms</div>
+                    <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">${Number.isFinite(Number(p.latency_ms)) && p.latency_ms != null && p.latency_ms !== '' ? `${p.latency_ms}ms` : 'not measured'}</div>
                 </div>
             </div>
         `).join('');
@@ -19816,3 +19891,135 @@ async function triggerCorrelationAnalysis() {
     }
 }
 
+
+// ==========================================================================
+// Global command palette (Ctrl+K) with recent pages
+// ==========================================================================
+(function () {
+    const RECENT_KEY = 'snmk_recent_views';
+    const readRecent = () => {
+        try { const rows = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(rows) ? rows : []; } catch (e) { return []; }
+    };
+    const remember = (view) => {
+        const key = String(view || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
+        if (!key) return;
+        try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...readRecent().filter(v => v !== key)].slice(0, 6))); } catch (e) { /* storage may be disabled */ }
+    };
+    const originalNav = window.navToView;
+    if (typeof originalNav === 'function') {
+        window.navToView = function (view, updateHash) {
+            remember(view);
+            return originalNav.apply(this, arguments);
+        };
+    }
+
+    let overlay = null;
+    let input = null;
+    let list = null;
+    let items = [];
+    let active = 0;
+
+    function commands() {
+        const seen = new Set();
+        const recent = readRecent();
+        const rows = [];
+        Object.keys(VIEW_CONTAINER_MAP).forEach((view) => {
+            if (seen.has(view)) return;
+            seen.add(view);
+            rows.push({ view, label: BREADCRUMB_MAP[view] || view.replace(/_/g, ' ') });
+        });
+        rows.sort((a, b) => {
+            const ra = recent.indexOf(a.view);
+            const rb = recent.indexOf(b.view);
+            if (ra !== rb) return (ra < 0 ? 99 : ra) - (rb < 0 ? 99 : rb);
+            return a.label.localeCompare(b.label);
+        });
+        return rows;
+    }
+
+    function render() {
+        const q = (input.value || '').trim().toLowerCase();
+        const all = commands();
+        items = q
+            ? all.filter(row => (row.label + ' ' + row.view).toLowerCase().includes(q))
+            : all;
+        active = Math.min(active, Math.max(0, items.length - 1));
+        list.innerHTML = items.length
+            ? items.map((row, index) =>
+                `<button type="button" role="option" data-index="${index}" aria-selected="${index === active}" class="palette-item">
+                    <span>${escapeHtml(row.label)}</span>
+                    <code>${escapeHtml(row.view)}</code>
+                 </button>`).join('')
+            : '<div style="padding:14px;color:var(--text-muted);font-size:12.5px">No matching page or tool.</div>';
+        list.querySelectorAll('[data-index]').forEach((node) => {
+            node.onclick = () => run(Number(node.dataset.index));
+        });
+        const selected = list.querySelector('[aria-selected="true"]');
+        if (selected && selected.scrollIntoView) selected.scrollIntoView({ block: 'nearest' });
+    }
+
+    function run(index) {
+        const row = items[index];
+        if (!row) return;
+        close();
+        if (typeof window.navToView === 'function') window.navToView(row.view);
+    }
+
+    function open() {
+        build();
+        overlay.style.display = 'flex';
+        input.value = '';
+        active = 0;
+        render();
+        input.focus();
+    }
+
+    function close() {
+        if (overlay) overlay.style.display = 'none';
+    }
+
+    function build() {
+        if (overlay) return;
+        overlay = document.createElement('div');
+        overlay.id = 'snmkCommandPalette';
+        overlay.className = 'modal-custom-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-label', 'Command palette');
+        overlay.style.cssText = 'display:none;position:fixed;inset:0;z-index:30000;background:rgba(3,7,18,.72);backdrop-filter:blur(4px);align-items:flex-start;justify-content:center;padding:10vh 16px 16px;';
+        overlay.innerHTML = `
+            <div class="modal-custom-card" style="width:min(620px,100%);margin:0;padding:0;overflow:hidden;">
+                <div style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border);">
+                    <span aria-hidden="true" style="color:var(--text-muted);font-size:15px;">&#9906;</span>
+                    <input id="snmkPaletteInput" type="text" role="combobox" aria-expanded="true" aria-controls="snmkPaletteList" aria-autocomplete="list"
+                        placeholder="Search pages and tools… (Ctrl+K)"
+                        style="flex:1;background:transparent;border:0;outline:0;color:var(--text-title);font-size:14px;" />
+                    <kbd style="font-size:10px;color:var(--text-muted);border:1px solid var(--border);border-radius:4px;padding:2px 5px;">Esc</kbd>
+                </div>
+                <div id="snmkPaletteList" role="listbox" aria-label="Pages and tools" style="max-height:56vh;overflow-y:auto;padding:6px;"></div>
+            </div>`;
+        document.body.appendChild(overlay);
+        input = overlay.querySelector('#snmkPaletteInput');
+        list = overlay.querySelector('#snmkPaletteList');
+        input.addEventListener('input', () => { active = 0; render(); });
+        input.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') { event.preventDefault(); close(); }
+            else if (event.key === 'ArrowDown') { event.preventDefault(); active = Math.min(items.length - 1, active + 1); render(); }
+            else if (event.key === 'ArrowUp') { event.preventDefault(); active = Math.max(0, active - 1); render(); }
+            else if (event.key === 'Enter') { event.preventDefault(); run(active); }
+        });
+        overlay.addEventListener('mousedown', (event) => { if (event.target === overlay) close(); });
+        const style = document.createElement('style');
+        style.textContent = '.palette-item{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;background:transparent;border:0;border-radius:6px;padding:9px 10px;color:var(--text-body);font:inherit;text-align:left;cursor:pointer}.palette-item:hover,.palette-item[aria-selected="true"]{background:rgba(0,217,255,.1);color:var(--text-title)}.palette-item code{font-size:10.5px;color:var(--text-muted)}';
+        document.head.appendChild(style);
+    }
+
+    document.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            if (overlay && overlay.style.display === 'flex') close();
+            else open();
+        }
+    });
+    window.openCommandPalette = open;
+})();

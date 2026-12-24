@@ -472,3 +472,14 @@ Contributions are welcome! Please review [CONTRIBUTING.md](docs/CONTRIBUTING.md)
 ## 20. License Information
 
 SNMK is released under the [MIT License](LICENSE).
+
+## SNMK V4 review build
+
+The V4 release branch adds the V4 Midnight Blue / Electric Cyan design layer and
+the V4 MAP investigation workspace (eight inspectors, bounded file forensics,
+hash-only threat intelligence and case evidence with custody).
+
+- Review guide: `docs/V4_IMPLEMENTATION_REVIEW.md`
+- Screenshot gallery: `reports/v4-after/index.html`
+- Isolated review runs on `http://127.0.0.1:8010` with its own database and
+  evidence root; the main installation keeps its own data on port 8000.

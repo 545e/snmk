@@ -163,6 +163,14 @@ class TestAssetVersioning:
         expected = version_for(STATIC, "app.js")
         assert ("app.js?v=%s" % expected) in out
 
+    def test_json_references_are_not_rewritten(self):
+        """``manifest.json`` must not become ``manifest.js?v=...on``."""
+        from core.asset_versions import inject_asset_versions
+
+        html = '<link rel="manifest" href="/static/manifest.json">'
+        out = inject_asset_versions(html, STATIC, {})
+        assert out == html
+
     def test_the_version_changes_when_the_file_changes(self, tmp_path):
         from core.asset_versions import version_for
 

@@ -18,6 +18,33 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional, Set, Tuple
 from core.error_sanitizer import safe_error
 
+# Scapy is heavy (several seconds of import time), so it is loaded on first
+# analysis instead of at module import. _load_scapy() binds the names below as
+# module globals the first time it runs.
+SCAPY_AVAILABLE: Optional[bool] = None
+
+
+def _load_scapy() -> bool:
+    """Import scapy once, lazily. Returns True when it is available."""
+    global SCAPY_AVAILABLE
+    global ARP, DNS, ICMP, IP, IPv6, TCP, UDP, Raw, rdpcap
+    if SCAPY_AVAILABLE is None:
+        try:
+            from scapy.all import (
+                ARP,
+                DNS,
+                ICMP,
+                IP,
+                IPv6,
+                TCP,
+                UDP,
+                Raw,
+                rdpcap,
+            )
+            SCAPY_AVAILABLE = True
+        except Exception:
+            SCAPY_AVAILABLE = False
+    return bool(SCAPY_AVAILABLE)
 
 @dataclass
 class PacketRecord:
@@ -130,10 +157,7 @@ class PcapAnalyzerEngine:
             file_size_bytes=file_size
         )
 
-        # Scapy is optional. Keep startup independent of capture support.
-        try:
-            from scapy.all import ARP, DNS, ICMP, IP, IPv6, TCP, UDP, Raw, rdpcap
-        except Exception:
+        if not _load_scapy():
             result.status = "FAILED"
             result.findings.append(PcapFinding(
                 analysis_id=result.id,

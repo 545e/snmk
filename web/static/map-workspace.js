@@ -6,7 +6,6 @@ const paths = [
   "M3 4l4-1 3 6-3 2q2 4 6 6l2-3 6 3-1 4C11 22 2 13 3 4Z",
   "M2 4h20v16H2z M2 5l10 8L22 5",
   "M12 22S4 14 4 9a8 8 0 1 1 16 0q0 5-8 13 M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
-  "M2 10L22 2l-4 20-7-6-4 3v-6zm5 3L22 2",
   "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5M2 17l10 5 10-5",
   "M3 6a9 4 0 1 0 18 0 9 4 0 1 0-18 0 M3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0",
   "M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17M16 5v17",
@@ -20,12 +19,11 @@ const paths = [
   "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 3",
 ];
 const icon = (i) =>
-  `<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${paths[i]}"/></svg>`;
+  `<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${paths[i] || paths[0]}"/></svg>`;
 const tabs = [
   "Mobile Number",
   "Email",
   "GPS Location",
-  "Telegram",
   "OSINT Information",
   "Breach Exposure",
   "Network Geolocation",
@@ -55,7 +53,7 @@ export function mount(view, legacy, network) {
     `<button data-mode="${i}" aria-pressed="false">${i < 6 ? icon(i) : ""}${t}</button>`;
   const navGroup = (label, indexes) =>
     '<section class="smNavGroup"><h2>' + label + '</h2>' + indexes.map((i) => nav(tabs[i], i)).join("") + '</section>';
-  root.innerHTML = `<header>${icon(6)}<h1>SNMK MAP</h1><small>Local tools</small></header><nav aria-label="MAP tools">${tabs.map(nav).slice(0, 6).join("")}<details><summary>More</summary><div class="smMoreMenu">${navGroup("Location", [6, 7])}${navGroup("Authorized tools", [8])}${navGroup("Network and reports", [9, 10, 11])}</div></details></nav><div id="smPanel"></div><p role="status" aria-live="polite"></p>`;
+  root.innerHTML = `<header>${icon(6)}<h1>SNMK MAP</h1><small>Local tools</small></header><nav aria-label="MAP tools">${tabs.map(nav).slice(0, 6).join("")}<details><summary>More</summary><div class="smMoreMenu">${navGroup("Location", [6])}${navGroup("Authorized tools", [7])}${navGroup("Network and reports", [8, 9, 10])}</div></details></nav><div id="smPanel"></div><p role="status" aria-live="polite"></p>`;
   // Keep contact tools reachable below the network metrics on narrow screens.
   const shortcuts = document.createElement("div");
   shortcuts.setAttribute("role", "group");
@@ -64,7 +62,7 @@ export function mount(view, legacy, network) {
   shortcuts.style.flexWrap = "wrap";
   shortcuts.style.gap = "8px";
   shortcuts.style.margin = "8px 0";
-  for (const [index, label] of [[0, "Phone"], [1, "Email"], [2, "My Location"], [7, "Shared Coordinates"]]) {
+  for (const [index, label] of [[0, "Phone"], [1, "Email"], [2, "My Location"], [6, "Shared Coordinates"]]) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "btn btn-secondary";
@@ -107,20 +105,6 @@ export function mount(view, legacy, network) {
     catalogue: (opts) =>
       window.apiFetch("/api/phone/workspace/catalogue", opts),
     status: (opts) => window.apiFetch("/api/phone/workspace/status", opts),
-    "telegram/test": (opts) =>
-      window.apiFetch("/api/phone/workspace/telegram/test", opts),
-    "telegram/private/start": (opts) =>
-      window.apiFetch("/api/phone/workspace/telegram/private/start", opts),
-    "telegram/private/confirm": (opts) =>
-      window.apiFetch("/api/phone/workspace/telegram/private/confirm", opts),
-    "telegram/private/refresh": (opts) =>
-      window.apiFetch("/api/phone/workspace/telegram/private/refresh", opts),
-    "telegram/private/unlink": (opts) =>
-      window.apiFetch("/api/phone/workspace/telegram/private/unlink", opts),
-    "telegram/private/contact": (opts) =>
-      window.apiFetch("/api/phone/workspace/telegram/private/contact", opts),
-    "telegram/private/location": (opts) =>
-      window.apiFetch("/api/phone/workspace/telegram/private/location", opts),
   };
   async function api(path, data) {
     const n = generation;
@@ -263,7 +247,7 @@ export function mount(view, legacy, network) {
   function mobile() {
     panel.innerHTML = `<article><strong>${icon(7)} Local validation</strong><h2>Mobile Number</h2><p id="smPhoneHint">Use the selected country for local numbers, or start with + and the country code.</p><form class="smPhoneForm"><select aria-label="Country"><option value="IN">🇮🇳 India +91</option></select><label class="smPhoneField">Mobile number<input type="tel" inputmode="tel" enterkeyhint="go" placeholder="Enter a mobile number in international format" maxlength="40" aria-label="Mobile number" aria-describedby="smPhoneHint" autocomplete="off" required></label><button class="primary">${icon(8)} Analyze Number</button><button type="reset">Clear</button></form><footer>${icon(9)} Processed on this SNMK server. No external lookup.</footer></article>
 <div class="smGrid"><article><h2>Number details <small id="smState">Not checked</small></h2><div class="smMetrics">${metrics.map((m, i) => `<div><i>${icon([10, 11, 12, 13, 4, 14][i])}</i><div><label>${m}</label><b>—</b></div></div>`).join("")}</div><footer>Source: Local numbering metadata</footer><p id="smInfo"></p></article>
-<article class="smPrivacy"><h2>Location privacy</h2><img src="/static/map-privacy.webp" alt=""><h2>Location unknown</h2><p>A phone number cannot reveal a device’s current location.</p><button data-mode="2">Open GPS Location　→</button></article></div>`;
+<article class="smPrivacy"><h2>Location privacy</h2><h2>Location unknown</h2><p>A phone number cannot reveal a device's current location.</p><button data-mode="2">Open GPS Location →</button></article></div>`;
     const country = $("select"),
       input = $("input"),
       form = $("form");
@@ -595,7 +579,6 @@ export function mount(view, legacy, network) {
     write(
       "output",
       Object.entries(r)
-        .filter(([name]) => mode !== 3 || name === "Telegram")
         .map(
           ([name, v]) =>
             name +
@@ -604,90 +587,6 @@ export function mount(view, legacy, network) {
         )
         .join("\n"),
     );
-    if (mode === 3) {
-      const test = document.createElement("button");
-      test.textContent = "Test bot connection";
-      test.disabled = !r.Telegram;
-      test.onclick = async () => {
-        const bot = await api("telegram/test", {});
-        if (bot) status("Connected to @" + bot.username);
-      };
-      $("article").append(test);
-      if (r.Telegram) {
-        const box = document.createElement("section");
-        $("article").append(box);
-        const draw = (result) => {
-          const stage = result.stage;
-          box.replaceChildren();
-          const note = document.createElement("p");
-          note.textContent = {
-            disconnected:
-              "Dedicated polling bot · Sign in as admin. One private chat for five minutes. No automatic messages.",
-            waiting:
-              "Open Telegram, press Start, then refresh here. Link expires in five minutes.",
-            confirm:
-              "Check that this is your private chat before confirming: " +
-              result.chat,
-            linked:
-              "Linked for this session. Sharing is optional. Only send your own data. Disconnect to revoke.",
-            contact:
-              "Use Telegram to send your own contact now, then refresh once. Only the last two digits are shown.",
-            location:
-              "Send one point in your linked private chat now. Refresh to display it here. Telegram receives your coordinates.",
-          }[stage];
-          box.append(note);
-          if (result.url) {
-            const a = document.createElement("a");
-            a.href = result.url;
-            a.rel = "noreferrer";
-            a.target = "_blank";
-            a.textContent = "Open private bot ↗";
-            box.append(a);
-          }
-          if (result.reading) {
-            const point = result.reading;
-            const reading = document.createElement("output");
-            reading.textContent = [
-              point.source,
-              point.masked ??
-                point.latitude +
-                  ", " +
-                  point.longitude +
-                  " · Accuracy " +
-                  (point.accuracy == null ? "unknown" : point.accuracy + " m"),
-              new Date(point.timestamp * 1000).toLocaleString(),
-            ].join(" · ");
-            box.append(reading);
-            setTimeout(() => reading.remove(), 30000);
-          }
-          const add = (action, label) => {
-            const b = document.createElement("button");
-            b.textContent = label;
-            b.onclick = async () => {
-              box
-                .querySelectorAll("button")
-                .forEach((btn) => (btn.disabled = true));
-              const next = await api("telegram/private/" + action, {});
-              if (next) draw(next);
-              else
-                box
-                  .querySelectorAll("button")
-                  .forEach((btn) => (btn.disabled = false));
-            };
-            box.append(b);
-          };
-          if (stage === "disconnected") add("start", "Connect Telegram");
-          if (stage === "confirm") add("confirm", "Confirm my chat");
-          if (stage === "linked") {
-            add("contact", "Receive my contact once");
-            add("location", "Receive one shared point");
-          }
-          add("refresh", "Refresh private session");
-          add("unlink", "Disconnect");
-        };
-        draw({ stage: "disconnected" });
-      }
-    }
   }
   function change(i, record = true) {
     if (i < 0 || i >= tabs.length) return;
@@ -706,7 +605,7 @@ export function mount(view, legacy, network) {
     all("nav button").forEach((b) =>
       b.setAttribute("aria-pressed", String(Number(b.dataset.mode) === i)),
     );
-    const net = i === 6 || i === 9;
+    const net = i === 5 || i === 8;
     legacy.hidden = !net;
     shortcuts.hidden = !net;
     shortcuts.style.display = net ? "flex" : "none";
@@ -727,17 +626,17 @@ export function mount(view, legacy, network) {
       network().catch(() => {
         if (active === generation) status("Network information unavailable");
       });
-      window.switchMapTab(i === 6 ? "geolocation" : "overview");
+      window.switchMapTab(i === 5 ? "geolocation" : "overview");
       return;
     }
     if (i === 0) mobile();
     if (i === 1) email();
-    if (i === 2 || i === 7) coordinates(i === 7);
-    if (i === 3 || i === 11) providers();
-    if (i === 4) publicSearch();
-    if (i === 5) breaches();
-    if (i === 8) contacts();
-    if (i === 10) {
+    if (i === 2 || i === 6) coordinates(i === 6);
+    if (i === 10) providers();
+    if (i === 3) publicSearch();
+    if (i === 4) breaches();
+    if (i === 7) contacts();
+    if (i === 9) {
       panel.innerHTML = card(
         "Reports & Export",
         "Choose a local validation result and export its redacted summary. Personal values are excluded.",

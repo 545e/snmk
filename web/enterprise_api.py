@@ -152,8 +152,11 @@ async def get_global_context(scan_id: Optional[str] = None):
         if selected_scan:
             active_scan = selected_scan
     findings = db.list_findings(scan_id=active_scan.id) if active_scan else []
-    deduped = deduplicate_findings(findings)
-    posture = compute_posture(deduped)
+    # Grade uses the SAME scope as GET /api/posture without scan_id
+    # (all persisted findings for scoring). Previously this graded only
+    # the latest scan, so a clean/unverified latest scan rendered
+    # "Grade A (100/100)" beside the global KPI's Grade F.
+    posture = compute_posture(deduplicate_findings(db.list_findings_for_scoring()))
     posture_score = float(posture["score"])
     grade = posture["grade"]
 
@@ -221,6 +224,7 @@ async def get_global_context(scan_id: Optional[str] = None):
 
 
         posture_grade=grade,
+        posture_total=int(posture.get("total", 0)),
 
 
 

@@ -1,0 +1,520 @@
+/* ==========================================================================
+   SNMK V4 - Midnight Blue / Electric Cyan design layer
+   Loaded after styles.css, snmk-enhance.css and map.css.
+   It re-points the existing design tokens instead of rewriting components,
+   so every existing screen, URL, id and handler keeps working.
+   ========================================================================== */
+
+:root {
+  --v4-bg: #050d1c;
+  --v4-shell: #071426;
+  --v4-sidebar: #08172d;
+  --v4-nav: #071326;
+  --v4-workspace: #0b1b32;
+  --v4-panel: #0d203b;
+  --v4-raised: #102947;
+  --v4-border: #254567;
+  --v4-cyan: #00d9ff;
+  --v4-cobalt: #2979ff;
+  --v4-text: #f1f7ff;
+  --v4-text-2: #b3c6df;
+  --v4-muted: #8299b6;
+  --v4-verified: #20d5a0;
+  --v4-warning: #ffb547;
+  --v4-threat: #ff5268;
+  --v4-evidence: #a879ff;
+  --v4-space: 8px;
+  --v4-radius: 8px;
+  --v4-radius-sm: 6px;
+  --v4-font: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --v4-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+}
+
+html[data-theme="dark"],
+html:not([data-theme]) {
+  --bg-main: #050d1c;
+  --bg-shell: #071426;
+  --bg-sidebar: #08172d;
+  --bg-sidebar-hover: #0d203b;
+  --bg-card: #0b1b32;
+  --bg-card-hover: #102947;
+  --bg-subtle: #102947;
+  --bg-input: #081731;
+  --bg-header: rgba(7, 19, 38, 0.94);
+  --bg-hover: #102947;
+  --bg-dark: #030a15;
+
+  --border: #254567;
+  --border-hover: #35608c;
+  --border-focus: #00d9ff;
+  --border-active: #00d9ff;
+
+  --brand: #2979ff;
+  --brand-hover: #00d9ff;
+  --brand-light: rgba(0, 217, 255, 0.12);
+  --brand-border: rgba(0, 217, 255, 0.35);
+  --brand-text: #7fe9ff;
+
+  --text-title: #f1f7ff;
+  --text-body: #d3e0ef;
+  --text-main: #d3e0ef;
+  --text-muted: #8299b6;
+  --text-primary: #f1f7ff;
+
+  --danger: #ff5268;
+  --crit: #ff5268;
+  --crit-bg: rgba(255, 82, 104, 0.12);
+  --crit-border: rgba(255, 82, 104, 0.32);
+  --high: #ffb547;
+  --high-bg: rgba(255, 181, 71, 0.12);
+  --med: #ffcb47;
+  --med-bg: rgba(255, 203, 71, 0.12);
+  --low: #00d9ff;
+  --low-bg: rgba(0, 217, 255, 0.12);
+  --safe: #20d5a0;
+  --safe-bg: rgba(32, 213, 160, 0.12);
+
+  --accent: #00d9ff;
+  --edge: #254567;
+  --surface: #0d203b;
+  --field: #081731;
+  --font: var(--v4-font);
+  --mono: var(--v4-mono);
+}
+
+html[data-theme="light"] {
+  --bg-main: #f2f7fd;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-subtle: #eaf1fa;
+  --bg-input: #ffffff;
+  --border: #c9d8ea;
+  --border-hover: #a9c0da;
+  --border-active: #1463ff;
+  --brand: #1463ff;
+  --brand-hover: #0b4fd4;
+  --text-title: #0b1b33;
+  --text-body: #33475f;
+  --text-muted: #52647a;
+  --accent: #0b6fd6;
+  --font: var(--v4-font);
+  --mono: var(--v4-mono);
+}
+
+html,
+body {
+  font-family: var(--v4-font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+code,
+kbd,
+pre,
+.mono,
+.metric-value,
+.hash,
+.ip-address,
+.coordinate,
+.case-id,
+.evidence-id,
+.timestamp {
+  font-family: var(--v4-mono);
+}
+
+/* Focus is always visible, and never removed for keyboard users. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--v4-cyan);
+  outline-offset: 2px;
+  border-radius: var(--v4-radius-sm);
+}
+
+::selection {
+  background: rgba(0, 218, 255, 0.28);
+  color: var(--v4-text);
+}
+
+/* Sidebar: 232px expanded, 64px compact. */
+.swa-sidebar {
+  width: 232px;
+  min-width: 232px;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+}
+
+body.sidebar-collapsed .swa-sidebar,
+.swa-sidebar.collapsed,
+.swa-sidebar.is-collapsed {
+  width: 64px;
+  min-width: 64px;
+}
+
+.swa-sidebar-group-title {
+  color: var(--v4-cyan);
+  letter-spacing: 0.11em;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  opacity: 0.86;
+}
+
+.swa-sidebar-link {
+  border-radius: var(--v4-radius-sm);
+  color: var(--text-muted);
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.swa-sidebar-link:hover {
+  background: var(--bg-sidebar-hover);
+  color: var(--text-title);
+}
+
+.swa-sidebar-link.active,
+.soc-nav-item.active {
+  background: linear-gradient(90deg, rgba(20, 99, 255, 0.28), rgba(0, 218, 255, 0.10));
+  color: var(--v4-text);
+  box-shadow: inset 2px 0 0 var(--v4-cyan);
+}
+
+/* Surfaces */
+.swa-card,
+.card,
+.panel,
+.modal-content,
+.dialog,
+.swa-global-context-bar .ctx-item {
+  border-radius: var(--v4-radius);
+}
+
+.swa-card,
+.card {
+  border-color: var(--border);
+  box-shadow: 0 10px 30px -22px rgba(0, 0, 0, 0.9);
+}
+
+/* Buttons */
+.btn,
+button.btn {
+  border-radius: var(--v4-radius-sm);
+  font-weight: 600;
+}
+
+.btn-primary,
+button.btn-primary {
+  background: var(--v4-cobalt);
+  border-color: var(--v4-cobalt);
+  color: #ffffff;
+}
+
+.btn-primary:hover,
+button.btn-primary:hover {
+  background: #0b53e0;
+  border-color: #0b53e0;
+}
+
+.btn-secondary,
+button.btn-secondary {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-body);
+}
+
+.btn-secondary:hover,
+button.btn-secondary:hover {
+  border-color: var(--v4-cyan);
+  color: var(--text-title);
+}
+
+/* Inputs */
+input,
+select,
+textarea,
+.form-input,
+.input-target {
+  border-radius: var(--v4-radius-sm);
+  font-family: inherit;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--v4-cyan);
+  box-shadow: 0 0 0 3px rgba(0, 218, 255, 0.14);
+}
+
+/* Status colours carry text labels as well as colour. */
+.badge,
+.status-pill,
+.map-badge-pill {
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.badge-online,
+.badge-active,
+.status-ok,
+.status-verified {
+  background: rgba(37, 214, 162, 0.14);
+  color: var(--v4-verified);
+}
+
+.badge-warning,
+.status-warning,
+.status-stale {
+  background: rgba(255, 176, 0, 0.14);
+  color: var(--v4-warning);
+}
+
+.badge-danger,
+.status-critical,
+.status-threat {
+  background: rgba(255, 83, 100, 0.14);
+  color: var(--v4-threat);
+}
+
+/* Tables */
+table {
+  border-collapse: collapse;
+}
+
+th {
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+td,
+th {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+tbody tr:hover {
+  background: color-mix(in srgb, var(--bg-card-hover) 55%, transparent);
+}
+
+/* Headings */
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.015em;
+}
+
+h1 {
+  font-size: 26px;
+}
+
+h2 {
+  font-size: 19px;
+}
+
+h3 {
+  font-size: 16px;
+}
+
+/* Respect reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The main content area should never scroll horizontally as a whole page. */
+.swa-main-content,
+.swa-main,
+#mainViewport {
+  min-width: 0;
+}
+
+.swa-view {
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Layout owner (V4.1 dashboard regression fix)
+
+   Root cause of the sidebar-to-content gap: .swa-viewport already pads
+   the content area (24px/28px in styles.css), and the nested
+   .app-container added a SECOND 24px/28px padding plus
+   max-width: 1520px with margin: 0 auto. The sidebar width was therefore
+   not the only offset: content started 56px after the sidebar at
+   <=1536px, and 112px+ at 1920px where the 1520px cap kicked in and the
+   box was auto-centred inside the already-padded viewport.
+   Fix: exactly one spacing owner (.swa-viewport, 20px inline) and a
+   neutral inner container. This applies to every view inside the
+   container, not just the dashboard.
+   ========================================================================== */
+.swa-viewport {
+  padding: 20px 20px 40px;
+}
+
+.swa-viewport .app-container {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  width: auto;
+}
+
+/* The dashboard responsive rules in snmk-enhance.css are written as
+   @container overview queries, but no ancestor carried that container
+   name, so they never matched (KPI grid, launch row and profile pills
+   kept their desktop layout at narrow widths). Name the dashboard as
+   the overview container so those rules actually apply. */
+#viewDashboard {
+  container-type: inline-size;
+  container-name: overview;
+}
+
+/* Tables scroll inside their wrap; the wrap and card must be allowed to
+   shrink below their content instead of pushing the card wider. */
+.swa-table-card,
+.swa-table-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.swa-tools-activity-grid > * {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .swa-tools-activity-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Header controls may shrink/wrap inside the topbar instead of extending
+   past it. Wrapping itself stays governed by the existing <=1250px rule
+   in snmk-enhance.css; do not force it at desktop widths. */
+.swa-topbar,
+.swa-topbar-right,
+.swa-topbar-left {
+  min-width: 0;
+}
+
+/* ==========================================================================
+   V4.1 layout correction (2026-12-24)
+   - Sidebar width token is defined on .swa-app-layout in styles.css
+     (--swa-sidebar-w); use it here so there is one width definition.
+   - Brand block (title + badge) overflowed the fixed 64px sidebar
+     header and was clipped at the top; let the header size to content.
+   - Empty .swa-topbar-center reserved up to ~308px; release it.
+   - Topbar wraps from 1520px down (was 1250px) so selects keep readable
+     labels instead of collapsing to clipped icons at 1280-1520px.
+   - Mobile viewport padding is 16/14px (the 20px desktop rule above
+     previously overrode the mobile rule in styles.css).
+   ========================================================================== */
+.swa-sidebar {
+  width: var(--swa-sidebar-w, 232px);
+  min-width: var(--swa-sidebar-w, 232px);
+}
+
+.swa-sidebar-header {
+  height: auto;
+  min-height: 64px;
+  padding: 8px 16px;
+  box-sizing: border-box;
+}
+
+.swa-sidebar-brand {
+  padding: 0;
+  min-width: 0;
+}
+
+.swa-sidebar-brand .brand-title {
+  line-height: 1.2;
+}
+
+.swa-topbar-center {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+
+@media (max-width: 1520px) {
+  .swa-topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 64px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    row-gap: 6px;
+  }
+  .swa-topbar-right {
+    flex-wrap: wrap;
+  }
+  .swa-topbar-select-wrap {
+    flex: 0 1 auto;
+    max-width: none;
+  }
+  .swa-topbar-select {
+    max-width: none;
+  }
+}
+
+/* Collapsed sidebar: labels must hide/clip inside the 64px box instead
+   of spilling over the main content (no hiding rules existed before). */
+body.sidebar-collapsed .swa-sidebar,
+.swa-sidebar.collapsed,
+.swa-sidebar.is-collapsed {
+  overflow: hidden;
+}
+body.sidebar-collapsed .swa-sidebar .brand-title,
+body.sidebar-collapsed .swa-sidebar .brand-badge,
+body.sidebar-collapsed .swa-sidebar .swa-sidebar-group-title,
+body.sidebar-collapsed .swa-sidebar .swa-sidebar-link > span,
+body.sidebar-collapsed .swa-sidebar .swa-engine-status > span:last-child,
+.swa-sidebar.collapsed .brand-title,
+.swa-sidebar.collapsed .brand-badge,
+.swa-sidebar.collapsed .swa-sidebar-group-title,
+.swa-sidebar.collapsed .swa-sidebar-link > span,
+.swa-sidebar.collapsed .swa-engine-status > span:last-child,
+.swa-sidebar.is-collapsed .brand-title,
+.swa-sidebar.is-collapsed .brand-badge,
+.swa-sidebar.is-collapsed .swa-sidebar-group-title,
+.swa-sidebar.is-collapsed .swa-sidebar-link > span,
+.swa-sidebar.is-collapsed .swa-engine-status > span:last-child {
+  display: none;
+}
+body.sidebar-collapsed .swa-sidebar .swa-sidebar-link,
+.swa-sidebar.collapsed .swa-sidebar-link,
+.swa-sidebar.is-collapsed .swa-sidebar-link {
+  justify-content: center;
+}
+body.sidebar-collapsed .swa-sidebar .swa-sidebar-header,
+.swa-sidebar.collapsed .swa-sidebar-header,
+.swa-sidebar.is-collapsed .swa-sidebar-header {
+  justify-content: center;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+@media (max-width: 768px) {
+  .swa-viewport {
+    padding: 16px 14px 32px;
+  }
+  .swa-topbar {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .swa-topbar-right {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+  .swa-topbar-select-wrap {
+    flex: 1 1 30%;
+    min-width: 0;
+  }
+  .swa-topbar-select {
+    width: 100%;
+    min-width: 0;
+  }
+}

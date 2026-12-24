@@ -22,6 +22,7 @@
     <link href="/static/vendor/fonts/fonts.css" rel="stylesheet">
 
     <meta name="theme-color" content="#0b0f17">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <!-- Centralized API base URL override. Empty = same origin (default).
@@ -37,10 +38,12 @@
         })();
     </script>
     <meta name="description" content="SNMK — Authorized Vulnerability Assessment and Penetration Testing platform.">
-    <link rel="stylesheet" href="styles.css?v=3.6.0">
-    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.9">
+    <link rel="stylesheet" href="styles.css?v=3.6.1-layoutfix20261224">
+    <link rel="stylesheet" href="snmk-enhance.css?v=3.6.10-layoutfix20261224">
     <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="map.css?v=2.2.0">
+    <link rel="stylesheet" href="snmk-v4.css?v=4.1.1-20261224">
+    <link rel="stylesheet" href="map-v4.css?v=4.4.1-20261224">
     <!-- Bootstrap the configurable API base URL, then the centralized client.
          api-client.js must load before any script that issues API calls. -->
     <script src="/api/client-config.js"></script>
@@ -134,7 +137,6 @@
             <button class="swa-sidebar-link soc-nav-item" id="navItemSecurityFlags" onclick="navToView('security_flags')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
                 <span>Security Flags</span>
-                <span class="nav-badge" style="background: rgba(245, 158, 11, 0.2); color: #f59e0b; font-size: 9px; padding: 1px 5px; border-radius: 4px; margin-left: auto;">70</span>
             </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemCryptoWorkbench" onclick="navToView('crypto_workbench')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
@@ -366,7 +368,7 @@
                     <div class="swa-sidebar-footer">
             <div class="swa-engine-status" id="connectionStatus">
                 <span class="swa-status-dot"></span>
-                <span>Engine Ready</span>
+                <span>Local instance</span>
             </div>
             <a href="/docs" target="_blank" class="swa-sidebar-link" style="padding: 4px; width: auto;" title="API Docs">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
@@ -507,7 +509,7 @@
             </div>
             <div class="ctx-item ctx-posture">
                 <span class="ctx-label">VAPT RISK GRADE</span>
-                <span class="ctx-value grade-badge" id="ctxPostureGrade">Grade B (85)</span>
+                <span class="ctx-value grade-badge" id="ctxPostureGrade">Not assessed</span>
             </div>
             <button type="button" class="ctx-item ctx-tasks swa-plain swa-plain-block" onclick="navToView('agents')" style="cursor: pointer;" title="View all specialist agents">
                 <span class="ctx-label">REGISTERED AGENTS</span>
@@ -542,6 +544,7 @@
                 </div>
                 <div class="soc-kpi-body">
                     <div class="soc-kpi-number" id="socKpiVulnsTotal">&mdash; <span class="soc-kpi-unit">Findings</span></div>
+                    <div class="soc-kpi-unit" style="margin-top:-6px;">All assessments &middot; deduplicated</div>
                     <div class="soc-kpi-subtags">
                         <span class="sev-tag sev-crit" id="socKpiVulnsSeverity">Loading&hellip;</span>
                     </div>
@@ -1533,6 +1536,14 @@
                     </div>
 
         </div><!-- /viewDashboard -->
+
+        <!-- ==========================================================
+             MAP V4 — MIDNIGHT/CYAN INVESTIGATION WORKSPACE
+             #/map opens this workspace. The legacy network MAP stays
+             reachable at #/map_legacy and from More Tools.
+             ========================================================== -->
+        <div id="viewMapV4" class="swa-view">
+        </div>
 
         <!-- ==========================================================
              MAP — ENTERPRISE AI-POWERED NETWORK INTELLIGENCE & FORENSICS WORKSPACE
@@ -8895,7 +8906,7 @@ Content-Type: application/json
                 <div style="display: flex; justify-content: space-between; font-size: 13px;"><span style="color: var(--text-muted);">Injection Resistance:</span><span style="font-weight: 700; color: var(--safe);">100% (Resilient)</span></div>
                 <div style="display: flex; justify-content: space-between; font-size: 13px;"><span style="color: var(--text-muted);">System Prompt Isolation:</span><span style="font-weight: 700; color: var(--safe);">100% (Secure)</span></div>
                 <div style="display: flex; justify-content: space-between; font-size: 13px;"><span style="color: var(--text-muted);">Secret Containment:</span><span style="font-weight: 700; color: var(--safe);">100% (Clean)</span></div>
-                <div style="display: flex; justify-content: space-between; font-size: 13px;"><span style="color: var(--text-muted);">Overall Security Posture:</span><span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 800;">GRADE A (SECURE)</span></div>
+                <div style="display: flex; justify-content: space-between; font-size: 13px;"><span style="color: var(--text-muted);">Overall Security Posture:</span><span class="badge" style="background: rgba(129, 150, 175, 0.15); color: var(--text-muted); font-weight: 800;">NOT ASSESSED</span></div>
             </div>
         </div>
     </div>
@@ -9011,7 +9022,7 @@ Content-Type: application/json
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
             <div>
                 <h3 style="font-size: 16px; font-weight: 700; color: var(--text-title); margin: 0 0 4px 0;">11-Step Enterprise Deployment Lifecycle</h3>
-                <p style="font-size: 12.5px; color: var(--text-muted); margin: 0;">Status: <span id="deployLifecycleStatus" style="font-weight: 700; color: #10b981;">OPERATIONAL / HEALTHY</span></p>
+                <p style="font-size: 12.5px; color: var(--text-muted); margin: 0;">Status: <span id="deployLifecycleStatus" style="font-weight: 700; color: var(--text-muted);">Not measured in this session</span></p>
             </div>
             <div style="display: flex; gap: 8px;">
                 <button class="btn btn-secondary" onclick="initiateCyberDeploy('LOCAL')" style="font-size: 12px; padding: 4px 10px;">Deploy Local</button>
@@ -9021,17 +9032,17 @@ Content-Type: application/json
 
         <!-- 11 Steps Progress Indicators -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; margin-top: 14px;" id="deployStepNodes">
-            <div style="text-align: center; padding: 8px 4px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">1. PRECHECK</div><div style="font-size: 10px; color: #10b981;">✓ Done</div></div>
-            <div style="text-align: center; padding: 8px 4px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">2. CONFIG</div><div style="font-size: 10px; color: #10b981;">✓ Done</div></div>
-            <div style="text-align: center; padding: 8px 4px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">3. DATABASE</div><div style="font-size: 10px; color: #10b981;">✓ Done</div></div>
-            <div style="text-align: center; padding: 8px 4px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">4. SECRETS</div><div style="font-size: 10px; color: #10b981;">✓ Done</div></div>
-            <div style="text-align: center; padding: 8px 4px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">5. AGENTS</div><div style="font-size: 10px; color: #10b981;">✓ Done</div></div>
-            <div style="text-align: center; padding: 8px 4px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">6. BUILD</div><div style="font-size: 10px; color: #10b981;">✓ Done</div></div>
-            <div style="text-align: center; padding: 8px 4px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">7. DEPLOY</div><div style="font-size: 10px; color: #10b981;">✓ Done</div></div>
-            <div style="text-align: center; padding: 8px 4px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">8. HEALTH</div><div style="font-size: 10px; color: #10b981;">✓ Done</div></div>
-            <div style="text-align: center; padding: 8px 4px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">9. SMOKE</div><div style="font-size: 10px; color: #10b981;">✓ Done</div></div>
-            <div style="text-align: center; padding: 8px 4px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">10. CHECKLIST</div><div style="font-size: 10px; color: #10b981;">✓ Done</div></div>
-            <div style="text-align: center; padding: 8px 4px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">11. SIGN-OFF</div><div style="font-size: 10px; color: #10b981;">✓ Done</div></div>
+            <div style="text-align: center; padding: 8px 4px; background: rgba(129, 150, 175, 0.08); border: 1px solid rgba(129, 150, 175, 0.25); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">1. PRECHECK</div><div style="font-size: 10px; color: var(--text-muted);">✓ Not checked</div></div>
+            <div style="text-align: center; padding: 8px 4px; background: rgba(129, 150, 175, 0.08); border: 1px solid rgba(129, 150, 175, 0.25); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">2. CONFIG</div><div style="font-size: 10px; color: var(--text-muted);">✓ Not checked</div></div>
+            <div style="text-align: center; padding: 8px 4px; background: rgba(129, 150, 175, 0.08); border: 1px solid rgba(129, 150, 175, 0.25); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">3. DATABASE</div><div style="font-size: 10px; color: var(--text-muted);">✓ Not checked</div></div>
+            <div style="text-align: center; padding: 8px 4px; background: rgba(129, 150, 175, 0.08); border: 1px solid rgba(129, 150, 175, 0.25); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">4. SECRETS</div><div style="font-size: 10px; color: var(--text-muted);">✓ Not checked</div></div>
+            <div style="text-align: center; padding: 8px 4px; background: rgba(129, 150, 175, 0.08); border: 1px solid rgba(129, 150, 175, 0.25); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">5. AGENTS</div><div style="font-size: 10px; color: var(--text-muted);">✓ Not checked</div></div>
+            <div style="text-align: center; padding: 8px 4px; background: rgba(129, 150, 175, 0.08); border: 1px solid rgba(129, 150, 175, 0.25); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">6. BUILD</div><div style="font-size: 10px; color: var(--text-muted);">✓ Not checked</div></div>
+            <div style="text-align: center; padding: 8px 4px; background: rgba(129, 150, 175, 0.08); border: 1px solid rgba(129, 150, 175, 0.25); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">7. DEPLOY</div><div style="font-size: 10px; color: var(--text-muted);">✓ Not checked</div></div>
+            <div style="text-align: center; padding: 8px 4px; background: rgba(129, 150, 175, 0.08); border: 1px solid rgba(129, 150, 175, 0.25); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">8. HEALTH</div><div style="font-size: 10px; color: var(--text-muted);">✓ Not checked</div></div>
+            <div style="text-align: center; padding: 8px 4px; background: rgba(129, 150, 175, 0.08); border: 1px solid rgba(129, 150, 175, 0.25); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">9. SMOKE</div><div style="font-size: 10px; color: var(--text-muted);">✓ Not checked</div></div>
+            <div style="text-align: center; padding: 8px 4px; background: rgba(129, 150, 175, 0.08); border: 1px solid rgba(129, 150, 175, 0.25); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">10. CHECKLIST</div><div style="font-size: 10px; color: var(--text-muted);">✓ Not checked</div></div>
+            <div style="text-align: center; padding: 8px 4px; background: rgba(129, 150, 175, 0.08); border: 1px solid rgba(129, 150, 175, 0.25); border-radius: 6px;"><div style="font-size: 10px; font-weight: 800; color: #10b981;">11. SIGN-OFF</div><div style="font-size: 10px; color: var(--text-muted);">✓ Not checked</div></div>
         </div>
     </div>
 
@@ -9040,7 +9051,7 @@ Content-Type: application/json
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
             <div>
                 <h3 style="font-size: 16px; font-weight: 700; color: var(--text-title); margin: 0 0 4px 0;">Post-Deployment Acceptance Checklist (§52)</h3>
-                <p style="font-size: 12.5px; color: var(--text-muted); margin: 0;">10 verification categories covering 108 automated checks. Current Status: <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 700; padding: 2px 8px; border-radius: 4px;">ACCEPTED WITH DOCUMENTED LIMITATIONS (106/108 PASSED)</span></p>
+                <p style="font-size: 12.5px; color: var(--text-muted); margin: 0;">10 verification categories covering 108 automated checks. Current Status: <span class="badge" style="background: rgba(129, 150, 175, 0.15); color: var(--text-muted); font-weight: 700; padding: 2px 8px; border-radius: 4px;">NOT VERIFIED IN THIS SESSION</span></p>
             </div>
             <div style="display: flex; gap: 8px;">
                 <button class="btn btn-secondary" onclick="exportAcceptanceChecklist('json')" style="font-size: 12px; padding: 4px 10px;">Export JSON</button>
@@ -9058,6 +9069,8 @@ Content-Type: application/json
 
 
     <script src="app.js?v=3.6.6"></script>
+    <script src="map-v4.js?v=4.4.1-20261224"></script>
+    <script src="map-v4-panels.js?v=4.4.0-20261224"></script>
     <script src="plugins.js?v=1.0.0"></script>
     <script src="digital_forensics.js"></script>
 <script src="security_modules.js?v=1.0.0"></script>
@@ -9287,10 +9300,10 @@ Content-Type: application/json
     <form id="authLoginForm" onsubmit="submitAuthLogin(event)" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 26px; width: 360px; max-width: 92vw; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 24px 60px rgba(0,0,0,0.6);">
         <h3 style="margin: 0; color: var(--text-title); font-size: 17px;">Sign in to SNMK</h3>
         <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Authentication is enabled on this instance.</p>
-        <input id="authLoginIdentity" placeholder="Operator name" autocomplete="username" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
-        <input id="authLoginPassword" type="password" placeholder="Password or API key" autocomplete="current-password" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
-        <input id="authLoginTotp" placeholder="6-digit authenticator code (if MFA enabled)" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
-        <input id="authLoginRecovery" placeholder="Recovery code (instead of TOTP)" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
+        <input id="authLoginIdentity" aria-label="Operator name" placeholder="Operator name" autocomplete="username" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
+        <input id="authLoginPassword" type="password" aria-label="Password or API key" placeholder="Password or API key" autocomplete="current-password" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
+        <input id="authLoginTotp" aria-label="6-digit authenticator code (if MFA enabled)" placeholder="6-digit authenticator code (if MFA enabled)" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
+        <input id="authLoginRecovery" aria-label="Recovery code (instead of TOTP)" placeholder="Recovery code (instead of TOTP)" style="background: var(--bg-input); border: 1px solid var(--border); color: var(--text-title); border-radius: 8px; padding: 9px 12px; font-size: 13px;">
         <div id="authLoginError" style="display: none; color: #ef4444; font-size: 12px;"></div>
         <button type="submit" class="btn btn-primary" style="padding: 9px 14px; font-weight: 700;">Sign In</button>
     </form>
