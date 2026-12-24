@@ -224,6 +224,13 @@ def _envelope(
 # ---------------------------------------------------------------------------
 
 
+def _get_float(key: str, default: float) -> float:
+    try:
+        return float(get_str(key, str(default)))
+    except (TypeError, ValueError):
+        return float(default)
+
+
 def _provider(name: str, configured: bool, reason: str = "") -> dict[str, Any]:
     return {
         "name": name,
@@ -281,6 +288,14 @@ def capabilities(response: Response) -> dict[str, Any]:
         },
         "osm_default": get_bool("OPENSTREETMAP_ENABLED", True),
         "attribution": get_str("SNMK_MAP_ATTRIBUTION", "OpenStreetMap contributors"),
+        # Initial map area. It is a labelled demonstration region, never the
+        # user's actual location. Operators can point it at their own region.
+        "default_center": [
+            _get_float("SNMK_MAP_DEFAULT_LAT", 17.6868),
+            _get_float("SNMK_MAP_DEFAULT_LON", 83.2185),
+        ],
+        "default_zoom": max(2, min(get_int("SNMK_MAP_DEFAULT_ZOOM", 12), 18)),
+        "region_label": get_str("SNMK_MAP_REGION_LABEL", "Demo region · Visakhapatnam"),
         "providers": providers,
         "reason_codes": ["NOT_CONFIGURED", "EXTERNAL_LOOKUPS_DISABLED", "CONSENT_REQUIRED", "PROVIDER_TIMEOUT", "PROVIDER_UNAVAILABLE", "NO_EXISTING_REPORT", "QUOTA_EXHAUSTED"],
     }

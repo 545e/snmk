@@ -15218,9 +15218,9 @@ function syncSocMetrics(targetScanId) {
     const findingsUrl = scanId 
         ? `/api/findings?paged=true&limit=200&offset=0&scan_id=${encodeURIComponent(scanId)}`
         : '/api/findings?paged=true&limit=200&offset=0';
-    const postureUrl = scanId
-        ? `/api/posture?scan_id=${encodeURIComponent(scanId)}`
-        : '/api/posture';
+    // The headline risk rating is always the global posture. A single empty
+    // scan must never mask open critical/high findings stored elsewhere.
+    const postureUrl = '/api/posture';
 
     // Bounded page - the SOC counters only need the current window.
     Promise.all([
@@ -15308,9 +15308,12 @@ function syncSocMetrics(targetScanId) {
             // Use the canonical backend posture (core/scoring.py). Do NOT
             // compute a second, conflicting score in the browser. When no
             // persisted findings exist, show an honest waiting state.
-            let gradeText = 'Awaiting assessment';
+            let gradeText = postureData ? 'No findings recorded' : 'Awaiting assessment';
             let gradeColor = 'var(--text-muted)';
-            if (postureData && typeof postureData.score === 'number') {
+            // A 100/100 "Grade A" is only meaningful when findings were
+            // actually scored. With zero findings we make no grade claim.
+            const hasScoredFindings = postureData && Number(postureData.total || 0) > 0;
+            if (postureData && typeof postureData.score === 'number' && hasScoredFindings) {
                 const score = postureData.score;
                 gradeText = `Grade ${postureData.grade || '—'}`;
                 gradeColor = postureData.grade_color || '#10b981';
@@ -15352,7 +15355,7 @@ function syncSocMetrics(targetScanId) {
                 if (fillEl) fillEl.style.width = '0%';
                 const postureEl = document.getElementById('ctxPostureGrade');
                 if (postureEl) {
-                    postureEl.textContent = 'Awaiting completed assessment';
+                    postureEl.textContent = postureData ? 'No findings recorded · no grade claimed' : 'Awaiting completed assessment';
                     postureEl.style.borderColor = '';
                     postureEl.style.color = '';
                 }
@@ -15687,6 +15690,17 @@ async function recalculatePostureGrade() {
         const res = await apiFetch('/api/posture');
         const posture = await res.json();
         if (typeof posture.score !== 'number') throw new Error('Posture service returned no score');
+        if (!Number(posture.total || 0)) {
+            if (gradeEl) {
+                gradeEl.innerHTML = 'No findings recorded <span class="soc-kpi-unit">(no grade claimed)</span>';
+                gradeEl.style.color = 'var(--text-muted)';
+                gradeEl.title = 'Zero findings were scored, so a 100/100 grade would be misleading.';
+            }
+            const postureEl = document.getElementById('ctxPostureGrade');
+            if (postureEl) postureEl.textContent = 'No findings recorded';
+            showToast('No findings are recorded; no security grade is claimed.');
+            return;
+        }
         const score = posture.score;
         const grade = `Grade ${posture.grade || '—'}`;
         const color = posture.grade_color || '#10b981';
@@ -19822,3 +19836,135 @@ async function triggerCorrelationAnalysis() {
     }
 }
 
+
+// ==========================================================================
+// Global command palette (Ctrl+K) with recent pages
+// ==========================================================================
+(function () {
+    const RECENT_KEY = 'snmk_recent_views';
+    const readRecent = () => {
+        try { const rows = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(rows) ? rows : []; } catch (e) { return []; }
+    };
+    const remember = (view) => {
+        const key = String(view || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
+        if (!key) return;
+        try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...readRecent().filter(v => v !== key)].slice(0, 6))); } catch (e) { /* storage may be disabled */ }
+    };
+    const originalNav = window.navToView;
+    if (typeof originalNav === 'function') {
+        window.navToView = function (view, updateHash) {
+            remember(view);
+            return originalNav.apply(this, arguments);
+        };
+    }
+
+    let overlay = null;
+    let input = null;
+    let list = null;
+    let items = [];
+    let active = 0;
+
+    function commands() {
+        const seen = new Set();
+        const recent = readRecent();
+        const rows = [];
+        Object.keys(VIEW_CONTAINER_MAP).forEach((view) => {
+            if (seen.has(view)) return;
+            seen.add(view);
+            rows.push({ view, label: BREADCRUMB_MAP[view] || view.replace(/_/g, ' ') });
+        });
+        rows.sort((a, b) => {
+            const ra = recent.indexOf(a.view);
+            const rb = recent.indexOf(b.view);
+            if (ra !== rb) return (ra < 0 ? 99 : ra) - (rb < 0 ? 99 : rb);
+            return a.label.localeCompare(b.label);
+        });
+        return rows;
+    }
+
+    function render() {
+        const q = (input.value || '').trim().toLowerCase();
+        const all = commands();
+        items = q
+            ? all.filter(row => (row.label + ' ' + row.view).toLowerCase().includes(q))
+            : all;
+        active = Math.min(active, Math.max(0, items.length - 1));
+        list.innerHTML = items.length
+            ? items.map((row, index) =>
+                `<button type="button" role="option" data-index="${index}" aria-selected="${index === active}" class="palette-item">
+                    <span>${escapeHtml(row.label)}</span>
+                    <code>${escapeHtml(row.view)}</code>
+                 </button>`).join('')
+            : '<div style="padding:14px;color:var(--text-muted);font-size:12.5px">No matching page or tool.</div>';
+        list.querySelectorAll('[data-index]').forEach((node) => {
+            node.onclick = () => run(Number(node.dataset.index));
+        });
+        const selected = list.querySelector('[aria-selected="true"]');
+        if (selected && selected.scrollIntoView) selected.scrollIntoView({ block: 'nearest' });
+    }
+
+    function run(index) {
+        const row = items[index];
+        if (!row) return;
+        close();
+        if (typeof window.navToView === 'function') window.navToView(row.view);
+    }
+
+    function open() {
+        build();
+        overlay.style.display = 'flex';
+        input.value = '';
+        active = 0;
+        render();
+        input.focus();
+    }
+
+    function close() {
+        if (overlay) overlay.style.display = 'none';
+    }
+
+    function build() {
+        if (overlay) return;
+        overlay = document.createElement('div');
+        overlay.id = 'snmkCommandPalette';
+        overlay.className = 'modal-custom-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-label', 'Command palette');
+        overlay.style.cssText = 'display:none;position:fixed;inset:0;z-index:30000;background:rgba(3,7,18,.72);backdrop-filter:blur(4px);align-items:flex-start;justify-content:center;padding:10vh 16px 16px;';
+        overlay.innerHTML = `
+            <div class="modal-custom-card" style="width:min(620px,100%);margin:0;padding:0;overflow:hidden;">
+                <div style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border);">
+                    <span aria-hidden="true" style="color:var(--text-muted);font-size:15px;">&#9906;</span>
+                    <input id="snmkPaletteInput" type="text" role="combobox" aria-expanded="true" aria-controls="snmkPaletteList" aria-autocomplete="list"
+                        placeholder="Search pages and tools… (Ctrl+K)"
+                        style="flex:1;background:transparent;border:0;outline:0;color:var(--text-title);font-size:14px;" />
+                    <kbd style="font-size:10px;color:var(--text-muted);border:1px solid var(--border);border-radius:4px;padding:2px 5px;">Esc</kbd>
+                </div>
+                <div id="snmkPaletteList" role="listbox" aria-label="Pages and tools" style="max-height:56vh;overflow-y:auto;padding:6px;"></div>
+            </div>`;
+        document.body.appendChild(overlay);
+        input = overlay.querySelector('#snmkPaletteInput');
+        list = overlay.querySelector('#snmkPaletteList');
+        input.addEventListener('input', () => { active = 0; render(); });
+        input.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') { event.preventDefault(); close(); }
+            else if (event.key === 'ArrowDown') { event.preventDefault(); active = Math.min(items.length - 1, active + 1); render(); }
+            else if (event.key === 'ArrowUp') { event.preventDefault(); active = Math.max(0, active - 1); render(); }
+            else if (event.key === 'Enter') { event.preventDefault(); run(active); }
+        });
+        overlay.addEventListener('mousedown', (event) => { if (event.target === overlay) close(); });
+        const style = document.createElement('style');
+        style.textContent = '.palette-item{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;background:transparent;border:0;border-radius:6px;padding:9px 10px;color:var(--text-body);font:inherit;text-align:left;cursor:pointer}.palette-item:hover,.palette-item[aria-selected="true"]{background:rgba(0,217,255,.1);color:var(--text-title)}.palette-item code{font-size:10.5px;color:var(--text-muted)}';
+        document.head.appendChild(style);
+    }
+
+    document.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            if (overlay && overlay.style.display === 'flex') close();
+            else open();
+        }
+    });
+    window.openCommandPalette = open;
+})();

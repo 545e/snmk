@@ -111,12 +111,26 @@ def run_e2e_test():
         page.screenshot(path=dash_shot)
         screenshots["dashboard"] = dash_shot
 
-        # 3. Click MAP Button
+        # 3. Click MAP Button: the unified V4 workspace is the primary route.
         print("[E2E] Clicking MAP button...")
         map_btn.click()
         page.wait_for_timeout(1500)
 
-        # 4. Verify MAP Workspace Container is Active
+        # 4a. Verify the V4 MAP workspace is Active with exactly eight tabs.
+        map_v4_view = page.locator("#viewMapV4")
+        assert "active" in map_v4_view.get_attribute("class"), "viewMapV4 container is not active!"
+        tabs = page.locator("#v4Tabs [data-tab]")
+        assert tabs.count() == 8, f"Expected 8 primary MAP options, found {tabs.count()}"
+        assert page.locator("#v4Map .leaflet-container").count() <= 1, "Duplicate Leaflet containers!"
+        assert "Telegram" not in map_v4_view.inner_text(), "Telegram must not appear in the MAP interface"
+        results["map_v4_workspace_active"] = "PASSED"
+
+        # 4b. The legacy network MAP remains reachable at its explicit route.
+        print("[E2E] Opening the legacy network MAP at #/map_legacy...")
+        page.goto(app_url + "/#/map_legacy", wait_until="domcontentloaded")
+        page.wait_for_timeout(1800)
+
+        # 4c. Verify MAP Workspace Container is Active
         map_view = page.locator("#viewMap")
         assert "active" in map_view.get_attribute("class"), "viewMap container is not active!"
         results["view_map_active"] = "PASSED"

@@ -197,7 +197,7 @@
     pending: {},
     initialCenter: [17.6868, 83.2185],
     initialZoom: 12,
-    regionLabel: "Demonstration region · Visakhapatnam",
+    regionLabel: "Demo region · Visakhapatnam",
     lastMarker: null,
     accuracy: null,
     watchId: null,
@@ -248,7 +248,7 @@
     var region = document.getElementById("v4StatRegion");
     if (region) region.textContent = S.lastMarker ? "" : S.regionLabel;
     var time = document.getElementById("v4StatTime");
-    if (time) time.textContent = utcNow();
+    if (time) time.textContent = new Date().toISOString().slice(11, 16) + " UTC";
   }
   NS.updateStatusBar = updateStatusBar;
 
@@ -936,7 +936,10 @@
       return;
     }
     var top = shell.getBoundingClientRect().top;
-    shell.style.height = Math.max(420, window.innerHeight - top) + "px";
+    var viewport = document.getElementById("mainViewport");
+    var viewportBottom = viewport ? viewport.getBoundingClientRect().bottom : window.innerHeight;
+    var available = Math.min(window.innerHeight, viewportBottom || window.innerHeight) - top - 8;
+    shell.style.height = Math.max(420, available) + "px";
   }
 
   function init() {
@@ -980,7 +983,10 @@
     };
     if (typeof global.requestAnimationFrame === "function") global.requestAnimationFrame(startMap);
     else setTimeout(startMap, 30);
-    setTimeout(function () { if (S.map) S.map.invalidateSize(); }, 240);
+    setTimeout(function () {
+      sizeShell();
+      if (S.map) { S.map.invalidateSize(); updateStatusBar(); }
+    }, 240);
 
     var stage = document.getElementById("v4MapStage");
     if (stage && typeof global.ResizeObserver === "function") {
