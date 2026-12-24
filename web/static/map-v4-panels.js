@@ -297,55 +297,80 @@
   // -------------------------------------------------------------------------
   PANELS.phone = {
     title: "Mobile Number",
-    footer: "Numbering-plan metadata only. No subscriber, owner or current location.",
+    footer: "Format check only",
     render: function () {
       return (
-        '<h2>Mobile Number</h2><p class="v4-lead">Validate an international number against numbering-plan metadata.</p>' +
+        '<h2>Mobile Number</h2><p class="v4-lead">Select a country for local numbers or enter an international number with +.</p>' +
         '<div class="v4-field"><label for="v4PhoneRegion">Country</label><select id="v4PhoneRegion"><option value="IN">India (+91)</option></select></div>' +
         '<div class="v4-field"><label for="v4PhoneNumber">Number</label><input id="v4PhoneNumber" type="tel" inputmode="tel" maxlength="40" autocomplete="off" placeholder="+91 98765 43210 or local number" /></div>' +
         '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4PhoneGo">Analyze number</button><button type="button" class="v4-btn" id="v4PhoneCopy">Copy result</button><button type="button" class="v4-btn" id="v4PhoneClear">Clear</button></div>' +
         '<div id="v4PhoneOut" aria-live="polite"></div>' +
-        '<div class="v4-note">A phone number alone cannot establish identity, home address, family or device location. Results are masked.</div>'
+        '<div class="v4-note">Device and Wi-Fi markers are separate map layers. This check does not locate a phone or identify its owner.</div>'
       );
     },
     bind: function (root) {
-      el(root, "#v4PhoneGo").onclick = async function () {
-        var number = el(root, "#v4PhoneNumber").value.trim();
-        if (!number) return;
-        busy(el(root, "#v4PhoneGo"), true);
+      var input = el(root, "#v4PhoneNumber");
+      var region = el(root, "#v4PhoneRegion");
+      var copy = el(root, "#v4PhoneCopy");
+      var go = el(root, "#v4PhoneGo");
+      var revision = 0;
+      function resetResult() {
+        revision++;
+        if (S.lastResult && S.lastResult.module === "phone") S.lastResult = null;
+        setHtml(root, "#v4PhoneOut", "");
+        copy.disabled = true;
+        if (go.disabled) busy(go, false);
+      }
+      copy.disabled = true;
+      input.oninput = region.onchange = resetResult;
+      input.onkeydown = function (event) {
+        if (event.key === "Enter" && !event.isComposing) {
+          event.preventDefault();
+          go.click();
+        }
+      };
+      go.onclick = async function () {
+        resetResult();
+        var request = revision;
+        var number = input.value.trim();
+        if (!number) {
+          setText(root, "#v4PhoneOut", "Enter a number to check its format.");
+          input.focus();
+          return;
+        }
+        busy(go, true);
         try {
-          var env = await api("/api/map/phone/validate", { body: { number: number, region: el(root, "#v4PhoneRegion").value } });
-          remember(env);
+          var env = await api("/api/map/phone/validate", { body: { number: number, region: region.value } });
+          if (request !== revision) return;
           var d = env.data || {};
-          var rows = [
-            ["Status", d.status],
-            ["Validity", d.valid ? "valid number" : "not a valid number"],
-            ["Possible", d.possible ? "yes" : "no"],
-            ["Country", d.country],
-            ["Region", d.region],
-            ["Number type", d.kind],
-            ["Original carrier", d.carrier || "Unavailable"],
-            ["Numbering area", d.area || "Unavailable"],
-            ["Possible time zones", d.zones || "Unavailable"],
-            ["International (masked)", d.international],
-            ["National (masked)", d.national],
-            ["Masked number", d.masked],
-            ["Calling code", d.calling_code],
-            ["Metadata version", d.version],
-            ["Checked", d.checked],
-            ["Source", "phonenumbers metadata"],
-          ];
-          var rowsHtml = rows.filter(function (r) { return r[1]; }).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("");
-          var head =
-            '<div class="v4-result-head">' +
-            '<span class="v4-result-label">Mobile Number / Results</span>' +
-            '<b class="v4-result-value">' + esc(d.masked || "Masked") + "</b>" +
-            "</div>";
-          setHtml(root, "#v4PhoneOut", head + resultCard(env, '<dl class="v4-kv">' + rowsHtml + "</dl>"));
+          var status = d.valid === true ? "Valid format" : d.valid === false ? "Invalid format" : d.status || "Unknown format";
+          var country = [d.country || d.region, d.calling_code].filter(Boolean).join(" · ");
+          var zones = Array.isArray(d.zones) ? d.zones.join(", ") : d.zones;
+          var info = kv([
+            ["Region code", d.region], ["Numbering area", d.area],
+            ["Possible length", d.possible === true ? "Yes" : d.possible === false ? "No" : null],
+            ["International", d.international], ["National", d.national],
+            ["Method", env.confidence_basis], ["Source", env.source],
+            ["Metadata version", d.version], ["Checked", env.collected_at_utc || d.checked],
+            ["Scope", env.precision], ["Privacy", env.privacy_class]
+          ]);
+          var warnings = (env.warnings || []).filter(function (w) {
+            return w !== "A number cannot establish a person's identity, home or current location.";
+          }).map(function (w) { return '<div class="v4-warning">' + esc(w) + '</div>'; }).join("");
+          setHtml(root, "#v4PhoneOut",
+            '<section class="v4-card v4-phone-summary" aria-label="Number format result">' +
+            '<div class="v4-row"><strong>' + esc(d.masked || "Number format") + '</strong>' +
+            '<span class="v4-phone-status" data-valid="' + String(d.valid === true) + '">' + esc(status) + '</span></div>' +
+            kv([["Country", country || "Unknown"], ["Number type", d.kind || "Unknown"],
+                ["Original carrier", d.carrier || "Unavailable"], ["Possible time zones", zones || "Unavailable"]]) +
+            (d.carrier ? '<small>Carrier may have changed since the number was issued.</small>' : '') +
+            warnings + '<details><summary>Technical details</summary>' + info + '</details></section>');
+          remember(env);
+          copy.disabled = false;
         } catch (error) {
-          showError(root, "#v4PhoneOut", error);
+          if (request === revision) showError(root, "#v4PhoneOut", error);
         } finally {
-          busy(el(root, "#v4PhoneGo"), false);
+          if (request === revision) busy(go, false);
         }
       };
       el(root, "#v4PhoneCopy").onclick = function () {
@@ -355,8 +380,9 @@
         (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { NS.toast("Masked result copied"); }, function () { NS.toast("Clipboard unavailable"); });
       };
       el(root, "#v4PhoneClear").onclick = function () {
-        el(root, "#v4PhoneNumber").value = "";
-        setHtml(root, "#v4PhoneOut", "");
+        input.value = "";
+        resetResult();
+        input.focus();
       };
       api("/api/phone/workspace/regions").then(function (regions) {
         var select = el(root, "#v4PhoneRegion");
