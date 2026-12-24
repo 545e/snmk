@@ -683,12 +683,13 @@
         '</dl>' +
         '<div class="v4-row" style="margin-top:8px;flex-wrap:wrap;gap:6px">' +
         '<button type="button" class="v4-btn primary" id="v45MGpsGet">Get Current GPS</button>' +
-        '<button type="button" class="v4-btn" id="v45MGpsWatch" aria-pressed="false">Start Watch</button>' +
+        '<button type="button" class="v4-btn" id="v45MGpsImprove" aria-pressed="false" title="Watch GPS until accuracy reaches ≤50m, timeout (30s), or cancel">Improve Accuracy</button>' +
         '<button type="button" class="v4-btn" id="v45MGpsCenter" disabled>Recenter</button>' +
         '<button type="button" class="v4-btn" id="v45MGpsCopy" disabled>Copy</button>' +
         '<button type="button" class="v4-btn" id="v45MGpsSave" disabled>Save to Case</button>' +
         '<button type="button" class="v4-btn ghost" id="v45MGpsClear">Clear</button>' +
         '</div>' +
+        '<div id="v45MGpsLowAcc" class="v45-low-acc-banner" role="alert" hidden></div>' +
         '<div id="v45MGpsHttps" class="v4-note" style="margin-top:6px" hidden></div>' +
         '<div id="v45MGpsDetail" style="margin-top:8px"></div>' +
         '</div>' +
@@ -797,28 +798,64 @@
       var mAcc = el(root, "#v45MGpsAcc");
       var mPerm = el(root, "#v45MGpsPerm");
       var mDetail = el(root, "#v45MGpsDetail");
+      var mLowAcc = el(root, "#v45MGpsLowAcc");
       var mHttps = el(root, "#v45MGpsHttps");
       var mGet = el(root, "#v45MGpsGet");
-      var mWatch = el(root, "#v45MGpsWatch");
+      var mImprove = el(root, "#v45MGpsImprove");
       var mCenter = el(root, "#v45MGpsCenter");
       var mCopy = el(root, "#v45MGpsCopy");
       var mSave = el(root, "#v45MGpsSave");
       var mClear = el(root, "#v45MGpsClear");
       var lastMGps = null;
       var mWatchId = null;
+      var mImproveTimer = null;
+      var LOW_ACC_M = (NS.LOW_ACCURACY_THRESHOLD_M || 1000);
+      var TARGET_ACC_M = (NS.GOOD_ACCURACY_TARGET_M || 50);
 
       if (mHttps && location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
         mHttps.hidden = false;
-        mHttps.textContent = "HTTPS required on mobile browsers for device GPS access.";
+        mHttps.textContent = "HTTPS required on Android/iOS browsers for precise device GPS permissions.";
       }
 
-      var applyMGps = function (pos, recenter) {
+      var stopMWatch = function (reason) {
+        if (mImproveTimer !== null) {
+          clearTimeout(mImproveTimer);
+          mImproveTimer = null;
+        }
+        if (mWatchId !== null && navigator.geolocation) {
+          navigator.geolocation.clearWatch(mWatchId);
+          mWatchId = null;
+        }
+        if (mImprove) {
+          mImprove.textContent = "Improve Accuracy";
+          mImprove.setAttribute("aria-pressed", "false");
+        }
+        if (reason) NS.toast(reason);
+      };
+
+      var applyMGps = function (pos, recenter, keepBestOnly) {
         var c = pos.coords;
-        var ts = new Date(pos.timestamp).toISOString();
-        lastMGps = { latitude: c.latitude, longitude: c.longitude, accuracy: c.accuracy || null, altitude: c.altitude, heading: c.heading, speed: c.speed, timestamp: ts };
+        var accVal = (typeof c.accuracy === "number" && isFinite(c.accuracy) && c.accuracy > 0) ? c.accuracy : null;
+        if (keepBestOnly && lastMGps && lastMGps.accuracy && accVal && accVal > lastMGps.accuracy) {
+          // Ignore worse intermediate readings while refining
+          return;
+        }
+        var ts = new Date(pos.timestamp || Date.now()).toISOString();
+        var isLowAcc = accVal !== null && accVal > LOW_ACC_M;
+        lastMGps = { latitude: c.latitude, longitude: c.longitude, accuracy: accVal, altitude: c.altitude, heading: c.heading, speed: c.speed, timestamp: ts };
         if (mCoords) mCoords.textContent = c.latitude.toFixed(6) + ", " + c.longitude.toFixed(6);
-        if (mAcc) mAcc.textContent = c.accuracy ? "±" + Math.round(c.accuracy) + " m" : "Not supplied";
-        if (mPerm) mPerm.textContent = "Granted (device-reported)";
+        if (mAcc) mAcc.textContent = accVal ? "±" + Math.round(accVal) + " m" : "Not supplied";
+        if (mPerm) mPerm.textContent = isLowAcc ? "Granted (coarse / OS estimate)" : "Granted (device-reported)";
+        if (mLowAcc) {
+          if (isLowAcc) {
+            mLowAcc.hidden = false;
+            mLowAcc.innerHTML = '<b>LOW ACCURACY — EXACT POSITION UNAVAILABLE</b><br>Measured radius: ±' + Math.round(accVal) +
+              ' m. Your device/OS returned a coarse Wi-Fi/network estimate (not a building-level GPS fix). Never substituted with IP geolocation. Try <b>Improve Accuracy</b> or open on a GPS-capable Android/iOS device over HTTPS.';
+          } else {
+            mLowAcc.hidden = true;
+            mLowAcc.innerHTML = "";
+          }
+        }
         if (mCenter) mCenter.disabled = false;
         if (mCopy) mCopy.disabled = false;
         if (mSave) mSave.disabled = false;
@@ -828,62 +865,71 @@
             ["Altitude", c.altitude !== null ? Math.round(c.altitude) + " m" : "Unavailable"],
             ["Heading", c.heading !== null ? Math.round(c.heading) + "°" : "Unavailable"],
             ["Speed", c.speed !== null ? c.speed.toFixed(1) + " m/s" : "Unavailable"],
-            ["Mode", mWatchId !== null ? "Foreground watch" : "One-shot reading"],
+            ["Mode", mWatchId !== null ? "Improving accuracy (bounded watch)" : "One-shot reading"],
+            ["Source", "Device GPS / OS location"],
           ]);
         }
-        NS.addMarker("my_location", [c.latitude, c.longitude], "Mobile GPS (explicit)", c.accuracy || null, {
+        NS.addMarker("my_location", [c.latitude, c.longitude], isLowAcc ? "Mobile GPS (low accuracy)" : "Mobile GPS (explicit)", accVal, {
           replace_key: "browser_device_location",
           source_type: "browser_geolocation",
           source_provider: "Device GPS / OS location",
-          geographic_precision: c.accuracy && c.accuracy <= 30 ? "high-precision device GPS" : "device-reported location",
-          verification_status: "Device-reported (explicit permission)",
-          confidence_description: c.accuracy ? "Provider-supplied radius ±" + Math.round(c.accuracy) + " m" : "No accuracy supplied",
+          geographic_precision: isLowAcc ? "LOW ACCURACY (±" + Math.round(accVal) + " m)" : (accVal && accVal <= 30 ? "high-precision device GPS" : "device-reported location"),
+          verification_status: isLowAcc ? "LOW ACCURACY — EXACT POSITION UNAVAILABLE" : "Device-reported (explicit permission)",
+          confidence_description: accVal ? "Provider-supplied radius ±" + Math.round(accVal) + " m" : "No accuracy supplied",
           observed_at: ts,
           inspector_tab: "phone",
           layer_key: "my_location",
-          limitations: "Actual device-reported coordinates only; never derived from a phone number.",
+          limitations: isLowAcc
+            ? "LOW ACCURACY — EXACT POSITION UNAVAILABLE. Actual measured radius is ±" + Math.round(accVal) + " m."
+            : "Actual device-reported coordinates only; never derived from a phone number or substituted with IP geolocation.",
         });
-        if (recenter && S.map) S.map.setView([c.latitude, c.longitude], c.accuracy && c.accuracy < 150 ? 16 : 13);
-      };
-
-      var stopMWatch = function () {
-        if (mWatchId !== null && navigator.geolocation) {
-          navigator.geolocation.clearWatch(mWatchId);
-          mWatchId = null;
+        if (recenter && typeof NS.fitMapToAccuracy === "function") {
+          NS.fitMapToAccuracy([c.latitude, c.longitude], accVal);
         }
-        if (mWatch) { mWatch.textContent = "Start Watch"; mWatch.setAttribute("aria-pressed", "false"); }
+        if (mWatchId !== null && accVal !== null && accVal <= TARGET_ACC_M) {
+          stopMWatch("Target accuracy reached (±" + Math.round(accVal) + " m). Watch stopped.");
+        }
       };
 
       var showMGpsErr = function (err) {
-        var msg = err && err.code === 1 ? "Permission denied." : err && err.code === 2 ? "Position unavailable." : err && err.code === 3 ? "Request timed out." : "GPS failed.";
+        var msg = err && err.code === 1 ? "Permission denied." : err && err.code === 2 ? "Position unavailable." : err && err.code === 3 ? "Request timed out (30s)." : "GPS failed.";
         if (mPerm) mPerm.textContent = msg;
-        if (mDetail) mDetail.innerHTML = '<div class="v4-error">' + esc(msg) + "</div>";
+        if (mDetail) mDetail.innerHTML = '<div class="v4-error">' + esc(msg) + " Device GPS was NOT replaced with IP geolocation.</div>";
       };
 
       if (mGet) mGet.onclick = function () {
         if (!navigator.geolocation) { if (mPerm) mPerm.textContent = "Unsupported in this browser"; return; }
+        stopMWatch();
         busy(mGet, true);
         navigator.geolocation.getCurrentPosition(
-          function (pos) { busy(mGet, false); applyMGps(pos, true); },
+          function (pos) { busy(mGet, false); applyMGps(pos, true, false); },
           function (err) { busy(mGet, false); showMGpsErr(err); },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
         );
       };
-      if (mWatch) mWatch.onclick = function () {
+      if (mImprove) mImprove.onclick = function () {
         if (!navigator.geolocation) { if (mPerm) mPerm.textContent = "Unsupported in this browser"; return; }
-        if (mWatchId !== null) { stopMWatch(); NS.toast("Foreground GPS watch stopped."); return; }
+        if (mWatchId !== null) {
+          stopMWatch("Improve Accuracy cancelled.");
+          return;
+        }
         mWatchId = navigator.geolocation.watchPosition(
-          function (pos) { applyMGps(pos, false); },
+          function (pos) { applyMGps(pos, true, true); },
           function (err) { showMGpsErr(err); stopMWatch(); },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
         );
-        mWatch.textContent = "Stop Watch";
-        mWatch.setAttribute("aria-pressed", "true");
-        NS.toast("Foreground GPS watch active — stops when tab is hidden.");
+        mImprove.textContent = "Stop Improving";
+        mImprove.setAttribute("aria-pressed", "true");
+        mImproveTimer = setTimeout(function () {
+          stopMWatch("Improve Accuracy timeout (30s) reached. Keeping best reading received.");
+        }, 30000);
+        NS.toast("Improving GPS accuracy (stops at ≤" + TARGET_ACC_M + " m, 30s timeout, or cancel).");
       };
       document.addEventListener("visibilitychange", function () { if (document.hidden && mWatchId !== null) stopMWatch(); });
       if (mCenter) mCenter.onclick = function () {
-        if (lastMGps && S.map) S.map.setView([lastMGps.latitude, lastMGps.longitude], lastMGps.accuracy && lastMGps.accuracy < 150 ? 16 : 13);
+        if (lastMGps && typeof NS.fitMapToAccuracy === "function") {
+          NS.fitMapToAccuracy([lastMGps.latitude, lastMGps.longitude], lastMGps.accuracy);
+        }
       };
       if (mCopy) mCopy.onclick = function () {
         if (!lastMGps) return;
@@ -922,6 +968,7 @@
         if (mAcc) mAcc.textContent = "Awaiting measurement";
         if (mPerm) mPerm.textContent = "Required";
         if (mDetail) mDetail.innerHTML = "";
+        if (mLowAcc) { mLowAcc.hidden = true; mLowAcc.innerHTML = ""; }
         if (mCenter) mCenter.disabled = true;
         if (mCopy) mCopy.disabled = true;
         if (mSave) mSave.disabled = true;

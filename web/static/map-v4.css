@@ -1500,3 +1500,19 @@
   background: #00daff;
   border-color: #00daff;
 }
+
+/* Crisp tile rendering on scaled/HiDPI displays */
+.leaflet-tile {
+  image-rendering: -webkit-optimize-contrast;
+}
+
+.v45-low-acc-banner {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgba(255, 176, 0, 0.14);
+  border: 1px solid #ffb000;
+  color: #ffe08a;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
