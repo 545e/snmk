@@ -1761,10 +1761,6 @@ async def launch_scan(config: ScanConfig):
 
     # Launch in background worker
 
-
-
-    from agents.orchestrator import SWAOrchestrator
-
     orchestrator = SWAOrchestrator(job)
 
 

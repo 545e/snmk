@@ -824,14 +824,6 @@
     };
   }
 
-  function offlineBase() {
-    if (!S.map) return;
-    // No world-outline placeholder: a miniature outline on a large panel reads
-    // as a broken map. Show an honest empty state with real actions instead.
-    S.offlineOverlay = null;
-    setMapPlaceholder("Map imagery not loaded", "No tiles were requested. Load street imagery, or stay offline and use the coordinate tools.", "retry");
-  }
-
   function buildShell(root) {
     root.innerHTML =
       '<section class="v4-map-shell" id="v4MapShell" aria-label="SNMK V4 MAP workspace">' +

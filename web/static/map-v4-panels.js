@@ -13,6 +13,13 @@
   var PANELS = (NS.panels = NS.panels || {});
   NS.panelOrder = ["phone", "email", "location", "wifi", "shared", "network", "file", "more"];
 
+  function saveSessionNote(parsed, note) {
+    S.notes = Array.isArray(S.notes) ? S.notes : [];
+    S.notes.unshift({ latitude: parsed.lat, longitude: parsed.lng, note: note, at: new Date().toISOString(), case_id: S.caseId || "" });
+    S.notes = S.notes.slice(0, 40);
+    return S.notes.length;
+  }
+
   function el(root, selector) {
     return root.querySelector(selector);
   }
@@ -270,11 +277,8 @@
         var note = el(root, "#v4CoordNote").value.trim();
         if (!parsed) { setText(root, "#v4CoordNoteOut", "Add valid coordinates first."); return; }
         if (!note) { setText(root, "#v4CoordNoteOut", "Write a note first."); return; }
-        var rows = [];
-        try { rows = JSON.parse(sessionStorage.getItem("snmk_v4_notes") || "[]"); } catch (e) { rows = []; }
-        rows.unshift({ latitude: parsed.lat, longitude: parsed.lng, note: note, at: new Date().toISOString(), case_id: S.caseId || "" });
-        try { sessionStorage.setItem("snmk_v4_notes", JSON.stringify(rows.slice(0, 40))); } catch (e) { /* storage may be full */ }
-        setText(root, "#v4CoordNoteOut", "Note kept in this session · " + rows.length + " total.");
+        var total = saveSessionNote(parsed, note);
+        setText(root, "#v4CoordNoteOut", "Note kept in this session · " + total + " total.");
       };
       function waitForJob(jobId) {
         var attempts = 0;
@@ -356,7 +360,6 @@
       );
     },
     bind: function (root) {
-      var regionsLoaded = false;
       el(root, "#v4PhoneGo").onclick = async function () {
         var number = el(root, "#v4PhoneNumber").value.trim();
         if (!number) return;
@@ -406,24 +409,21 @@
         el(root, "#v4PhoneNumber").value = "";
         setHtml(root, "#v4PhoneOut", "");
       };
-      if (!regionsLoaded) {
-        regionsLoaded = true;
-        api("/api/phone/workspace/regions").then(function (regions) {
-          var select = el(root, "#v4PhoneRegion");
-          if (!select || !regions) return;
-          var names = null;
-          try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) { names = null; }
-          var label = function (code) {
-            try { return (names && names.of(code)) || code; } catch (e) { return code; }
-          };
-          select.innerHTML = Object.keys(regions)
-            .sort(function (a, b) { return label(a).localeCompare(label(b)); })
-            .map(function (code) {
-              return '<option value="' + esc(code) + '"' + (code === "IN" ? " selected" : "") + ">" + esc(label(code)) + " (+" + esc(regions[code]) + ")</option>";
-            }).join("");
-          select.value = "IN";
-        }).catch(function () { /* keep the India default */ });
-      }
+      api("/api/phone/workspace/regions").then(function (regions) {
+        var select = el(root, "#v4PhoneRegion");
+        if (!select || !regions) return;
+        var names = null;
+        try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) { names = null; }
+        var label = function (code) {
+          try { return (names && names.of(code)) || code; } catch (e) { return code; }
+        };
+        select.innerHTML = Object.keys(regions)
+          .sort(function (a, b) { return label(a).localeCompare(label(b)); })
+          .map(function (code) {
+            return '<option value="' + esc(code) + '"' + (code === "IN" ? " selected" : "") + ">" + esc(label(code)) + " (+" + esc(regions[code]) + ")</option>";
+          }).join("");
+        select.value = "IN";
+      }).catch(function () { /* keep the India default */ });
     },
   };
 
@@ -1346,11 +1346,8 @@
         var note = el(root, "#v4ShNote").value.trim();
         if (!parsed) { setText(root, "#v4ShNoteOut", "Add valid coordinates first."); return; }
         if (!note) { setText(root, "#v4ShNoteOut", "Write a note first."); return; }
-        var rows = [];
-        try { rows = JSON.parse(sessionStorage.getItem("snmk_v4_notes") || "[]"); } catch (e) { rows = []; }
-        rows.unshift({ latitude: parsed.lat, longitude: parsed.lng, note: note, at: new Date().toISOString(), case_id: S.caseId || "" });
-        try { sessionStorage.setItem("snmk_v4_notes", JSON.stringify(rows.slice(0, 40))); } catch (e) { /* storage may be full */ }
-        setText(root, "#v4ShNoteOut", "Note kept in this session · " + rows.length + " total.");
+        var total = saveSessionNote(parsed, note);
+        setText(root, "#v4ShNoteOut", "Note kept in this session · " + total + " total.");
       };
     },
   };
