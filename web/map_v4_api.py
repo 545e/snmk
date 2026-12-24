@@ -62,7 +62,7 @@ case_router = APIRouter(prefix="/api/cases", tags=["SNMK V4 Cases"], dependencie
 # ---------------------------------------------------------------------------
 
 _SCHEMA_LOCK = threading.Lock()
-_SCHEMA_READY = False
+_SCHEMA_READY = threading.Event()
 _EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="snmk-v4-file")
 _CANCEL: dict[str, threading.Event] = {}
 _CANCEL_LOCK = threading.Lock()
@@ -89,11 +89,10 @@ def _connection() -> sqlite3.Connection:
 
 
 def _ensure_schema() -> None:
-    global _SCHEMA_READY
-    if _SCHEMA_READY:
+    if _SCHEMA_READY.is_set():
         return
     with _SCHEMA_LOCK:
-        if _SCHEMA_READY:
+        if _SCHEMA_READY.is_set():
             return
         with _connection() as conn:
             conn.executescript(
@@ -195,7 +194,7 @@ def _ensure_schema() -> None:
                 """
             )
             conn.commit()
-        _SCHEMA_READY = True
+        _SCHEMA_READY.set()
 
 
 def _row(row: sqlite3.Row | None) -> dict[str, Any] | None:
@@ -634,10 +633,14 @@ _DMS = re.compile(
 
 def parse_coordinates(text: str) -> tuple[float, float] | None:
     """Parse a decimal pair or DMS pair. Rejects out-of-range or ambiguous input."""
+    if len(text) > 300:
+        return None
     raw = text.strip()
-    pair = re.fullmatch(r"(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)", raw)
-    if pair:
-        lat, lon = float(pair.group(1)), float(pair.group(2))
+    # Split separators once; avoid overlapping whitespace quantifiers.
+    parts = re.split(r"[,;]", raw) if "," in raw or ";" in raw else raw.split()
+    parts = [part.strip() for part in parts]
+    if len(parts) == 2 and all(re.fullmatch(r"-?\d+(?:\.\d+)?", part) for part in parts):
+        lat, lon = map(float, parts)
         if -90 <= lat <= 90 and -180 <= lon <= 180:
             return lat, lon
         return None
@@ -1310,10 +1313,21 @@ async def reputation_hash(body: ReputationRequest, response: Response) -> dict[s
         )
     if not body.consent:
         raise _error("CONSENT_REQUIRED", "Confirm that the hash may be sent to the provider", 403)
+    # Canonicalize to exactly 32 bytes, then hex-encode the path segment.
+    # No user-controlled separators, query, fragment, host or port can survive.
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        digest = bytes.fromhex(body.sha256)
+    except ValueError:
+        raise _error("INVALID_HASH", "Provide a SHA-256 digest", 422) from None
+    if len(digest) != 32:
+        raise _error("INVALID_HASH", "Provide a SHA-256 digest", 422)
+    report_url = httpx.URL("https://www.virustotal.com").copy_with(
+        path="/api/v3/files/" + digest.hex()
+    )
+    try:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
             res = await client.get(
-                f"https://www.virustotal.com/api/v3/files/{body.sha256}",
+                report_url,
                 headers={"x-apikey": get_str("SNMK_VT_API_KEY")},
             )
     except Exception:
