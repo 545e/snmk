@@ -161,15 +161,6 @@
     },
     bind: function (root) {
       var mode = "mine";
-      var tokens = {
-        color: "#FF8A3D",
-        weight: 2,
-        fillColor: "#FF8A3D",
-        fillOpacity: 0.95,
-        radius: 7,
-      };
-      var current = null;
-      var accuracyCircle = null;
       all(root, "[data-lmode]").forEach(function (button) {
         button.onclick = function () {
           mode = button.dataset.lmode;
@@ -180,54 +171,8 @@
       function summary(rows) {
         setHtml(root, "#v4LocSummary", '<div class="v4-card">' + kv(rows) + "</div>");
       }
-      function plot(latlng, label, accuracy, kind) {
-        if (!S.map) return;
-        if (current) S.map.removeLayer(current);
-        if (accuracyCircle) S.map.removeLayer(accuracyCircle);
-        var color = NS.util.MARKER_STYLES[kind || "unverified"].color;
-        current = window.L.circleMarker(latlng, Object.assign({}, tokens, { color: color, fillColor: color })).addTo(S.markers);
-        current.bindPopup(esc(label));
-        if (accuracy) accuracyCircle = window.L.circle(latlng, { radius: accuracy, color: color, weight: 1, fillOpacity: 0.08 }).addTo(S.markers);
-        S.map.setView(latlng, Math.max(S.map.getZoom(), 13));
-      }
-      el(root, "#v4LocMine").onclick = function () {
-        var out = el(root, "#v4LocMineOut");
-        if (!window.isSecureContext || !navigator.geolocation) {
-          out.innerHTML = '<div class="v4-error">Device location requires HTTPS or localhost and a supported browser.</div>';
-          return;
-        }
-        out.innerHTML = '<div class="v4-note">Waiting for a one-time reading…</div>';
-        navigator.geolocation.getCurrentPosition(
-          function (position) {
-            var c = position.coords;
-            var latlng = [c.latitude, c.longitude];
-            plot(latlng, "My device location", c.accuracy, "my_location");
-            summary([
-              ["Latitude", c.latitude.toFixed(6)],
-              ["Longitude", c.longitude.toFixed(6)],
-              ["Accuracy", "± " + Math.round(c.accuracy) + " m"],
-              ["Altitude", c.altitude === null ? "Unavailable" : c.altitude + " m"],
-              ["Heading", c.heading === null ? "Unavailable" : c.heading + "°"],
-              ["Acquired", new Date(position.timestamp).toISOString()],
-              ["Source", "browser device location (one-shot)"],
-              ["Status", c.accuracy > 1000 ? "low accuracy" : "available"],
-              ["Verification", c.accuracy > 1000 ? "Low accuracy" : "Device-reported"],
-            ]);
-            out.innerHTML = '<div class="v4-card">' + badge(c.accuracy > 1000 ? "warning" : "available") + " Reading received. Accuracy ±" + Math.round(c.accuracy) + " m.</div>";
-          },
-          function (error) {
-            var messages = { 1: "Permission denied. Allow location in site settings or use shared coordinates.", 2: "Location unavailable. Check Windows location settings.", 3: "Timed out. Try again or enter coordinates." };
-            out.innerHTML = '<div class="v4-error">' + esc(messages[error.code] || "Location failed") + "</div>";
-          },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-        );
-      };
-      el(root, "#v4LocClear").onclick = function () {
-        if (current) { S.map.removeLayer(current); current = null; }
-        if (accuracyCircle) { S.map.removeLayer(accuracyCircle); accuracyCircle = null; }
-        setHtml(root, "#v4LocSummary", '<div class="v4-empty">No location selected.</div>');
-        setHtml(root, "#v4LocMineOut", "");
-      };
+      el(root, "#v4LocMine").onclick = NS.requestDeviceLocation;
+      el(root, "#v4LocClear").onclick = NS.clearLocation;
       function readCoordinates() {
         var combined = el(root, "#v4CoordCombined").value;
         if (combined.trim()) return U.parseCoordinates(combined);
@@ -247,7 +192,11 @@
       el(root, "#v4CoordUpdate").onclick = function () {
         var parsed = readCoordinates();
         if (!parsed) { setHtml(root, "#v4CoordOut", '<div class="v4-error">Nothing to plot: coordinates are invalid.</div>'); return; }
-        plot([parsed.lat, parsed.lng], "Shared coordinates (user-supplied)", 0, "unverified");
+        NS.clearLocation();
+        NS.addMarker("unverified", [parsed.lat, parsed.lng], "Shared coordinates (user-supplied)", null, {
+          marker_id: "rk_location_manual", inspector_tab: "location", layer_key: "shared"
+        });
+        if (S.map) S.map.setView([parsed.lat, parsed.lng], 14);
         summary([
           ["Latitude", parsed.lat],
           ["Longitude", parsed.lng],
