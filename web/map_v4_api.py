@@ -1589,25 +1589,17 @@ def export_evidence(case_id: str, body: ExportRequest, request: Request, respons
         payload = buffer.getvalue().encode()
         filename = stem + ".csv"
     else:
-        from reportlab.lib.pagesizes import A4
-        from reportlab.pdfgen import canvas
+        from reports.pdf_layout import A4, Paragraph, ParagraphStyle, SimpleDocTemplate
 
         buffer = io.BytesIO()
-        pdf = canvas.Canvas(buffer, pagesize=A4)
-        y = A4[1] - 60
-        pdf.setFont("Helvetica-Bold", 14)
-        pdf.drawString(50, y, f"SNMK evidence export - case {case_id}")
-        y -= 24
-        pdf.setFont("Helvetica", 9)
+        doc = SimpleDocTemplate(buffer, pagesize=A4, title=f"SNMK evidence export - case {case_id}")
+        heading = ParagraphStyle("Heading1", fontSize=14, fontName="Bold", spaceAfter=12)
+        body_style = ParagraphStyle("Normal", fontSize=9, spaceAfter=4)
+        story = [Paragraph(f"SNMK evidence export - case {case_id}", heading)]
         for row in redacted:
-            for line in (f"{row['evidence_id']}  {row['detected_type']}  {row['sha256']}", f"  {row['filename']}  verified={row['verification']}  acquired={row['acquired_at_utc']}"):
-                pdf.drawString(50, y, line[:110])
-                y -= 12
-                if y < 60:
-                    pdf.showPage()
-                    pdf.setFont("Helvetica", 9)
-                    y = A4[1] - 60
-        pdf.save()
+            story.append(Paragraph(f"{row['evidence_id']}  {row['detected_type']}  {row['sha256']}"[:110], body_style))
+            story.append(Paragraph(f"  {row['filename']}  verified={row['verification']}  acquired={row['acquired_at_utc']}"[:110], body_style))
+        doc.build(story)
         payload = buffer.getvalue()
         filename = stem + ".pdf"
     path = _evidence_root() / "exports" / filename
