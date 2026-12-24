@@ -412,6 +412,7 @@ async def check_hibp_breaches(
     if not hibp_enabled or not api_key:
         return {
             "status": "NOT_CONFIGURED",
+            "masked_email": val["masked_email"],
             "message": "HIBP API is not configured. You can check your email through the official website.",
             "official_url": "https://haveibeenpwned.com/",
             "breaches": [],
@@ -420,6 +421,7 @@ async def check_hibp_breaches(
     if require_consent and not consent:
         return {
             "status": "CONSENT_REQUIRED",
+            "masked_email": val["masked_email"],
             "message": "Explicit consent is required before sending an email address to Have I Been Pwned.",
             "breaches": [],
             "lookup_performed": False,
@@ -428,6 +430,7 @@ async def check_hibp_breaches(
         _audit_hibp_event(address, "lookup_blocked", "OWNERSHIP_REQUIRED")
         return {
             "status": "OWNERSHIP_REQUIRED",
+            "masked_email": val["masked_email"],
             "message": "Confirm authorized ownership before running automated breach lookups.",
             "breaches": [],
             "lookup_performed": False,
@@ -437,6 +440,7 @@ async def check_hibp_breaches(
         _audit_hibp_event(address, "lookup_blocked", "RATE_LIMITED")
         return {
             "status": "RATE_LIMITED",
+            "masked_email": val["masked_email"],
             "message": "SNMK local HIBP rate limit reached. Retry later.",
             "provider": "SNMK local rate limiter",
             "breaches": [],
@@ -478,6 +482,7 @@ async def check_hibp_breaches(
             "status": "NO_MATCHES",
             "message": "No known matching breaches were found in the available provider data. This does not guarantee complete security.",
             "breaches": [],
+            "masked_email": val["masked_email"],
             "lookup_performed": True,
             "priority": assess_priority([]),
             "provider": "Have I Been Pwned API v3",
@@ -485,10 +490,10 @@ async def check_hibp_breaches(
         }
     if res.status_code == 401:
         _audit_hibp_event(address, "lookup_completed", "INVALID_KEY")
-        return {"status": "INVALID_KEY", "message": "Invalid or missing HIBP API key.", "breaches": [], "lookup_performed": False}
+        return {"status": "INVALID_KEY", "masked_email": val["masked_email"], "message": "Invalid or missing HIBP API key.", "breaches": [], "lookup_performed": False}
     if res.status_code == 403:
         _audit_hibp_event(address, "lookup_completed", "PERMISSION_DENIED")
-        return {"status": "PERMISSION_DENIED", "message": "Access denied by HIBP (check User-Agent or subscription).", "breaches": [], "lookup_performed": False}
+        return {"status": "PERMISSION_DENIED", "masked_email": val["masked_email"], "message": "Access denied by HIBP (check User-Agent or subscription).", "breaches": [], "lookup_performed": False}
     if res.status_code == 429:
         _audit_hibp_event(address, "lookup_completed", "RATE_LIMITED")
         retry_after = res.headers.get("Retry-After", "")
