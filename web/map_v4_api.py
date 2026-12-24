@@ -831,6 +831,20 @@ class PhoneRequest(BaseModel):
     region: str = Field(pattern="^[A-Z]{2}$")
 
 
+@map_router.get("/phone/location-qr")
+def phone_location_qr(request: Request, response: Response) -> dict[str, Any]:
+    """Encode only the static helper URL. Never accept coordinates or a destination."""
+    import qrcode
+
+    _no_store(response)
+    url = str(request.base_url.replace(scheme="https")) + "static/mobile-location.html"
+    if len(url) > 512:
+        raise HTTPException(status_code=400, detail="Location URL too long")
+    code = qrcode.QRCode(border=4)
+    code.add_data(url)
+    return {"url": url, "matrix": code.get_matrix()}
+
+
 @map_router.post("/phone/validate")
 def validate_phone(body: PhoneRequest, response: Response) -> dict[str, Any]:
     from web.map_workspace import Mobile, mobile

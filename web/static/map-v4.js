@@ -109,7 +109,8 @@
   }
 
   function parseCoordinates(text) {
-    var raw = String(text || "").trim();
+    var raw = String(text || "").trim().replace(/−/g, "-")
+      .replace(/[′’]/g, "'").replace(/[″”]/g, '"');
     var pair = raw.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
     if (pair) {
       var lat = Number(pair[1]);
@@ -121,13 +122,18 @@
     var values = {};
     var match;
     var count = 0;
+    var end = 0;
     while ((match = re.exec(raw))) {
+      var gap = raw.slice(end, match.index).trim();
+      if (gap && (!count || (gap !== "," && gap !== ";"))) return null;
+      if (Number(match[2]) >= 60 || Number(match[3]) >= 60) return null;
+      end = re.lastIndex;
       count += 1;
       var value = Number(match[1]) + Number(match[2] || 0) / 60 + Number(match[3] || 0) / 3600;
       if (match[4].toUpperCase() === "S" || match[4].toUpperCase() === "W") value = -value;
       values[match[4].toUpperCase()] = value;
     }
-    if (count !== 2) return null;
+    if (count !== 2 || raw.slice(end).trim()) return null;
     var latitude = "N" in values ? values.N : values.S;
     var longitude = "E" in values ? values.E : values.W;
     if (latitude === undefined || longitude === undefined) return null;
@@ -338,7 +344,8 @@
       return;
     }
     var coords = document.getElementById("v4StatCoords");
-    if (coords) coords.textContent = center.lat.toFixed(5) + ", " + center.lng.toFixed(5);
+    var shown = S.lastMarker ? S.lastMarker.latlng : center;
+    if (coords) coords.textContent = (S.lastMarker ? "" : "Map center ") + shown.lat.toFixed(5) + ", " + shown.lng.toFixed(5);
     var source = document.getElementById("v4StatSource");
     if (source) source.textContent = S.lastMarker ? S.lastMarker.label : "No selection";
     var layer = document.getElementById("v4StatLayer");
@@ -717,48 +724,91 @@
   }
   NS.fitMapToAccuracy = fitMapToAccuracy;
 
-  function requestDeviceLocation(button) {
-    if (!navigator.geolocation) {
-      toast("This browser has no geolocation support. Enter coordinates instead.");
+  var locationGeneration = 0;
+  var deviceId = "rk_browser_device_location";
+  var manualId = "rk_location_manual";
+
+  function locationMessage(message) {
+    var out = document.getElementById("v4LocMineOut");
+    if (out) out.textContent = message;
+    if (message) toast(message);
+  }
+
+  function clearLocation() {
+    ++locationGeneration;
+    [deviceId, manualId].forEach(function (id) {
+      var rec = S.markerRecords[id];
+      if (rec && S.lastMarker && S.lastMarker.kind === rec.kind &&
+          S.lastMarker.latlng.lat === rec.lat && S.lastMarker.latlng.lng === rec.lng) {
+        S.lastMarker = null;
+        S.accuracy = null;
+      }
+      removeMarker(id);
+      var card = document.querySelector('.v4-selected-marker-card[data-marker-id="' + id + '"]');
+      if (card) card.remove();
+    });
+    var summary = document.getElementById("v4LocSummary");
+    if (summary) summary.textContent = "No location selected.";
+    locationMessage("");
+    updateStatusBar();
+  }
+  NS.clearLocation = clearLocation;
+
+  function requestDeviceLocation() {
+    clearLocation();
+    var generation = locationGeneration;
+    if (!global.isSecureContext || !navigator.geolocation) {
+      locationMessage("Location requires HTTPS or localhost and browser support.");
       return;
     }
-    if (button) button.disabled = true;
+    locationMessage("Waiting for a fresh device reading…");
     navigator.geolocation.getCurrentPosition(
       function (position) {
-        if (button) button.disabled = false;
-        var latlng = [position.coords.latitude, position.coords.longitude];
-        var accuracy = (typeof position.coords.accuracy === "number" && isFinite(position.coords.accuracy)) ? position.coords.accuracy : null;
-        var isLowAcc = accuracy !== null && accuracy > LOW_ACCURACY_THRESHOLD_M;
-        var lim = isLowAcc
-          ? "LOW ACCURACY — EXACT POSITION UNAVAILABLE. Browser/OS returned a coarse " + formatAccuracy(accuracy) + " estimate (not a building-level GPS fix). Never substituted with IP geolocation."
-          : "Reflects browser/device position only — separate from ISP, Wi-Fi, phone metadata, and FastAPI server location.";
-        addMarker("my_location", latlng, isLowAcc ? "Device location (low accuracy)" : "My device location", accuracy, {
-          replace_key: "browser_device_location",
+        if (generation !== locationGeneration) return;
+        var c = position.coords;
+        var age = Date.now() - position.timestamp;
+        if (!Number.isFinite(age) || age < -5000 || age > 30000 ||
+            !Number.isFinite(c.latitude) || Math.abs(c.latitude) > 90 ||
+            !Number.isFinite(c.longitude) || Math.abs(c.longitude) > 180 ||
+            !Number.isFinite(c.accuracy) || c.accuracy <= 0) {
+          locationMessage("Invalid or stale reading. No pin placed. Retry location.");
+          return;
+        }
+        var radius = formatAccuracy(c.accuracy);
+        if (c.accuracy > 1000) {
+          locationMessage("Estimate too broad (" + radius + "). No pin placed. Retry or enter coordinates.");
+          return;
+        }
+        var point = [c.latitude, c.longitude];
+        var observed = new Date(position.timestamp).toISOString();
+        var marker = addMarker("my_location", point, "Device estimate", c.accuracy, {
+          marker_id: deviceId,
+          observed_at: observed,
           source_type: "browser_geolocation",
           source_provider: "Browser Geolocation API",
-          geographic_precision: isLowAcc ? "LOW ACCURACY (" + formatAccuracy(accuracy) + ")" : (accuracy && accuracy < 100 ? "device-level GPS" : "approximate device area"),
-          verification_status: isLowAcc ? "LOW ACCURACY — EXACT POSITION UNAVAILABLE" : "Browser-reported (explicit permission)",
-          confidence_description: accuracy ? "Provider-supplied radius " + formatAccuracy(accuracy) : "No accuracy supplied",
-          observed_at: new Date(position.timestamp || Date.now()).toISOString(),
-          inspector_tab: "phone",
+          geographic_precision: "Approximate device area",
+          verification_status: "Browser-reported estimate",
+          confidence_description: "Reported radius " + radius,
+          inspector_tab: "location",
           layer_key: "my_location",
-          limitations: lim,
+          limitations: "One-time estimate. Actual location may differ."
         });
-        fitMapToAccuracy(latlng, accuracy);
-        toast(
-          isLowAcc
-            ? "LOW ACCURACY — EXACT POSITION UNAVAILABLE (" + formatAccuracy(accuracy) + "). Map fitted to full uncertainty circle."
-            : "Device location plotted" + (accuracy ? " · accuracy " + formatAccuracy(accuracy) : "") + "."
-        );
+        if (!marker) return locationMessage("Map unavailable. Retry when ready.");
+        selectMarker(deviceId, false);
+        var circle = S.markerRecords[deviceId].circle;
+        if (circle) S.map.fitBounds(circle.getBounds(), { maxZoom: 17, padding: [24, 24] });
+        else S.map.setView(point, 14);
+        var summary = document.getElementById("v4LocSummary");
+        if (summary) summary.textContent = "Browser estimate · " + c.latitude.toFixed(6) +
+          ", " + c.longitude.toFixed(6) + " · " + radius + " · " + observed;
+        locationMessage("One-time device estimate " + radius + ". Tap the marker for details.");
       },
       function (error) {
-        if (button) button.disabled = false;
-        var reason = error && error.code === 1 ? "Permission denied"
-          : error && error.code === 2 ? "Position unavailable"
-          : error && error.code === 3 ? "Request timed out (30s)" : "Location failed";
-        toast(reason + ". Device GPS was NOT replaced with IP geolocation.");
+        if (generation !== locationGeneration) return;
+        var reasons = { 1: "Permission denied", 2: "Position unavailable", 3: "Request timed out" };
+        locationMessage((reasons[error.code] || "Location failed") + ". No pin placed.");
       },
-      { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   }
   NS.requestDeviceLocation = requestDeviceLocation;
@@ -864,6 +914,9 @@
   NS.addMarker = addMarker;
 
   function clearMarkers() {
+    if (NS.stopPhoneWatch) NS.stopPhoneWatch();
+    if (NS.clearMobileGPS) NS.clearMobileGPS();
+    clearLocation();
     Object.keys(S.layerGroups).forEach(function (k) {
       if (S.layerGroups[k]) S.layerGroups[k].clearLayers();
     });
@@ -1196,7 +1249,10 @@
   function selectTab(key, skipHistory) {
     if (!NS.panels[key]) return;
     if (S.activeTab === key && S.panelsBuilt) return;
-    stopGeoWatch();
+    if (NS.stopPhoneWatch) NS.stopPhoneWatch();
+    else stopGeoWatch();
+    locationGeneration++;
+    if (key !== "phone" && NS.stopMobileGPS) NS.stopMobileGPS();
     S.activeTab = key;
     document.querySelectorAll("#v4Tabs [data-tab]").forEach(function (button) {
       var active = button.dataset.tab === key;
@@ -1439,6 +1495,8 @@
   }
 
   function setInspector(open) {
+    if (!open && NS.stopPhoneWatch) NS.stopPhoneWatch();
+    if (!open && NS.stopMobileGPS) NS.stopMobileGPS();
     var inspector = document.getElementById("v4Inspector");
     var toggle = document.getElementById("v4InspectorToggle");
     if (!inspector) return;
