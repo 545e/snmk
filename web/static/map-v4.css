@@ -1762,3 +1762,55 @@
   min-width: 72px;
   justify-content: center;
 }
+
+
+/* Combined reference rail: legacy Network MAP capabilities remain reachable
+   without changing the permanent Mobile Number default inspector. */
+.v4-feature-rail {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-height: 38px;
+  padding: 0 12px;
+  overflow-x: auto;
+  background: #081a33;
+  border-bottom: 1px solid #2a5682;
+  scrollbar-width: thin;
+}
+.v4-feature-btn {
+  appearance: none;
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--v4-text-2);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+.v4-feature-btn::before {
+  content: "◈";
+  margin-right: 6px;
+  color: var(--v4-cyan);
+  font-size: 10px;
+}
+.v4-feature-btn:hover,
+.v4-feature-btn:focus-visible {
+  color: var(--v4-text);
+  background: rgba(0, 218, 255, .08);
+  border-bottom-color: var(--v4-cyan);
+  outline: none;
+}
+.v4-feature-btn[data-v4-feature="flows"] {
+  color: #72e6fc;
+}
+@media (max-width: 900px) {
+  .v4-feature-rail { padding: 0 8px; }
+  .v4-feature-btn { padding-inline: 9px; }
+}
