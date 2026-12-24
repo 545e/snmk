@@ -6,7 +6,9 @@ Owner: local OpenCode implementation session (`ses_d5c3b8afaffehJlRvoT6urmyqZ`)
 ## Primary navigation
 
 The MAP sidebar item opens the V4 workspace (`#/map` and the compatible
-`#/map_v4`). The eight primary options are rendered in this order:
+`#/map_v4`). The nine primary options are rendered in this order:
+
+Traffic Flows is backed by the authenticated `/api/network/flows` capture endpoint and is empty until an authorized capture or PCAP provides conversations.
 
 | # | Option | Panel key | What it does |
 |---|---|---|---|
