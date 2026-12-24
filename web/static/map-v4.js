@@ -1086,6 +1086,7 @@
       '<section class="v4-map-shell" id="v4MapShell" aria-label="SNMK V4 MAP workspace">' +
       '<header class="v4-workspace-head">' +
       '<div class="v4-workspace-title">' +
+      '<div class="v4-workspace-kicker">SNMK MAP <span>Investigation workspace</span></div>' +
       '<h1>Map workspace</h1>' +
       '<p class="v4-workspace-sub" id="v4ContextStrip">' +
       '<span class="v4-ctx" id="v4CtxWorkspace">Default workspace</span>' +
