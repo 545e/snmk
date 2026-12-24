@@ -785,8 +785,6 @@
       var lastMGps = null;
       var mWatchId = null;
       var mImproveTimer = null;
-      var LOW_ACC_M = (NS.LOW_ACCURACY_THRESHOLD_M || 1000);
-      var TARGET_ACC_M = (NS.GOOD_ACCURACY_TARGET_M || 50);
 
       if (mHttps && location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
         mHttps.hidden = false;
@@ -849,19 +847,17 @@
         }
         NS.clearLocation();
         if (isLowAcc || !clean.accuracy) return;
-        NS.addMarker("my_location", [clean.latitude, clean.longitude], isLowAcc ? "Browser Device Geolocation (low accuracy)" : "Browser Device Geolocation", clean.accuracy, {
+        NS.addMarker("my_location", [clean.latitude, clean.longitude], "Browser Device Geolocation", clean.accuracy, {
           replace_key: "browser_device_location",
           source_type: "browser_geolocation",
           source_provider: "Browser Device Geolocation",
           geographic_precision: q.label + (clean.accuracy !== null ? " (±" + Math.round(clean.accuracy) + " m)" : ""),
-          verification_status: isLowAcc ? "LOW ACCURACY — EXACT POSITION UNAVAILABLE" : "Device-reported (explicit permission)",
+          verification_status: "Device-reported (explicit permission)",
           confidence_description: clean.accuracy !== null ? "Reported uncertainty radius ±" + Math.round(clean.accuracy) + " m" : "Accuracy unavailable",
           observed_at: clean.timestamp,
           inspector_tab: "phone",
           layer_key: "my_location",
-          limitations: isLowAcc
-            ? "LOW ACCURACY — EXACT POSITION UNAVAILABLE. Actual reported radius is ±" + Math.round(clean.accuracy) + " m."
-            : "Reported by browser geolocation API only — never inferred from a phone number or substituted with IP geolocation.",
+          limitations: "Reported by browser geolocation API only — never inferred from a phone number or substituted with IP geolocation.",
         });
         if (recenter && typeof NS.fitMapToAccuracy === "function") {
           NS.fitMapToAccuracy([clean.latitude, clean.longitude], clean.accuracy);
@@ -1500,6 +1496,7 @@
       var pollTimer = null;
       var currentJob = null;
       var results = {};
+      var deepBtn = el(root, "#v45ForenDeepBtn");
 
       if (deepBtn) deepBtn.onclick = async function () {
         if (!picked) return;
@@ -1557,7 +1554,6 @@
       }
       maxBytes();
 
-      var deepBtn = el(root, "#v45ForenDeepBtn");
       var pluginsBtn = el(root, "#v45ForenPluginsBtn");
       var pluginsOut = el(root, "#v45ForenPluginsOut");
       var fullBtn = el(root, "#v45ForenFullBtn");
