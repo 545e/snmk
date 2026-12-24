@@ -249,14 +249,14 @@ def test_hibp_user_agent_and_local_rate_limit(monkeypatch):
     )
     second = asyncio.run(
         svc.check_hibp_breaches(
-            "rate-limit-test@example.com",
+            "account-exists@hibp-integration-tests.com",
             consent=True,
             ownership_verified=True,
         )
     )
 
-    assert first["status"] == "NO_MATCHES"
+    assert first["status" == "NO_MATCHES"
     assert second["status"] == "RATE_LIMITED"
     assert captured[0]["headers"]["user-agent"] == "SNMK-VAPT/4.5"
     assert captured[0]["headers"]["hibp-api-key"] == "00000000000000000000000000000000"
-    assert "rate-limit-test@example.com" not in str(captured)
+    assert "account-exists@hibp-integration-tests.com" not in str(captured)
