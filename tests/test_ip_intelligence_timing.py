@@ -74,5 +74,29 @@ def test_ip_intelligence_timeout_returns_partial(monkeypatch):
     assert response.status_code == 200
     data = response.json()
     assert data["success"] is True
-    assert "timeout" in data["isp"]["source_provider"]
+    for key in ("isp", "geolocation", "bgp"):
+        assert "timeout" in data[key]["source_provider"]
     assert elapsed < 10.0
+
+
+def test_ip_intelligence_distinguishes_timeout_from_provider_failure(monkeypatch):
+    async def _asyncio_timeout(ip):
+        raise asyncio.TimeoutError()
+
+    async def _provider_failure(ip):
+        raise RuntimeError("provider unavailable")
+
+    async def _success(ip):
+        return _SlowInfo({"prefix": ip, "origin_asn": "AS1"})
+
+    monkeypatch.setattr(infra_engine, "lookup_isp_asn", _asyncio_timeout)
+    monkeypatch.setattr(geo_engine, "lookup_ip_geolocation", _provider_failure)
+    monkeypatch.setattr(infra_engine, "get_bgp_prefix_info", _success)
+
+    response = client.get("/api/network/ip-intelligence?ip=203.0.113.10")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["success"] is True
+    assert "timeout" in data["isp"]["source_provider"]
+    assert data["geolocation"]["source_provider"] == "unavailable"
+    assert data["bgp"]["origin_asn"] == "AS1"

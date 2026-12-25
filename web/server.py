@@ -7653,6 +7653,10 @@ app.include_router(compliance_router)
 from web.forensics_api import forensics_router
 app.include_router(forensics_router)
 
+# Include SNMK V4.5 Email Security & Data Breach Intelligence Router
+from web.email_security_api import email_security_router
+app.include_router(email_security_router)
+
 
 
 

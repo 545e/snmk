@@ -282,6 +282,7 @@ class NessusVulnerabilityReportEngine:
         filters = filters or {}
         
         # 1. Fetch scan information
+        explicit_scan_id = scan_id
         scan_job: Optional[ScanJob] = None
         if scan_id:
             scan_job = db.get_scan(scan_id)
@@ -297,7 +298,7 @@ class NessusVulnerabilityReportEngine:
         findings: List[VulnerabilityFinding] = []
         if scan_id is not None:
             findings = db.get_findings_by_scan(scan_id)
-        else:
+        if not findings and not explicit_scan_id:
             findings, _ = db.list_findings_advanced(limit=1000)
 
         # 3. Apply filters

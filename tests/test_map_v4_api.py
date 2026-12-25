@@ -93,6 +93,8 @@ def wait_job(client, job_id, timeout=20):
     [
         ("12.9716, 77.5946", (12.9716, 77.5946)),
         ("0, 0", (0.0, 0.0)),
+        ("12.5   -77.25", (12.5, -77.25)),
+        ("12.5 ; -77.25", (12.5, -77.25)),
         ("-33.8688, 151.2093", (-33.8688, 151.2093)),
         ("12\u00b058'17.8\"N 77\u00b035'40.6\"E", (12.97161111111111, 77.5946111111111)),
     ],
@@ -101,7 +103,9 @@ def test_coordinates_accepted(text, expected):
     assert api.parse_coordinates(text) == pytest.approx(expected)
 
 
-@pytest.mark.parametrize("text", ["91, 0", "0, 181", "abc", "-91, 0", "0, -181", ""])
+@pytest.mark.parametrize(
+    "text", ["91, 0", "0, 181", "abc", "-91, 0", "0, -181", "", "0" * 301, "0" + " " * 298 + "x"]
+)
 def test_coordinates_rejected(text):
     assert api.parse_coordinates(text) is None
 
@@ -339,6 +343,36 @@ def test_reputation_requires_consent_when_enabled(client, monkeypatch):
     response = client.post("/api/map/reputation/hash", json={"sha256": "a" * 64, "consent": False})
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "CONSENT_REQUIRED"
+
+
+def test_reputation_only_requests_canonical_provider_url(client, monkeypatch):
+    monkeypatch.setenv("SNMK_VT_ENABLED", "true")
+    monkeypatch.setenv("SNMK_VT_API_KEY", "test-key-not-real")
+    requests = []
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            assert kwargs["follow_redirects"] is False
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url, **kwargs):
+            requests.append(str(url))
+            return api.httpx.Response(404)
+
+    monkeypatch.setattr(api.httpx, "AsyncClient", FakeClient)
+    digest = "ab" * 32
+    result = client.post("/api/map/reputation/hash", json={"sha256": digest, "consent": True})
+    assert result.status_code == 200
+    assert result.json()["data"]["state"] == "EMPTY"
+    assert requests == ["https://www.virustotal.com/api/v3/files/" + digest]
+    bad = client.post("/api/map/reputation/hash", json={"sha256": "../" + "a" * 61, "consent": True})
+    assert bad.status_code == 422
+    assert len(requests) == 1
 
 
 def test_ai_summary_disabled_is_explicit(client, case_id):
