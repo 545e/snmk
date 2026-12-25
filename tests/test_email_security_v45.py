@@ -213,3 +213,50 @@ def test_eml_analyze_endpoint_flags_risky_attachment_without_executing(client):
     )
     assert empty.status_code == 200
     assert empty.json()["status"] == "EMPTY"
+
+
+def test_hibp_user_agent_and_local_rate_limit(monkeypatch):
+    captured = []
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, headers=None):
+            captured.append({"url": url, "headers": dict(headers or {})})
+            return httpx.Response(404)
+
+    svc._HIBP_RATE_EVENTS.clear()
+    monkeypatch.setenv("HIBP_ENABLED", "true")
+    monkeypatch.setenv("HIBP_API_KEY", "00000000000000000000000000000000")
+    monkeypatch.setenv("HIBP_RATE_LIMIT", "1")
+    monkeypatch.setenv("HIBP_RATE_WINDOW_SECONDS", "60")
+    monkeypatch.delenv("HIBP_USER_AGENT", raising=False)
+    monkeypatch.setattr(httpx, "AsyncClient", FakeAsyncClient)
+
+    first = asyncio.run(
+        svc.check_hibp_breaches(
+            "account-exists@hibp-integration-tests.com",
+            consent=True,
+            ownership_verified=True,
+        )
+    )
+    second = asyncio.run(
+        svc.check_hibp_breaches(
+            "account-exists@hibp-integration-tests.com",
+            consent=True,
+            ownership_verified=True,
+        )
+    )
+
+    assert first["status"] == "NO_MATCHES"
+    assert second["status"] == "RATE_LIMITED"
+    assert captured[0]["headers"]["user-agent"] == "SNMK-VAPT/4.5"
+    assert captured[0]["headers"]["hibp-api-key"] == "00000000000000000000000000000000"
+    assert "account-exists@hibp-integration-tests.com" not in str(captured)

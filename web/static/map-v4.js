@@ -222,7 +222,7 @@
     { key: "labels", label: "Marker Labels", color: "#F4F8FF" },
   ];
 
-  // Professional 16px stroke icons for the eight primary MAP options.
+  // Professional 16px stroke icons for the nine primary MAP options.
   var TAB_ICONS = {
     phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg>',
     email: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>',
@@ -230,6 +230,7 @@
     wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.6a11 11 0 0 1 14 0"/><path d="M8.5 16a6 6 0 0 1 7 0"/><path d="M2 9.2a16 16 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1"/></svg>',
     shared: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
     network: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z"/></svg>',
+    flows: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19V3"/></svg>',
     file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
     mobile_geo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><circle cx="12" cy="11" r="2.2"/><path d="M12 18h.01"/></svg>',
     threat_intel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4M12 16h.01"/></svg>',
@@ -1086,6 +1087,7 @@
       '<section class="v4-map-shell" id="v4MapShell" aria-label="SNMK V4 MAP workspace">' +
       '<header class="v4-workspace-head">' +
       '<div class="v4-workspace-title">' +
+      '<div class="v4-workspace-kicker">SNMK MAP <span>Investigation workspace</span></div>' +
       '<h1>Map workspace</h1>' +
       '<p class="v4-workspace-sub" id="v4ContextStrip">' +
       '<span class="v4-ctx" id="v4CtxWorkspace">Default workspace</span>' +
@@ -1100,6 +1102,7 @@
       '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>' +
       "</div></header>" +
       '<nav class="v4-tabs" id="v4Tabs" role="tablist" aria-label="MAP investigation tabs"></nav>' +
+      "<nav class=\"v4-feature-rail\" id=\"v4FeatureRail\" aria-label=\"Network intelligence features\">\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"overview\">Network Overview</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"packets\">Packet Analyzer</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"flows\">Traffic Flows</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"origin\">Network Origin</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"geolocation\">Geolocation &amp; Coordinates</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"devices\">Device Discovery</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"topology\">Network Topology</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"dns\">DNS Intelligence</button>\n    </nav>" +
       '<div class="v4-map-body">' +
       '<div class="v4-map-canvas" id="v4MapCanvas">' +
       '<div class="v4-map-stage" id="v4MapStage">' +
@@ -1725,6 +1728,34 @@
     S.map.on("moveend zoomend", updateStatusBar);
 
     buildTabs();
+    var featureRail = document.getElementById("v4FeatureRail");
+    if (featureRail && !featureRail.dataset.bound) {
+      featureRail.dataset.bound = "1";
+      featureRail.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-v4-feature]");
+        if (!button) return;
+        var feature = button.dataset.v4Feature;
+        if (feature === "flows") {
+          selectTab("flows");
+          return;
+        }
+        var legacyTabs = {
+          overview: "overview",
+          packets: "packets",
+          origin: "origin",
+          geolocation: "geolocation",
+          devices: "devices",
+          topology: "topology",
+          dns: "dns",
+        };
+        if (legacyTabs[feature] && typeof global.navToView === "function") {
+          global.navToView("map_legacy");
+          global.setTimeout(function () {
+            if (typeof global.switchMapTab === "function") global.switchMapTab(legacyTabs[feature]);
+          }, 0);
+        }
+      });
+    }
     buildPanels();
     bindShell();
     sizeShell();

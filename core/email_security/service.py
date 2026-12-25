@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import email
 import html as html_lib
+import logging
 import os
 import re
+import time
 import urllib.parse
 from datetime import datetime, timezone
 from typing import Any
@@ -84,6 +86,34 @@ _CHECKLIST_ITEMS: list[dict[str, str]] = [
 ]
 
 _HTML_TAG_RE = re.compile(r"<[^<>]+>")
+
+_AUDIT_LOG = logging.getLogger("snmk.email_security")
+_HIBP_RATE_EVENTS: dict[str, list[float]] = {}
+
+
+def _audit_hibp_event(address: str, event: str, status: str) -> None:
+    """Audit HIBP activity without recording raw email addresses or secrets."""
+    _AUDIT_LOG.info(
+        "hibp_event=%s email=%s status=%s",
+        event,
+        mask_email(address),
+        status,
+    )
+
+
+def _hibp_rate_limited(address: str) -> bool:
+    """Bound HIBP lookups per masked account within this process."""
+    now = time.monotonic()
+    window = max(10, min(int(os.environ.get("HIBP_RATE_WINDOW_SECONDS", "60")), 3600))
+    limit = max(1, min(int(os.environ.get("HIBP_RATE_LIMIT", "10")), 100))
+    key = mask_email(address).lower()
+    events = [stamp for stamp in _HIBP_RATE_EVENTS.get(key, []) if now - stamp < window]
+    if len(events) >= limit:
+        _HIBP_RATE_EVENTS[key] = events
+        return True
+    events.append(now)
+    _HIBP_RATE_EVENTS[key] = events
+    return False
 
 
 def _utc() -> str:
@@ -382,6 +412,7 @@ async def check_hibp_breaches(
     if not hibp_enabled or not api_key:
         return {
             "status": "NOT_CONFIGURED",
+            "masked_email": val["masked_email"],
             "message": "HIBP API is not configured. You can check your email through the official website.",
             "official_url": "https://haveibeenpwned.com/",
             "breaches": [],
@@ -390,17 +421,32 @@ async def check_hibp_breaches(
     if require_consent and not consent:
         return {
             "status": "CONSENT_REQUIRED",
+            "masked_email": val["masked_email"],
             "message": "Explicit consent is required before sending an email address to Have I Been Pwned.",
             "breaches": [],
             "lookup_performed": False,
         }
     if require_owner and not ownership_verified:
+        _audit_hibp_event(address, "lookup_blocked", "OWNERSHIP_REQUIRED")
         return {
             "status": "OWNERSHIP_REQUIRED",
+            "masked_email": val["masked_email"],
             "message": "Confirm authorized ownership before running automated breach lookups.",
             "breaches": [],
             "lookup_performed": False,
         }
+
+    if _hibp_rate_limited(address):
+        _audit_hibp_event(address, "lookup_blocked", "RATE_LIMITED")
+        return {
+            "status": "RATE_LIMITED",
+            "masked_email": val["masked_email"],
+            "message": "SNMK local HIBP rate limit reached. Retry later.",
+            "provider": "SNMK local rate limiter",
+            "breaches": [],
+            "lookup_performed": False,
+        }
+    _audit_hibp_event(address, "lookup_started", "AUTHORIZED")
 
     encoded = urllib.parse.quote(address.strip().lower(), safe="")
     if not re.fullmatch(r"[A-Za-z0-9._%+-]+", encoded):
@@ -412,7 +458,7 @@ async def check_hibp_breaches(
         }
     headers = {
         "hibp-api-key": api_key,
-        "user-agent": os.environ.get("HIBP_USER_AGENT", "SNMK-Email-Security"),
+        "user-agent": os.environ.get("HIBP_USER_AGENT", "SNMK-VAPT/4.5"),
     }
     timeout = max(3, min(int(os.environ.get("HIBP_TIMEOUT_SECONDS", "10")), 30))
 
@@ -431,23 +477,29 @@ async def check_hibp_breaches(
         }
 
     if res.status_code == 404:
+        _audit_hibp_event(address, "lookup_completed", "NO_MATCHES")
         return {
             "status": "NO_MATCHES",
             "message": "No known matching breaches were found in the available provider data. This does not guarantee complete security.",
             "breaches": [],
+            "masked_email": val["masked_email"],
             "lookup_performed": True,
             "priority": assess_priority([]),
             "provider": "Have I Been Pwned API v3",
             "checked_at_utc": _utc(),
         }
     if res.status_code == 401:
-        return {"status": "INVALID_KEY", "message": "Invalid or missing HIBP API key.", "breaches": [], "lookup_performed": False}
+        _audit_hibp_event(address, "lookup_completed", "INVALID_KEY")
+        return {"status": "INVALID_KEY", "masked_email": val["masked_email"], "message": "Invalid or missing HIBP API key.", "breaches": [], "lookup_performed": False}
     if res.status_code == 403:
-        return {"status": "PERMISSION_DENIED", "message": "Access denied by HIBP (check User-Agent or subscription).", "breaches": [], "lookup_performed": False}
+        _audit_hibp_event(address, "lookup_completed", "PERMISSION_DENIED")
+        return {"status": "PERMISSION_DENIED", "masked_email": val["masked_email"], "message": "Access denied by HIBP (check User-Agent or subscription).", "breaches": [], "lookup_performed": False}
     if res.status_code == 429:
+        _audit_hibp_event(address, "lookup_completed", "RATE_LIMITED")
         retry_after = res.headers.get("Retry-After", "")
         return {"status": "RATE_LIMITED", "message": "HIBP rate limit reached.", "retry_after": retry_after, "breaches": [], "lookup_performed": False}
     if res.status_code != 200:
+        _audit_hibp_event(address, "lookup_completed", "SERVICE_UNAVAILABLE")
         return {"status": "SERVICE_UNAVAILABLE", "message": f"HIBP returned HTTP {res.status_code}.", "breaches": [], "lookup_performed": False}
 
     try:
@@ -455,6 +507,7 @@ async def check_hibp_breaches(
         if not isinstance(raw_list, list):
             raise ValueError("Unexpected response shape")
     except Exception:
+        _audit_hibp_event(address, "lookup_completed", "INVALID_RESPONSE")
         return {"status": "INVALID_RESPONSE", "message": "HIBP returned invalid JSON.", "breaches": [], "lookup_performed": False}
 
     seen: set[str] = set()
@@ -472,6 +525,7 @@ async def check_hibp_breaches(
     breaches.sort(key=lambda b: b.get("breach_date") or "", reverse=True)
     priority = assess_priority(breaches)
     recs = generate_recommendations(priority.get("grouped_categories") or {})
+    _audit_hibp_event(address, "lookup_completed", "MATCHES_FOUND" if breaches else "NO_MATCHES")
     return {
         "status": "MATCHES_FOUND" if breaches else "NO_MATCHES",
         "masked_email": val["masked_email"],
