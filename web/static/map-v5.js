@@ -7,7 +7,6 @@
   "use strict";
 
   const API_BASE = "/api/map/v5";
-  const LOCK_COOKIE_NAME = "snmk_map_session";
   const DEFAULT_REGION = "IN";
 
   // ------------------------------------------------------------------ DOM refs
@@ -39,7 +38,6 @@
   const inspectorExpand = $("mv5-inspector-expand");
   const tabs = document.querySelectorAll(".mv5-inspector-tab");
   const panels = document.querySelectorAll(".mv5-panel");
-  const inspectorActions = $("mv5-inspector-actions");
 
   // Number tab
   const countrySelect = $("mv5-country-select");
@@ -126,7 +124,7 @@
         showWorkspace(false);
         return;
       }
-      const data = await res.json();
+      await res.json();
       state.setupRequired = data.setup_required === true;
       state.unlocked = data.map_unlocked === true;
       state.expiresAt = data.expiresAt;
@@ -214,7 +212,7 @@
         credentials: "same-origin",
         body: JSON.stringify({ passcode }),
       });
-      const data = await res.json();
+      await res.json();
       if (res.ok) {
         state.unlocked = true;
         state.expiresAt = data.expiresAt;
@@ -239,7 +237,7 @@
         headers: { "Content-Type": "application/json", "X-Requested-With": "SNMK" },
         credentials: "same-origin",
       });
-      const data = await res.json();
+      await res.json();
       if (res.ok) {
         state.unlocked = false;
         state.expiresAt = null;
@@ -418,7 +416,7 @@
         credentials: "same-origin",
         body: JSON.stringify({ country, number }),
       });
-      const data = await res.json();
+      await res.json();
       if (res.ok && data.success) {
         renderNumberResult(data);
       } else {
@@ -676,7 +674,7 @@
         credentials: "same-origin",
       });
       if (!res.ok) return;
-      const data = await res.json();
+      await res.json();
       const total = data.total || 0;
       const healthy = data.healthy || 0;
       providerStatus.textContent = `Providers: ${healthy}/${total} healthy`;

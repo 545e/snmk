@@ -15,9 +15,7 @@ Design rules (from the MAP V5 engineering mandate):
 from __future__ import annotations
 
 import hashlib
-import hmac
 import json
-import os
 import secrets
 import sqlite3
 import threading
@@ -29,7 +27,6 @@ from typing import Any, Optional
 from fastapi import (
     APIRouter,
     Depends,
-    Header,
     HTTPException,
     Query,
     Request,
@@ -46,7 +43,6 @@ from core.app_security import (
 )
 from core.database import DB_PATH
 from core.env_loader import get_bool, get_int, get_str
-from core.phone.service import phone_service
 from core.phone.validation import validate_number, mask_number
 import phonenumbers
 
@@ -114,7 +110,7 @@ def _close_connection(conn: sqlite3.Connection) -> None:
     try:
         conn.close()
     except sqlite3.Error:
-        pass
+        pass  # connection already closed or invalid
 
 
 _EXPECTED_COLUMNS: dict[str, list[str]] = {
@@ -210,11 +206,11 @@ def _ensure_columns(conn: sqlite3.Connection) -> None:
             try:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {col}{default}")
             except sqlite3.Error:
-                pass
+                pass  # column already exists or table cannot be altered
         try:
             conn.commit()
         except sqlite3.Error:
-            pass
+            pass  # nothing pending to commit
 
 
 def _ensure_schema() -> None:

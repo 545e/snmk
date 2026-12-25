@@ -13,11 +13,11 @@ import tempfile
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-REPO_ROOT = "E:\\SNMK"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _fresh_client(idle_minutes: int, max_minutes: int) -> TestClient:
-    tmp = tempfile.mktemp(suffix=".db")
+    _fd, tmp = tempfile.mkstemp(suffix=".db"); os.close(_fd)
     os.environ["SNMK_DB_PATH"] = tmp
     os.environ["SWA_AUTH_ENABLED"] = "false"
     os.environ["SNMK_MAP_LOCK_ENABLED"] = "true"
