@@ -10229,15 +10229,22 @@ class Database:
 
 
 
-    def get_finding_metrics(self) -> dict[str, Any]:
+    def get_finding_metrics(self, scan_id: str | None = None) -> dict[str, Any]:
 
-        """Calculates exact counts for the 10 summary cards, severity distribution, and lifecycle status distribution."""
+        """Calculates exact counts for the 10 summary cards, severity distribution, and lifecycle status distribution.
+        When scan_id is provided, metrics are scoped to that assessment; otherwise global totals are returned."""
 
         with self.get_connection() as conn:
 
             cursor = conn.cursor()
 
-            cursor.execute("""
+            params: list[Any] = []
+            where = ""
+            if scan_id:
+                where = "WHERE scan_id = ?"
+                params.append(scan_id)
+
+            cursor.execute(f"""
 
                 SELECT 
 
@@ -10251,9 +10258,10 @@ class Database:
 
                     coalesce(poc_verification_state, 'SCANNER DETECTED') as poc_state
 
-                FROM findings;
+                FROM findings
+                {where};
 
-            """)
+            """, params)
 
             rows = cursor.fetchall()
 
@@ -10419,7 +10427,15 @@ class Database:
 
 
 
-            poc_verified_count = cursor.execute("SELECT COUNT(*) FROM findings WHERE upper(coalesce(poc_verification_state, '')) = 'POC VERIFIED';").fetchone()[0]
+            if scan_id:
+                poc_verified_count = cursor.execute(
+                    "SELECT COUNT(*) FROM findings WHERE scan_id = ? AND upper(coalesce(poc_verification_state, '')) = 'POC VERIFIED';",
+                    (scan_id,),
+                ).fetchone()[0]
+            else:
+                poc_verified_count = cursor.execute(
+                    "SELECT COUNT(*) FROM findings WHERE upper(coalesce(poc_verification_state, '')) = 'POC VERIFIED';"
+                ).fetchone()[0]
 
 
 

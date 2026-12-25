@@ -635,9 +635,13 @@ _DMS = re.compile(
 def parse_coordinates(text: str) -> tuple[float, float] | None:
     """Parse a decimal pair or DMS pair. Rejects out-of-range or ambiguous input."""
     raw = text.strip()
-    pair = re.fullmatch(r"(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)", raw)
-    if pair:
-        lat, lon = float(pair.group(1)), float(pair.group(2))
+    # Decimal pairs: split on comma/semicolon/whitespace. [,;\s]+ is a single
+    # character-class quantifier (linear, no catastrophic backtracking) and each
+    # part is validated with a non-ambiguous anchored number regex, so the parse
+    # is safe against ReDoS on uncontrolled, attacker-supplied input.
+    parts = [part for part in re.split(r"[,;\s]+", raw) if part]
+    if len(parts) == 2 and all(re.fullmatch(r"-?\d+(?:\.\d+)?", part) for part in parts):
+        lat, lon = float(parts[0]), float(parts[1])
         if -90 <= lat <= 90 and -180 <= lon <= 180:
             return lat, lon
         return None
