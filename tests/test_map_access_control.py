@@ -23,7 +23,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 @pytest.fixture(autouse=True)
 def _restore_env_and_modules():
     saved_env = os.environ.copy()
-    saved_mods = {m: sys.modules.get(m) for m in ("web.map_v5_api", "core.database", "core.app_security")}
+    saved_mods = {m: sys.modules.get(m) for m in ("web.map_v5_api",)}
     yield
     os.environ.clear()
     os.environ.update(saved_env)
@@ -43,10 +43,12 @@ def _fresh_client() -> TestClient:
     os.environ["SNMK_MAP_MAX_FAILED_ATTEMPTS"] = "3"
     os.environ["SNMK_MAP_LOCKOUT_MINUTES"] = "15"
     os.environ["SNMK_PHONE_DEFAULT_REGION"] = "IN"
-    for mod in ("web.map_v5_api", "core.database", "core.app_security"):
-        sys.modules.pop(mod, None)
+    sys.modules.pop("web.map_v5_api", None)
     sys.path.insert(0, REPO_ROOT)
     import web.map_v5_api as m  # noqa: WPS433
+    m.DB_PATH = tmp
+    m._SCHEMA_READY = False
+    m._MAP_CONFIG_CACHE = {}
 
     app = FastAPI()
     app.include_router(m.map_v5_router)

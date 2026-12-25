@@ -25,10 +25,12 @@ def _fresh_client(idle_minutes: int, max_minutes: int) -> TestClient:
     os.environ["SNMK_MAP_SESSION_MAX_MINUTES"] = str(max_minutes)
     os.environ["SNMK_MAP_MAX_FAILED_ATTEMPTS"] = "5"
     os.environ["SNMK_PHONE_DEFAULT_REGION"] = "IN"
-    for mod in ("web.map_v5_api", "core.database", "core.app_security"):
-        sys.modules.pop(mod, None)
+    sys.modules.pop("web.map_v5_api", None)
     sys.path.insert(0, REPO_ROOT)
     import web.map_v5_api as m  # noqa: WPS433
+    m.DB_PATH = tmp
+    m._SCHEMA_READY = False
+    m._MAP_CONFIG_CACHE = {}
 
     app = FastAPI()
     app.include_router(m.map_v5_router)

@@ -7656,13 +7656,14 @@ _existing_v5_keys = {
     for r in (list(map_access.router.routes) + list(map_profiles.router.routes))
     for m in (getattr(r, "methods", None) or ())
 }
-_deduped_v5_router = _APIRouter()
+_deduped_v5 = _APIRouter()
 for _route in v5_map_router.routes:
     _r_methods = getattr(_route, "methods", None) or ()
     _r_path = getattr(_route, "path", None)
     if not any((m, _r_path) in _existing_v5_keys for m in _r_methods):
-        _deduped_v5_router.routes.append(_route)
-app.include_router(_deduped_v5_router)
+        _deduped_v5.routes.append(_route)
+v5_map_router = _deduped_v5
+app.include_router(v5_map_router)
 
 # Include Web Security Headers analysis and Clickjacking assessment (v1 API)
 from web.web_security_api import router as websec_router
