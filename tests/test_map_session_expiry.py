@@ -76,6 +76,7 @@ def test_idle_timeout_reflected() -> None:
 def test_expired_cookie_treated_as_locked() -> None:
     client = _fresh_client(idle_minutes=10, max_minutes=30)
     _setup_and_unlock(client)
+    client.cookies.clear()
     # A cookie that was never issued (or is bogus) must not unlock MAP.
     r = client.post("/api/map/v5/mobile/analyze",
                     json={"country": "IN", "number": "9999999901"},
