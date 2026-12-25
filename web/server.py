@@ -7639,6 +7639,13 @@ from web.map_v4_api import case_router as v4_case_router, map_router as v4_map_r
 app.include_router(v4_map_router)
 app.include_router(v4_case_router)
 
+# SNMK MAP V5 + Mobile Intelligence workspace. Secure passcode-protected
+# geographic investigation and authorized contact workspace. Extends the
+# existing V4 MAP; it does not replace it.
+from web.map_v5_api import map_v5_router as v5_map_router
+
+app.include_router(v5_map_router)
+
 # Include Web Security Headers analysis and Clickjacking assessment (v1 API)
 from web.web_security_api import router as websec_router
 
