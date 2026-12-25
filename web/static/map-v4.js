@@ -1004,15 +1004,30 @@
     if (S.tiles) S.map.removeLayer(S.tiles);
     S.tiles = layer.addTo(S.map);
     var tiles = layer;
+    // A failed request at a previous zoom must not mask the next viewport.
     var tileErrors = 0;
+    tiles.on("loading", function () { tileErrors = 0; });
     tiles.on("tileerror", function () {
       tileErrors += 1;
-      if (S.tiles !== tiles) return;
+    });
+    tiles.on("load", function () {
+      if (S.tiles !== tiles || !tileErrors) return;
+      var bounds = S.map.getContainer().getBoundingClientRect();
+      var visible = Array.from(tiles.getContainer().querySelectorAll("img.leaflet-tile-loaded")).some(function (img) {
+        var box = img.getBoundingClientRect();
+        return img.naturalWidth && box.right > bounds.left && box.left < bounds.right &&
+          box.bottom > bounds.top && box.top < bounds.bottom;
+      });
+      if (visible) {
+        setMapPlaceholder(null);
+        setStatus("Layer " + key + " · some tiles unavailable");
+        return;
+      }
       setMapPlaceholder("Map imagery unavailable", "The tile provider did not return imagery for " + key + ". Check the provider URL, credentials or network connection. Coordinates and offline tools still work.", "retry");
       setStatus("Layer " + key + " · imagery unavailable");
     });
     tiles.on("tileload", function () {
-      if (S.tiles !== tiles || tileErrors) return;
+      if (S.tiles !== tiles) return;
       setMapPlaceholder(null);
       setStatus("Layer " + key + " · imagery rendered · " + utcNow());
     });
@@ -1095,6 +1110,7 @@
       '<span class="v4-ctx" id="v4CtxScope">Scope unavailable</span>' +
       "</p></div>" +
       '<div class="v4-head-actions">' +
+      '<button type="button" class="v4-btn ghost" id="v4NetworkTools" aria-expanded="false" aria-controls="v4FeatureRail">Network tools</button>' +
       '<label class="v4-ctx v4-case-ctx">Case <select id="v4CaseSelect" aria-label="Active case"><option value="">No case selected</option></select></label>' +
       '<span class="v4-ctx v4-provider-ctx"><span class="v4-health-dot" id="v4HealthDot"></span><span id="v4ProviderHealth">Providers: checking</span></span>' +
       '<button type="button" class="v4-btn ghost v4-exit-mobile" id="v4ExitMobile" title="Close the full-screen MAP">Back</button>' +
@@ -1730,6 +1746,12 @@
     buildTabs();
     var featureRail = document.getElementById("v4FeatureRail");
     if (featureRail && !featureRail.dataset.bound) {
+      var toolsButton = document.getElementById("v4NetworkTools");
+      featureRail.hidden = true;
+      toolsButton.onclick = function () {
+        featureRail.hidden = !featureRail.hidden;
+        toolsButton.setAttribute("aria-expanded", String(!featureRail.hidden));
+      };
       featureRail.dataset.bound = "1";
       featureRail.addEventListener("click", function (event) {
         var button = event.target.closest("[data-v4-feature]");
@@ -1803,6 +1825,24 @@
     else selectTab(S.activeTab, true);
     if (moreTool && typeof NS.openMoreTool === "function") NS.openMoreTool(moreTool);
   }
+
+  // A deliberate sidebar entry returns to the number form. Leave explicit
+  // deep links and browser history alone, and reuse the existing Leaflet map.
+  var mapEntry = document.getElementById("navItemMap");
+  if (mapEntry) mapEntry.addEventListener("click", function () {
+    if (!S.initialized || !document.querySelector("#viewMapV4.active")) return;
+    selectTab("phone", true);
+    var number = document.querySelector('#v4Panel-phone [data-mob-sub="number"]');
+    if (number && number.getAttribute("aria-selected") !== "true") number.click();
+    setInspector(true);
+    var rail = document.getElementById("v4FeatureRail");
+    if (rail && !rail.hidden) document.getElementById("v4NetworkTools").click();
+    var url = new URL(location.href);
+    if (url.searchParams.has("mapTab")) {
+      url.searchParams.delete("mapTab");
+      history.replaceState(history.state, "", url.toString());
+    }
+  });
 
   NS.init = init;
   global.initMapV4 = init;
