@@ -294,7 +294,7 @@
     workspace: {},
     pending: {},
     initialCenter: [17.6868, 83.2185],
-    initialZoom: 12,
+    initialZoom: 13,
     regionLabel: "Demo region · Visakhapatnam",
     lastMarker: null,
     accuracy: null,
@@ -811,7 +811,7 @@
         var reasons = { 1: "Permission denied", 2: "Position unavailable", 3: "Request timed out" };
         locationMessage((reasons[error.code] || "Location failed") + ". No pin placed.");
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
     );
   }
   NS.requestDeviceLocation = requestDeviceLocation;
@@ -993,9 +993,10 @@
     var layer = tileLayer(key);
     if (!layer) {
       var fallbackNote = key === "satellite" || key === "hybrid"
-        ? "Satellite provider not configured (set SNMK_SATELLITE_TILES_URL for MapTiler/licensed imagery). Retaining available street map."
-        : "That layer is not configured. Use Settings → Integrations or configure a licensed tile URL.";
+        ? "Satellite provider not configured (configure MAPTILER_API_KEY or SNMK_SATELLITE_TILES_URL in API Keys). Retaining available street map."
+        : "That layer is not configured. Use API Keys → Integrations to configure a licensed tile URL.";
       toast(fallbackNote);
+      setStatus("Satellite provider not configured · street map active");
       var select = document.getElementById("v4LayerSelect");
       if (select) select.value = S.tileKey || "street";
       if (!S.tiles && key !== "street") applyLayer("street");
