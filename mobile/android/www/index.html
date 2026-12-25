@@ -20,16 +20,16 @@
 <body>
 <main>
   <p>SNMK • ANDROID COMPANION</p>
-  <h1>Security operations, on your phone</h1>
+  <h1>SNMK VAPT on your phone</h1>
   <p>Connect to your existing SNMK server over HTTPS. Scanning and AI operations stay on the backend.</p>
   <section class="card" aria-label="SNMK server connection">
     <label for="server">SNMK server address</label>
     <input id="server" type="url" inputmode="url" autocomplete="url" placeholder="https://snmk.example.com" spellcheck="false">
     <small>Use a trusted HTTPS server you administer. Localhost on your phone is not your laptop.</small>
-    <div><button id="check" type="button">Check connection</button><button id="open" type="button" class="secondary" disabled>Open dashboard</button></div>
+    <div><button id="check" type="button">Check connection</button><button id="open" type="button" class="secondary" disabled>Open dashboard</button><button id="openMap" type="button" disabled>Open secure MAP</button></div>
     <p id="status" role="status" aria-live="polite">Not connected.</p>
   </section>
-  <p><small>This is an initial Android companion. Full native dashboard screens and authenticated API integration are not yet implemented.</small></p>
+  <p><small>Secure MAP opens in the connected server’s HTTPS interface. Sign in and unlock MAP there.</small></p>
 </main>
 <script src="app.js" defer></script>
 </body>
