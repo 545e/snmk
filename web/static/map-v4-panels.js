@@ -427,7 +427,7 @@
         navigator.geolocation.getCurrentPosition(
           function (pos) { busy(reqBtn, false); applyPosition(pos, true); },
           function (err) { busy(reqBtn, false); showGeoError(err); },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
         );
       };
 
@@ -444,7 +444,7 @@
         watchId = navigator.geolocation.watchPosition(
           function (pos) { applyPosition(pos, false); },
           function (err) { showGeoError(err); stopWatch(); },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
         );
         watchBtn.textContent = "Stop Foreground Watch";
         watchBtn.setAttribute("aria-pressed", "true");
@@ -614,6 +614,30 @@
         '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4PhoneGo">Analyze number</button><button type="button" class="v4-btn" id="v4PhoneCopy">Copy result</button><button type="button" class="v4-btn" id="v4PhoneClear">Clear</button></div>' +
         '<div id="v4PhoneOut" aria-live="polite"></div>' +
         '<div class="v4-note">Device and Wi-Fi markers are separate map layers. This check does not locate a phone or identify its owner.</div>' +
+        '<div class="v4-card" style="margin-top:8px;padding:10px 12px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">' +
+        '<b style="font-size:12px">Quick GPS Access</b>' +
+        '<span class="v4-badge" style="font-size:10.5px">Consent Required</span>' +
+        '</div>' +
+        '<div class="v4-row" style="gap:6px;flex-wrap:wrap">' +
+        '<button type="button" class="v4-btn ghost" data-mob-jump="gps" style="font-size:11.5px;padding:4px 10px">My Device GPS</button>' +
+        '<button type="button" class="v4-btn ghost" data-mob-jump="shared" style="font-size:11.5px;padding:4px 10px">Shared Mobile GPS</button>' +
+        '<button type="button" class="v4-btn ghost" data-mgps-keys style="font-size:11.5px;padding:4px 10px;color:#00daff">API Keys</button>' +
+        '</div>' +
+        '</div>' +
+        '<details class="v4-details" open style="margin-top:8px">' +
+        '<summary>Provider availability &amp; supported metadata</summary>' +
+        '<div class="v4-details-body" style="font-size:11.5px;line-height:1.45;color:var(--v4-muted,#94a3b8)">' +
+        '<div>• <b>Local</b>: Google libphonenumber (E.164, international/national format, country, number type, region, timezone)</div>' +
+        '<div>• <b>Optional APIs</b>: Twilio Lookup, Numverify, AbstractAPI (configure in API Keys)</div>' +
+        '</div>' +
+        '</details>' +
+        '<details class="v4-details" style="margin-top:6px">' +
+        '<summary>Location accuracy &amp; privacy notice</summary>' +
+        '<div class="v4-details-body" style="font-size:11.5px;line-height:1.45;color:var(--v4-muted,#94a3b8)">' +
+        'Phone numbers only expose numbering-plan region and carrier metadata—never subscriber identity or live GPS. Use My Device GPS or Shared Mobile GPS for measured coordinates.' +
+        '</div>' +
+        '</details>' +
         '</div>' +
         '<div data-mob-pane="gps" hidden>' +
         '<p class="v4-lead">Actual device-reported GPS coordinates with explicit browser permission — never derived from a phone number.</p>' +
@@ -749,6 +773,14 @@
           if (target !== "shared" && NS.stopMobileGPS) NS.stopMobileGPS();
           if (target !== "gps") stopMWatch();
           if (target === "shared") loadShared();
+        };
+      });
+
+      root.querySelectorAll("[data-mob-jump]").forEach(function (btn) {
+        btn.onclick = function () {
+          var target = btn.getAttribute("data-mob-jump");
+          var tabBtn = root.querySelector('[data-mob-sub="' + target + '"]');
+          if (tabBtn) tabBtn.click();
         };
       });
 
