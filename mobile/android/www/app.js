@@ -3,6 +3,7 @@
   const input = document.getElementById("server");
   const check = document.getElementById("check");
   const open = document.getElementById("open");
+  const openMap = document.getElementById("openMap");
   const status = document.getElementById("status");
   let connectedUrl = "";
   let requestGeneration = 0;
@@ -29,14 +30,14 @@
     if (activeController) activeController.abort();
     activeController = null;
     connectedUrl = "";
-    open.disabled = true;
+    openMap.disabled = open.disabled = true;
     status.textContent = "Not connected.";
     status.className = "";
   });
 
   check.addEventListener("click", async function () {
     connectedUrl = "";
-    open.disabled = true;
+    openMap.disabled = open.disabled = true;
     let url;
     try { url = normalize(input.value); }
     catch (error) { show(error.message, true); return; }
@@ -58,7 +59,7 @@
         throw new Error("The endpoint did not return SNMK health data.");
       }
       connectedUrl = url;
-      open.disabled = false;
+      openMap.disabled = open.disabled = false;
       show("SNMK server responded. You can open its dashboard.", false);
     } catch (error) {
       if (generation !== requestGeneration) return;
@@ -70,15 +71,17 @@
     }
   });
 
-  open.addEventListener("click", async function () {
+  open.addEventListener("click", () => launch(""));
+  openMap.addEventListener("click", () => launch("/?mapTab=phone#/map"));
+  async function launch(path) {
     if (!connectedUrl) return;
     try {
       const browser = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser;
       if (browser && typeof browser.open === "function") {
-        await browser.open({ url: connectedUrl });
+        await browser.open({ url: connectedUrl + path });
       } else {
-        window.open(connectedUrl, "_blank", "noopener,noreferrer");
+        window.open(connectedUrl + path, "_blank", "noopener,noreferrer");
       }
     } catch (error) { show("Could not open browser: " + error.message, true); }
-  });
+  }
 })();

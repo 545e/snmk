@@ -50,3 +50,7 @@ protected by a server-side passcode and does not modify or replace MAP V4.
 - **Image & PDF stack:** `pyvips[binary]>=3.2.0`, `piexif==1.1.3`, `typst>=0.15.2,<0.16`, `pypdf>=6.0`, `qrcode>=8.2,<9`.
 - **Forbidden legacy packages:** `Pillow` and `ReportLab` must remain absent from `requirements.txt` and installed environments.
 - **Snyk policy:** `.snyk` must use a valid 3-part semver (`version: v1.25.0`).
+
+## Secure MAP
+
+Keep number metadata, consented private profiles and voluntary GPS readings separate. Test locked direct requests, passcode rotation, expiry, contact isolation and the HTTPS companion link. See MAP_V5.md for deployment requirements.
