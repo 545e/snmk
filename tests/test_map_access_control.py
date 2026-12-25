@@ -20,6 +20,20 @@ from fastapi.testclient import TestClient
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+@pytest.fixture(autouse=True)
+def _restore_env_and_modules():
+    saved_env = os.environ.copy()
+    saved_mods = {m: sys.modules.get(m) for m in ("web.map_v5_api", "core.database", "core.app_security")}
+    yield
+    os.environ.clear()
+    os.environ.update(saved_env)
+    for m, orig in saved_mods.items():
+        if orig is None:
+            sys.modules.pop(m, None)
+        else:
+            sys.modules[m] = orig
+
+
 def _fresh_client() -> TestClient:
     """Create a TestClient backed by a fresh temp database."""
     _fd, tmp = tempfile.mkstemp(suffix=".db"); os.close(_fd)
