@@ -1873,6 +1873,7 @@ const VIEW_CONTAINER_MAP = {
     'map': 'viewMapV4',
     'map_v4': 'viewMapV4',
     'map_legacy': 'viewMap',
+    'map-v5': 'viewMapV5',
     'mobile_intel': 'viewMobileIntel',
     'web_security_headers': 'viewWebSecurityHeaders',
     'compliance': 'viewCompliance',
@@ -2071,6 +2072,8 @@ function navToView(view, updateHash = true) {
         if (typeof initMapView === 'function') if (typeof window.initMapView === 'function') window.initMapView();
     } else if (targetContainerId === 'viewMapV4') {
         if (typeof window.initMapV4 === 'function') window.initMapV4();
+    } else if (targetContainerId === 'viewMapV5') {
+        if (typeof window.initMapV5 === 'function') window.initMapV5();
     } else if (targetContainerId === 'viewDashboard') {
         loadScans();
         loadRecentActivity();
