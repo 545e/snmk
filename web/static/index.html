@@ -5801,9 +5801,9 @@ Content-Type: application/json
         <div class="swa-kpi-card kpi-card">
             <div class="swa-kpi-top">
                 <span class="kpi-label">Supported Providers</span>
-                <div class="swa-kpi-icon" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-weight: 800;">23</div>
+                <div class="swa-kpi-icon" id="kpiTotalSupportedIcon" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-weight: 800;">—</div>
             </div>
-            <div class="swa-kpi-val kpi-number" id="kpiTotalSupported">23</div>
+            <div class="swa-kpi-val kpi-number" id="kpiTotalSupported">—</div>
             <div class="swa-kpi-sub">AI, Threat Intel, SIEM, Cloud</div>
         </div>
         <div class="swa-kpi-card kpi-card">
@@ -5838,10 +5838,14 @@ Content-Type: application/json
             <span style="font-size: 12.5px; font-weight: 600; color: var(--text-muted); margin-right: 4px;">Category:</span>
             <button class="btn btn-secondary apiKeyFilterBtn active" data-cat="all" onclick="filterApiKeysByCategory('all', this)" style="font-size: 12px; padding: 5px 12px;">All</button>
             <button class="btn btn-secondary apiKeyFilterBtn" data-cat="ai_provider" onclick="filterApiKeysByCategory('ai_provider', this)" style="font-size: 12px; padding: 5px 12px;">AI Model Providers</button>
+            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="maps_imagery" onclick="filterApiKeysByCategory('maps_imagery', this)" style="font-size: 12px; padding: 5px 12px;">Maps & Satellite</button>
+            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="geocoding" onclick="filterApiKeysByCategory('geocoding', this)" style="font-size: 12px; padding: 5px 12px;">Geocoding</button>
+            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="ip_intelligence" onclick="filterApiKeysByCategory('ip_intelligence', this)" style="font-size: 12px; padding: 5px 12px;">Network & ISP</button>
             <button class="btn btn-secondary apiKeyFilterBtn" data-cat="threat_intel" onclick="filterApiKeysByCategory('threat_intel', this)" style="font-size: 12px; padding: 5px 12px;">Threat Intelligence</button>
-            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="siem_edr" onclick="filterApiKeysByCategory('siem_edr', this)" style="font-size: 12px; padding: 5px 12px;">SIEM / EDR</button>
             <button class="btn btn-secondary apiKeyFilterBtn" data-cat="vulnerability_management" onclick="filterApiKeysByCategory('vulnerability_management', this)" style="font-size: 12px; padding: 5px 12px;">Vuln Management</button>
+            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="digital_forensics" onclick="filterApiKeysByCategory('digital_forensics', this)" style="font-size: 12px; padding: 5px 12px;">Digital Forensics</button>
             <button class="btn btn-secondary apiKeyFilterBtn" data-cat="cloud" onclick="filterApiKeysByCategory('cloud', this)" style="font-size: 12px; padding: 5px 12px;">Cloud Security</button>
+            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="enterprise" onclick="filterApiKeysByCategory('enterprise', this)" style="font-size: 12px; padding: 5px 12px;">Enterprise</button>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
             <input type="text" id="apiKeysSearchInput" aria-label="Filter integrations by provider name" placeholder="Filter by provider name..." class="input-target" style="padding: 6px 14px; font-size: 12.5px; width: 220px; max-width: 100%; min-width: 0;" oninput="filterApiKeysBySearch()">

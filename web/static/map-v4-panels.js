@@ -350,9 +350,18 @@
         '<h2>Mobile Number</h2><p class="v4-lead">Validate an international number against numbering-plan metadata.</p>' +
         '<div class="v4-field"><label for="v4PhoneRegion">Country</label><select id="v4PhoneRegion"><option value="IN">India (+91)</option></select></div>' +
         '<div class="v4-field"><label for="v4PhoneNumber">Number</label><input id="v4PhoneNumber" type="tel" inputmode="tel" maxlength="40" autocomplete="off" placeholder="+91 98765 43210 or local number" /></div>' +
-        '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4PhoneGo">Analyze number</button><button type="button" class="v4-btn" id="v4PhoneCopy">Copy result</button><button type="button" class="v4-btn" id="v4PhoneClear">Clear</button></div>' +
+        '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4PhoneGo">Check Number</button><button type="button" class="v4-btn" id="v4PhoneCopy">Copy Result</button><button type="button" class="v4-btn" id="v4PhoneClear">Clear</button></div>' +
         '<div id="v4PhoneOut" aria-live="polite"></div>' +
-        '<div class="v4-note">A phone number alone cannot establish identity, home address, family or device location. Results are masked.</div>'
+        '<div class="v4-note">A phone number alone cannot establish identity, home address, family or device location. Results are masked. Valid formatting does not prove ownership, active service, or current location.</div>' +
+        '<div class="v4-details-wrap">' +
+        '<details class="v4-details" id="v4PhoneDetails">' +
+        '<summary>Technical Details</summary>' +
+        '<div id="v4PhoneDetailsOut"></div>' +
+        '</details>' +
+        '</div>' +
+        '<div class="v4-action-footer" id="v4PhoneFooter">' +
+        '<div id="v4PhoneFooterEvidence"></div>' +
+        '</div>'
       );
     },
     bind: function (root) {
@@ -375,21 +384,45 @@
             ["Original carrier", d.carrier || "Unavailable"],
             ["Numbering area", d.area || "Unavailable"],
             ["Possible time zones", d.zones || "Unavailable"],
-            ["International (masked)", d.international],
-            ["National (masked)", d.national],
-            ["Masked number", d.masked],
             ["Calling code", d.calling_code],
             ["Metadata version", d.version],
-            ["Checked", d.checked],
             ["Source", "phonenumbers metadata"],
           ];
           var rowsHtml = rows.filter(function (r) { return r[1]; }).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("");
+          // Compact summary head (input controls stay visible above)
           var head =
             '<div class="v4-result-head">' +
             '<span class="v4-result-label">Mobile Number / Results</span>' +
             '<b class="v4-result-value">' + esc(d.masked || "Masked") + "</b>" +
             "</div>";
           setHtml(root, "#v4PhoneOut", head + resultCard(env, '<dl class="v4-kv">' + rowsHtml + "</dl>"));
+          // Expandable technical details (masked, raw metadata)
+          var detailEl = el(root, "#v4PhoneDetailsOut");
+          if (detailEl) {
+            var metaRows = [
+              ["International (masked)", d.international],
+              ["National (masked)", d.national],
+              ["Masked number", d.masked],
+              ["Checked", d.checked],
+            ];
+            var metaHtml = metaRows.filter(function (r) { return r[1]; }).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("");
+            detailEl.innerHTML = metaHtml ? '<dl class="v4-kv v4-kv-compact">' + metaHtml + "</dl>" : '<div class="v4-empty">No technical metadata available.</div>';
+          }
+          // Fixed action footer: evidence actions
+          var footerEvidence = el(root, "#v4PhoneFooterEvidence");
+          if (footerEvidence) {
+            footerEvidence.innerHTML = '<button type="button" class="v4-btn" id="v4PhoneSaveEvidence">Save to Evidence</button>';
+            el(root, "#v4PhoneSaveEvidence").onclick = function () {
+              var env2 = S.lastResult;
+              if (!env2 || env2.module !== "phone") { NS.toast("Analyze a number first"); return; }
+              try {
+                var drafts = JSON.parse(sessionStorage.getItem("snmk_v4_drafts") || "[]");
+              } catch (e) { drafts = []; }
+              drafts.unshift({ result: env2.data, module: "phone", at: new Date().toISOString() });
+              try { sessionStorage.setItem("snmk_v4_drafts", JSON.stringify(drafts.slice(0, 40))); } catch (e) { /* storage may be full */ }
+              NS.toast("Added to evidence drafts. Open Evidence to save to a case.");
+            };
+          }
         } catch (error) {
           showError(root, "#v4PhoneOut", error);
         } finally {
@@ -405,6 +438,10 @@
       el(root, "#v4PhoneClear").onclick = function () {
         el(root, "#v4PhoneNumber").value = "";
         setHtml(root, "#v4PhoneOut", "");
+        var detailEl = el(root, "#v4PhoneDetailsOut");
+        if (detailEl) detailEl.innerHTML = "";
+        var footerEvidence = el(root, "#v4PhoneFooterEvidence");
+        if (footerEvidence) footerEvidence.innerHTML = "";
       };
       if (!regionsLoaded) {
         regionsLoaded = true;
