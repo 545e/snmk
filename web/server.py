@@ -7636,6 +7636,12 @@ app.include_router(location_router)
 # phone/email workspace endpoints; it does not replace them.
 from web.map_v4_api import case_router as v4_case_router, map_router as v4_map_router
 
+from web import map_access, map_profiles
+
+app.middleware("http")(map_access.gate)
+app.include_router(map_access.router)
+app.include_router(map_profiles.router)
+
 app.include_router(v4_map_router)
 app.include_router(v4_case_router)
 

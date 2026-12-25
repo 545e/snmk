@@ -142,6 +142,10 @@
   }
 
   var MARKER_STYLES = {
+    saved: {
+      color: "#A879FF", label: "Saved address", layer: "assets", tab: "phone",
+      verification: "Operator record", icon: "●",
+    },
     my_location: {
       color: "#2F7BFF",
       label: "My device location",
