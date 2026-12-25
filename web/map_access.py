@@ -169,16 +169,16 @@ async def unlock(request: Request, response: Response):
         )
     ):
         raise HTTPException(422, "Use 6–12 digits and a different replacement PIN.")
-    secret = secrets.token_urlsafe(32)
+    session_token = secrets.token_urlsafe(32)
     await run_in_threadpool(
-        verify, name, session, pin, new if change else None, digest(secret)
+        verify, name, session, pin, new if change else None, digest(session_token)
     )
     if change:
         response.delete_cookie(COOKIE, path="/api")
     else:
         response.set_cookie(
             COOKIE,
-            secret,
+            session_token,
             max_age=1800,
             path="/api",
             httponly=True,
