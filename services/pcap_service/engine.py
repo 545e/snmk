@@ -13,7 +13,6 @@ import datetime
 import math
 import os
 import re
-import sys
 import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -22,25 +21,14 @@ from core.error_sanitizer import safe_error
 # Scapy is heavy (several seconds of import time), so it is loaded on first
 # analysis instead of at module import. _load_scapy() binds the names below as
 # module globals the first time it runs.
-_scapy_loaded: Optional[bool] = None
+SCAPY_AVAILABLE: Optional[bool] = None
 
 
 def _load_scapy() -> bool:
-    """Import scapy once, lazily. Returns True when it is available.
-
-    The import happens on first analysis only (never at module import or engine
-    construction). ``scapy.all`` is evicted from ``sys.modules`` before loading
-    so the import always passes through ``__import__``; this keeps lazy-loading
-    observable and testable even when another module has already imported scapy
-    earlier in the same interpreter session.
-    """
-    global _scapy_loaded
+    """Import scapy once, lazily. Returns True when it is available."""
+    global SCAPY_AVAILABLE
     global ARP, DNS, ICMP, IP, IPv6, TCP, UDP, Raw, rdpcap
-    if _scapy_loaded is None:
-        # Force the import through __import__ so optional-dependency
-        # interception (and __import__-based monkeypatching) is reliable
-        # regardless of whether scapy was already cached in sys.modules.
-        sys.modules.pop("scapy.all", None)
+    if SCAPY_AVAILABLE is None:
         try:
             from scapy.all import (
                 ARP,
@@ -53,10 +41,10 @@ def _load_scapy() -> bool:
                 Raw,
                 rdpcap,
             )
-            _scapy_loaded = True
+            SCAPY_AVAILABLE = True
         except Exception:
-            _scapy_loaded = False
-    return bool(_scapy_loaded)
+            SCAPY_AVAILABLE = False
+    return bool(SCAPY_AVAILABLE)
 
 @dataclass
 class PacketRecord:

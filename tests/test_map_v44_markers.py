@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -18,7 +20,7 @@ def client(tmp_path, monkeypatch):
     ev_dir = tmp_path / "evidence"
     monkeypatch.setattr(map_v4_api, "DB_PATH", str(db_file))
     monkeypatch.setenv("SNMK_EVIDENCE_ROOT", str(ev_dir))
-    monkeypatch.setattr(map_v4_api, "_SCHEMA_READY", False)
+    monkeypatch.setattr(map_v4_api, "_SCHEMA_READY", threading.Event())
 
     app = FastAPI()
     app.include_router(map_v4_api.map_router)
@@ -154,5 +156,5 @@ def test_observation_rejects_invalid_coords_and_negative_accuracy(client):
 
 
 def test_observation_write_requires_csrf_header(client):
-    obs = {"marker_type": "shared" if False else "unverified", "source_type": "manual", "latitude": 12.0, "longitude": 77.0}
+    obs = {"marker_type": "unverified", "source_type": "manual", "latitude": 12.0, "longitude": 77.0}
     assert client.post("/api/map/observations", json=obs).status_code == 403

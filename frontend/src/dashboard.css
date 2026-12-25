@@ -1,0 +1,6 @@
+@import "tailwindcss/theme.css" prefix(snmk);
+@tailwind utilities source(none);
+@source "./integration-dashboard.ts";
+
+#snmk46 svg { vertical-align: middle; }
+#snmk46 [data-chart] { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); }

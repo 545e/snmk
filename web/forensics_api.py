@@ -263,3 +263,93 @@ async def verify_custody_integrity(record_id: str, req: CustodyVerifyRequest):
     if res.get("status") == "NOT_FOUND":
         raise HTTPException(status_code=404, detail=res["message"])
     return {"status": "SUCCESS", "verification": res}
+
+
+# ---------------------------------------------------------------------------
+# SNMK V4.5 — Modular Forensic Plugin Registry & Safe Universal Analysis
+# ---------------------------------------------------------------------------
+
+import tempfile  # noqa: E402
+from pathlib import Path  # noqa: E402
+from fastapi import File, UploadFile  # noqa: E402
+from core.forensics import plugins_v45  # noqa: E402
+
+
+@forensics_router.get("/status")
+async def forensics_status():
+    """Truthful Digital Forensics subsystem & plugin availability summary."""
+    plugins = plugins_v45.list_plugins(probe_versions=False)
+    ready = sum(1 for p in plugins if p["status"] == "READY")
+    missing = [p["plugin_id"] for p in plugins if p["status"] == "NOT_INSTALLED"]
+    unconfigured = [p["plugin_id"] for p in plugins if p["status"] == "NOT_CONFIGURED"]
+    max_mb = max(1, min(int(os.environ.get("FORENSICS_MAX_UPLOAD_MB", "100")), 500))
+    return {
+        "enabled": os.environ.get("FORENSICS_ENABLED", "true").lower() in ("1", "true", "yes"),
+        "network_enabled": os.environ.get("FORENSICS_NETWORK_ENABLED", "false").lower() in ("1", "true", "yes"),
+        "max_upload_mb": max_mb,
+        "total_plugins": len(plugins),
+        "ready_plugins": ready,
+        "missing_plugins": missing,
+        "unconfigured_plugins": unconfigured,
+    }
+
+
+@forensics_router.get("/plugins")
+async def forensics_list_plugins(probe_versions: bool = False):
+    """Lists all Digital Forensics plugins with real host detection status."""
+    plugins = plugins_v45.list_plugins(probe_versions=probe_versions)
+    return {"plugins": plugins, "total": len(plugins)}
+
+
+@forensics_router.get("/plugins/{plugin_id}")
+async def forensics_get_plugin(plugin_id: str):
+    """Returns detailed metadata and live health for a single plugin."""
+    item = plugins_v45.get_plugin(plugin_id, probe_versions=True)
+    if not item:
+        raise HTTPException(status_code=404, detail="Forensic plugin not found.")
+    return {"plugin": item}
+
+
+@forensics_router.post("/plugins/{plugin_id}/health")
+async def forensics_check_plugin_health(plugin_id: str):
+    """Re-checks availability and version of a single plugin."""
+    item = plugins_v45.get_plugin(plugin_id, probe_versions=True)
+    if not item:
+        raise HTTPException(status_code=404, detail="Forensic plugin not found.")
+    return {"plugin": item, "checked": True}
+
+
+@forensics_router.post("/analyze/upload")
+async def forensics_analyze_upload(
+    file: UploadFile = File(...),
+    min_string_len: int = 5,
+):
+    """Safe, read-only local forensic analysis on an uploaded evidence copy.
+
+    Never executes uploaded files, enforces upload size limits, masks secrets in
+    extracted strings, and always cleans up the temporary copy.
+    """
+    max_bytes = max(1, min(int(os.environ.get("FORENSICS_MAX_UPLOAD_MB", "100")), 500)) * 1024 * 1024
+    raw_name = Path(file.filename or "evidence.bin").name
+    safe_suffix = Path(raw_name).suffix[:12]
+    tmp_path: Path | None = None
+    total = 0
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=safe_suffix) as tmp:
+            tmp_path = Path(tmp.name)
+            while True:
+                chunk = await file.read(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise HTTPException(status_code=413, detail=f"File exceeds FORENSICS_MAX_UPLOAD_MB limit ({max_bytes // (1024 * 1024)} MB).")
+                tmp.write(chunk)
+        result = plugins_v45.analyze_file_safe(tmp_path, original_filename=raw_name, min_string_len=min_string_len)
+        return {"success": True, "analysis": result}
+    finally:
+        if tmp_path and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except Exception:
+                pass

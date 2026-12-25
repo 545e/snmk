@@ -1,0 +1,12 @@
+{
+  "checks": {
+    "default_tab_phone": "PASS",
+    "telegram_removed": "PASS",
+    "v45_primary_tabs_present": "PASS"
+  },
+  "overflow": {
+    "tablet_768x1024": "PASS",
+    "mobile_390x844": "PASS"
+  },
+  "console_errors": []
+}

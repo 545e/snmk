@@ -7,7 +7,7 @@
 #
 # Excluding them keeps the dashboard meaningful without suppressing any
 # finding in production code.
-version: v1.2
+version: v1.25.0
 exclude:
   global:
     - benchmarks/vapt_fixtures/**

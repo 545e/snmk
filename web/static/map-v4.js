@@ -109,7 +109,8 @@
   }
 
   function parseCoordinates(text) {
-    var raw = String(text || "").trim();
+    var raw = String(text || "").trim().replace(/−/g, "-")
+      .replace(/[′’]/g, "'").replace(/[″”]/g, '"');
     var pair = raw.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
     if (pair) {
       var lat = Number(pair[1]);
@@ -121,13 +122,18 @@
     var values = {};
     var match;
     var count = 0;
+    var end = 0;
     while ((match = re.exec(raw))) {
+      var gap = raw.slice(end, match.index).trim();
+      if (gap && (!count || (gap !== "," && gap !== ";"))) return null;
+      if (Number(match[2]) >= 60 || Number(match[3]) >= 60) return null;
+      end = re.lastIndex;
       count += 1;
       var value = Number(match[1]) + Number(match[2] || 0) / 60 + Number(match[3] || 0) / 3600;
       if (match[4].toUpperCase() === "S" || match[4].toUpperCase() === "W") value = -value;
       values[match[4].toUpperCase()] = value;
     }
-    if (count !== 2) return null;
+    if (count !== 2 || raw.slice(end).trim()) return null;
     var latitude = "N" in values ? values.N : values.S;
     var longitude = "E" in values ? values.E : values.W;
     if (latitude === undefined || longitude === undefined) return null;
@@ -211,11 +217,12 @@
     { key: "evidence", label: "Evidence Locations", color: "#A879FF" },
     { key: "historical", label: "Historical Locations", color: "#8A97A8" },
     { key: "threat", label: "Verified Threat Infrastructure", color: "#FF5364" },
+    { key: "ranges", label: "Distance rings", color: "#14B8A6" },
     { key: "accuracy", label: "Accuracy Areas", color: "#9EB1CC" },
     { key: "labels", label: "Marker Labels", color: "#F4F8FF" },
   ];
 
-  // Professional 16px stroke icons for the eight primary MAP options.
+  // Professional 16px stroke icons for the nine primary MAP options.
   var TAB_ICONS = {
     phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg>',
     email: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>',
@@ -223,7 +230,11 @@
     wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.6a11 11 0 0 1 14 0"/><path d="M8.5 16a6 6 0 0 1 7 0"/><path d="M2 9.2a16 16 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1"/></svg>',
     shared: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
     network: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z"/></svg>',
+    flows: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19V3"/></svg>',
     file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
+    mobile_geo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><circle cx="12" cy="11" r="2.2"/><path d="M12 18h.01"/></svg>',
+    threat_intel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4M12 16h.01"/></svg>',
+    evidence: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>',
     more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
   };
   NS.tabIcons = TAB_ICONS;
@@ -256,6 +267,7 @@
       evidence: true,
       historical: true,
       threat: true,
+      ranges: true,
       accuracy: true,
       labels: false,
     },
@@ -335,7 +347,8 @@
       return;
     }
     var coords = document.getElementById("v4StatCoords");
-    if (coords) coords.textContent = center.lat.toFixed(5) + ", " + center.lng.toFixed(5);
+    var shown = S.lastMarker ? S.lastMarker.latlng : center;
+    if (coords) coords.textContent = (S.lastMarker ? "" : "Map center ") + shown.lat.toFixed(5) + ", " + shown.lng.toFixed(5);
     var source = document.getElementById("v4StatSource");
     if (source) source.textContent = S.lastMarker ? S.lastMarker.label : "No selection";
     var layer = document.getElementById("v4StatLayer");
@@ -550,42 +563,255 @@
     });
   }
 
-  function requestDeviceLocation(button) {
-    if (!navigator.geolocation) {
-      toast("This browser has no geolocation support. Enter coordinates instead.");
+  var LOW_ACCURACY_THRESHOLD_M = 1000;
+  var GOOD_ACCURACY_TARGET_M = 20;
+  var IMPROVE_TIMEOUT_MS = 60000;
+  NS.LOW_ACCURACY_THRESHOLD_M = LOW_ACCURACY_THRESHOLD_M;
+  NS.GOOD_ACCURACY_TARGET_M = GOOD_ACCURACY_TARGET_M;
+  NS.IMPROVE_TIMEOUT_MS = IMPROVE_TIMEOUT_MS;
+
+  // Shared reusable geolocation service (honest accuracy, zero silent IP fallback)
+  var _geoState = { watchId: null, timer: null, attemptId: 0, startedAt: 0, best: null };
+
+  function classifyAccuracy(meters) {
+    if (typeof meters !== "number" || !isFinite(meters) || meters < 0) {
+      return { key: "unavailable", label: "Accuracy unavailable", low: false };
+    }
+    if (meters <= 10) return { key: "very_high", label: "Very high accuracy", low: false };
+    if (meters <= 50) return { key: "high", label: "High accuracy", low: false };
+    if (meters <= 100) return { key: "moderate", label: "Moderate accuracy", low: false };
+    if (meters <= 1000) return { key: "approximate", label: "Approximate location", low: false };
+    return { key: "low", label: "LOW ACCURACY — EXACT POSITION UNAVAILABLE", low: true };
+  }
+
+  function validatePosition(pos) {
+    if (!pos || !pos.coords) return null;
+    var c = pos.coords;
+    if (typeof c.latitude !== "number" || !isFinite(c.latitude) || c.latitude < -90 || c.latitude > 90) return null;
+    if (typeof c.longitude !== "number" || !isFinite(c.longitude) || c.longitude < -180 || c.longitude > 180) return null;
+    var ts = (typeof pos.timestamp === "number" && isFinite(pos.timestamp) && pos.timestamp > 0) ? pos.timestamp : Date.now();
+    // Reject readings older than 2 minutes as stale
+    if (Date.now() - ts > 120000) return null;
+    var acc = (typeof c.accuracy === "number" && isFinite(c.accuracy) && c.accuracy >= 0) ? c.accuracy : null;
+    return {
+      latitude: c.latitude,
+      longitude: c.longitude,
+      accuracy: acc,
+      altitude: (typeof c.altitude === "number" && isFinite(c.altitude)) ? c.altitude : null,
+      altitudeAccuracy: (typeof c.altitudeAccuracy === "number" && isFinite(c.altitudeAccuracy)) ? c.altitudeAccuracy : null,
+      heading: (typeof c.heading === "number" && isFinite(c.heading)) ? c.heading : null,
+      speed: (typeof c.speed === "number" && isFinite(c.speed)) ? c.speed : null,
+      timestamp: new Date(ts).toISOString(),
+      rawTimestamp: ts,
+      source: "Browser Device Geolocation",
+      quality: classifyAccuracy(acc),
+    };
+  }
+
+  function stopGeoWatch() {
+    _geoState.attemptId += 1;
+    if (_geoState.timer !== null) { clearTimeout(_geoState.timer); _geoState.timer = null; }
+    if (_geoState.watchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(_geoState.watchId);
+      _geoState.watchId = null;
+    }
+  }
+
+  async function queryGeoPermission() {
+    if (!navigator.permissions || !navigator.permissions.query) return "prompt/unavailable";
+    try {
+      var st = await navigator.permissions.query({ name: "geolocation" });
+      return st && st.state ? st.state : "unknown";
+    } catch (e) {
+      return "unavailable";
+    }
+  }
+
+  function platformGuidance() {
+    var ua = (navigator.userAgent || "").toLowerCase();
+    if (ua.indexOf("android") >= 0) return "Android: Enable Location + allow browser permission + enable Precise Location.";
+    if (ua.indexOf("iphone") >= 0 || ua.indexOf("ipad") >= 0) return "iOS: Settings → Privacy & Security → Location Services → Browser → While Using + Precise Location.";
+    return "Windows: Settings → Privacy & Security → Location. Note: desktops without GPS hardware report coarse Wi-Fi/OS estimates.";
+  }
+
+  NS.geo = {
+    classifyAccuracy: classifyAccuracy,
+    validatePosition: validatePosition,
+    stopWatch: stopGeoWatch,
+    queryPermission: queryGeoPermission,
+    platformGuidance: platformGuidance,
+    isWatching: function () { return _geoState.watchId !== null; },
+    acquireOnce: function (onOk, onErr) {
+      if (!navigator.geolocation) { if (onErr) onErr({ code: 0, message: "Browser does not support Geolocation API." }); return; }
+      stopGeoWatch();
+      var myId = _geoState.attemptId;
+      var started = Date.now();
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          if (myId !== _geoState.attemptId) return;
+          var clean = validatePosition(pos);
+          if (!clean) { if (onErr) onErr({ code: 2, message: "Received malformed or stale location reading." }); return; }
+          clean.elapsedMs = Date.now() - started;
+          if (onOk) onOk(clean);
+        },
+        function (err) {
+          if (myId !== _geoState.attemptId) return;
+          if (onErr) onErr(err);
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+      );
+    },
+    improveAccuracy: function (onUpdate, onDone, onErr) {
+      if (!navigator.geolocation) { if (onErr) onErr({ code: 0, message: "Browser does not support Geolocation API." }); return; }
+      stopGeoWatch();
+      var myId = _geoState.attemptId;
+      _geoState.startedAt = Date.now();
+      _geoState.best = null;
+      _geoState.watchId = navigator.geolocation.watchPosition(
+        function (pos) {
+          if (myId !== _geoState.attemptId) return;
+          var clean = validatePosition(pos);
+          if (!clean) return;
+          clean.elapsedMs = Date.now() - _geoState.startedAt;
+          if (!_geoState.best || (clean.accuracy !== null && (_geoState.best.accuracy === null || clean.accuracy < _geoState.best.accuracy))) {
+            _geoState.best = clean;
+          }
+          if (onUpdate) onUpdate(_geoState.best, clean);
+          if (clean.accuracy !== null && clean.accuracy <= GOOD_ACCURACY_TARGET_M) {
+            var best = _geoState.best;
+            stopGeoWatch();
+            if (onDone) onDone(best, "target_reached");
+          }
+        },
+        function (err) {
+          if (myId !== _geoState.attemptId) return;
+          stopGeoWatch();
+          if (onErr) onErr(err);
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+      );
+      _geoState.timer = setTimeout(function () {
+        if (myId !== _geoState.attemptId) return;
+        var best = _geoState.best;
+        stopGeoWatch();
+        if (onDone) onDone(best, "timeout_60s");
+      }, IMPROVE_TIMEOUT_MS);
+    },
+  };
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", function () { if (document.hidden) stopGeoWatch(); });
+  }
+  if (typeof global.addEventListener === "function") {
+    global.addEventListener("pagehide", stopGeoWatch);
+  }
+
+  function fitMapToAccuracy(latlng, accuracy) {
+    if (!S.map) return;
+    var pt = Array.isArray(latlng) ? global.L.latLng(Number(latlng[0]), Number(latlng[1])) : latlng;
+    if (!pt || !isFinite(pt.lat) || !isFinite(pt.lng)) return;
+    if (typeof accuracy === "number" && isFinite(accuracy) && accuracy > 0) {
+      var dLat = accuracy / 111320;
+      var cosLat = Math.max(0.1, Math.cos((pt.lat * Math.PI) / 180));
+      var dLng = accuracy / (111320 * cosLat);
+      var bounds = global.L.latLngBounds(
+        [Math.max(-85, pt.lat - dLat), Math.max(-180, pt.lng - dLng)],
+        [Math.min(85, pt.lat + dLat), Math.min(180, pt.lng + dLng)]
+      );
+      var capZoom = accuracy > LOW_ACCURACY_THRESHOLD_M ? 11 : accuracy > 150 ? 14 : 16;
+      S.map.fitBounds(bounds, { padding: [36, 36], maxZoom: capZoom, animate: false });
       return;
     }
-    if (button) button.disabled = true;
+    // No accuracy supplied — do not zoom to misleading street-level
+    S.map.setView(pt, 10);
+  }
+  NS.fitMapToAccuracy = fitMapToAccuracy;
+
+  var locationGeneration = 0;
+  var deviceId = "rk_browser_device_location";
+  var manualId = "rk_location_manual";
+
+  function locationMessage(message) {
+    var out = document.getElementById("v4LocMineOut");
+    if (out) out.textContent = message;
+    if (message) toast(message);
+  }
+
+  function clearLocation() {
+    ++locationGeneration;
+    [deviceId, manualId].forEach(function (id) {
+      var rec = S.markerRecords[id];
+      if (rec && S.lastMarker && S.lastMarker.kind === rec.kind &&
+          S.lastMarker.latlng.lat === rec.lat && S.lastMarker.latlng.lng === rec.lng) {
+        S.lastMarker = null;
+        S.accuracy = null;
+      }
+      removeMarker(id);
+      var card = document.querySelector('.v4-selected-marker-card[data-marker-id="' + id + '"]');
+      if (card) card.remove();
+    });
+    var summary = document.getElementById("v4LocSummary");
+    if (summary) summary.textContent = "No location selected.";
+    locationMessage("");
+    updateStatusBar();
+  }
+  NS.clearLocation = clearLocation;
+
+  function requestDeviceLocation() {
+    clearLocation();
+    var generation = locationGeneration;
+    if (!global.isSecureContext || !navigator.geolocation) {
+      locationMessage("Location requires HTTPS or localhost and browser support.");
+      return;
+    }
+    locationMessage("Waiting for a fresh device reading…");
     navigator.geolocation.getCurrentPosition(
       function (position) {
-        if (button) button.disabled = false;
-        var latlng = [position.coords.latitude, position.coords.longitude];
-        var accuracy = position.coords.accuracy || null;
-        addMarker("my_location", latlng, "My device location", accuracy, {
-          replace_key: "browser_device_location",
+        if (generation !== locationGeneration) return;
+        var c = position.coords;
+        var age = Date.now() - position.timestamp;
+        if (!Number.isFinite(age) || age < -5000 || age > 30000 ||
+            !Number.isFinite(c.latitude) || Math.abs(c.latitude) > 90 ||
+            !Number.isFinite(c.longitude) || Math.abs(c.longitude) > 180 ||
+            !Number.isFinite(c.accuracy) || c.accuracy <= 0) {
+          locationMessage("Invalid or stale reading. No pin placed. Retry location.");
+          return;
+        }
+        var radius = formatAccuracy(c.accuracy);
+        if (c.accuracy > 1000) {
+          locationMessage("Estimate too broad (" + radius + "). No pin placed. Retry or enter coordinates.");
+          return;
+        }
+        var point = [c.latitude, c.longitude];
+        var observed = new Date(position.timestamp).toISOString();
+        var marker = addMarker("my_location", point, "Device estimate", c.accuracy, {
+          marker_id: deviceId,
+          observed_at: observed,
           source_type: "browser_geolocation",
           source_provider: "Browser Geolocation API",
-          geographic_precision: accuracy && accuracy < 100 ? "device-level" : "approximate device area",
-          verification_status: "Browser-reported (explicit permission)",
-          confidence_description: accuracy ? "Provider-supplied radius " + formatAccuracy(accuracy) : "No accuracy supplied",
+          geographic_precision: "Approximate device area",
+          verification_status: "Browser-reported estimate",
+          confidence_description: "Reported radius " + radius,
           inspector_tab: "location",
           layer_key: "my_location",
-          limitations: "Reflects browser/device position only — separate from ISP and FastAPI server location.",
+          limitations: "One-time estimate. Actual location may differ."
         });
-        if (S.map) {
-          var zoom = accuracy && accuracy < 120 ? 16 : accuracy && accuracy < 1200 ? 14 : 12;
-          S.map.setView(latlng, zoom);
-        }
-        toast("Device location plotted" + (accuracy ? " · accuracy " + formatAccuracy(accuracy) : "") + ". Only this request was made.");
+        if (!marker) return locationMessage("Map unavailable. Retry when ready.");
+        selectMarker(deviceId, false);
+        var circle = S.markerRecords[deviceId].circle;
+        if (circle) S.map.fitBounds(circle.getBounds(), { maxZoom: 17, padding: [24, 24] });
+        else S.map.setView(point, 14);
+        var summary = document.getElementById("v4LocSummary");
+        if (summary) summary.textContent = "Browser estimate · " + c.latitude.toFixed(6) +
+          ", " + c.longitude.toFixed(6) + " · " + radius + " · " + observed;
+        locationMessage("One-time device estimate " + radius + ". Tap the marker for details.");
       },
       function (error) {
-        if (button) button.disabled = false;
-        var reason = error && error.code === 1 ? "Permission denied"
-          : error && error.code === 2 ? "Position unavailable"
-          : error && error.code === 3 ? "Request timed out" : "Location failed";
-        toast(reason + ". You can still enter coordinates manually.");
+        if (generation !== locationGeneration) return;
+        var reasons = { 1: "Permission denied", 2: "Position unavailable", 3: "Request timed out" };
+        locationMessage((reasons[error.code] || "Location failed") + ". No pin placed.");
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   }
   NS.requestDeviceLocation = requestDeviceLocation;
@@ -691,6 +917,9 @@
   NS.addMarker = addMarker;
 
   function clearMarkers() {
+    if (NS.stopPhoneWatch) NS.stopPhoneWatch();
+    if (NS.clearMobileGPS) NS.clearMobileGPS();
+    clearLocation();
     Object.keys(S.layerGroups).forEach(function (k) {
       if (S.layerGroups[k]) S.layerGroups[k].clearLayers();
     });
@@ -714,16 +943,41 @@
     var layers = caps.layers || {};
     if (key === "satellite" || key === "hybrid") {
       if (!layers.satellite || !urls.satellite) return null;
-      return global.L.tileLayer(urls.satellite, { maxZoom: 19, attribution: esc(caps.attribution || "") });
+      return global.L.tileLayer(urls.satellite, {
+        maxZoom: 20,
+        maxNativeZoom: 19,
+        tileSize: 256,
+        detectRetina: true,
+        noWrap: true,
+        crossOrigin: true,
+        attribution: esc(caps.attribution || "MapTiler / licensed satellite provider"),
+      });
     }
     if (key === "terrain") {
       if (!layers.terrain || !urls.terrain) return null;
-      return global.L.tileLayer(urls.terrain, { maxZoom: 17, attribution: esc(caps.attribution || "") });
+      return global.L.tileLayer(urls.terrain, {
+        maxZoom: 19,
+        maxNativeZoom: 17,
+        tileSize: 256,
+        detectRetina: true,
+        noWrap: true,
+        crossOrigin: true,
+        attribution: esc(caps.attribution || ""),
+      });
     }
     var street = urls.street || (caps.osm_default === false ? "" : OSM);
     if (!street) return null;
     var className = key === "dark" ? "v4-tiles-dark" : key === "light" ? "v4-tiles-light" : "";
-    return global.L.tileLayer(street, { maxZoom: 19, noWrap: true, className: className, attribution: esc(caps.attribution || "OpenStreetMap contributors") });
+    return global.L.tileLayer(street, {
+      maxZoom: 20,
+      maxNativeZoom: 19,
+      tileSize: 256,
+      detectRetina: true,
+      noWrap: true,
+      crossOrigin: true,
+      className: className,
+      attribution: esc(caps.attribution || "OpenStreetMap contributors"),
+    });
   }
 
   function applyLayer(key) {
@@ -738,23 +992,42 @@
     }
     var layer = tileLayer(key);
     if (!layer) {
-      toast("That layer is not configured. Use Settings → Integrations or configure a licensed tile URL.");
+      var fallbackNote = key === "satellite" || key === "hybrid"
+        ? "Satellite provider not configured (set SNMK_SATELLITE_TILES_URL for MapTiler/licensed imagery). Retaining available street map."
+        : "That layer is not configured. Use Settings → Integrations or configure a licensed tile URL.";
+      toast(fallbackNote);
       var select = document.getElementById("v4LayerSelect");
-      if (select) select.value = S.tileKey || "offline";
+      if (select) select.value = S.tileKey || "street";
+      if (!S.tiles && key !== "street") applyLayer("street");
       return;
     }
     if (S.tiles) S.map.removeLayer(S.tiles);
     S.tiles = layer.addTo(S.map);
     var tiles = layer;
+    // A failed request at a previous zoom must not mask the next viewport.
     var tileErrors = 0;
+    tiles.on("loading", function () { tileErrors = 0; });
     tiles.on("tileerror", function () {
       tileErrors += 1;
-      if (S.tiles !== tiles) return;
+    });
+    tiles.on("load", function () {
+      if (S.tiles !== tiles || !tileErrors) return;
+      var bounds = S.map.getContainer().getBoundingClientRect();
+      var visible = Array.from(tiles.getContainer().querySelectorAll("img.leaflet-tile-loaded")).some(function (img) {
+        var box = img.getBoundingClientRect();
+        return img.naturalWidth && box.right > bounds.left && box.left < bounds.right &&
+          box.bottom > bounds.top && box.top < bounds.bottom;
+      });
+      if (visible) {
+        setMapPlaceholder(null);
+        setStatus("Layer " + key + " · some tiles unavailable");
+        return;
+      }
       setMapPlaceholder("Map imagery unavailable", "The tile provider did not return imagery for " + key + ". Check the provider URL, credentials or network connection. Coordinates and offline tools still work.", "retry");
       setStatus("Layer " + key + " · imagery unavailable");
     });
     tiles.on("tileload", function () {
-      if (S.tiles !== tiles || tileErrors) return;
+      if (S.tiles !== tiles) return;
       setMapPlaceholder(null);
       setStatus("Layer " + key + " · imagery rendered · " + utcNow());
     });
@@ -824,19 +1097,12 @@
     };
   }
 
-  function offlineBase() {
-    if (!S.map) return;
-    // No world-outline placeholder: a miniature outline on a large panel reads
-    // as a broken map. Show an honest empty state with real actions instead.
-    S.offlineOverlay = null;
-    setMapPlaceholder("Map imagery not loaded", "No tiles were requested. Load street imagery, or stay offline and use the coordinate tools.", "retry");
-  }
-
   function buildShell(root) {
     root.innerHTML =
       '<section class="v4-map-shell" id="v4MapShell" aria-label="SNMK V4 MAP workspace">' +
       '<header class="v4-workspace-head">' +
       '<div class="v4-workspace-title">' +
+      '<div class="v4-workspace-kicker">SNMK MAP <span>Investigation workspace</span></div>' +
       '<h1>Map workspace</h1>' +
       '<p class="v4-workspace-sub" id="v4ContextStrip">' +
       '<span class="v4-ctx" id="v4CtxWorkspace">Default workspace</span>' +
@@ -844,6 +1110,7 @@
       '<span class="v4-ctx" id="v4CtxScope">Scope unavailable</span>' +
       "</p></div>" +
       '<div class="v4-head-actions">' +
+      '<button type="button" class="v4-btn ghost" id="v4NetworkTools" aria-expanded="false" aria-controls="v4FeatureRail">Network tools</button>' +
       '<label class="v4-ctx v4-case-ctx">Case <select id="v4CaseSelect" aria-label="Active case"><option value="">No case selected</option></select></label>' +
       '<span class="v4-ctx v4-provider-ctx"><span class="v4-health-dot" id="v4HealthDot"></span><span id="v4ProviderHealth">Providers: checking</span></span>' +
       '<button type="button" class="v4-btn ghost v4-exit-mobile" id="v4ExitMobile" title="Close the full-screen MAP">Back</button>' +
@@ -851,6 +1118,7 @@
       '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>' +
       "</div></header>" +
       '<nav class="v4-tabs" id="v4Tabs" role="tablist" aria-label="MAP investigation tabs"></nav>' +
+      "<nav class=\"v4-feature-rail\" id=\"v4FeatureRail\" aria-label=\"Network intelligence features\">\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"overview\">Network Overview</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"packets\">Packet Analyzer</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"flows\">Traffic Flows</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"origin\">Network Origin</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"geolocation\">Geolocation &amp; Coordinates</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"devices\">Device Discovery</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"topology\">Network Topology</button>\n      <button type=\"button\" class=\"v4-feature-btn\" data-v4-feature=\"dns\">DNS Intelligence</button>\n    </nav>" +
       '<div class="v4-map-body">' +
       '<div class="v4-map-canvas" id="v4MapCanvas">' +
       '<div class="v4-map-stage" id="v4MapStage">' +
@@ -1002,6 +1270,10 @@
   function selectTab(key, skipHistory) {
     if (!NS.panels[key]) return;
     if (S.activeTab === key && S.panelsBuilt) return;
+    if (NS.stopPhoneWatch) NS.stopPhoneWatch();
+    else stopGeoWatch();
+    locationGeneration++;
+    if (key !== "phone" && NS.stopMobileGPS) NS.stopMobileGPS();
     S.activeTab = key;
     document.querySelectorAll("#v4Tabs [data-tab]").forEach(function (button) {
       var active = button.dataset.tab === key;
@@ -1161,7 +1433,7 @@
       else S.map.setView(S.initialCenter, S.initialZoom);
     };
     var myLocation = document.getElementById("v4MyLocation");
-    if (myLocation) myLocation.onclick = function () { requestDeviceLocation(myLocation); };
+    if (myLocation) myLocation.onclick = function () { requestDeviceLocation(); };
     var fullscreen = document.getElementById("v4Fullscreen");
     if (fullscreen) fullscreen.onclick = function () {
       var canvas = document.getElementById("v4MapCanvas");
@@ -1244,6 +1516,8 @@
   }
 
   function setInspector(open) {
+    if (!open && NS.stopPhoneWatch) NS.stopPhoneWatch();
+    if (!open && NS.stopMobileGPS) NS.stopMobileGPS();
     var inspector = document.getElementById("v4Inspector");
     var toggle = document.getElementById("v4InspectorToggle");
     if (!inspector) return;
@@ -1470,6 +1744,40 @@
     S.map.on("moveend zoomend", updateStatusBar);
 
     buildTabs();
+    var featureRail = document.getElementById("v4FeatureRail");
+    if (featureRail && !featureRail.dataset.bound) {
+      var toolsButton = document.getElementById("v4NetworkTools");
+      featureRail.hidden = true;
+      toolsButton.onclick = function () {
+        featureRail.hidden = !featureRail.hidden;
+        toolsButton.setAttribute("aria-expanded", String(!featureRail.hidden));
+      };
+      featureRail.dataset.bound = "1";
+      featureRail.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-v4-feature]");
+        if (!button) return;
+        var feature = button.dataset.v4Feature;
+        if (feature === "flows") {
+          selectTab("flows");
+          return;
+        }
+        var legacyTabs = {
+          overview: "overview",
+          packets: "packets",
+          origin: "origin",
+          geolocation: "geolocation",
+          devices: "devices",
+          topology: "topology",
+          dns: "dns",
+        };
+        if (legacyTabs[feature] && typeof global.navToView === "function") {
+          global.navToView("map_legacy");
+          global.setTimeout(function () {
+            if (typeof global.switchMapTab === "function") global.switchMapTab(legacyTabs[feature]);
+          }, 0);
+        }
+      });
+    }
     buildPanels();
     bindShell();
     sizeShell();
@@ -1517,6 +1825,24 @@
     else selectTab(S.activeTab, true);
     if (moreTool && typeof NS.openMoreTool === "function") NS.openMoreTool(moreTool);
   }
+
+  // A deliberate sidebar entry returns to the number form. Leave explicit
+  // deep links and browser history alone, and reuse the existing Leaflet map.
+  var mapEntry = document.getElementById("navItemMap");
+  if (mapEntry) mapEntry.addEventListener("click", function () {
+    if (!S.initialized || !document.querySelector("#viewMapV4.active")) return;
+    selectTab("phone", true);
+    var number = document.querySelector('#v4Panel-phone [data-mob-sub="number"]');
+    if (number && number.getAttribute("aria-selected") !== "true") number.click();
+    setInspector(true);
+    var rail = document.getElementById("v4FeatureRail");
+    if (rail && !rail.hidden) document.getElementById("v4NetworkTools").click();
+    var url = new URL(location.href);
+    if (url.searchParams.has("mapTab")) {
+      url.searchParams.delete("mapTab");
+      history.replaceState(history.state, "", url.toString());
+    }
+  });
 
   NS.init = init;
   global.initMapV4 = init;
