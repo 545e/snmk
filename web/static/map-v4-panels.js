@@ -1,6 +1,6 @@
 /* SNMK V4 MAP inspectors. Primary navigation: Mobile Number, Email,
    My Location, Wi-Fi & ISP, Shared Location, Network Geolocation,
-   File Forensics and More Tools (Threat Intel, Evidence and launchers). */
+   Traffic Flows, File Forensics and More Tools (Threat Intel, Evidence and launchers). */
 (function (NS) {
   "use strict";
 
@@ -11,7 +11,7 @@
   var badge = U.stateBadge;
   var kv = U.kv;
   var PANELS = (NS.panels = NS.panels || {});
-  NS.panelOrder = ["phone", "email", "location", "wifi", "shared", "network", "file", "more"];
+  NS.panelOrder = ["phone", "email", "location", "wifi", "shared", "network", "flows", "file", "more"];
 
   function saveSessionNote(parsed, note) {
     S.notes = Array.isArray(S.notes) ? S.notes : [];
@@ -1282,11 +1282,13 @@
           var bList = res.breaches || [];
           var pr = res.priority || {};
           var html = '<div class="v4-card"><b>Breach Check: ' + esc(res.status) + '</b>' +
+            (res.masked_email ? '<div class="v4-note" style="margin-top:4px">Email: ' + esc(res.masked_email) + "</div>" : "") +
             (res.message ? '<div class="v4-note" style="margin-top:4px">' + esc(res.message) + "</div>" : "") +
             (pr.priority ? '<div style="margin-top:6px">Priority: <span class="v45-fresh-pill ' + (pr.priority === "URGENT" || pr.priority === "HIGH" ? "revoked" : "") + '">' + esc(pr.priority) + "</span></div>" : "") +
             (bList.length ? bList.map(function (b) {
-              return '<div class="v45-device-item" style="display:block;margin-top:6px"><b>' + esc(b.title) + '</b> (' + esc(b.breach_date || "date unknown") + ')<br>' +
-                '<span class="v4-note">' + esc((b.data_classes || []).join(", ")) + '</span></div>';
+              return '<div class="v45-device-item" style="display:block;margin-top:6px"><b>' + esc(b.name || b.title || "Unknown breach") + '</b><br>' +
+                '<span class="v4-note">Breach date: ' + esc(b.breach_date || "unknown") + ' · Added: ' + esc(b.added_date || "unknown") + ' · Modified: ' + esc(b.modified_date || "unknown") + '</span><br>' +
+                '<span class="v4-note">Exposed data: ' + esc((b.data_classes || []).join(", ") || "not reported") + '</span></div>';
             }).join("") : "") + "</div>";
           setHtml(root, "#v45EmailBreachOut", html);
         } catch (err) {
@@ -1474,6 +1476,7 @@
         '<h2>File Forensics</h2><p class="v4-lead">One intake for images, media, documents, archives, email, logs, APK, executables and other files.</p>' +
         '<div class="v4-row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">' +
         '<button type="button" class="v4-btn" id="v45ForenPluginsBtn">Plugins Status</button>' +
+        '<button type="button" class="v4-btn ghost" id="v45ForenJimplBtn" title="Open Jimpl manually; SNMK never uploads evidence automatically">Open in Jimpl (manual)</button>' +
         '<button type="button" class="v4-btn" id="v45ForenDeepBtn" disabled title="Runs read-only hashes, signature, entropy, damaged check, secret-masked strings, archive/doc checks, and ExifTool">Deep Scan (V4.5)</button>' +
         '<button type="button" class="v4-btn ghost" id="v45ForenFullBtn">Open Full Workspace</button>' +
         '</div>' +
@@ -1497,6 +1500,13 @@
       var currentJob = null;
       var results = {};
       var deepBtn = el(root, "#v45ForenDeepBtn");
+      var jimplBtn = el(root, "#v45ForenJimplBtn");
+
+      if (jimplBtn) jimplBtn.onclick = function () {
+        var message = "Jimpl is an external/manual EXIF viewer. SNMK will not upload the selected evidence automatically. Continue to Jimpl?";
+        if (!window.confirm(message)) return;
+        window.open("https://jimpl.com/", "_blank", "noopener,noreferrer");
+      };
 
       if (deepBtn) deepBtn.onclick = async function () {
         if (!picked) return;
@@ -2385,7 +2395,84 @@
   };
 
   // -------------------------------------------------------------------------
-  // 11. Network Geolocation (website record + IP classification)
+  // 11. Traffic Flows (authorized live capture / PCAP conversations)
+  // -------------------------------------------------------------------------
+  PANELS.flows = {
+    title: "Traffic Flows",
+    footer: "Authorized capture conversations only. No synthetic rows are displayed.",
+    render: function () {
+      return (
+        '<div class="v4-flow-panel">' +
+        '<div class="v4-row" style="justify-content:space-between;align-items:flex-start;gap:8px">' +
+        '<div><h2>Traffic Flows</h2><p class="v4-lead">Observed conversations from the authorized packet-capture service or imported PCAP.</p></div>' +
+        '<button type="button" class="v4-btn" id="v4FlowsRefresh">Refresh</button></div>' +
+        '<div class="v4-note" id="v4FlowsStatus" role="status" aria-live="polite">No capture queried yet.</div>' +
+        '<div class="v4-flow-table-wrap"><table class="v4-flow-table"><thead><tr>' +
+        '<th scope="col">Source Endpoint</th><th scope="col">Destination Endpoint</th><th scope="col">Protocol</th>' +
+        '<th scope="col">Packets (Tx/Rx)</th><th scope="col">Volume (Tx/Rx)</th><th scope="col">First Seen</th>' +
+        '<th scope="col">Last Seen</th><th scope="col">State</th></tr></thead>' +
+        '<tbody id="v4FlowsTableBody"><tr><td colspan="8" class="v4-flow-empty">No active conversations recorded. Start an authorized capture or import a PCAP.</td></tr></tbody>' +
+        '</table></div>' +
+        '<p class="v4-note">Endpoints and timestamps are shown exactly as returned by the capture service. This view does not infer device identity or physical location.</p>' +
+        '</div>'
+      );
+    },
+    bind: function (root) {
+      var tbody = el(root, "#v4FlowsTableBody");
+      var status = el(root, "#v4FlowsStatus");
+      var refresh = el(root, "#v4FlowsRefresh");
+      function bytes(value) {
+        var n = Number(value);
+        if (!isFinite(n) || n < 0) return "—";
+        if (n < 1024) return Math.round(n) + " B";
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+        if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MB";
+        return (n / (1024 * 1024 * 1024)).toFixed(1) + " GB";
+      }
+      function endpoint(ip, port) {
+        var address = ip === undefined || ip === null || ip === "" ? "—" : String(ip);
+        return port === undefined || port === null || port === "" ? address : address + ":" + port;
+      }
+      function draw(flows) {
+        if (!Array.isArray(flows) || !flows.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="v4-flow-empty">No active conversations recorded. Start an authorized capture or import a PCAP.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = flows.map(function (flow) {
+          var state = String(flow.state || "unknown").toLowerCase();
+          return '<tr>' +
+            '<td class="v4-mono">' + esc(endpoint(flow.source_ip, flow.source_port)) + '</td>' +
+            '<td class="v4-mono">' + esc(endpoint(flow.destination_ip, flow.destination_port)) + '</td>' +
+            '<td>' + esc(flow.protocol || "—") + '</td>' +
+            '<td>' + esc((flow.packets_sent ?? 0) + " / " + (flow.packets_received ?? 0)) + '</td>' +
+            '<td>' + esc(bytes(flow.bytes_sent) + " / " + bytes(flow.bytes_received)) + '</td>' +
+            '<td class="v4-mono">' + esc(flow.first_seen || "—") + '</td>' +
+            '<td class="v4-mono">' + esc(flow.last_seen || "—") + '</td>' +
+            '<td>' + badge(state) + '</td></tr>';
+        }).join("");
+      }
+      async function load() {
+        busy(refresh, true);
+        status.textContent = "Reading authorized capture flows…";
+        try {
+          var data = await api("/api/network/flows");
+          var flows = Array.isArray(data.flows) ? data.flows : [];
+          draw(flows);
+          status.textContent = flows.length ? (flows.length + " observed conversation" + (flows.length === 1 ? "" : "s") + " returned.") : "Capture service returned no conversations.";
+        } catch (error) {
+          tbody.innerHTML = '<tr><td colspan="8" class="v4-flow-empty">Traffic flow data is unavailable. Start an authorized capture or import a PCAP, then refresh.</td></tr>';
+          showError(root, "#v4FlowsStatus", error);
+        } finally {
+          busy(refresh, false);
+        }
+      }
+      refresh.onclick = load;
+      load();
+    },
+  };
+
+  // -------------------------------------------------------------------------
+  // 12. Network Geolocation (website record + IP classification)
   // -------------------------------------------------------------------------
   PANELS.network = {
     title: "Network Geolocation",
