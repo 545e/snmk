@@ -31,6 +31,20 @@ This document defines the mandatory preservation baseline for SNMK VAPT and MAP 
 | `file` | File & metadata forensics (hashes, signature, EXIF, damaged check) | `forensics_router`, `metadata_router`, `POST /api/map/files` | Preserve original evidence; produce separate sanitized copies |
 | `more` | Offline distance/bearing, hash reputation, case evidence & exports | `POST /api/map/reputation/hash`, `/api/cases/{case_id}/*` | Offline-capable utilities; explicit evidence custody |
 
+## 3. MAP V5 — Secure Geographic Investigation & Mobile Intelligence
+
+MAP V5 is an additive workspace mounted at `/api/map/v5/*` alongside MAP V4. It is
+protected by a server-side passcode and does not modify or replace MAP V4.
+
+| Feature | Purpose | Frontend Component | Backend API | Status |
+|---|---|---|---|---|
+| MAP V5 access control | Passcode setup/unlock/lock, sessions, lockout | `web/static/map-v5.js` (lock screen) | `POST /api/map/v5/access/{setup,unlock,lock,change-pin,revoke}`, `GET /api/map/v5/access/status` | Implemented |
+| Mobile number intelligence | Local E.164 validation, masked metadata | `web/static/map-v5.js` (#number panel) | `POST /api/map/v5/mobile/analyze` | Implemented |
+| Authorized contacts | First-party consented profiles, phones, addresses, consent | `web/static/map-v5.js` (#contacts panel) | `GET/POST/PATCH/DELETE /api/map/v5/contacts/*` | Implemented |
+| Device & shared GPS | Consented device location, voluntary shares | `web/static/map-v5.js` (#gps panel) | `POST /api/map/v5/location/share`, `GET/DELETE /api/map/v5/location/shared/*` | Implemented |
+| Provider health | Provider registry & status | `web/static/map-v5.js` | `GET /api/map/v5/providers`, `GET /api/map/v5/providers/status`, `POST /api/map/v5/providers/{id}/test` | Implemented |
+| Cases / Evidence / Reports | Investigation cases, evidence drafts, redacted reports | `web/static/map-v5.js` | `POST/GET /api/map/v5/cases/*`, `/api/map/v5/evidence/*`, `/api/map/v5/reports/*` | Implemented |
+
 ## 3. Dependency & Build Preservation
 
 - **Image & PDF stack:** `pyvips[binary]>=3.2.0`, `piexif==1.1.3`, `typst>=0.15.2,<0.16`, `pypdf>=6.0`, `qrcode>=8.2,<9`.

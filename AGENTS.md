@@ -7,9 +7,11 @@ All coding agents and contributors MUST review this file and the documents below
 1. [docs/FEATURE_PRESERVATION.md](docs/FEATURE_PRESERVATION.md)
 2. [config/feature_inventory.json](config/feature_inventory.json)
 3. [docs/MAP_V4_ARCHITECTURE.md](docs/MAP_V4_ARCHITECTURE.md)
-4. [docs/UI_FEATURE_INVENTORY.md](docs/UI_FEATURE_INVENTORY.md)
-5. [docs/API_COMPATIBILITY.md](docs/API_COMPATIBILITY.md)
-6. [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md)
+4. [docs/MAP_V5_ARCHITECTURE.md](docs/MAP_V5_ARCHITECTURE.md)
+5. [docs/MAP_ACCESS_CONTROL.md](docs/MAP_ACCESS_CONTROL.md)
+6. [docs/UI_FEATURE_INVENTORY.md](docs/UI_FEATURE_INVENTORY.md)
+7. [docs/API_COMPATIBILITY.md](docs/API_COMPATIBILITY.md)
+8. [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md)
 
 ## Required Agent Workflow
 
@@ -35,7 +37,12 @@ All coding agents and contributors MUST review this file and the documents below
    - Keep Mobile Number first and preserve the V4 panel order: `NS.panelOrder = ["phone", "email", "location", "wifi", "shared", "network", "flows", "file", "more"]`.
    - Keep the interactive map as the primary visual element, with zoom, fullscreen, recenter, coordinate copy, offline fallback, and evidence draft controls.
    - Never fabricate precise GPS coordinates from a phone number; actual device location sharing requires explicit user consent.
-4. **Preserve Email Security (`core/email_security/service.py`, `web/email_security_api.py`)**:
+4. **Preserve MAP V5 (`web/map_v5_api.py`, `web/static/map-v5.js`, `web/static/map-v5.css`)**:
+   - MAP V5 is an additive, secure workspace mounted alongside V4 at `/api/map/v5/*`; it does not replace V4.
+   - Never hardcode or commit the MAP passcode; it is salted-hashed server-side only.
+   - Never weaken the MAP unlock session, lockout, or rate-limit controls.
+   - Keep personal records permission-controlled; require consent for GPS.
+5. **Preserve Email Security (`core/email_security/service.py`, `web/email_security_api.py`)**:
    - Maintain `/api/email-security/*` routes and `/api/v1/email/*` compatibility.
    - Never expose raw exception tracebacks (`str(exc)`) or sensitive credentials in API responses.
    - Never run live external breach lookups in automated unit tests; use mocked `httpx` clients.
