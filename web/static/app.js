@@ -210,11 +210,16 @@ function selectProfile(profile, el) {
 }
 
 function toggleAdvancedOptions() {
-    const el = document.getElementById('advancedOptionsTray');
+    const el = document.getElementById('advancedOptions') || document.getElementById('advancedOptionsTray');
+    const arrow = document.getElementById('advArrow');
     const chevron = document.getElementById('advOptionsChevron');
     if (!el) return;
     const isHidden = el.style.display === 'none' || !el.style.display;
-    el.style.display = isHidden ? 'block' : 'none';
+    const openDisplay = el.id === 'advancedOptions' ? 'grid' : 'block';
+    el.style.display = isHidden ? openDisplay : 'none';
+    if (arrow) {
+        arrow.textContent = isHidden ? '▲' : '▼';
+    }
     if (chevron) {
         chevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
     }
@@ -12936,8 +12941,35 @@ async function loadToolsHealth() {
     const grid = document.getElementById("toolHealthGrid");
     if (!grid) return;
     try {
-        const res = await apiFetch("/api/health/diagnostics");
+        const res = await apiFetch("/api/tools/health");
         if (res.ok) {
+            const data = await res.json();
+            const tools = Array.isArray(data.tools) ? data.tools : [];
+            if (tools.length > 0) {
+                const pills = tools.slice(0, 8).map(t => {
+                    const st = String(t.status || 'UNKNOWN').toUpperCase();
+                    const pill = document.createElement('div');
+                    const isHealthy = st === 'HEALTHY';
+                    const isDegraded = st === 'DEGRADED' || st === 'CHECKING';
+                    pill.className = 'tool-health-pill ' + (isHealthy ? 'healthy' : isDegraded ? 'standalone' : 'unavailable');
+                    pill.title = `${t.display_name || t.name || t.tool_id}: ${st}`;
+                    const nameSpan = document.createElement('span');
+                    nameSpan.textContent = t.display_name || t.name || t.tool_id;
+                    const dot = document.createElement('span');
+                    dot.className = 'dot';
+                    pill.appendChild(nameSpan);
+                    pill.appendChild(dot);
+                    return pill;
+                });
+                grid.replaceChildren(...pills);
+                if (data.summary && typeof updateToolHealthIndicators === 'function') {
+                    updateToolHealthIndicators(data.summary);
+                }
+                return;
+            }
+        }
+        const diagRes = await apiFetch("/api/health/diagnostics");
+        if (diagRes.ok) {
             const tools = [
                 { name: "Amass Engine", status: "HEALTHY" },
                 { name: "GhostJS AST", status: "HEALTHY" },
@@ -14439,17 +14471,18 @@ async function runSyntheticCyberTests(profile) {
             body: JSON.stringify({ profile: profile || 'comprehensive', target_url: target })
         });
         const data = await res.json();
+        const run = data.run || data;
 
         if (container && data.results) {
             container.innerHTML = `
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
                     <div>
-                        <strong style="font-size: 15px; color: var(--text-title);">${escapeHtml(data.title)}</strong>
-                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Execution ID: ${data.id} • Target: ${data.target_url}</div>
+                        <strong style="font-size: 15px; color: var(--text-title);">${escapeHtml(run.title || 'Cyber Test Execution')}</strong>
+                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Execution ID: ${escapeHtml(run.id || '')} • Target: ${escapeHtml(run.target_url || target)}</div>
                     </div>
                     <div style="display: flex; gap: 8px;">
-                        <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 800; padding: 4px 10px; border-radius: 6px;">${data.passed_count} PASSED</span>
-                        <span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; font-weight: 800; padding: 4px 10px; border-radius: 6px;">${data.failed_count} FAILED</span>
+                        <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 800; padding: 4px 10px; border-radius: 6px;">${run.passed_count ?? 0} PASSED</span>
+                        <span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; font-weight: 800; padding: 4px 10px; border-radius: 6px;">${run.failed_count ?? 0} FAILED</span>
                     </div>
                 </div>
                 <div class="table-responsive">
@@ -14465,16 +14498,19 @@ async function runSyntheticCyberTests(profile) {
                             </tr>
                         </thead>
                         <tbody>
-                            ${data.results.map(r => `
+                            ${data.results.map(r => {
+                                const passed = r.status === 'PASS' || r.status === 'PASSED';
+                                return `
                                 <tr>
                                     <td style="font-family: var(--mono); font-size: 11.5px; color: var(--brand);">${escapeHtml(r.test_id)}</td>
                                     <td><span style="font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: rgba(99, 102, 241, 0.1); color: var(--brand); font-family: var(--mono);">${escapeHtml(r.category)}</span></td>
-                                    <td style="font-size: 12.5px; font-weight: 600; color: var(--text-title);">${escapeHtml(r.name)}</td>
-                                    <td><span class="badge" style="background: ${r.status === 'PASS' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)'}; color: ${r.status === 'PASS' ? '#10b981' : '#ef4444'}; font-weight: 700;">${escapeHtml(r.status)}</span></td>
-                                    <td style="font-family: var(--mono); font-size: 11.5px;">${r.duration_seconds}s</td>
+                                    <td style="font-size: 12.5px; font-weight: 600; color: var(--text-title);">${escapeHtml(r.test_name || r.name || '')}</td>
+                                    <td><span class="badge" style="background: ${passed ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)'}; color: ${passed ? '#10b981' : '#ef4444'}; font-weight: 700;">${escapeHtml(r.status)}</span></td>
+                                    <td style="font-family: var(--mono); font-size: 11.5px;">${r.duration_seconds ?? 0}s</td>
                                     <td style="font-size: 11.5px; color: var(--text-muted); font-family: var(--mono);">${escapeHtml(r.evidence || 'None')}</td>
                                 </tr>
-                            `).join('')}
+                            `;
+                            }).join('')}
                         </tbody>
                     </table>
                 </div>
