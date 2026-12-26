@@ -7636,14 +7636,33 @@ app.include_router(location_router)
 # phone/email workspace endpoints; it does not replace them.
 from web.map_v4_api import case_router as v4_case_router, map_router as v4_map_router
 
+from web import map_access, map_profiles
+
+app.middleware("http")(map_access.gate)
+app.include_router(map_access.router)
+app.include_router(map_profiles.router)
+
 app.include_router(v4_map_router)
 app.include_router(v4_case_router)
 
 # SNMK MAP V5 + Mobile Intelligence workspace. Secure passcode-protected
 # geographic investigation and authorized contact workspace. Extends the
 # existing V4 MAP; it does not replace it.
+from fastapi import APIRouter as _APIRouter
 from web.map_v5_api import map_v5_router as v5_map_router
 
+_existing_v5_keys = {
+    (m, getattr(r, "path", None))
+    for r in (list(map_access.router.routes) + list(map_profiles.router.routes))
+    for m in (getattr(r, "methods", None) or ())
+}
+_deduped_v5 = _APIRouter()
+for _route in v5_map_router.routes:
+    _r_methods = getattr(_route, "methods", None) or ()
+    _r_path = getattr(_route, "path", None)
+    if not any((m, _r_path) in _existing_v5_keys for m in _r_methods):
+        _deduped_v5.routes.append(_route)
+v5_map_router = _deduped_v5
 app.include_router(v5_map_router)
 
 # Include Web Security Headers analysis and Clickjacking assessment (v1 API)
