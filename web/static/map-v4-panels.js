@@ -769,6 +769,7 @@
         '<h2>Mobile Intelligence</h2>' +
         '<div class="v45-subtabs" role="tablist" aria-label="Mobile intelligence modes">' +
         '<button type="button" class="v45-subtab is-active" role="tab" aria-selected="true" data-mob-sub="number">Number Intelligence</button>' +
+        '<button type="button" class="v45-subtab" role="tab" aria-selected="false" data-mob-sub="profile">Authorized Profile</button>' +
         '<button type="button" class="v45-subtab" role="tab" aria-selected="false" data-mob-sub="gps">My Device GPS</button>' +
         '<button type="button" class="v45-subtab" role="tab" aria-selected="false" data-mob-sub="shared">Shared Mobile GPS</button>' +
         '</div>' +
@@ -804,6 +805,7 @@
         '</div>' +
         '</details>' +
         '</div>' +
+        '<div data-mob-pane="profile" class="m5-profile" aria-live="polite" hidden></div>' +
         '<div data-mob-pane="gps" hidden>' +
         '<p class="v4-lead">Actual device-reported GPS coordinates with explicit browser permission — never derived from a phone number.</p>' +
         '<div class="v4-card">' +
@@ -924,6 +926,7 @@
       };
 
       // Sub-tab switcher inside Mobile Number
+      if (NS.bindProfiles) NS.bindProfiles(root);
       root.querySelectorAll("[data-mob-sub]").forEach(function (btn) {
         btn.onclick = function () {
           var target = btn.getAttribute("data-mob-sub");
@@ -1260,7 +1263,7 @@
           setHtml(root, "#v4PhoneOut",
             '<section class="v4-card v4-phone-summary" aria-label="Number format result">' +
             '<div class="v4-row"><strong>' + esc(d.masked || "Number format") + '</strong>' +
-            '<span class="v4-phone-status" data-valid="' + String(d.valid === true) + '">' + esc(status) + '</span></div>' +
+            '<span class="v4-phone-status" data-valid="' + String(d.valid === true) + '">' + esc(status) + '</span><small>Ownership unverified</small></div>' +
             kv([["Country", country || "Unknown"], ["Number type", d.kind || "Unknown"],
                 ["Original carrier", d.carrier || "Unavailable"], ["Possible time zones", zones || "Unavailable"]]) +
             (d.carrier ? '<small>Carrier may have changed since the number was issued.</small>' : '') +
