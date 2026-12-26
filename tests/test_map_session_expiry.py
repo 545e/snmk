@@ -13,11 +13,11 @@ import tempfile
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-REPO_ROOT = "E:\\SNMK"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _fresh_client(idle_minutes: int, max_minutes: int) -> TestClient:
-    tmp = tempfile.mktemp(suffix=".db")
+    _fd, tmp = tempfile.mkstemp(suffix=".db"); os.close(_fd)
     os.environ["SNMK_DB_PATH"] = tmp
     os.environ["SWA_AUTH_ENABLED"] = "false"
     os.environ["SNMK_MAP_LOCK_ENABLED"] = "true"
@@ -25,10 +25,12 @@ def _fresh_client(idle_minutes: int, max_minutes: int) -> TestClient:
     os.environ["SNMK_MAP_SESSION_MAX_MINUTES"] = str(max_minutes)
     os.environ["SNMK_MAP_MAX_FAILED_ATTEMPTS"] = "5"
     os.environ["SNMK_PHONE_DEFAULT_REGION"] = "IN"
-    for mod in ("web.map_v5_api", "core.database", "core.app_security"):
-        sys.modules.pop(mod, None)
+    sys.modules.pop("web.map_v5_api", None)
     sys.path.insert(0, REPO_ROOT)
     import web.map_v5_api as m  # noqa: WPS433
+    m.DB_PATH = tmp
+    m._SCHEMA_READY = False
+    m._MAP_CONFIG_CACHE = {}
 
     app = FastAPI()
     app.include_router(m.map_v5_router)
@@ -74,6 +76,7 @@ def test_idle_timeout_reflected() -> None:
 def test_expired_cookie_treated_as_locked() -> None:
     client = _fresh_client(idle_minutes=10, max_minutes=30)
     _setup_and_unlock(client)
+    client.cookies.clear()
     # A cookie that was never issued (or is bogus) must not unlock MAP.
     r = client.post("/api/map/v5/mobile/analyze",
                     json={"country": "IN", "number": "9999999901"},

@@ -53,3 +53,7 @@ All coding agents and contributors MUST review this file and the documents below
 6. **Verify Before Claiming Completion**:
    - Run `python -m pytest tests/test_feature_preservation.py -q` and relevant module tests before committing.
    - Never commit `.env` files, private databases, secrets, or unrequested screenshots.
+
+## Secure MAP
+
+Preserve server-side MAP authorization and the Android secure MAP entry. Follow docs/MAP_V5.md and run tests/test_map_v5_access.py alongside feature preservation tests. Never commit credentials or contact data.
