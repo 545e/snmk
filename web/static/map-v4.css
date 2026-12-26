@@ -1827,3 +1827,50 @@
   .v4-feature-rail { padding: 0 8px; }
   .v4-feature-btn { padding-inline: 9px; }
 }
+
+/* MAP V5: scoped to the existing workspace. */
+#viewMapV4 .m5-lock {
+  display:grid;place-items:center;min-height:calc(100dvh - 100px);
+  background:radial-gradient(ellipse at top,#102a48,#061427 67%);color:#f1f5f9;
+}
+#viewMapV4 .m5-lock form, #viewMapV4 .m5-change {
+  background:#0a1c33;color:#f1f5f9;border:1px solid #294765;
+  border-radius:18px;text-align:center;padding:32px;width:min(94%,390px);box-sizing:border-box;
+}
+#viewMapV4 .m5-lock strong {display:block;font-size:22px}
+#viewMapV4 .m5-lock :is(span,svg,summary){color:#00d9ff}
+#viewMapV4 .m5-lock svg {margin:32px auto 8px}
+#viewMapV4 .m5-lock h2 {font-size:22px;margin:8px 0 28px}
+#viewMapV4 .m5-lock p {color:#ffb7ba;min-height:18px}
+#viewMapV4 .m5-lock summary {cursor:pointer;margin:18px 0}
+#viewMapV4 :is(.m5-lock,.m5-change) :is(input,button) {
+  display:block;width:100%;min-height:48px;border-radius:9px;margin:12px 0;
+  border:1px solid #66809d;background:#09192e;color:white;font-size:16px;box-sizing:border-box;
+}
+#viewMapV4 .m5-lock input {letter-spacing:.45em;text-align:center;font-size:24px}
+#viewMapV4 .m5-lock button {cursor:pointer;font-weight:700}
+#viewMapV4 .m5-lock .m5-primary,#viewMapV4 #m5Lock,#viewMapV4 #v4PhoneGo,
+#viewMapV4 .m5-profile .primary,#viewMapV4 .v45-subtab.is-active {
+  background:#00d9ff;color:#031427;border-color:transparent;font-weight:700;
+}
+#viewMapV4 .m5-change::backdrop {background:#030b18db}
+#viewMapV4 .v4-map-shell {--inspector:clamp(340px,34%,500px)}
+#viewMapV4 .v45-subtabs {display:flex;flex-wrap:wrap;gap:4px}
+#viewMapV4 .v45-subtab {flex:1 1 42%;min-height:38px;white-space:normal}
+#viewMapV4 .m5-profile {padding:12px 0}
+#viewMapV4 .m5-profile :is(button,input:not([type=checkbox])) {width:100%;margin:6px 0;min-height:40px}
+#viewMapV4 .m5-profile label {display:block;margin-top:8px}
+#viewMapV4 .m5-profile dd {overflow-wrap:anywhere}
+#viewMapV4 :is(button,input,summary):focus-visible {outline:3px solid #429aff;outline-offset:2px}
+@media(max-width:900px){
+  #viewMapV4 .m5-lock {min-height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  #viewMapV4 .m5-lock form {background:transparent;border:0;padding:20px}
+  #viewMapV4 .v4-head-actions {display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;gap:6px}
+  #viewMapV4 .v4-head-actions > * {flex-shrink:0}
+  #viewMapV4 .v4-workspace-head {gap:6px;min-height:fit-content}
+  #viewMapV4 .v4-inspector:not(.collapsed):not(.expanded){height:54%}
+  #viewMapV4 .v45-subtab {min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+  #viewMapV4 * {transition:none!important;animation:none!important}
+}

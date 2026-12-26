@@ -7,7 +7,6 @@
   "use strict";
 
   const API_BASE = "/api/map/v5";
-  const LOCK_COOKIE_NAME = "snmk_map_session";
   const DEFAULT_REGION = "IN";
 
   // ------------------------------------------------------------------ DOM refs
@@ -39,7 +38,6 @@
   const inspectorExpand = $("mv5-inspector-expand");
   const tabs = document.querySelectorAll(".mv5-inspector-tab");
   const panels = document.querySelectorAll(".mv5-panel");
-  const inspectorActions = $("mv5-inspector-actions");
 
   // Number tab
   const countrySelect = $("mv5-country-select");
@@ -126,7 +124,7 @@
         showWorkspace(false);
         return;
       }
-      const data = await res.json();
+      await res.json();
       state.setupRequired = data.setup_required === true;
       state.unlocked = data.map_unlocked === true;
       state.expiresAt = data.expiresAt;
@@ -174,7 +172,6 @@
 
     lockPasscode.addEventListener("input", () => {
       lockError.classList.remove("show");
-      // Auto-format digits only
       let v = lockPasscode.value.replace(/\D/g, "");
       if (v.length > 16) v = v.slice(0, 16);
       lockPasscode.value = v;
@@ -215,7 +212,7 @@
         credentials: "same-origin",
         body: JSON.stringify({ passcode }),
       });
-      const data = await res.json();
+      await res.json();
       if (res.ok) {
         state.unlocked = true;
         state.expiresAt = data.expiresAt;
@@ -240,7 +237,7 @@
         headers: { "Content-Type": "application/json", "X-Requested-With": "SNMK" },
         credentials: "same-origin",
       });
-      const data = await res.json();
+      await res.json();
       if (res.ok) {
         state.unlocked = false;
         state.expiresAt = null;
@@ -249,7 +246,6 @@
       }
     } catch (err) {
       console.error("Lock failed", err);
-      // Local lock regardless
       state.unlocked = false;
       clearSensitiveData();
       showWorkspace(false);
@@ -285,12 +281,29 @@
       }
     });
 
-    // Visibility change: lock when tab/window hidden (protection)
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && state.unlocked) {
-        // Mark idle; server-side idle timeout still governs expiry.
         localStorage.setItem("snmk_map_idle_at", String(Date.now()));
+        // Remote integration: lock MAP when a coarse-pointer (mobile) device
+        // hides the tab, protecting against background exposure.
+        if (window.matchMedia("(pointer:coarse)").matches) {
+          handleLock();
+        }
       }
+    });
+
+    // Remote integration: keepalive lock on page hide so the MAP session is
+    // revoked server-side even if the tab is closed without an explicit lock.
+    window.addEventListener("pagehide", () => {
+      if (!state.unlocked) return;
+      mapDiv.style.display = "none";
+      fetch(`${API_BASE}/access/lock`, {
+        method: "POST",
+        keepalive: true,
+        headers: { "X-Requested-With": "SNMK" },
+      }).catch(() => {});
+      state.unlocked = false;
+      showWorkspace(false);
     });
   }
 
@@ -306,7 +319,6 @@
     if (state.map) {
       mapDiv.style.display = "none";
     }
-    // Sync lock across tabs
     try { localStorage.setItem("snmk_map_locked", "1"); } catch (e) {}
   }
 
@@ -316,7 +328,6 @@
 
   // ------------------------------------------------------------------ Phone input
   function bindPhoneInput() {
-    // Populate country selector
     countrySelect.innerHTML = "";
     COUNTRIES.forEach((c) => {
       const o = document.createElement("option");
@@ -405,7 +416,7 @@
         credentials: "same-origin",
         body: JSON.stringify({ country, number }),
       });
-      const data = await res.json();
+      await res.json();
       if (res.ok && data.success) {
         renderNumberResult(data);
       } else {
@@ -442,7 +453,6 @@
     numberHint.innerHTML = `<strong>Limitations:</strong> ${escapeHtml(d.limitation || "")}`;
     numberHint.style.display = "block";
 
-    // Copy button
     copyBtn.style.display = "inline-block";
   }
 
@@ -603,7 +613,7 @@
     }
     if (state.map) return;
     state.map = L.map("mv5-map", {
-      center: [20.5937, 78.9629], // India center
+      center: [20.5937, 78.9629],
       zoom: 5,
       zoomControl: false,
       attributionControl: true,
@@ -616,7 +626,6 @@
 
     L.control.zoom({ position: "topright" }).addTo(state.map);
 
-    // Recenter on resize
     state.map.on("resize", () => state.map.invalidateSize());
 
     window.addEventListener("resize", () => {
@@ -665,7 +674,7 @@
         credentials: "same-origin",
       });
       if (!res.ok) return;
-      const data = await res.json();
+      await res.json();
       const total = data.total || 0;
       const healthy = data.healthy || 0;
       providerStatus.textContent = `Providers: ${healthy}/${total} healthy`;
@@ -760,17 +769,14 @@
       .replace(/'/g, "&#39;");
   }
 
-  // Expose globally for navToView integration
   window.initMapV5 = function () {
     if (workspace.style.display === "flex" || lockScreen.style.display === "flex") {
-      // Already initialized / showing
       if (state.map) state.map.invalidateSize();
       return;
     }
     renderLockScreen();
   };
 
-  // Start once DOM is ready
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
   } else {

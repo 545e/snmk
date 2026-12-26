@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-REPO_ROOT = Path("E:\\SNMK")
+REPO_ROOT = Path(__file__).resolve().parent.parent
 INDEX_HTML = REPO_ROOT / "web" / "static" / "index.html"
 APP_JS = REPO_ROOT / "web" / "static" / "app.js"
 

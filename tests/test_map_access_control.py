@@ -9,32 +9,46 @@ never leaks between tests and no real/developer database is touched.
 
 from __future__ import annotations
 
-import importlib
 import os
 import sys
 import tempfile
-from typing import Callable
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-REPO_ROOT = "E:\\SNMK"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+@pytest.fixture(autouse=True)
+def _restore_env_and_modules():
+    saved_env = os.environ.copy()
+    saved_mods = {m: sys.modules.get(m) for m in ("web.map_v5_api",)}
+    yield
+    os.environ.clear()
+    os.environ.update(saved_env)
+    for m, orig in saved_mods.items():
+        if orig is None:
+            sys.modules.pop(m, None)
+        else:
+            sys.modules[m] = orig
 
 
 def _fresh_client() -> TestClient:
     """Create a TestClient backed by a fresh temp database."""
-    tmp = tempfile.mktemp(suffix=".db")
+    _fd, tmp = tempfile.mkstemp(suffix=".db"); os.close(_fd)
     os.environ["SNMK_DB_PATH"] = tmp
     os.environ["SWA_AUTH_ENABLED"] = "false"
     os.environ["SNMK_MAP_LOCK_ENABLED"] = "true"
     os.environ["SNMK_MAP_MAX_FAILED_ATTEMPTS"] = "3"
     os.environ["SNMK_MAP_LOCKOUT_MINUTES"] = "15"
     os.environ["SNMK_PHONE_DEFAULT_REGION"] = "IN"
-    for mod in ("web.map_v5_api", "core.database", "core.app_security"):
-        sys.modules.pop(mod, None)
+    sys.modules.pop("web.map_v5_api", None)
     sys.path.insert(0, REPO_ROOT)
     import web.map_v5_api as m  # noqa: WPS433
+    m.DB_PATH = tmp
+    m._SCHEMA_READY = False
+    m._MAP_CONFIG_CACHE = {}
 
     app = FastAPI()
     app.include_router(m.map_v5_router)
