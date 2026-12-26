@@ -779,22 +779,26 @@
         }
         var radius = formatAccuracy(c.accuracy);
         if (c.accuracy > 1000) {
-          locationMessage("Estimate too broad (" + radius + "). No pin placed. Retry or enter coordinates.");
+          locationMessage("LOW ACCURACY — EXACT POSITION UNAVAILABLE (" + radius + "). No pin placed. Retry or use Shared Mobile GPS.");
           return;
         }
+        var accLabel = c.accuracy <= 20 ? "High accuracy"
+          : c.accuracy <= 100 ? "Good accuracy"
+          : c.accuracy <= 500 ? "Moderate accuracy"
+          : "Low accuracy";
         var point = [c.latitude, c.longitude];
         var observed = new Date(position.timestamp).toISOString();
-        var marker = addMarker("my_location", point, "Device estimate", c.accuracy, {
+        var marker = addMarker("my_location", point, "Device location (Browser Geolocation)", c.accuracy, {
           marker_id: deviceId,
           observed_at: observed,
-          source_type: "browser_geolocation",
-          source_provider: "Browser Geolocation API",
-          geographic_precision: "Approximate device area",
+          source_type: "DEVICE_GEOLOCATION",
+          source_provider: "Browser Geolocation API (OS/Wi-Fi/GPS)",
+          geographic_precision: accLabel,
           verification_status: "Browser-reported estimate",
-          confidence_description: "Reported radius " + radius,
+          confidence_description: accLabel + " (" + radius + ")",
           inspector_tab: "location",
           layer_key: "my_location",
-          limitations: "One-time estimate. Actual location may differ."
+          limitations: "Browser geolocation may use GPS, Wi-Fi, cellular, or OS location services. Actual location may differ."
         });
         if (!marker) return locationMessage("Map unavailable. Retry when ready.");
         selectMarker(deviceId, false);

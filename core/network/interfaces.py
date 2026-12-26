@@ -6,6 +6,8 @@ default gateways, DNS servers, and capture driver capabilities across Windows, L
 
 from __future__ import annotations
 
+import datetime
+import hashlib
 import ipaddress
 import logging
 import os
@@ -15,6 +17,7 @@ import socket
 import subprocess
 import sys
 import time
+from typing import Any
 
 import psutil
 
@@ -27,7 +30,31 @@ logger = logging.getLogger("snmk.map.interfaces")
 # Mutable cache container: updating entries avoids reassigning a module global,
 # which static analysers flag as an unused global variable.
 _network_cache: dict[str, object] = {"at": 0.0, "info": None}
-_NETWORK_CACHE_TTL_SEC: float = 60.0
+_NETWORK_CACHE_TTL_SEC: float = 10.0
+
+_VIRTUAL_KEYWORDS = (
+    "loopback", "npcap", "virtualbox", "host-only", "vmware", "vmnet",
+    "hyper-v", "vethernet", "docker", "wsl", "br-", "veth", "virtual",
+)
+_VPN_KEYWORDS = (
+    "wireguard", "wg", "openvpn", "tap", "tun", "tailscale", "zerotier",
+    "anyconnect", "globalprotect", "fortinet", "mullvad", "nordlynx",
+    "protonvpn", "ikev2", "vpn", "tunnel", "ppp",
+)
+
+
+def _classify_adapter(iface_name: str, description: str = "") -> tuple[str, bool, bool]:
+    """Classify an adapter as (interface_type, is_virtual, is_vpn) using name and description."""
+    combined = f"{iface_name} {description}".lower()
+    if "loopback" in combined:
+        return "Loopback", True, False
+    if any(k in combined for k in _VPN_KEYWORDS):
+        return "VPN / Tunnel", True, True
+    if any(k in combined for k in _VIRTUAL_KEYWORDS):
+        return "Virtual / Hypervisor", True, False
+    if any(k in combined for k in ("wi-fi", "wlan", "wireless", "802.11")):
+        return "Wi-Fi", False, False
+    return "Ethernet", False, False
 
 
 def check_capture_drivers() -> tuple[bool, str]:
@@ -64,95 +91,195 @@ def check_capture_drivers() -> tuple[bool, str]:
     return driver_installed, driver_type
 
 
+def _probe_windows_routing_and_adapters() -> dict[str, Any]:
+    """Fast (<150ms) read-only Windows routing, interface metric, and active-interface DNS probe via netsh/route."""
+    gateway_ip: str | None = None
+    preferred_src: str | None = None
+    route_metric: int | None = None
+    active_alias: str | None = None
+    active_if_index: int | None = None
+    interface_metric: int | None = None
+    dns_servers: list[str] = []
+    adapters: list[dict[str, Any]] = []
+    metrics: list[dict[str, Any]] = []
+
+    try:
+        proc = subprocess.run(["route", "print", "0.0.0.0"], capture_output=True, text=True, timeout=2)  # nosec B104
+        best_metric = 10**9
+        for line in proc.stdout.splitlines():
+            parts = line.strip().split()
+            if len(parts) >= 5 and parts[0] == "0.0.0.0" and parts[1] == "0.0.0.0":  # nosec B104
+                try:
+                    m = int(parts[4])
+                except ValueError:
+                    m = 9999
+                if m < best_metric:
+                    best_metric = m
+                    gateway_ip = parts[2]
+                    preferred_src = parts[3]
+                    route_metric = m
+    except Exception as e:
+        logger.debug(f"route print failed: {safe_log_text(e)}")
+
+    if_by_name: dict[str, dict[str, Any]] = {}
+    try:
+        proc = subprocess.run(["netsh", "interface", "ipv4", "show", "interfaces"], capture_output=True, text=True, timeout=2)
+        for line in proc.stdout.splitlines():
+            m = re.match(r"^\s*(\d+)\s+(\d+)\s+\d+\s+(\S+)\s+(.+?)\s*$", line)
+            if m:
+                idx = int(m.group(1))
+                met = int(m.group(2))
+                state = m.group(3)
+                name = m.group(4).strip()
+                if_by_name[name] = {"ifIndex": idx, "Name": name, "Status": "Up" if state.lower() == "connected" else "Disconnected", "InterfaceDescription": name}
+                adapters.append(if_by_name[name])
+                metrics.append({"ifIndex": idx, "InterfaceMetric": met})
+    except Exception as e:
+        logger.debug(f"netsh show interfaces failed: {safe_log_text(e)}")
+
+    if preferred_src:
+        addrs = psutil.net_if_addrs()
+        for if_name, addr_list in addrs.items():
+            if any(a.family == socket.AF_INET and a.address == preferred_src for a in addr_list):
+                active_alias = if_name
+                if if_name in if_by_name:
+                    active_if_index = if_by_name[if_name]["ifIndex"]
+                    for met_row in metrics:
+                        if met_row["ifIndex"] == active_if_index:
+                            interface_metric = met_row["InterfaceMetric"]
+                break
+
+    if active_alias:
+        try:
+            proc = subprocess.run(
+                ["netsh", "interface", "ipv4", "show", "dnsservers", f"name={active_alias}"],
+                capture_output=True, text=True, timeout=2,
+            )
+            for ip_m in re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", proc.stdout):
+                dns_servers.append(ip_m)
+        except Exception as e:
+            logger.debug(f"netsh show dnsservers failed: {safe_log_text(e)}")
+
+    proxy_enabled = False
+    proxy_server: str | None = None
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Internet Settings") as k:
+            pe, _ = winreg.QueryValueEx(k, "ProxyEnable")
+            proxy_enabled = bool(pe)
+            if proxy_enabled:
+                proxy_server, _ = winreg.QueryValueEx(k, "ProxyServer")
+    except Exception:
+        pass
+
+    return {
+        "active_if_index": active_if_index,
+        "active_alias": active_alias,
+        "gateway_ip": gateway_ip,
+        "route_metric": route_metric,
+        "interface_metric": interface_metric,
+        "preferred_source_ipv4": preferred_src,
+        "dns_servers": list(dict.fromkeys(dns_servers)),
+        "adapters": adapters,
+        "metrics": metrics,
+        "proxy_enabled": proxy_enabled,
+        "proxy_server": proxy_server,
+    }
+
+
 def get_default_gateway_and_dns() -> tuple[str | None, str | None, list[str]]:
     """Retrieves system default gateway IP, interface alias, and DNS servers."""
     gateway_ip = None
     iface_alias = None
-    dns_servers = []
+    dns_servers: list[str] = []
 
     if sys.platform.startswith("win"):
-        # Fast path 1: parse route print (takes <100ms vs 5s PowerShell)
-        try:
-            proc = subprocess.run(["route", "print", "0.0.0.0"], capture_output=True, text=True, timeout=3)  # nosec B104 - route table query argument, not a bind address
-            for line in proc.stdout.splitlines():
-                parts = line.strip().split()
-                if len(parts) >= 5 and parts[0] == "0.0.0.0" and parts[1] == "0.0.0.0":  # nosec B104 - parsed route output comparison
-                    gateway_ip = parts[2]
-                    break
-        except Exception as e:
-            logger.debug(f"Fast route print gateway lookup failed: {safe_log_text(e)}")
+        probe = _probe_windows_routing_and_adapters()
+        gateway_ip = probe.get("gateway_ip")
+        iface_alias = probe.get("active_alias")
+        raw_dns = probe.get("dns_servers") or []
+        if isinstance(raw_dns, str):
+            raw_dns = [raw_dns]
+        dns_servers = [str(s).strip() for s in raw_dns if s and not str(s).startswith("fec0:")]
 
-        # Fast path 2: query DNS nameservers using dnspython
-        try:
-            import dns.resolver
-            res = dns.resolver.Resolver()
-            if res.nameservers:
-                dns_servers = list(res.nameservers)
-        except Exception:
-            logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
-
-        # Optional slow fallback if gateway was not detected
         if not gateway_ip:
             try:
-                cmd = ["powershell", "-NoProfile", "-Command",
-                       "Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Select-Object -First 1 NextHop, InterfaceAlias | ConvertTo-Json"]
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
-                if proc.returncode == 0 and proc.stdout.strip():
-                    import json
-                    data = json.loads(proc.stdout)
-                    gateway_ip = data.get("NextHop")
-                    iface_alias = data.get("InterfaceAlias")
+                proc = subprocess.run(["route", "print", "0.0.0.0"], capture_output=True, text=True, timeout=3)  # nosec B104
+                for line in proc.stdout.splitlines():
+                    parts = line.strip().split()
+                    if len(parts) >= 5 and parts[0] == "0.0.0.0" and parts[1] == "0.0.0.0":  # nosec B104
+                        gateway_ip = parts[2]
+                        break
             except Exception as e:
-                logger.debug(f"Failed to get gateway via Get-NetRoute: {safe_log_text(e)}")
+                logger.debug(f"Fast route print gateway lookup failed: {safe_log_text(e)}")
 
         if not dns_servers:
             try:
-                cmd = ["powershell", "-NoProfile", "-Command",
-                       "Get-DnsClientServerAddress -AddressFamily IPv4 | Select-Object -ExpandProperty ServerAddresses | ConvertTo-Json"]
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
-                if proc.returncode == 0 and proc.stdout.strip():
-                    import json
-                    servers = json.loads(proc.stdout)
-                    if isinstance(servers, list):
-                        dns_servers = [s for s in servers if s]
-                    elif isinstance(servers, str) and servers:
-                        dns_servers = [servers]
+                import dns.resolver
+                res = dns.resolver.Resolver()
+                if res.nameservers:
+                    dns_servers = list(res.nameservers)
             except Exception:
                 logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
-    else:
-        # Linux / Unix / macOS
+    elif sys.platform == "darwin":
+        try:
+            proc = subprocess.run(["route", "-n", "get", "default"], capture_output=True, text=True, timeout=4)
+            gw_m = re.search(r"gateway:\s*(\S+)", proc.stdout)
+            if_m = re.search(r"interface:\s*(\S+)", proc.stdout)
+            if gw_m:
+                gateway_ip = gw_m.group(1)
+            if if_m:
+                iface_alias = if_m.group(1)
+        except Exception:
+            logging.getLogger(__name__).debug("macOS route lookup failed", exc_info=True)
         try:
             with open("/etc/resolv.conf", "r") as f:
                 for line in f:
                     if line.startswith("nameserver"):
                         dns_servers.append(line.split()[1].strip())
         except Exception:
-            logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
-
+            logging.getLogger(__name__).debug("macOS resolv.conf read failed", exc_info=True)
+    else:
         try:
-            proc = subprocess.run(["ip", "route", "show", "default"], capture_output=True, text=True, timeout=5)
-            match = re.search(r"default via ([0-9.]+)\s+dev\s+(\S+)", proc.stdout)
-            if match:
-                gateway_ip = match.group(1)
-                iface_alias = match.group(2)
+            proc = subprocess.run(["ip", "route", "get", "1.1.1.1"], capture_output=True, text=True, timeout=4)
+            gw_m = re.search(r"via\s+([0-9a-fA-F.:]+)", proc.stdout)
+            dev_m = re.search(r"dev\s+(\S+)", proc.stdout)
+            if gw_m:
+                gateway_ip = gw_m.group(1)
+            if dev_m:
+                iface_alias = dev_m.group(1)
         except Exception:
-            logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
-
-    # Fallback DNS if none discovered
-    if not dns_servers:
-        dns_servers = ["1.1.1.1", "8.8.8.8"]
+            logging.getLogger(__name__).debug("Linux ip route get failed", exc_info=True)
+        if not gateway_ip:
+            try:
+                proc = subprocess.run(["ip", "route", "show", "default"], capture_output=True, text=True, timeout=4)
+                match = re.search(r"default via ([0-9.]+)\s+dev\s+(\S+)", proc.stdout)
+                if match:
+                    gateway_ip = match.group(1)
+                    iface_alias = match.group(2)
+            except Exception:
+                logging.getLogger(__name__).debug("Linux default route lookup failed", exc_info=True)
+        try:
+            with open("/etc/resolv.conf", "r") as f:
+                for line in f:
+                    if line.startswith("nameserver"):
+                        dns_servers.append(line.split()[1].strip())
+        except Exception:
+            logging.getLogger(__name__).debug("Linux resolv.conf read failed", exc_info=True)
 
     return gateway_ip, iface_alias, list(dict.fromkeys(dns_servers))
 
 
-def get_network_interfaces() -> list[NetworkInterfaceInfo]:
+def _build_interface_list(
+    gateway_ip: str | None,
+    gateway_iface: str | None,
+    adapter_meta: dict[str, dict[str, Any]] | None = None,
+) -> list[NetworkInterfaceInfo]:
     """Inspects all network interfaces on the system and formats into models."""
     results: list[NetworkInterfaceInfo] = []
     addrs = psutil.net_if_addrs()
     stats = psutil.net_if_stats()
-    _, _ = check_capture_drivers()
-
-    gateway_ip, gateway_iface, _ = get_default_gateway_and_dns()
+    adapter_meta = adapter_meta or {}
 
     for iface_name, addr_list in addrs.items():
         ipv4_list = []
@@ -178,28 +305,23 @@ def get_network_interfaces() -> list[NetworkInterfaceInfo]:
         speed = iface_stat.speed if iface_stat else 0
         mtu = iface_stat.mtu if iface_stat else 1500
 
-        # Determine type
-        lower_name = iface_name.lower()
-        if "loopback" in lower_name:
-            iface_type = "Loopback"
-        elif "wi-fi" in lower_name or "wlan" in lower_name or "wireless" in lower_name:
-            iface_type = "Wi-Fi"
-        elif "vethernet" in lower_name or "hyper-v" in lower_name or "wsl" in lower_name or "vmnet" in lower_name:
-            iface_type = "Virtual / Hypervisor"
-        elif "tunnel" in lower_name or "tap" in lower_name or "tun" in lower_name or "tailscale" in lower_name:
-            iface_type = "VPN / Tunnel"
-        else:
-            iface_type = "Ethernet"
-
+        meta = adapter_meta.get(iface_name, {})
+        raw_desc = str(meta.get("description") or "")
+        iface_type, is_virtual, is_vpn = _classify_adapter(iface_name, raw_desc)
         has_gateway = (iface_name == gateway_iface) or (gateway_ip and any(ip == gateway_ip for ip in ipv4_list))
 
         info = NetworkInterfaceInfo(
             name=iface_name,
-            description=f"{iface_type} Network Interface ({iface_name})",
+            description=raw_desc or f"{iface_type} Network Interface ({iface_name})",
+            adapter_description=raw_desc,
+            if_index=meta.get("if_index"),
             interface_type=iface_type,
             is_up=is_up,
+            is_virtual=is_virtual,
+            is_vpn=is_vpn,
             speed_mbps=speed,
             mtu=mtu,
+            interface_metric=meta.get("metric"),
             mac_address=mac,
             ipv4_addresses=ipv4_list,
             ipv6_addresses=ipv6_list,
@@ -207,15 +329,36 @@ def get_network_interfaces() -> list[NetworkInterfaceInfo]:
             broadcast=broadcast,
             gateway=gateway_ip if has_gateway else None,
             capture_capable=True,
-            required_permissions="Local Host Administrator / Npcap / libpcap"
+            required_permissions="Local Host Administrator / Npcap / libpcap",
         )
         results.append(info)
 
     return results
 
 
+def get_network_interfaces() -> list[NetworkInterfaceInfo]:
+    """Inspects all network interfaces on the system and formats into models."""
+    gateway_ip, gateway_iface, _ = get_default_gateway_and_dns()
+    return _build_interface_list(gateway_ip, gateway_iface)
+
+
+def _pick_preferred_ipv4(ips: list[str]) -> str:
+    for ip in ips:
+        if not ip.startswith("169.254.") and not ip.startswith("127."):
+            return ip
+    return ips[0] if ips else "127.0.0.1"
+
+
+def _pick_preferred_ipv6(ips: list[str]) -> str | None:
+    for ip in ips:
+        clean = ip.split("%", 1)[0]
+        if not clean.lower().startswith("fe80:") and clean != "::1":
+            return clean
+    return ips[0].split("%", 1)[0] if ips else None
+
+
 def get_local_network_info(force_refresh: bool = False) -> LocalNetworkInfo:
-    """Compiles complete local network posture for MAP dashboard."""
+    """Compiles complete local network posture for MAP dashboard using active routing."""
     now = time.time()
     cached = _network_cache
     cached_info = cached["info"]
@@ -224,15 +367,58 @@ def get_local_network_info(force_refresh: bool = False) -> LocalNetworkInfo:
             return cached_info
 
     hostname = socket.gethostname()
-    interfaces = get_network_interfaces()
-    gateway_ip, gateway_iface, dns_servers = get_default_gateway_and_dns()
     capture_ok, driver_type = check_capture_drivers()
 
-    # Find the primary active interface
+    probe: dict[str, Any] = {}
+    adapter_meta: dict[str, dict[str, Any]] = {}
+    if sys.platform.startswith("win"):
+        probe = _probe_windows_routing_and_adapters()
+        metric_by_idx = {
+            int(m["ifIndex"]): int(m["InterfaceMetric"])
+            for m in (probe.get("metrics") or [])
+            if isinstance(m, dict) and m.get("ifIndex") is not None and m.get("InterfaceMetric") is not None
+        }
+        for a in (probe.get("adapters") or []):
+            if isinstance(a, dict) and a.get("Name"):
+                idx = int(a["ifIndex"]) if a.get("ifIndex") is not None else None
+                adapter_meta[str(a["Name"])] = {
+                    "if_index": idx,
+                    "description": str(a.get("InterfaceDescription") or ""),
+                    "metric": metric_by_idx.get(idx) if idx is not None else None,
+                }
+
+    gateway_ip = probe.get("gateway_ip") if probe else None
+    gateway_iface = probe.get("active_alias") if probe else None
+    raw_dns = probe.get("dns_servers") or [] if probe else []
+    if isinstance(raw_dns, str):
+        raw_dns = [raw_dns]
+    dns_servers = [str(s).strip() for s in raw_dns if s and not str(s).startswith("fec0:")]
+
+    if not gateway_ip or not gateway_iface:
+        fb_gw, fb_iface, fb_dns = get_default_gateway_and_dns()
+        gateway_ip = gateway_ip or fb_gw
+        gateway_iface = gateway_iface or fb_iface
+        if not dns_servers:
+            dns_servers = fb_dns
+
+    interfaces = _build_interface_list(gateway_ip, gateway_iface, adapter_meta)
+
+    # Select primary interface by active default route first, never blindly first Up virtual adapter
     primary_iface = None
     if gateway_iface:
         for ifc in interfaces:
             if ifc.name == gateway_iface:
+                primary_iface = ifc
+                break
+
+    if not primary_iface:
+        for ifc in interfaces:
+            if (
+                ifc.is_up
+                and not ifc.is_virtual
+                and ifc.interface_type != "Loopback"
+                and any(not ip.startswith("169.254.") for ip in ifc.ipv4_addresses)
+            ):
                 primary_iface = ifc
                 break
 
@@ -252,19 +438,10 @@ def get_local_network_info(force_refresh: bool = False) -> LocalNetworkInfo:
 
     if primary_iface:
         if primary_iface.ipv4_addresses:
-            # Prefer non-link-local IPv4
-            for ip in primary_iface.ipv4_addresses:
-                if not ip.startswith("169.254."):
-                    local_ip = ip
-                    break
-            if local_ip == "127.0.0.1" and primary_iface.ipv4_addresses:
-                local_ip = primary_iface.ipv4_addresses[0]
-
+            local_ip = _pick_preferred_ipv4(primary_iface.ipv4_addresses)
         if primary_iface.ipv6_addresses:
-            local_ipv6 = primary_iface.ipv6_addresses[0]
+            local_ipv6 = _pick_preferred_ipv6(primary_iface.ipv6_addresses)
         mac = primary_iface.mac_address
-
-        # Calculate CIDR
         if primary_iface.netmask and local_ip != "127.0.0.1":
             try:
                 net = ipaddress.IPv4Network(f"{local_ip}/{primary_iface.netmask}", strict=False)
@@ -272,19 +449,45 @@ def get_local_network_info(force_refresh: bool = False) -> LocalNetworkInfo:
             except Exception:
                 subnet_cidr = f"{local_ip}/24"
 
+    vpn_ifaces = [ifc for ifc in interfaces if ifc.is_up and ifc.is_vpn]
+    vpn_active = bool(vpn_ifaces) or (primary_iface.is_vpn if primary_iface else False)
+    vpn_name = vpn_ifaces[0].name if vpn_ifaces else (primary_iface.name if vpn_active and primary_iface else None)
+
+    ctx_raw = "|".join([
+        primary_iface.name if primary_iface else "",
+        local_ip,
+        local_ipv6 or "",
+        gateway_ip or "",
+        "vpn1" if vpn_active else "vpn0",
+    ])
+    network_context_id = hashlib.sha256(ctx_raw.encode("utf-8")).hexdigest()[:12]
+
     res = LocalNetworkInfo(
         hostname=hostname,
         primary_interface=primary_iface.name if primary_iface else "Ethernet",
+        active_if_index=primary_iface.if_index if primary_iface else probe.get("active_if_index"),
+        active_interface_description=primary_iface.description if primary_iface else None,
+        active_interface_type=primary_iface.interface_type if primary_iface else None,
         local_ipv4=local_ip,
         local_ipv6=local_ipv6,
+        preferred_source_ipv4=probe.get("preferred_source_ipv4") or (local_ip if local_ip != "127.0.0.1" else None),
+        preferred_source_ipv6=local_ipv6,
         mac_address=mac,
         gateway_ip=gateway_ip,
         gateway_mac=None,
         dns_servers=dns_servers,
         subnet_cidr=subnet_cidr or "192.168.1.0/24",
+        route_metric=probe.get("route_metric"),
+        interface_metric=primary_iface.interface_metric if primary_iface else probe.get("interface_metric"),
+        vpn_active=vpn_active,
+        vpn_interface=vpn_name,
+        proxy_enabled=bool(probe.get("proxy_enabled", False)),
+        proxy_server=probe.get("proxy_server"),
+        network_context_id=network_context_id,
+        measured_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
         interfaces=interfaces,
         capture_driver_installed=capture_ok,
-        capture_driver_type=driver_type
+        capture_driver_type=driver_type,
     )
     _network_cache["at"] = now
     _network_cache["info"] = res
