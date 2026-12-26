@@ -130,8 +130,11 @@
         "</div>" +
         '<section data-lsection="mine">' +
         '<p>Browser location is requested once, only after you press the button. No background tracking.</p>' +
-        '<button type="button" class="v4-btn primary" id="v4LocMine">Use My Location</button> ' +
+        '<div class="v4-row" style="flex-wrap:wrap;gap:6px">' +
+        '<button type="button" class="v4-btn primary" id="v4LocMine">Use My Location</button>' +
+        '<button type="button" class="v4-btn" id="v4LocImprove" aria-pressed="false">Improve Accuracy</button>' +
         '<button type="button" class="v4-btn" id="v4LocClear">Clear location</button>' +
+        '</div>' +
         '<div id="v4LocMineOut" aria-live="polite"></div>' +
         "</section>" +
         '<section data-lsection="shared" hidden>' +
@@ -172,7 +175,74 @@
         setHtml(root, "#v4LocSummary", '<div class="v4-card">' + kv(rows) + "</div>");
       }
       el(root, "#v4LocMine").onclick = NS.requestDeviceLocation;
-      el(root, "#v4LocClear").onclick = NS.clearLocation;
+      var locWatchId = null;
+      var locTimer = null;
+      var bestLoc = null;
+      function stopLocImprove() {
+        if (locWatchId !== null && navigator.geolocation) {
+          navigator.geolocation.clearWatch(locWatchId);
+          locWatchId = null;
+        }
+        if (locTimer !== null) {
+          clearTimeout(locTimer);
+          locTimer = null;
+        }
+        var btn = el(root, "#v4LocImprove");
+        if (btn) {
+          btn.textContent = "Improve Accuracy";
+          btn.setAttribute("aria-pressed", "false");
+        }
+      }
+      var locImproveBtn = el(root, "#v4LocImprove");
+      if (locImproveBtn) {
+        locImproveBtn.onclick = function () {
+          if (!navigator.geolocation) {
+            setHtml(root, "#v4LocMineOut", '<div class="v4-error">Browser geolocation unavailable. Use Shared Mobile GPS for mobile device coordinates.</div>');
+            return;
+          }
+          if (locWatchId !== null) {
+            stopLocImprove();
+            return;
+          }
+          bestLoc = null;
+          locImproveBtn.textContent = "Cancel Improve";
+          locImproveBtn.setAttribute("aria-pressed", "true");
+          locTimer = setTimeout(function () {
+            stopLocImprove();
+            if (!bestLoc) setHtml(root, "#v4LocMineOut", '<div class="v4-note">Accuracy improvement stopped after 60s without a valid reading.</div>');
+          }, 60000);
+          locWatchId = navigator.geolocation.watchPosition(
+            function (pos) {
+              var c = pos.coords || {};
+              var ageMs = Date.now() - (pos.timestamp || Date.now());
+              if (!Number.isFinite(c.latitude) || !Number.isFinite(c.longitude) || Math.abs(c.latitude) > 90 || Math.abs(c.longitude) > 180 || ageMs > 60000) return;
+              if (bestLoc && bestLoc.timestamp > pos.timestamp) return;
+              if (!bestLoc || !c.accuracy || !bestLoc.accuracy || c.accuracy <= bestLoc.accuracy || pos.timestamp > bestLoc.timestamp) {
+                bestLoc = { latitude: c.latitude, longitude: c.longitude, accuracy: c.accuracy || null, timestamp: pos.timestamp };
+                NS.addMarker("my_location", [c.latitude, c.longitude], "Device location (Browser Geolocation)", c.accuracy || null, {
+                  replace_key: "browser_device_location",
+                  source_type: "DEVICE_GEOLOCATION",
+                  source_provider: "Browser Geolocation API (OS/Wi-Fi/GPS)",
+                  inspector_tab: "location",
+                  layer_key: "my_location",
+                });
+                var accText = c.accuracy ? "±" + Math.round(c.accuracy) + " m" : "unknown";
+                setHtml(root, "#v4LocMineOut", '<div class="v4-card">' + kv([["Latitude", c.latitude.toFixed(6)], ["Longitude", c.longitude.toFixed(6)], ["Accuracy", accText], ["Reading age", Math.max(0, Math.round(ageMs / 1000)) + " s"], ["Source", "Browser Geolocation API (OS/Wi-Fi/GPS)"]]) + "</div>");
+                if (c.accuracy && c.accuracy <= 20) stopLocImprove();
+              }
+            },
+            function (err) {
+              stopLocImprove();
+              var msg = err && err.code === 1 ? "Location permission denied. Use Shared Mobile GPS if desktop location is unavailable." : "Unable to improve device location accuracy.";
+              setHtml(root, "#v4LocMineOut", '<div class="v4-error">' + esc(msg) + "</div>");
+            },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+          );
+        };
+      }
+      window.addEventListener("pagehide", stopLocImprove);
+      document.addEventListener("visibilitychange", function () { if (document.hidden) stopLocImprove(); });
+      el(root, "#v4LocClear").onclick = function () { stopLocImprove(); NS.clearLocation(); };
       function readCoordinates() {
         var combined = el(root, "#v4CoordCombined").value;
         if (combined.trim()) return U.parseCoordinates(combined);
@@ -305,6 +375,7 @@
         '<div class="v4-card"><b>A. This Device Mobile GPS</b>' +
         '<div class="v4-row" style="margin-top:8px;flex-wrap:wrap;gap:6px">' +
         '<button type="button" class="v4-btn primary" id="v45GeoRequest">Get Current GPS</button>' +
+        '<button type="button" class="v4-btn" id="v45GeoImprove" aria-pressed="false">Improve Accuracy (60s)</button>' +
         '<button type="button" class="v4-btn" id="v45GeoWatch" aria-pressed="false">Start Foreground Watch</button>' +
         '<button type="button" class="v4-btn" id="v45GeoCenter" disabled>Center Map</button>' +
         '<button type="button" class="v4-btn" id="v45GeoCopy" disabled>Copy</button>' +
@@ -331,12 +402,24 @@
       var accBadge = el(root, "#v45GeoAccuracyBadge");
       var httpsNote = el(root, "#v45GeoHttpsNote");
       var reqBtn = el(root, "#v45GeoRequest");
+      var improveBtn = el(root, "#v45GeoImprove");
       var watchBtn = el(root, "#v45GeoWatch");
       var centerBtn = el(root, "#v45GeoCenter");
       var copyBtn = el(root, "#v45GeoCopy");
       var saveBtn = el(root, "#v45GeoSave");
       var lastGps = null;
       var watchId = null;
+      var improveTimer = null;
+      var permState = "prompt/unknown";
+      if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: "geolocation" }).then(function (st) {
+          permState = st.state;
+          st.onchange = function () {
+            permState = st.state;
+            if (st.state === "denied") stopWatch();
+          };
+        }).catch(function () {});
+      }
 
       if (httpsNote && location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
         httpsNote.hidden = false;
@@ -344,15 +427,24 @@
       }
 
       var accuracyLevel = function (m) {
-        if (!m || !isFinite(m)) return { label: "Accuracy unknown", cls: "revoked" };
-        if (m <= 30) return { label: "High precision GPS (±" + Math.round(m) + " m)", cls: "reported" };
-        if (m <= 150) return { label: "Medium precision (±" + Math.round(m) + " m)", cls: "" };
-        return { label: "Coarse / network-assisted (±" + Math.round(m) + " m)", cls: "revoked" };
+        if (!m || !isFinite(m) || m <= 0) return { label: "Accuracy unknown", cls: "revoked" };
+        if (m <= 20) return { label: "High accuracy (±" + Math.round(m) + " m)", cls: "reported" };
+        if (m <= 100) return { label: "Good accuracy (±" + Math.round(m) + " m)", cls: "reported" };
+        if (m <= 500) return { label: "Moderate accuracy (±" + Math.round(m) + " m)", cls: "" };
+        if (m <= 1000) return { label: "Low accuracy (±" + Math.round(m) + " m)", cls: "revoked" };
+        return { label: "LOW ACCURACY — EXACT POSITION UNAVAILABLE (±" + Math.round(m) + " m)", cls: "revoked" };
       };
 
-      var applyPosition = function (pos, recenter) {
-        var c = pos.coords;
-        var ts = new Date(pos.timestamp).toISOString();
+      var applyPosition = function (pos, recenter, allowWorse) {
+        var c = pos && pos.coords;
+        if (!c || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude) || Math.abs(c.latitude) > 90 || Math.abs(c.longitude) > 180) return;
+        var posMs = pos.timestamp || Date.now();
+        var ageSec = Math.max(0, Math.round((Date.now() - posMs) / 1000));
+        if (ageSec > 60) return; // Reject stale readings
+        if (lastGps && lastGps.timestampMs && posMs < lastGps.timestampMs) return; // Prevent older async result overwriting newer
+        if (!allowWorse && lastGps && lastGps.accuracy && c.accuracy && c.accuracy > lastGps.accuracy) return;
+
+        var ts = new Date(posMs).toISOString();
         lastGps = {
           latitude: c.latitude,
           longitude: c.longitude,
@@ -361,6 +453,7 @@
           heading: c.heading,
           speed: c.speed,
           timestamp: ts,
+          timestampMs: posMs,
         };
         if (accBadge) {
           var lvl = accuracyLevel(c.accuracy);
@@ -372,36 +465,41 @@
             ["Latitude", c.latitude.toFixed(6)],
             ["Longitude", c.longitude.toFixed(6)],
             ["Accuracy", c.accuracy ? "±" + Math.round(c.accuracy) + " m" : "Not supplied"],
-            ["Altitude", c.altitude !== null ? Math.round(c.altitude) + " m" : "Unavailable"],
-            ["Heading", c.heading !== null ? Math.round(c.heading) + "°" : "Unavailable"],
-            ["Speed", c.speed !== null ? c.speed.toFixed(1) + " m/s" : "Unavailable"],
             ["Timestamp", ts],
-            ["Mode", watchId !== null ? "Foreground watch (active)" : "One-shot GPS reading"],
-            ["Source", "Device GPS / Browser Geolocation API"],
+            ["Reading age", ageSec + " s"],
+            ["Permission status", permState],
+            ["Altitude", c.altitude !== null && c.altitude !== undefined ? Math.round(c.altitude) + " m" : "Unavailable"],
+            ["Heading", c.heading !== null && c.heading !== undefined ? Math.round(c.heading) + "°" : "Unavailable"],
+            ["Speed", c.speed !== null && c.speed !== undefined ? c.speed.toFixed(1) + " m/s" : "Unavailable"],
+            ["Mode", watchId !== null ? "Foreground watch (active)" : "One-shot reading"],
+            ["Source", "Browser Geolocation API (OS/Wi-Fi/GPS)"],
           ]);
         }
         if (centerBtn) centerBtn.disabled = false;
         if (copyBtn) copyBtn.disabled = false;
         if (saveBtn) saveBtn.disabled = false;
-        NS.addMarker("my_location", [c.latitude, c.longitude], "Mobile GPS (explicit)", c.accuracy || null, {
+        NS.addMarker("my_location", [c.latitude, c.longitude], "Device location (Browser Geolocation)", c.accuracy || null, {
           replace_key: "browser_device_location",
-          source_type: "browser_geolocation",
-          source_provider: "Device GPS / Browser Geolocation API",
-          geographic_precision: c.accuracy && c.accuracy <= 30 ? "high-precision device GPS" : "device-reported location",
+          source_type: "DEVICE_GEOLOCATION",
+          source_provider: "Browser Geolocation API (OS/Wi-Fi/GPS)",
+          geographic_precision: c.accuracy && c.accuracy <= 20 ? "High accuracy" : accuracyLevel(c.accuracy).label,
           verification_status: "Device-reported (explicit permission)",
           confidence_description: c.accuracy ? "Provider-supplied radius ±" + Math.round(c.accuracy) + " m" : "No accuracy supplied",
           observed_at: ts,
           inspector_tab: "mobile_geo",
           layer_key: "my_location",
-          limitations: "Device-reported accuracy only; never guarantees exact physical position.",
+          limitations: "Browser geolocation may use GPS, Wi-Fi, cellular, or OS location services; never guaranteed exact satellite GPS.",
         });
-        if (recenter && S.map) S.map.setView([c.latitude, c.longitude], c.accuracy && c.accuracy < 150 ? 16 : 13);
+        if (recenter && S.map) {
+          var targetZoom = c.accuracy && c.accuracy <= 100 ? 16 : c.accuracy && c.accuracy <= 500 ? 14 : 11;
+          S.map.setView([c.latitude, c.longitude], targetZoom);
+        }
       };
 
       var showGeoError = function (err) {
-        var msg = err && err.code === 1 ? "Permission denied by browser/device."
-          : err && err.code === 2 ? "GPS position unavailable. Check device location services."
-          : err && err.code === 3 ? "GPS request timed out. Retry near open sky or check permissions."
+        var msg = err && err.code === 1 ? "Permission denied by browser/device. Use Shared Mobile GPS (Section C) for mobile coordinates."
+          : err && err.code === 2 ? "Position unavailable. Check Windows/device location services or use Shared Mobile GPS."
+          : err && err.code === 3 ? "Location request timed out (30s). Retry or use Shared Mobile GPS."
           : "Geolocation failed.";
         if (geoOut) geoOut.innerHTML = '<div class="v4-error">' + esc(msg) + "</div>";
       };
@@ -411,9 +509,17 @@
           navigator.geolocation.clearWatch(watchId);
           watchId = null;
         }
+        if (improveTimer !== null) {
+          clearTimeout(improveTimer);
+          improveTimer = null;
+        }
         if (watchBtn) {
           watchBtn.textContent = "Start Foreground Watch";
           watchBtn.setAttribute("aria-pressed", "false");
+        }
+        if (improveBtn) {
+          improveBtn.textContent = "Improve Accuracy (60s)";
+          improveBtn.setAttribute("aria-pressed", "false");
         }
       };
       root._stopGpsWatch = stopWatch;
@@ -425,9 +531,38 @@
         }
         busy(reqBtn, true);
         navigator.geolocation.getCurrentPosition(
-          function (pos) { busy(reqBtn, false); applyPosition(pos, true); },
+          function (pos) { busy(reqBtn, false); applyPosition(pos, true, true); },
           function (err) { busy(reqBtn, false); showGeoError(err); },
           { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+      };
+
+      if (improveBtn) improveBtn.onclick = function () {
+        if (!navigator.geolocation) {
+          if (geoOut) geoOut.textContent = "Geolocation API unavailable in this browser.";
+          return;
+        }
+        if (watchId !== null) {
+          stopWatch();
+          NS.toast("Accuracy improvement cancelled.");
+          return;
+        }
+        improveBtn.textContent = "Cancel Improve";
+        improveBtn.setAttribute("aria-pressed", "true");
+        improveTimer = setTimeout(function () {
+          stopWatch();
+          NS.toast("Accuracy improvement completed (60s limit).");
+        }, 60000);
+        watchId = navigator.geolocation.watchPosition(
+          function (pos) {
+            applyPosition(pos, true, false);
+            if (pos && pos.coords && pos.coords.accuracy && pos.coords.accuracy <= 20) {
+              stopWatch();
+              NS.toast("High accuracy achieved (±" + Math.round(pos.coords.accuracy) + " m).");
+            }
+          },
+          function (err) { showGeoError(err); stopWatch(); },
+          { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
         );
       };
 
@@ -442,7 +577,7 @@
           return;
         }
         watchId = navigator.geolocation.watchPosition(
-          function (pos) { applyPosition(pos, false); },
+          function (pos) { applyPosition(pos, false, true); },
           function (err) { showGeoError(err); stopWatch(); },
           { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
         );
@@ -450,6 +585,7 @@
         watchBtn.setAttribute("aria-pressed", "true");
         NS.toast("Foreground GPS watch active — stops automatically when you leave this page.");
       };
+      window.addEventListener("pagehide", stopWatch);
 
       if (centerBtn) centerBtn.onclick = function () {
         if (lastGps && S.map) S.map.setView([lastGps.latitude, lastGps.longitude], lastGps.accuracy && lastGps.accuracy < 150 ? 16 : 13);
@@ -2161,71 +2297,87 @@
     },
     bind: function (root) {
       var last = null;
+      var activeWifiCtrl = null;
+      var wifiReqSeq = 0;
       function section(title, source, state, rows) {
         return '<div class="v4-card"><div class="v4-row" style="justify-content:space-between"><b>' + esc(title) + "</b>" + badge(state) + "</div>" +
           '<div class="v4-mono" style="color:var(--v4-text-2);margin:4px 0">' + esc(source) + "</div>" + kv(rows) + "</div>";
       }
       function rowsOf(obj) {
-        return flatten(obj).filter(function (row) { return row[1] !== "" && row[1] !== null; }).slice(0, 40);
+        return flatten(obj).filter(function (row) { return row[1] !== "" && row[1] !== null && row[1] !== undefined; }).slice(0, 40);
       }
+      window.addEventListener("online", function () {
+        var st = el(root, "#v4WifiFreshness");
+        if (st) st.textContent = "Network changed (online) — click Collect connection information to refresh.";
+      });
+      window.addEventListener("offline", function () {
+        var st = el(root, "#v4WifiFreshness");
+        if (st) st.textContent = "Stale · Browser offline";
+      });
       el(root, "#v4WifiGo").onclick = async function () {
+        if (activeWifiCtrl) activeWifiCtrl.abort();
+        activeWifiCtrl = new AbortController();
+        var mySeq = ++wifiReqSeq;
+        var sig = activeWifiCtrl.signal;
         busy(el(root, "#v4WifiGo"), true);
         try {
-        setHtml(root, "#v4WifiOut", '<div class="v4-note">Reading local posture and public network metadata…</div>');
+        setHtml(root, "#v4WifiOut", '<div class="v4-note" id="v4WifiFreshness">Refreshing · Reading active routing, public IP, and ISP metadata…</div>');
         var settled = await Promise.allSettled([
-          api("/api/network/local-info"),
-          api("/api/network/public-ip"),
-          api("/api/network/wifi"),
+          api("/api/network/local-info?refresh=true", { signal: sig }),
+          api("/api/network/public-ip?refresh=true", { signal: sig }),
+          api("/api/network/wifi", { signal: sig }),
         ]);
+        if (mySeq !== wifiReqSeq) return;
         var local = settled[0].status === "fulfilled" ? settled[0].value : null;
         var pub = settled[1].status === "fulfilled" ? settled[1].value : null;
         var wifi = settled[2].status === "fulfilled" ? settled[2].value : null;
         var publicIp = pub && (pub.ip || pub.public_ip || (pub.data && pub.data.ip));
         var intel = null;
         if (publicIp) {
-          // External ISP/ASN/GeoIP lookups can be slow; bound them so the panel
-          // always finishes with partial, honest results instead of hanging.
-          var controller = new AbortController();
-          var timer = setTimeout(function () { controller.abort(); }, 8000);
-          try { intel = await api("/api/network/ip-intelligence?ip=" + encodeURIComponent(publicIp), { signal: controller.signal }); }
-          catch (error) { intel = { error: error && error.name === "AbortError" ? "timed out after 8 seconds" : (error && error.message ? error.message : "Unavailable") }; }
+          var timer = setTimeout(function () { if (activeWifiCtrl) activeWifiCtrl.abort(); }, 10000);
+          try { intel = await api("/api/network/ip-intelligence?ip=" + encodeURIComponent(publicIp) + "&refresh=true", { signal: sig }); }
+          catch (error) { intel = { error: error && error.name === "AbortError" ? "timed out after 10 seconds" : (error && error.message ? error.message : "Unavailable") }; }
           finally { clearTimeout(timer); }
         }
+        if (mySeq !== wifiReqSeq) return;
         last = { local: local, public: pub, wifi: wifi, intelligence: intel, at: new Date().toISOString() };
-        var html = "";
+        var freshness = pub && pub.cached ? "Cached" : "Live";
+        var html = '<div class="v4-note" id="v4WifiFreshness">Status: <b>' + freshness + '</b> · Measured: ' + esc(last.at) + ' · Origin: ' + esc((pub && pub.measurement_origin) || "backend_host") + '</div>';
         html += local && local.posture
-          ? section("Device and local network", "fastapi server host · local posture", "available", rowsOf(local.posture))
+          ? section("Active interface & local network", "fastapi server host · active routing table", "available", rowsOf(local.posture))
           : '<div class="v4-warning">Local posture unavailable' + (settled[0].status === "rejected" ? ": " + esc(settled[0].reason && settled[0].reason.message) : "") + "</div>";
         html += wifi && wifi.success && wifi.wifi
           ? section("Wi-Fi link", "host wireless interface", "available", rowsOf(wifi.wifi))
           : '<div class="v4-card"><div class="v4-row" style="justify-content:space-between"><b>Wi-Fi link</b>' + badge("unavailable") + '</div><div class="v4-note">' + esc((wifi && (wifi.message || wifi.detail)) || "No active Wi-Fi interface was detected on the server host.") + "</div></div>";
         html += pub
-          ? section("Public address", "internet service provider vantage point", "available", rowsOf(pub))
+          ? section("Public address", "internet egress · " + ((pub.providers_checked || []).join(", ") || pub.source || "provider"), pub.success ? "available" : "unavailable", rowsOf(pub))
           : '<div class="v4-warning">Public address unavailable' + (settled[1].status === "rejected" ? ": " + esc(settled[1].reason && settled[1].reason.message) : "") + "</div>";
         if (intel && !intel.error) {
-          html += section("ISP, ASN and approximate region", "network metadata provider (approximate)", "approximate", [].concat(rowsOf(intel.isp || {}), rowsOf(intel.bgp || {}), rowsOf(intel.geolocation || {})));
-          var geo = intel.geolocation || {};
-          if (geo.latitude !== undefined && geo.longitude !== undefined) {
-            var ispRadiusM = geo.accuracy_radius_km ? Number(geo.accuracy_radius_km) * 1000 : null;
-            NS.addMarker("approximate", [Number(geo.latitude), Number(geo.longitude)], "ISP region · " + ((intel.isp && (intel.isp.org || intel.isp.isp)) || "Network infrastructure"), ispRadiusM, {
+          var ispData = intel.isp || {};
+          var geoData = intel.geolocation || {};
+          html += section("ISP, ASN and approximate network location", "network metadata provider (" + (ispData.provider_agreement || "approximate") + ")", "approximate", [].concat(rowsOf(ispData), rowsOf(intel.bgp || {}), rowsOf(geoData)));
+          if (geoData.latitude !== undefined && geoData.latitude !== null && geoData.longitude !== undefined && geoData.longitude !== null && Number.isFinite(Number(geoData.latitude)) && Number.isFinite(Number(geoData.longitude))) {
+            var ispRadiusM = geoData.accuracy_radius_km ? Number(geoData.accuracy_radius_km) * 1000 : null;
+            var ispName = ispData.retail_isp || ispData.isp || ispData.org || "Network infrastructure";
+            NS.addMarker("approximate", [Number(geoData.latitude), Number(geoData.longitude)], "Approximate network location · " + ispName, ispRadiusM, {
               replace_key: "wifi_isp_region",
-              source_type: "isp_geolocation",
-              source_provider: (intel.isp && (intel.isp.isp || intel.isp.org)) || "Network metadata provider",
-              geographic_precision: "ISP / region (approximate)",
-              verification_status: "Approximate network region",
-              confidence_description: geo.accuracy_radius_km ? "Provider-supplied radius ±" + geo.accuracy_radius_km + " km" : "No accuracy radius supplied",
+              source_type: "PUBLIC_IP_GEOLOCATION",
+              source_provider: geoData.source_provider || ispName,
+              geographic_precision: geoData.approximate_label || "Approximate network location",
+              verification_status: "Approximate network location (ISP/IP)",
+              confidence_description: geoData.accuracy_radius_km ? "Provider-supplied radius ±" + geoData.accuracy_radius_km + " km" : "No accuracy radius supplied by provider",
               inspector_tab: "wifi",
               layer_key: "isp",
-              limitations: "Shows the ISP's registered/routed region — NOT the router's physical address or device GPS.",
+              limitations: "Approximate network location only — shows ISP/IP allocation region, NOT physical device GPS.",
             });
           }
         } else if (intel && intel.error) {
           html += '<div class="v4-warning">ISP metadata unavailable: ' + esc(intel.error) + "</div>";
         }
-        html += '<div class="v4-note">Collected ' + esc(last.at) + ". Values describe the server\'s network path, not the location of any person.</div>";
+        html += '<div class="v4-note">Collected ' + esc(last.at) + ". Values describe the server's network path, not the location of any person.</div>";
         setHtml(root, "#v4WifiOut", html);
         } finally {
-          busy(el(root, "#v4WifiGo"), false);
+          if (mySeq === wifiReqSeq) busy(el(root, "#v4WifiGo"), false);
         }
       };
       var topoBtn = el(root, "#v45TopoGo");
