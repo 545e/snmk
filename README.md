@@ -299,6 +299,31 @@ External services and AI models can be configured directly through the UI withou
 4. Enter credentials. Keys are encrypted at rest using Fernet authenticated encryption and masked in the UI (`sk-***-1234`).
 5. Click **Test** to run an authentic reachability and authentication probe.
 
+### Local AI with Ollama (optional)
+
+Ollama is a local model runtime, not a vulnerability scanner or an autonomous agent by itself. SNMK can use an installed Ollama model to assist with interpreting **existing, authorized assessment evidence**. Useful tasks include explaining findings and their impact, summarizing saved assessments, reviewing sanitized application logs, drafting remediation recommendations, and explaining code. Actual assessment observations come from the assessment tools and stored evidence, not from the language model.
+
+**Connect a local model**
+
+1. Install [Ollama](https://ollama.com/) and have a locally installed model available. For a lightweight example, use `qwen2.5-coder:3b`.
+2. Start Ollama and keep its server running. The default local URL is `http://127.0.0.1:11434`. If using a dedicated local server on port 11435, configure SNMK with `http://127.0.0.1:11435` instead.
+3. In SNMK, open **Settings → API Keys & Integrations → + Add Integration**, choose **Ollama (Local LLM)**, enter the actual base URL, save and test the connection. A local Ollama server does not require a paid API key.
+4. Open **Settings → AI Models Management** and add or select the exact installed model ID, e.g. `qwen2.5-coder:3b`. Use a short prompt in the AI Copilot to verify actual model inference.
+
+A reachable local server or a successful model-list probe does not by itself prove that generation works. On CPU-only systems, keep prompts small. A local model may need more time to load or respond; a timeout or unavailable provider is not a verified result.
+
+**Example AI Copilot prompt**
+
+```text
+Summarize the saved assessment findings, explain the risks in simple language,
+and recommend defensive remediation. Cite the available evidence, label
+uncertainty, and do not invent findings or initiate new assessments.
+```
+
+Treat AI-generated suggestions as recommendations, not confirmed vulnerabilities or verified remediation. Preserve authorization boundaries, human approval for actions, and secret redaction. Local inference is optional; the core SNMK dashboard must remain usable when the model is unavailable.
+
+See [AI provider configuration](docs/API_KEY_CONFIGURATION.md) and [Ollama documentation](https://docs.ollama.com/) for more information.
+
 ### Credential safety and privacy
 
 - Never commit real API keys, access tokens, private keys, `.env` files, or database backups. Use placeholders in examples and screenshots.
