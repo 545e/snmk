@@ -4539,8 +4539,24 @@ async function rollbackAutoFixProposal(id) {
     }
 }
 
-// Login overlay: shown when the API rejects a request with 401/403.
-function showAuthLoginOverlay() {
+// Login overlay: shown only when backend authentication is actually enabled and required.
+async function showAuthLoginOverlay(ev) {
+    try {
+        const res = await fetch('/api/auth/status', { credentials: 'same-origin', cache: 'no-store' });
+        if (res.ok) {
+            const st = await res.json();
+            if (!st.auth_enabled) {
+                const msg = ev && ev.detail && ev.detail.detail ? String(ev.detail.detail) : '';
+                if (msg && typeof showToast === 'function') showToast(msg, 'warning');
+                return;
+            }
+            if (st.authenticated && ev && ev.detail && ev.detail.status === 403) {
+                const msg = ev.detail.detail ? String(ev.detail.detail) : 'Access denied for the current role.';
+                if (typeof showToast === 'function') showToast(msg, 'warning');
+                return;
+            }
+        }
+    } catch (_) { /* fall through to overlay if status probe fails on 401 */ }
     const overlay = document.getElementById('authLoginOverlay');
     if (overlay) overlay.style.display = 'flex';
 }
