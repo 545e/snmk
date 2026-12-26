@@ -15,10 +15,15 @@ from pydantic import BaseModel, Field
 class NetworkInterfaceInfo(BaseModel):
     name: str
     description: str = ""
-    interface_type: str = "Ethernet"  # Ethernet, Wi-Fi, Loopback, Virtual, Tunnel
+    adapter_description: str = ""
+    if_index: int | None = None
+    interface_type: str = "Ethernet"  # Ethernet, Wi-Fi, Loopback, Virtual / Hypervisor, VPN / Tunnel
     is_up: bool = False
+    is_virtual: bool = False
+    is_vpn: bool = False
     speed_mbps: int = 0
     mtu: int = 1500
+    interface_metric: int | None = None
     mac_address: str | None = None
     ipv4_addresses: list[str] = Field(default_factory=list)
     ipv6_addresses: list[str] = Field(default_factory=list)
@@ -32,13 +37,26 @@ class NetworkInterfaceInfo(BaseModel):
 class LocalNetworkInfo(BaseModel):
     hostname: str
     primary_interface: str
+    active_if_index: int | None = None
+    active_interface_description: str | None = None
+    active_interface_type: str | None = None
     local_ipv4: str
     local_ipv6: str | None = None
+    preferred_source_ipv4: str | None = None
+    preferred_source_ipv6: str | None = None
     mac_address: str | None = None
     gateway_ip: str | None = None
     gateway_mac: str | None = None
     dns_servers: list[str] = Field(default_factory=list)
     subnet_cidr: str | None = None
+    route_metric: int | None = None
+    interface_metric: int | None = None
+    vpn_active: bool = False
+    vpn_interface: str | None = None
+    proxy_enabled: bool = False
+    proxy_server: str | None = None
+    network_context_id: str | None = None
+    measured_at: str | None = None
     interfaces: list[NetworkInterfaceInfo] = Field(default_factory=list)
     capture_driver_installed: bool = False
     capture_driver_type: str = "None"  # Npcap, libpcap, TShark, Socket-only
@@ -57,6 +75,10 @@ class GeolocationInfo(BaseModel):
     postal: str | None = None
     timezone: str | None = None
     accuracy_radius_km: int | None = None
+    accuracy_radius_source: str | None = None
+    observation_type: str = "PUBLIC_IP_GEOLOCATION"
+    measurement_origin: str = "backend_host"
+    approximate_label: str = "Approximate network location"
     source_provider: str = "Direct IP Intelligence"
     confidence: str = "Approximate Network Location"  # Approximate, Verified Device, Network Infra
     physical_caveat: str = "IP geolocation represents network allocation routing points, not individual physical identity."
@@ -69,6 +91,17 @@ class IspAsnInfo(BaseModel):
     asn_org: str | None = None
     isp: str | None = None
     organization: str | None = None
+    retail_isp: str | None = None
+    retail_isp_verified: bool = False
+    registered_org: str | None = None
+    origin_asn: str | None = None
+    upstream_transit: list[str] = Field(default_factory=list)
+    egress_provider: str | None = None
+    is_vpn_or_proxy: bool = False
+    providers_checked: list[str] = Field(default_factory=list)
+    provider_agreement: str = "unverified"
+    measurement_origin: str = "backend_host"
+    measured_at: str | None = None
     rdap_registry: str | None = None
     network_prefix: str | None = None
     reverse_dns: str | None = None

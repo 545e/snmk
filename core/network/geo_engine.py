@@ -9,6 +9,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import math
+import time
 from typing import Any
 
 import httpx
@@ -17,6 +18,7 @@ from core.network.models import GeolocationInfo
 from core.error_sanitizer import safe_log_text
 
 logger = logging.getLogger("snmk.map.geo")
+_GEO_CACHE_TTL_SEC = 60.0
 
 
 def decimal_to_dms(deg: float, is_lat: bool) -> str:
@@ -50,13 +52,19 @@ class GeolocationEngine:
     """Multi-source IP Geolocation & Coordinate Engine."""
 
     def __init__(self):
-        self._cache = {}
+        self._cache: dict[str, tuple[float, GeolocationInfo]] = {}
 
-    async def lookup_ip_geolocation(self, ip: str) -> GeolocationInfo:
+    def invalidate_cache(self) -> None:
+        self._cache.clear()
+
+    async def lookup_ip_geolocation(self, ip: str, force_refresh: bool = False) -> GeolocationInfo:
         """Geolocates a public IPv4/IPv6 address with fallback providers."""
         ip = ip.strip()
-        if ip in self._cache:
-            return self._cache[ip]
+        now = time.time()
+        if not force_refresh and ip in self._cache:
+            cached_at, cached_val = self._cache[ip]
+            if (now - cached_at) < _GEO_CACHE_TTL_SEC:
+                return cached_val
 
         # Reject private IP coordinates fabrication
         if is_private_ip(ip):
@@ -145,12 +153,16 @@ class GeolocationEngine:
                         country_code=data.get("country"),
                         postal=data.get("postal"),
                         timezone=data.get("timezone"),
-                        accuracy_radius_km=25,
+                        accuracy_radius_km=None,
+                        accuracy_radius_source="not_supplied",
+                        observation_type="PUBLIC_IP_GEOLOCATION",
+                        measurement_origin="backend_host",
+                        approximate_label="Approximate network location" if lat is not None and lon is not None else "Location unavailable",
                         source_provider="ipinfo.io Geolocation Feed",
                         confidence="Approximate Public Network Geolocation",
                         physical_caveat="IP geolocation represents internet service provider allocation, not physical device or personal location."
                     )
-                    self._cache[ip] = res_info
+                    self._cache[ip] = (now, res_info)
                     return res_info
         except Exception as e:
             logger.debug(f"ipinfo lookup failed for {safe_log_text(ip)}: {safe_log_text(e)}")
@@ -182,11 +194,15 @@ class GeolocationEngine:
                             country_code=data.get("countryCode"),
                             postal=data.get("zip"),
                             timezone=data.get("timezone"),
-                            accuracy_radius_km=35,
+                            accuracy_radius_km=None,
+                            accuracy_radius_source="not_supplied",
+                            observation_type="PUBLIC_IP_GEOLOCATION",
+                            measurement_origin="backend_host",
+                            approximate_label="Approximate network location" if lat is not None and lon is not None else "Location unavailable",
                             source_provider="ip-api.com Feed",
                             confidence="Approximate Public Network Geolocation"
                         )
-                        self._cache[ip] = res_info
+                        self._cache[ip] = (now, res_info)
                         return res_info
         except Exception as e:
             clean_ip_log = str(ip).replace("\r", "").replace("\n", "")[:64]
@@ -199,9 +215,14 @@ class GeolocationEngine:
             longitude=None,
             lat_dms="Unavailable",
             lon_dms="Unavailable",
-            city="Unestablished",
-            region="Unestablished",
-            country="Unestablished",
+            city="Location unavailable",
+            region="Unavailable",
+            country="Unavailable",
+            accuracy_radius_km=None,
+            accuracy_radius_source="not_supplied",
+            observation_type="PUBLIC_IP_GEOLOCATION",
+            measurement_origin="backend_host",
+            approximate_label="Location unavailable",
             source_provider="Local Resolver (Network lookup timed out)",
             confidence="Unavailable"
         )
