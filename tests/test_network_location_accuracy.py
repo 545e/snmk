@@ -66,7 +66,9 @@ def test_active_interface_ignores_virtualbox_and_picks_routed_wifi():
         "Wi-Fi": SimpleNamespace(isup=True, speed=780, mtu=1500),
     }
     with (
-        patch("core.network.interfaces.sys.platform", "win32"),
+        patch("core.network.interfaces.sys", SimpleNamespace(platform="win32")),
+        patch("core.network.interfaces._network_cache", {"at": 0.0, "info": None}),
+        patch("core.network.interfaces.check_capture_drivers", return_value=(False, "unavailable")),
         patch("core.network.interfaces._probe_windows_routing_and_adapters", return_value=fake_probe),
         patch("core.network.interfaces.psutil.net_if_addrs", return_value=fake_addrs),
         patch("core.network.interfaces.psutil.net_if_stats", return_value=fake_stats),
@@ -184,3 +186,4 @@ def test_network_endpoints_set_no_store_and_vantage():
     body = res.json()
     assert body["success"] is True
     assert "vantage" in body
+
