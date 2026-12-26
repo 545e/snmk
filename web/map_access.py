@@ -93,7 +93,9 @@ def grant(request, touch=False):
 
 async def gate(request: Request, call_next):
     path = request.scope["path"]
-    if request.method == "OPTIONS" or not path.startswith(("/api/map/", "/api/cases/")):
+    if request.method == "OPTIONS" or not path.startswith(
+        ("/api/map/v5/", "/api/map/profiles/", "/api/map/access/")
+    ):
         return await call_next(request)
     # Legacy syntax-only alias shares the existing email validator.
     if path in ("/api/map/email/validate", "/api/phone/workspace/email"):
