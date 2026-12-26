@@ -299,7 +299,14 @@ class ScannerIntegrations:
         }
 
         # 3. OWASP ZAP
-        zap_path = ScannerIntegrations._find_binary("zap.sh") or ScannerIntegrations._find_binary("zap.bat") or ScannerIntegrations._find_binary("zaproxy")
+        zap_path = (
+            ScannerIntegrations._find_binary("zap.sh")
+            or ScannerIntegrations._find_binary("zap.bat", [
+                r"C:\Program Files\ZAP\Zed Attack Proxy\zap.bat",
+                r"C:\Program Files (x86)\ZAP\Zed Attack Proxy\zap.bat",
+            ])
+            or ScannerIntegrations._find_binary("zaproxy")
+        )
         inventory["owasp_zap"] = {
             "id": "owasp_zap",
             "name": "OWASP ZAP",

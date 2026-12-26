@@ -276,8 +276,23 @@ function closeMobileSidebar() {
 
 function toggleSidebarCollapse() {
     const sidebar = document.querySelector('.swa-sidebar') || document.getElementById('socSidebar');
-    if (sidebar) sidebar.classList.toggle('collapsed');
+    if (!sidebar) return;
+    sidebar.classList.toggle('collapsed');
+    try {
+        localStorage.setItem('snmk_sidebar_collapsed', sidebar.classList.contains('collapsed') ? '1' : '0');
+    } catch (_) { /* storage unavailable */ }
 }
+
+function restoreSidebarPreference() {
+    const sidebar = document.querySelector('.swa-sidebar') || document.getElementById('socSidebar');
+    if (!sidebar) return;
+    try {
+        const collapsed = localStorage.getItem('snmk_sidebar_collapsed') === '1';
+        sidebar.classList.toggle('collapsed', collapsed);
+    } catch (_) { /* storage unavailable */ }
+}
+
+document.addEventListener('DOMContentLoaded', restoreSidebarPreference);
 
 function quickAuditFromTopbar() {
     const topInput = document.getElementById('globalSearchInput');
@@ -1858,6 +1873,7 @@ const VIEW_CONTAINER_MAP = {
     'map': 'viewMapV4',
     'map_v4': 'viewMapV4',
     'map_legacy': 'viewMap',
+    'map-v5': 'viewMapV5',
     'mobile_intel': 'viewMobileIntel',
     'web_security_headers': 'viewWebSecurityHeaders',
     'compliance': 'viewCompliance',
@@ -2021,9 +2037,25 @@ function navToView(view, updateHash = true) {
         if (fallbackDash) fallbackDash.classList.add('active');
     }
 
-    // 4. Update browser URL hash if requested
-    if (updateHash && window.location.hash !== '#/' + cleanView) {
-        window.history.pushState(null, '', '#/' + cleanView);
+    // 4. Update browser URL hash / query state
+    {
+        const url = new URL(window.location.href);
+        const nextHash = '#/' + cleanView;
+        const onMapView = cleanView === 'map-v4' || cleanView === 'map';
+        // Prevent MAP tab state from leaking into non-MAP routes.
+        if (!onMapView) {
+            url.searchParams.delete('mapTab');
+        }
+        const nextUrl = url.pathname + url.search + nextHash;
+        const currentUrl = window.location.pathname + window.location.search + window.location.hash;
+        if (nextUrl !== currentUrl) {
+            if (updateHash) {
+                window.history.pushState(null, '', nextUrl);
+            } else {
+                // Back/forward or hashchange: normalize stale leaked params without adding history.
+                window.history.replaceState(null, '', nextUrl);
+            }
+        }
     }
 
     // 5. Scroll viewport to top
@@ -2040,6 +2072,8 @@ function navToView(view, updateHash = true) {
         if (typeof initMapView === 'function') if (typeof window.initMapView === 'function') window.initMapView();
     } else if (targetContainerId === 'viewMapV4') {
         if (typeof window.initMapV4 === 'function') window.initMapV4();
+    } else if (targetContainerId === 'viewMapV5') {
+        if (typeof window.initMapV5 === 'function') window.initMapV5();
     } else if (targetContainerId === 'viewDashboard') {
         loadScans();
         loadRecentActivity();
@@ -14690,12 +14724,23 @@ async function loadDashboardFindings(triggerBtn) {
     try {
         // Bounded page instead of the complete findings table: the full
         // collection is megabytes of JSON and the dashboard renders at
-        // most 25 rows.
-        const res = await apiFetch('/api/findings?paged=true&limit=200&offset=0');
+        // most 25 rows. Scope to selected assessment when one is active.
+        const scanId = (typeof currentScanId !== 'undefined' && currentScanId) ? currentScanId : '';
+        const findingsUrl = scanId
+            ? `/api/findings?paged=true&limit=200&offset=0&scan_id=${encodeURIComponent(scanId)}`
+            : '/api/findings?paged=true&limit=200&offset=0';
+        const metricsUrl = scanId
+            ? `/api/findings/metrics?scan_id=${encodeURIComponent(scanId)}`
+            : '/api/findings/metrics';
+        const [res, metricsRes] = await Promise.all([
+            apiFetch(findingsUrl),
+            apiFetch(metricsUrl).catch(() => null)
+        ]);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const payload = await res.json();
         const findings = Array.isArray(payload) ? payload : (payload.items || []);
         dashFindingsCache = Array.isArray(findings) ? findings : [];
+        const metrics = metricsRes && metricsRes.ok ? await metricsRes.json().catch(() => null) : null;
         
         // 1. Update Dashboard KPI Badges
         const totalVulns = document.getElementById('statVerifiedPoC');
@@ -14703,12 +14748,17 @@ async function loadDashboardFindings(triggerBtn) {
         const critBadge = document.getElementById('statCritical');
         const dashFindingsBadge = document.getElementById('dashFindingsCountBadge');
         
-        const critCount = dashFindingsCache.filter(f => (f.severity || '').toUpperCase() === 'CRITICAL').length;
+        const totalCount = metrics && typeof metrics.total_findings === 'number'
+            ? metrics.total_findings
+            : (Number(payload && payload.total) || dashFindingsCache.length);
+        const critCount = metrics && typeof metrics.critical_findings === 'number'
+            ? metrics.critical_findings
+            : dashFindingsCache.filter(f => (f.severity || '').toUpperCase() === 'CRITICAL').length;
         
-        if (totalVulns) totalVulns.textContent = dashFindingsCache.length;
-        if (totalVulnsMirror) totalVulnsMirror.textContent = dashFindingsCache.length;
+        if (totalVulns) totalVulns.textContent = totalCount;
+        if (totalVulnsMirror) totalVulnsMirror.textContent = totalCount;
         if (critBadge) critBadge.textContent = critCount;
-        if (dashFindingsBadge) dashFindingsBadge.textContent = dashFindingsCache.length;
+        if (dashFindingsBadge) dashFindingsBadge.textContent = totalCount;
 
         // 2. Render Feed Table with interactive controls
         renderDashboardFindingsTable();
@@ -15286,17 +15336,23 @@ function syncSocMetrics(targetScanId) {
     const findingsUrl = scanId 
         ? `/api/findings?paged=true&limit=200&offset=0&scan_id=${encodeURIComponent(scanId)}`
         : '/api/findings?paged=true&limit=200&offset=0';
-    // The headline risk rating is always the global posture. A single empty
-    // scan must never mask open critical/high findings stored elsewhere.
-    const postureUrl = '/api/posture';
+    // When a specific assessment is selected, scope metrics to it so dashboard
+    // cards match the selected assessment. When no assessment is selected, use
+    // global posture/metrics for the overall workspace view.
+    const postureUrl = scanId
+        ? `/api/posture?scan_id=${encodeURIComponent(scanId)}`
+        : '/api/posture';
+    const metricsUrl = scanId
+        ? `/api/findings/metrics?scan_id=${encodeURIComponent(scanId)}`
+        : '/api/findings/metrics';
 
     // Bounded page - the SOC counters only need the current window.
     Promise.all([
         apiFetch(findingsUrl).then(r => r.json()).catch(() => null),
         // Canonical posture score lives in the backend (core/scoring.py).
         apiFetch(postureUrl).then(r => r.json()).catch(() => null),
-        // Global totals, so an empty assessment never looks like a clean database.
-        apiFetch('/api/findings/metrics').then(r => r.json()).catch(() => null)
+        // Metrics scoped to selected assessment (or global when none selected).
+        apiFetch(metricsUrl).then(r => r.json()).catch(() => null)
     ])
         .then(([payload, postureData, globalMetrics]) => {
             const findings = Array.isArray(payload) ? payload : ((payload && payload.items) || []);
@@ -15323,29 +15379,31 @@ function syncSocMetrics(targetScanId) {
 
             // Prefer the canonical posture counts (core/scoring.py) so this
             // badge agrees with the grade instead of the duplicate-heavy
-            // findings page. Fall back to the deduplicated page when the
-            // posture endpoint is unavailable.
-            const canonicalCounts = (postureData && postureData.counts) || null;
-            const crit = canonicalCounts ? (canonicalCounts.CRITICAL || 0)
-                : uniqueFindings.filter(f => (f.severity || '').toLowerCase() === 'critical').length;
-            const high = canonicalCounts ? (canonicalCounts.HIGH || 0)
-                : uniqueFindings.filter(f => (f.severity || '').toLowerCase() === 'high').length;
-            const med = canonicalCounts ? (canonicalCounts.MEDIUM || 0)
-                : uniqueFindings.filter(f => (f.severity || '').toLowerCase() === 'medium').length;
+            // findings page. When a specific scan is selected, use scan-scoped
+            // metrics so the numbers match the selected assessment.
+            const scopedMetrics = (scanId && globalMetrics) ? globalMetrics : null;
+            const canonicalCounts = (!scanId && postureData && postureData.counts) ? postureData.counts : null;
+            const crit = scopedMetrics ? (scopedMetrics.critical_findings || 0)
+                : (canonicalCounts ? (canonicalCounts.CRITICAL || 0)
+                    : uniqueFindings.filter(f => (f.severity || '').toLowerCase() === 'critical').length);
+            const high = scopedMetrics ? (scopedMetrics.high_findings || 0)
+                : (canonicalCounts ? (canonicalCounts.HIGH || 0)
+                    : uniqueFindings.filter(f => (f.severity || '').toLowerCase() === 'high').length);
+            const med = scopedMetrics ? ((scopedMetrics.severity_distribution && (scopedMetrics.severity_distribution.find(x => x.severity === 'MEDIUM') || {}).count) || 0)
+                : (canonicalCounts ? (canonicalCounts.MEDIUM || 0)
+                    : uniqueFindings.filter(f => (f.severity || '').toLowerCase() === 'medium').length);
 
             // Total must use the SAME scope as the severity counts above.
-            // Previously the total came from the deduplicated latest-scan
-            // page while crit/high/med came from the canonical global
-            // posture, rendering e.g. "5 Findings" beside "1 CRITICAL ·
-            // 11 HIGH" (12 severity findings inside a total of 5).
             const canonicalCountTotal = canonicalCounts
                 ? Object.values(canonicalCounts).reduce((sum, n) => sum + (Number(n) || 0), 0)
                 : 0;
-            const scopeTotal = canonicalCounts
-                ? (Number(postureData && postureData.total) > 0
-                    ? Number(postureData.total)
-                    : canonicalCountTotal)
-                : uniqueFindings.length;
+            const scopeTotal = scopedMetrics
+                ? Number(scopedMetrics.total_findings || 0)
+                : (canonicalCounts
+                    ? (Number(postureData && postureData.total) > 0
+                        ? Number(postureData.total)
+                        : canonicalCountTotal)
+                    : uniqueFindings.length);
 
             const totalEl = document.getElementById('socKpiVulnsTotal');
             if (totalEl) totalEl.innerHTML = `${scopeTotal} <span class="soc-kpi-unit">${scopeTotal === 1 ? 'Finding' : 'Findings'}</span>`;
@@ -15356,11 +15414,12 @@ function syncSocMetrics(targetScanId) {
             if (sevEl) {
                 const totalUnique = scopeTotal || 1;
                 if (scopeTotal === 0) {
-                    const globalTotal = Number((globalMetrics && globalMetrics.total_findings) || 0);
                     sevEl.className = 'sev-tag sev-low';
-                    sevEl.textContent = globalTotal > 0
-                        ? `0 in this scan · ${globalTotal} total`
-                        : 'No findings';
+                    sevEl.textContent = scanId
+                        ? 'No findings in selected assessment'
+                        : ((Number((globalMetrics && globalMetrics.total_findings) || 0) > 0)
+                            ? `0 in this scan · ${Number(globalMetrics.total_findings)} total`
+                            : 'No findings');
                 } else if (crit > 0) {
                     sevEl.className = 'sev-tag sev-crit';
                     sevEl.textContent = `${crit} CRITICAL · ${high} HIGH`;
@@ -17559,10 +17618,20 @@ const _apiKeysState = {
 const _categoryLabels = {
     'all': 'All Providers',
     'ai_provider': 'AI Model Providers',
+    'maps_imagery': 'Maps & Satellite Imagery',
+    'geocoding': 'Geocoding',
     'threat_intel': 'Threat Intelligence',
+    'ip_intelligence': 'Network & ISP Intelligence',
     'siem_edr': 'SIEM / EDR Platforms',
     'vulnerability_management': 'Vulnerability Management',
-    'cloud': 'Cloud Infrastructure Security'
+    'digital_forensics': 'Digital Forensics',
+    'cloud': 'Cloud Security',
+    'enterprise': 'Optional Enterprise Integrations',
+    'network_security': 'Network Security',
+    'web_security': 'Web Security',
+    'code_security': 'Code Security',
+    'security_tooling': 'Security Tooling',
+    'notification': 'Notifications'
 };
 
 const _providerModelPresets = {
@@ -17665,18 +17734,25 @@ function updateApiKeyKPIs(sum) {
     const elAttentionSub = document.getElementById('kpiAttentionSub');
 
     if (elSupported) elSupported.textContent = sum.total_supported ?? '—';
+    const elSupportedIcon = document.getElementById('kpiTotalSupportedIcon');
+    if (elSupportedIcon) elSupportedIcon.textContent = sum.total_supported ?? '—';
     if (elConfigured) elConfigured.textContent = sum.total_configured ?? 0;
     const topBadge = document.getElementById('topbarApiKeysBadge');
     if (topBadge) topBadge.textContent = sum.total_configured || 0;
     if (elConfigSub) {
+        const creds = sum.configured_credentials ?? 0;
         const count = sum.total_configured || 0;
-        elConfigSub.textContent = `${count} Encrypted Credential${count === 1 ? '' : 's'}`;
+        elConfigSub.textContent = `${count} Provider${count === 1 ? '' : 's'} · ${creds} Credential${creds === 1 ? '' : 's'} Encrypted`;
     }
-    if (elConnected) elConnected.textContent = sum.connected || 0;
+    if (elConnected) elConnected.textContent = sum.connected ?? 0;
     if (elAttention) elAttention.textContent = sum.attention_required || 0;
     if (elAttentionSub) {
-        elAttentionSub.textContent = sum.attention_required > 0
-            ? `${sum.attention_required} Require Authentication Check`
+        const parts = [];
+        if (sum.auth_failures) parts.push(`${sum.auth_failures} Auth Failed`);
+        if (sum.rate_limited) parts.push(`${sum.rate_limited} Rate Limited`);
+        if (sum.unavailable) parts.push(`${sum.unavailable} Unavailable`);
+        elAttentionSub.textContent = parts.length
+            ? parts.join(' · ')
             : 'All Endpoints Operational';
     }
 }
@@ -17782,6 +17858,8 @@ function renderApiKeysGrid() {
             statusBadge = '<span class="badge" style="background: rgba(34, 197, 94, 0.15); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.3);"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#22c55e; margin-right:4px;"></span>CONNECTED</span>';
         } else if (item.status === 'AUTHENTICATION_FAILED') {
             statusBadge = '<span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3);"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#ef4444; margin-right:4px;"></span>AUTH FAILED</span>';
+        } else if (item.status === 'RATE_LIMITED') {
+            statusBadge = '<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3);"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#f59e0b; margin-right:4px;"></span>RATE LIMITED</span>';
         } else if (item.status === 'UNREACHABLE') {
             statusBadge = '<span class="badge" style="background: rgba(249, 115, 22, 0.15); color: #f97316; border: 1px solid rgba(249, 115, 22, 0.3);"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#f97316; margin-right:4px;"></span>UNREACHABLE</span>';
         } else {

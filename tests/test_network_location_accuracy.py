@@ -66,7 +66,9 @@ def test_active_interface_ignores_virtualbox_and_picks_routed_wifi():
         "Wi-Fi": SimpleNamespace(isup=True, speed=780, mtu=1500),
     }
     with (
-        patch("core.network.interfaces.sys.platform", "win32"),
+        patch("core.network.interfaces.sys", SimpleNamespace(platform="win32")),
+        patch("core.network.interfaces._network_cache", {"at": 0.0, "info": None}),
+        patch("core.network.interfaces.check_capture_drivers", return_value=(False, "unavailable")),
         patch("core.network.interfaces._probe_windows_routing_and_adapters", return_value=fake_probe),
         patch("core.network.interfaces.psutil.net_if_addrs", return_value=fake_addrs),
         patch("core.network.interfaces.psutil.net_if_stats", return_value=fake_stats),
@@ -163,7 +165,7 @@ def test_geo_engine_never_fabricates_radius_and_labels_approximate():
         mock_client.__aenter__.return_value = mock_client
         mock_client.__aexit__.return_value = None
 
-        with patch("core.network.geo_engine.httpx.AsyncClient", return_value=mock_client):
+        with patch.object(httpx, "AsyncClient", return_value=mock_client):
             res = await geo.lookup_ip_geolocation("49.204.237.163", force_refresh=True)
             assert res.observation_type == "PUBLIC_IP_GEOLOCATION"
             assert res.approximate_label == "Approximate network location"
