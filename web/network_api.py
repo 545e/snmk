@@ -70,10 +70,32 @@ _saved_reports: dict[str, dict[str, Any]] = {}
 
 # --- Interface & Host Posture Endpoints ---
 
+def _set_no_store(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
+
+
+def _client_relation(request: Request) -> dict[str, Any]:
+    """Distinguish localhost browser-backend parity from remote client access without trusting arbitrary headers."""
+    client_host = request.client.host if request.client else None
+    is_local = client_host in ("127.0.0.1", "::1", "localhost")
+    return {
+        "client_host_masked": client_host if is_local else "remote_client",
+        "same_host_as_backend": is_local,
+        "measurement_origin": "backend_host",
+        "note": (
+            "Browser and FastAPI backend are on the same local host."
+            if is_local
+            else "Backend public IP reflects the FastAPI server host egress, not the remote browser."
+        ),
+    }
+
+
 @router.get("/interfaces")
-async def list_network_interfaces(request: Request):
+async def list_network_interfaces(request: Request, response: Response):
     """Retrieves all detected host network interfaces with IPv4, IPv6, MAC, and capabilities."""
     authenticate_request(request)
+    _set_no_store(response)
     interfaces = get_network_interfaces()
     capture_ok, driver_type = check_capture_drivers()
     return {
@@ -86,47 +108,75 @@ async def list_network_interfaces(request: Request):
 
 
 @router.get("/local-info")
-async def get_local_posture(request: Request):
+async def get_local_posture(request: Request, response: Response, refresh: bool = Query(False)):
     """Returns local network posture, default gateway, DNS servers, and subnet CIDR."""
     authenticate_request(request)
-    info = get_local_network_info()
-    return {"success": True, "posture": info.dict()}
+    _set_no_store(response)
+    info = get_local_network_info(force_refresh=refresh)
+    return {"success": True, "posture": info.dict(), "vantage": _client_relation(request)}
 
 
 @router.get("/public-ip")
-async def get_public_ip_address(request: Request):
+async def get_public_ip_address(request: Request, response: Response, refresh: bool = Query(False)):
     """Discovers public IPv4/IPv6 visible to external internet from monitoring vantage point."""
     authenticate_request(request)
-    result = await infra_engine.get_public_ip()
+    _set_no_store(response)
+    posture = get_local_network_info(force_refresh=refresh)
+    result = await infra_engine.get_public_ip(force_refresh=refresh, network_context_id=posture.network_context_id)
+    result["vantage"] = _client_relation(request)
     return result
 
 
 @router.get("/overview")
-async def get_network_overview(request: Request):
+async def get_network_overview(request: Request, response: Response, refresh: bool = Query(False)):
     """Aggregates local posture, public IP and capture state for the MAP cards."""
     authenticate_request(request)
-    posture = get_local_network_info()
-    public = await infra_engine.get_public_ip()
+    _set_no_store(response)
+    posture = get_local_network_info(force_refresh=refresh)
+    public = await infra_engine.get_public_ip(force_refresh=refresh, network_context_id=posture.network_context_id)
     capture_ok, driver_type = check_capture_drivers()
     return {
         "success": True,
         "posture": posture.dict(),
         "public_ip": public,
+        "vantage": _client_relation(request),
         "capture": live_capture.get_status(),
         "capture_driver_installed": capture_ok,
         "capture_driver_type": driver_type,
     }
 
 
+@router.post("/cache/invalidate")
+async def invalidate_network_caches(request: Request, response: Response):
+    """Clears short-lived network, public IP, ISP, and IP geolocation caches."""
+    authenticate_request(request)
+    _set_no_store(response)
+    infra_engine.invalidate_cache()
+    geo_engine.invalidate_cache()
+    posture = get_local_network_info(force_refresh=True)
+    return {
+        "success": True,
+        "network_context_id": posture.network_context_id,
+        "primary_interface": posture.primary_interface,
+    }
+
+
 # --- IP, ISP, ASN, Geolocation & Infrastructure ---
 
 @router.get("/ip-intelligence")
-async def get_ip_intelligence(request: Request, ip: str | None = Query(None)):
+async def get_ip_intelligence(
+    request: Request,
+    response: Response,
+    ip: str | None = Query(None),
+    refresh: bool = Query(False),
+):
     """Correlates ISP, ASN, BGP prefix, reverse DNS, and geolocation for an IP address."""
     authenticate_request(request)
+    _set_no_store(response)
+    posture = get_local_network_info(force_refresh=refresh)
     target_ip = ip
     if not target_ip:
-        pub = await infra_engine.get_public_ip()
+        pub = await infra_engine.get_public_ip(force_refresh=refresh, network_context_id=posture.network_context_id)
         target_ip = pub.get("ip") or "127.0.0.1"
 
     # Run the three external lookups concurrently with a hard budget.
@@ -144,14 +194,16 @@ async def get_ip_intelligence(request: Request, ip: str | None = Query(None)):
             return {**fields, "source_provider": "unavailable"}
 
     isp, geo, bgp = await asyncio.gather(
-        _bounded(infra_engine.lookup_isp_asn(target_ip), {"ip": target_ip}),
-        _bounded(geo_engine.lookup_ip_geolocation(target_ip), {"ip": target_ip}),
+        _bounded(infra_engine.lookup_isp_asn(target_ip, force_refresh=refresh, network_context_id=posture.network_context_id), {"ip": target_ip}),
+        _bounded(geo_engine.lookup_ip_geolocation(target_ip, force_refresh=refresh), {"ip": target_ip}),
         _bounded(infra_engine.get_bgp_prefix_info(target_ip), {"prefix": target_ip}),
     )
 
     return {
         "success": True,
         "ip": target_ip,
+        "network_context_id": posture.network_context_id,
+        "vantage": _client_relation(request),
         "isp": isp,
         "geolocation": geo,
         "bgp": bgp,
