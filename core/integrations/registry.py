@@ -420,9 +420,24 @@ class IntegrationRegistry:
         total_supported = len(self._adapters)
         total_configured = len(configured)
         connected = sum(1 for i in configured if i.get("status") == "CONNECTED" and i.get("enabled"))
-        attention = sum(1 for i in configured if i.get("status") in ("AUTHENTICATION_FAILED", "FAILED", "ERROR", "UNREACHABLE") and i.get("enabled"))
+        rate_limited = sum(1 for i in configured if i.get("status") == "RATE_LIMITED" and i.get("enabled"))
+        auth_failures = sum(1 for i in configured if i.get("status") == "AUTHENTICATION_FAILED" and i.get("enabled"))
+        unavailable = sum(1 for i in configured if i.get("status") in ("UNREACHABLE", "ERROR", "FAILED") and i.get("enabled"))
         disabled = sum(1 for i in configured if not i.get("enabled"))
+        attention = auth_failures + rate_limited + unavailable
         unconfigured = max(0, total_supported - total_configured)
+
+        # Count configured credential fields (one per field_key row in encrypted_credentials).
+        # A provider with multiple credentials counts once toward total_configured but each
+        # credential field is counted here so the supported-provider count is never inflated.
+        configured_credentials = 0
+        try:
+            with db.get_connection() as conn:
+                configured_credentials = conn.execute(
+                    "SELECT COUNT(*) FROM encrypted_credentials"
+                ).fetchone()[0]
+        except Exception:
+            configured_credentials = 0
 
         cat_counts: dict[str, int] = {}
         for i in configured:
@@ -432,7 +447,11 @@ class IntegrationRegistry:
         return {
             "total_supported": total_supported,
             "total_configured": total_configured,
+            "configured_credentials": configured_credentials,
             "connected": connected,
+            "rate_limited": rate_limited,
+            "auth_failures": auth_failures,
+            "unavailable": unavailable,
             "attention_required": attention,
             "disabled": disabled,
             "unconfigured": unconfigured,

@@ -93,7 +93,7 @@ class SWALLMClient:
 
     def _detect_provider(self):
         if self.provider == "auto":
-            if self.base_url and "ollama" in self.base_url.lower():
+            if self.base_url and ("ollama" in self.base_url.lower() or ":11434" in self.base_url):
                 self.provider = "ollama"
             elif self.api_key and (os.getenv("OPENROUTER_API_KEY") or (self.model and "openrouter" in str(self.model))):
                 self.provider = "openrouter"
@@ -110,18 +110,19 @@ class SWALLMClient:
 
     def get_status(self) -> dict[str, Any]:
         """Returns truthful operational diagnostic state for the AI reasoning engine."""
+        has_runtime = self.provider == "ollama" or bool(self.api_key)
         return {
             "provider": self.provider,
             "model": self.model or ("heuristic-engine-v2.3" if self.provider == "heuristic" else "default"),
             "has_api_key": bool(self.api_key),
-            "mode": "llm_assisted" if self.provider != "heuristic" and self.api_key else "heuristic_fallback",
-            "credential_source": self.credential_source,
+            "mode": "llm_assisted" if self.provider != "heuristic" and has_runtime else "heuristic_fallback",
+            "credential_source": self.credential_source if self.provider != "ollama" else "local_ollama",
             "base_url": self.base_url
         }
 
     async def analyze_vulnerability_poc(self, finding_title: str, endpoint: str, request_data: str, response_data: str) -> dict[str, Any]:
         """Use LLM reasoning to confirm exploitability, generate a minimal cURL PoC, and score CVSS."""
-        if self.provider == "heuristic" or not self.api_key:
+        if self.provider == "heuristic" or (self.provider != "ollama" and not self.api_key):
             return self._heuristic_poc_analysis(finding_title, endpoint, request_data, response_data)
 
         prompt = f"""You are SWA AI, an autonomous senior penetration testing AI agent.

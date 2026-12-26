@@ -403,6 +403,7 @@ def map_config(response: Response) -> dict[str, Any]:
     enable_ter = get_bool("MAP_ENABLE_TERRAIN", True)
     return {
         "default_layer": get_str("MAP_DEFAULT_LAYER", "street") or "street",
+        "default_zoom": max(2, min(get_int("SNMK_MAP_DEFAULT_ZOOM", 13), 18)),
         "maptiler_configured": mt_configured,
         "layers": {
             "street": bool(get_str("SNMK_STREET_TILES_URL") or mt_configured or get_bool("OPENSTREETMAP_ENABLED", True)),
@@ -493,7 +494,7 @@ def capabilities(response: Response) -> dict[str, Any]:
             _get_float("SNMK_MAP_DEFAULT_LAT", 17.6868),
             _get_float("SNMK_MAP_DEFAULT_LON", 83.2185),
         ],
-        "default_zoom": max(2, min(get_int("SNMK_MAP_DEFAULT_ZOOM", 12), 18)),
+        "default_zoom": max(2, min(get_int("SNMK_MAP_DEFAULT_ZOOM", 13), 18)),
         "region_label": get_str("SNMK_MAP_REGION_LABEL", "Demo region · Visakhapatnam"),
         "providers": providers,
         "marker_types": ["my_location", "verified", "approximate", "unverified", "asset", "evidence", "threat", "historical"],
