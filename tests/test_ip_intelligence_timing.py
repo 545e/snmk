@@ -25,12 +25,12 @@ class _SlowInfo:
         return self._payload
 
 
-async def _slow_isp(ip):
+async def _slow_isp(ip, *, force_refresh=False, network_context_id=None):
     await asyncio.sleep(2)
     return _SlowInfo({"ip": ip, "isp": "SlowISP"})
 
 
-async def _slow_geo(ip):
+async def _slow_geo(ip, *, force_refresh=False):
     await asyncio.sleep(2)
     return _SlowInfo({"ip": ip, "city": "SlowCity"})
 
@@ -57,7 +57,7 @@ def test_ip_intelligence_lookups_run_concurrently(monkeypatch):
     assert elapsed < 5.0
 
 
-async def _hanging(ip):
+async def _hanging(ip, *, force_refresh=False, network_context_id=None):
     await asyncio.sleep(30)
     return _SlowInfo({"ip": ip})
 
@@ -80,10 +80,10 @@ def test_ip_intelligence_timeout_returns_partial(monkeypatch):
 
 
 def test_ip_intelligence_distinguishes_timeout_from_provider_failure(monkeypatch):
-    async def _asyncio_timeout(ip):
+    async def _asyncio_timeout(ip, *, force_refresh=False, network_context_id=None):
         raise asyncio.TimeoutError()
 
-    async def _provider_failure(ip):
+    async def _provider_failure(ip, *, force_refresh=False):
         raise RuntimeError("provider unavailable")
 
     async def _success(ip):
@@ -100,3 +100,4 @@ def test_ip_intelligence_distinguishes_timeout_from_provider_failure(monkeypatch
     assert "timeout" in data["isp"]["source_provider"]
     assert data["geolocation"]["source_provider"] == "unavailable"
     assert data["bgp"]["origin_asn"] == "AS1"
+
