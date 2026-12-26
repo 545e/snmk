@@ -165,7 +165,7 @@ def test_geo_engine_never_fabricates_radius_and_labels_approximate():
         mock_client.__aenter__.return_value = mock_client
         mock_client.__aexit__.return_value = None
 
-        with patch("core.network.geo_engine.httpx.AsyncClient", return_value=mock_client):
+        with patch.object(httpx, "AsyncClient", return_value=mock_client):
             res = await geo.lookup_ip_geolocation("49.204.237.163", force_refresh=True)
             assert res.observation_type == "PUBLIC_IP_GEOLOCATION"
             assert res.approximate_label == "Approximate network location"
@@ -186,4 +186,3 @@ def test_network_endpoints_set_no_store_and_vantage():
     body = res.json()
     assert body["success"] is True
     assert "vantage" in body
-
