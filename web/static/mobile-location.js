@@ -107,7 +107,7 @@ export function mountGPS(host, app) {
       clear();
       status(({1:"Permission denied. Check browser location settings.", 2:"Location unavailable.", 3:"Location timed out."})[error.code] || "Location failed.");
     }
-    const options = { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
+    const options = { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 };
     try {
       if (live) {
         watch = navigator.geolocation.watchPosition(success, fail, options);
