@@ -58,6 +58,8 @@ class VirusTotalAdapter(BaseIntegrationAdapter):
                         "latency_ms": latency,
                         "details": {"quota": user_data.get("quotas", {})}
                     }
+                elif res.status_code == 429:
+                    return {"success": False, "status": "RATE_LIMITED", "message": "VirusTotal rate limit reached. Wait before retrying or upgrade your API plan.", "latency_ms": latency}
                 elif res.status_code in (401, 403):
                     return {"success": False, "status": "AUTHENTICATION_FAILED", "message": "Invalid API key or unauthorized access.", "latency_ms": latency}
                 else:

@@ -518,3 +518,35 @@ body.sidebar-collapsed .swa-sidebar .swa-sidebar-header,
     min-width: 0;
   }
 }
+
+/* V4 MAP inspector panel enhancements: expandable details and fixed action footer. */
+.v4-details-wrap { margin: 12px 0 0; border-top: 1px solid var(--border); padding-top: 8px; }
+.v4-details { font-size: 12.5px; }
+.v4-details summary {
+  color: var(--v4-text-2);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 0;
+  list-style: none;
+}
+.v4-details summary::-webkit-details-marker { display: none; }
+.v4-details[open] summary { margin-bottom: 6px; color: var(--v4-cyan); }
+.v4-kv-compact { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: 11.5px; }
+.v4-kv-compact dt { color: var(--v4-text-2); font-weight: 600; margin: 0; }
+.v4-kv-compact dd { color: var(--v4-text-body); margin: 0; font-family: var(--v4-mono); }
+
+.v4-action-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  padding: 10px 0;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-card) 85%, transparent);
+  backdrop-filter: blur(4px);
+}
+.v4-action-footer .v4-btn { min-width: 140px; }
+
+@media (max-width: 768px) {
+  .v4-kv-compact { grid-template-columns: 1fr; }
+}
