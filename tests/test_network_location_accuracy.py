@@ -128,11 +128,11 @@ def test_isp_lookup_confirms_agreement_and_flags_conflict():
 
     async def _run():
         async def _fake_get(url, params=None, **kwargs):
-            if "ipinfo.io" in url:
+            if url == "https://ipinfo.io/49.204.237.163/json":
                 return _mock_resp(200, {"org": "AS24309 Atria Convergence Technologies Pvt. Ltd.", "country": "IN"})
-            if "prefix-overview" in url:
+            if url == "https://stat.ripe.net/data/prefix-overview/data.json":
                 return _mock_resp(200, {"data": {"asns": [{"asn": 24309, "holder": "ACT-IN"}], "block": {"resource": "49.204.0.0/16"}}})
-            if "rdap.org" in url:
+            if url == "https://rdap.org/ip/49.204.237.163":
                 return _mock_resp(200, {"port43": "whois.apnic.net", "name": "ACT-FIBERNET-IN", "country": "IN"})
             return _mock_resp(404)
 
@@ -156,7 +156,7 @@ def test_geo_engine_never_fabricates_radius_and_labels_approximate():
 
     async def _run():
         async def _fake_get(url, **kwargs):
-            if "ipinfo.io" in url:
+            if url == "https://ipinfo.io/49.204.237.163/json":
                 return _mock_resp(200, {"city": "Visakhapatnam", "region": "Andhra Pradesh", "country": "IN", "loc": "17.7331,83.3162"})
             return _mock_resp(404)
 

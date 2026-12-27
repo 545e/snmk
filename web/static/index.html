@@ -44,6 +44,7 @@
     <link rel="stylesheet" href="map.css?v=2.2.0">
     <link rel="stylesheet" href="snmk-v4.css?v=4.1.1-20261224">
     <link rel="stylesheet" href="map-v4.css?v=4.5.4-20261224">
+    <link rel="stylesheet" href="map-v5.css?v=5.0.0">
     <!-- Bootstrap the configurable API base URL, then the centralized client.
          api-client.js must load before any script that issues API calls. -->
     <script src="/api/client-config.js"></script>
@@ -51,6 +52,7 @@
     <script src="/static/vendor/leaflet/leaflet.js"></script>
     <script src="/static/map-basemap.js?v=1"></script>
     <script src="map.js?v=2.2.3"></script>
+    <script src="map-v5.js?v=5.0.0"></script>
 
     <link rel="manifest" href="/static/manifest.json">
 
@@ -100,6 +102,11 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
                 <span>MAP</span>
                 <span class="nav-badge" style="background: rgba(6, 182, 212, 0.2); color: #06b6d4; font-size: 9px; padding: 1px 5px; border-radius: 4px; margin-left: auto; font-weight:700;">NET-AI</span>
+            </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemMapV5" onclick="navToView('map-v5')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
+                <span>MAP Intelligence</span>
+                <span class="nav-badge" style="background: rgba(168, 121, 255, 0.2); color: #A879FF; font-size: 9px; padding: 1px 5px; border-radius: 4px; margin-left: auto; font-weight:700;">V5</span>
             </button>
 
             </div>
@@ -1543,6 +1550,183 @@
              reachable at #/map_legacy and from More Tools.
              ========================================================== -->
         <div id="viewMapV4" class="swa-view">
+        </div>
+
+        <!-- ==========================================================
+             MAP V5 — SECURE GEOGRAPHIC INVESTIGATION & MOBILE INTELLIGENCE
+             Protected by server-side MAP passcode. Opens the lock screen
+             when locked, otherwise the map + inspector workspace.
+             ========================================================== -->
+        <!-- ==========================================================
+             MAP V5 — SECURE GEOGRAPHIC INVESTIGATION & MOBILE INTELLIGENCE
+             Protected by server-side MAP passcode. Opens the lock screen
+             when locked, otherwise the map + inspector workspace.
+             ========================================================== -->
+        <div id="viewMapV5" class="swa-view snmk-map-v5">
+          <!-- Lock screen -->
+          <div id="mv5-lock-screen" class="mv5-lock">
+            <div class="mv5-lock-card">
+              <div class="mv5-lock-brand">
+                <svg class="mv5-lock-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+                <div>
+                  <div style="font-size:12px;letter-spacing:0.6px;text-transform:uppercase;color:#AABED4">SNMK VAPT</div>
+                  <div class="mv5-lock-title">Secure MAP Workspace</div>
+                </div>
+              </div>
+              <div class="mv5-lock-subtitle">Enter your MAP access passcode</div>
+
+              <div class="mv5-lock-field">
+                <label class="mv5-lock-label" for="mv5-lock-passcode">Passcode</label>
+                <div class="mv5-lock-input-wrapper">
+                  <input id="mv5-lock-passcode" class="mv5-lock-input" type="password" placeholder="••••••" autocomplete="off" maxlength="16" />
+                  <button type="button" class="mv5-lock-toggle" id="mv5-lock-toggle" aria-label="Show passcode" title="Show/hide passcode">&#128065;</button>
+                </div>
+              </div>
+
+              <div id="mv5-lock-error" class="mv5-lock-error"></div>
+              <div id="mv5-lock-loading" class="mv5-lock-loading"></div>
+
+              <div class="mv5-lock-actions">
+                <button type="button" class="mv5-lock-btn-primary" id="mv5-lock-unlock">Unlock MAP</button>
+                <button type="button" class="mv5-lock-btn-text" id="mv5-lock-back">Back to Dashboard</button>
+                <button type="button" class="mv5-lock-btn-text" id="mv5-lock-forgot">Forgot passcode?</button>
+              </div>
+
+              <div class="mv5-lock-divider"><span>Authorized personnel only</span></div>
+              <p class="mv5-lock-hint">The passcode is salted and hashed on the server. It is never stored in plaintext, never sent to the browser, and never logged.</p>
+            </div>
+          </div>
+
+          <!-- Workspace -->
+          <div id="mv5-workspace" class="mv5-workspace" style="display:none">
+            <header class="mv5-header">
+              <div class="mv5-header-left">
+                <a href="#" class="mv5-logo" onclick="return false;">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
+                  <div class="mv5-logo-text">SNMK <span class="vapt">VAPT</span></div>
+                </a>
+                <div class="mv5-breadcrumb">
+                  <a href="#" onclick="if(window.navToView) window.navToView('dashboard'); return false;">Dashboard</a>
+                  <span>&#8250;</span>
+                  <span>MAP Investigation</span>
+                </div>
+              </div>
+              <div class="mv5-header-center">
+                <select class="mv5-select" id="mv5-workspace-select"><option>Workspace — Authorized</option></select>
+                <select class="mv5-select" id="mv5-project-select"><option>Project — All</option></select>
+                <select class="mv5-select" id="mv5-case-select"><option>Case — Select</option></select>
+              </div>
+              <div class="mv5-header-right">
+                <div class="mv5-badge mv5-badge-offline" id="mv5-provider-pill" title="Provider status">
+                  <span style="width:7px;height:7px;border-radius:50%;display:inline-block;background:currentColor"></span>
+                  <span id="mv5-provider-status">Checking…</span>
+                </div>
+                <button type="button" class="mv5-btn mv5-btn-primary" id="mv5-settings" title="Settings">&#9881;</button>
+                <button type="button" class="mv5-btn mv5-btn-danger" id="mv5-map-lock-btn">Unlock MAP</button>
+                <div class="mv5-avatar" id="mv5-user-avatar" title="User profile">U</div>
+              </div>
+            </header>
+
+            <div class="mv5-main">
+              <div class="mv5-map-panel">
+                <div class="mv5-map-state">
+                  <span class="mv5-badge mv5-badge-healthy" id="mv5-map-layer-badge" title="Map layer">Street</span>
+                </div>
+                <div id="mv5-map" class="mv5-map"></div>
+                <div class="mv5-map-controls">
+                  <button type="button" class="mv5-map-btn" id="mv5-map-layers" title="Map layers">&#9881;</button>
+                  <button type="button" class="mv5-map-btn" id="mv5-map-fullscreen" title="Fullscreen">&#10147;</button>
+                  <button type="button" class="mv5-map-btn" id="mv5-map-recenter" title="Recenter">&#10231;</button>
+                </div>
+                <div class="mv5-map-legend">
+                  <div class="mv5-legend-row"><span class="mv5-legend-dot blue"></span><span>Numbering-plan region</span></div>
+                  <div class="mv5-legend-row"><span class="mv5-legend-dot green"></span><span>My device GPS</span></div>
+                  <div class="mv5-legend-row"><span class="mv5-legend-dot orange"></span><span>Voluntarily shared</span></div>
+                  <div class="mv5-legend-row"><span class="mv5-legend-dot purple"></span><span>Authorized address</span></div>
+                  <div class="mv5-legend-row"><span class="mv5-legend-dot grey"></span><span>Historical</span></div>
+                </div>
+              </div>
+
+              <div class="mv5-inspector-panel">
+                <div class="mv5-inspector-resize-handle" id="mv5-inspector-resize-handle"></div>
+                <div class="mv5-inspector-header">
+                  <div class="mv5-inspector-title">
+                    <span>&#128203;</span> Mobile Intelligence
+                  </div>
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="mv5-btn" id="mv5-inspector-collapse" title="Collapse inspector">&#10062;</button>
+                    <button type="button" class="mv5-btn" id="mv5-inspector-expand" title="Expand inspector" style="display:none">&#10061;</button>
+                  </div>
+                </div>
+                <div class="mv5-inspector-tabs">
+                  <button type="button" class="mv5-inspector-tab active" data-tab="number">Number</button>
+                  <button type="button" class="mv5-inspector-tab" data-tab="contacts">Authorized Profile</button>
+                  <button type="button" class="mv5-inspector-tab" data-tab="gps">GPS</button>
+                </div>
+                <div class="mv5-inspector-content">
+                  <!-- Number panel -->
+                  <div id="mv5-number-panel" class="mv5-panel active">
+                    <h3>Number Intelligence</h3>
+                    <div class="mv5-card">
+                      <div class="mv5-phone-row">
+                        <div class="mv5-country-selector">
+                          <span class="mv5-flag" id="mv5-flag">&#127367;&#127363;</span>
+                          <span class="mv5-calling-code" id="mv5-calling-code">+91</span>
+                        </div>
+                        <input type="text" id="mv5-number-input" class="mv5-number-input" placeholder="Enter mobile number" autocomplete="off" maxlength="24" />
+                      </div>
+                      <div class="mv5-analyze-bar">
+                        <button type="button" class="mv5-btn mv5-btn-primary" id="mv5-analyze-btn">Analyze Number</button>
+                        <button type="button" class="mv5-btn" id="mv5-clear-btn">Clear</button>
+                        <button type="button" class="mv5-btn" id="mv5-copy-btn" style="display:none">Copy Masked</button>
+                      </div>
+                      <p class="mv5-hint" id="mv5-number-hint" style="display:none"></p>
+                    </div>
+                    <div id="mv5-number-result" class="mv5-card" style="margin-top:10px"></div>
+                    <div class="mv5-limitation">
+                      Local numbering metadata only. A valid format does not prove the number is active,
+                      does not establish ownership, and does not provide live GPS coordinates.
+                    </div>
+                  </div>
+
+                  <!-- Authorized Profile panel -->
+                  <div id="mv5-contacts-panel" class="mv5-panel">
+                    <h3>Authorized Profile</h3>
+                    <div class="mv5-actions" style="margin-bottom:10px">
+                      <button type="button" class="mv5-btn-small primary" id="mv5-add-contact">Add Authorized Contact</button>
+                    </div>
+                    <div id="mv5-profile-list">
+                      <div id="mv5-empty-profile" class="mv5-empty">No authorized contact profile available.</div>
+                    </div>
+                  </div>
+
+                  <!-- GPS panel -->
+                  <div id="mv5-gps-panel" class="mv5-panel">
+                    <h3>Device Location</h3>
+                    <div class="mv5-card">
+                      <div class="mv5-row"><span class="label">Status</span><span class="value" id="mv5-gps-status">Idle</span></div>
+                      <div class="mv5-row"><span class="label">Coordinates</span><span class="value" id="mv5-gps-coords">--</span></div>
+                    </div>
+                    <div class="mv5-actions">
+                      <button type="button" class="mv5-btn-small primary" id="mv5-gps-use">Use My Location</button>
+                      <button type="button" class="mv5-btn-small" id="mv5-gps-update">Update Pin</button>
+                      <button type="button" class="mv5-btn-small" id="mv5-gps-clear">Clear Pin</button>
+                    </div>
+                    <div class="mv5-limitation">
+                      Device GPS requires explicit browser permission. Location stays local unless you
+                      explicitly save or share it. Never collected silently or in the background.
+                    </div>
+                  </div>
+                </div>
+                <div class="mv5-sticky-footer">
+                  <button type="button" class="mv5-btn mv5-btn-primary" style="flex:1" id="mv5-inspector-evidence">Add to Evidence Draft</button>
+                  <button type="button" class="mv5-btn mv5-btn-primary" style="flex:1" id="mv5-inspector-report">Generate Report</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- ==========================================================
@@ -5801,9 +5985,9 @@ Content-Type: application/json
         <div class="swa-kpi-card kpi-card">
             <div class="swa-kpi-top">
                 <span class="kpi-label">Supported Providers</span>
-                <div class="swa-kpi-icon" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-weight: 800;">23</div>
+                <div class="swa-kpi-icon" id="kpiTotalSupportedIcon" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-weight: 800;">—</div>
             </div>
-            <div class="swa-kpi-val kpi-number" id="kpiTotalSupported">23</div>
+            <div class="swa-kpi-val kpi-number" id="kpiTotalSupported">—</div>
             <div class="swa-kpi-sub">AI, Threat Intel, SIEM, Cloud</div>
         </div>
         <div class="swa-kpi-card kpi-card">
@@ -5838,10 +6022,14 @@ Content-Type: application/json
             <span style="font-size: 12.5px; font-weight: 600; color: var(--text-muted); margin-right: 4px;">Category:</span>
             <button class="btn btn-secondary apiKeyFilterBtn active" data-cat="all" onclick="filterApiKeysByCategory('all', this)" style="font-size: 12px; padding: 5px 12px;">All</button>
             <button class="btn btn-secondary apiKeyFilterBtn" data-cat="ai_provider" onclick="filterApiKeysByCategory('ai_provider', this)" style="font-size: 12px; padding: 5px 12px;">AI Model Providers</button>
+            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="maps_imagery" onclick="filterApiKeysByCategory('maps_imagery', this)" style="font-size: 12px; padding: 5px 12px;">Maps & Satellite</button>
+            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="geocoding" onclick="filterApiKeysByCategory('geocoding', this)" style="font-size: 12px; padding: 5px 12px;">Geocoding</button>
+            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="ip_intelligence" onclick="filterApiKeysByCategory('ip_intelligence', this)" style="font-size: 12px; padding: 5px 12px;">Network & ISP</button>
             <button class="btn btn-secondary apiKeyFilterBtn" data-cat="threat_intel" onclick="filterApiKeysByCategory('threat_intel', this)" style="font-size: 12px; padding: 5px 12px;">Threat Intelligence</button>
-            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="siem_edr" onclick="filterApiKeysByCategory('siem_edr', this)" style="font-size: 12px; padding: 5px 12px;">SIEM / EDR</button>
             <button class="btn btn-secondary apiKeyFilterBtn" data-cat="vulnerability_management" onclick="filterApiKeysByCategory('vulnerability_management', this)" style="font-size: 12px; padding: 5px 12px;">Vuln Management</button>
+            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="digital_forensics" onclick="filterApiKeysByCategory('digital_forensics', this)" style="font-size: 12px; padding: 5px 12px;">Digital Forensics</button>
             <button class="btn btn-secondary apiKeyFilterBtn" data-cat="cloud" onclick="filterApiKeysByCategory('cloud', this)" style="font-size: 12px; padding: 5px 12px;">Cloud Security</button>
+            <button class="btn btn-secondary apiKeyFilterBtn" data-cat="enterprise" onclick="filterApiKeysByCategory('enterprise', this)" style="font-size: 12px; padding: 5px 12px;">Enterprise</button>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
             <input type="text" id="apiKeysSearchInput" aria-label="Filter integrations by provider name" placeholder="Filter by provider name..." class="input-target" style="padding: 6px 14px; font-size: 12.5px; width: 220px; max-width: 100%; min-width: 0;" oninput="filterApiKeysBySearch()">
@@ -9056,8 +9244,9 @@ Content-Type: application/json
 
 
     <script src="app.js?v=3.6.6"></script>
-    <script src="map-v4.js?v=4.5.6-20261224"></script>
-    <script src="map-v4-panels.js?v=4.5.11-20261224"></script>
+    <script src="map-v4.js?v=5.0.0"></script>
+    <script src="map-v4-panels.js?v=5.0.0"></script>
+    <script src="map-v5.js?v=5.0.0"></script>
     <script src="plugins.js?v=1.0.0"></script>
     <script src="digital_forensics.js"></script>
 <script src="security_modules.js?v=1.0.0"></script>
