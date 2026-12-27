@@ -271,7 +271,7 @@ class TestMapSubsystem:
         """GET /api/network/overview feeds the dashboard cards with real data."""
         from core.network import infrastructure
 
-        async def fake_public_ip():
+        async def fake_public_ip(*, force_refresh=False, network_context_id=None):
             return {"success": True, "ip": "203.0.113.10", "source": "test"}
 
         monkeypatch.setattr(infrastructure.infra_engine, "get_public_ip", fake_public_ip)
