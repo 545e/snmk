@@ -533,7 +533,36 @@
         navigator.geolocation.getCurrentPosition(
           function (pos) { busy(reqBtn, false); applyPosition(pos, true, true); },
           function (err) { busy(reqBtn, false); showGeoError(err); },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
+        );
+      };
+
+      if (improveBtn) improveBtn.onclick = function () {
+        if (!navigator.geolocation) {
+          if (geoOut) geoOut.textContent = "Geolocation API unavailable in this browser.";
+          return;
+        }
+        if (watchId !== null) {
+          stopWatch();
+          NS.toast("Accuracy improvement cancelled.");
+          return;
+        }
+        improveBtn.textContent = "Cancel Improve";
+        improveBtn.setAttribute("aria-pressed", "true");
+        improveTimer = setTimeout(function () {
+          stopWatch();
+          NS.toast("Accuracy improvement completed (60s limit).");
+        }, 60000);
+        watchId = navigator.geolocation.watchPosition(
+          function (pos) {
+            applyPosition(pos, true, false);
+            if (pos && pos.coords && pos.coords.accuracy && pos.coords.accuracy <= 20) {
+              stopWatch();
+              NS.toast("High accuracy achieved (±" + Math.round(pos.coords.accuracy) + " m).");
+            }
+          },
+          function (err) { showGeoError(err); stopWatch(); },
+          { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
         );
       };
 
@@ -579,7 +608,7 @@
         watchId = navigator.geolocation.watchPosition(
           function (pos) { applyPosition(pos, false, true); },
           function (err) { showGeoError(err); stopWatch(); },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
         );
         watchBtn.textContent = "Stop Foreground Watch";
         watchBtn.setAttribute("aria-pressed", "true");
@@ -740,6 +769,7 @@
         '<h2>Mobile Intelligence</h2>' +
         '<div class="v45-subtabs" role="tablist" aria-label="Mobile intelligence modes">' +
         '<button type="button" class="v45-subtab is-active" role="tab" aria-selected="true" data-mob-sub="number">Number Intelligence</button>' +
+        '<button type="button" class="v45-subtab" role="tab" aria-selected="false" data-mob-sub="profile">Authorized Profile</button>' +
         '<button type="button" class="v45-subtab" role="tab" aria-selected="false" data-mob-sub="gps">My Device GPS</button>' +
         '<button type="button" class="v45-subtab" role="tab" aria-selected="false" data-mob-sub="shared">Shared Mobile GPS</button>' +
         '</div>' +
@@ -750,7 +780,32 @@
         '<div class="v4-row"><button type="button" class="v4-btn primary" id="v4PhoneGo">Analyze number</button><button type="button" class="v4-btn" id="v4PhoneCopy">Copy result</button><button type="button" class="v4-btn" id="v4PhoneClear">Clear</button></div>' +
         '<div id="v4PhoneOut" aria-live="polite"></div>' +
         '<div class="v4-note">Device and Wi-Fi markers are separate map layers. This check does not locate a phone or identify its owner.</div>' +
+        '<div class="v4-card" style="margin-top:8px;padding:10px 12px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">' +
+        '<b style="font-size:12px">Quick GPS Access</b>' +
+        '<span class="v4-badge" style="font-size:10.5px">Consent Required</span>' +
         '</div>' +
+        '<div class="v4-row" style="gap:6px;flex-wrap:wrap">' +
+        '<button type="button" class="v4-btn ghost" data-mob-jump="gps" style="font-size:11.5px;padding:4px 10px">My Device GPS</button>' +
+        '<button type="button" class="v4-btn ghost" data-mob-jump="shared" style="font-size:11.5px;padding:4px 10px">Shared Mobile GPS</button>' +
+        '<button type="button" class="v4-btn ghost" data-mgps-keys style="font-size:11.5px;padding:4px 10px;color:#00daff">API Keys</button>' +
+        '</div>' +
+        '</div>' +
+        '<details class="v4-details" open style="margin-top:8px">' +
+        '<summary>Provider availability &amp; supported metadata</summary>' +
+        '<div class="v4-details-body" style="font-size:11.5px;line-height:1.45;color:var(--v4-muted,#94a3b8)">' +
+        '<div>• <b>Local</b>: Google libphonenumber (E.164, international/national format, country, number type, region, timezone)</div>' +
+        '<div>• <b>Optional APIs</b>: Twilio Lookup, Numverify, AbstractAPI (configure in API Keys)</div>' +
+        '</div>' +
+        '</details>' +
+        '<details class="v4-details" style="margin-top:6px">' +
+        '<summary>Location accuracy &amp; privacy notice</summary>' +
+        '<div class="v4-details-body" style="font-size:11.5px;line-height:1.45;color:var(--v4-muted,#94a3b8)">' +
+        'Phone numbers only expose numbering-plan region and carrier metadata—never subscriber identity or live GPS. Use My Device GPS or Shared Mobile GPS for measured coordinates.' +
+        '</div>' +
+        '</details>' +
+        '</div>' +
+        '<div data-mob-pane="profile" class="m5-profile" aria-live="polite" hidden></div>' +
         '<div data-mob-pane="gps" hidden>' +
         '<p class="v4-lead">Actual device-reported GPS coordinates with explicit browser permission — never derived from a phone number.</p>' +
         '<div class="v4-card">' +
@@ -871,6 +926,7 @@
       };
 
       // Sub-tab switcher inside Mobile Number
+      if (NS.bindProfiles) NS.bindProfiles(root);
       root.querySelectorAll("[data-mob-sub]").forEach(function (btn) {
         btn.onclick = function () {
           var target = btn.getAttribute("data-mob-sub");
@@ -885,6 +941,14 @@
           if (target !== "shared" && NS.stopMobileGPS) NS.stopMobileGPS();
           if (target !== "gps") stopMWatch();
           if (target === "shared") loadShared();
+        };
+      });
+
+      root.querySelectorAll("[data-mob-jump]").forEach(function (btn) {
+        btn.onclick = function () {
+          var target = btn.getAttribute("data-mob-jump");
+          var tabBtn = root.querySelector('[data-mob-sub="' + target + '"]');
+          if (tabBtn) tabBtn.click();
         };
       });
 
@@ -1199,7 +1263,7 @@
           setHtml(root, "#v4PhoneOut",
             '<section class="v4-card v4-phone-summary" aria-label="Number format result">' +
             '<div class="v4-row"><strong>' + esc(d.masked || "Number format") + '</strong>' +
-            '<span class="v4-phone-status" data-valid="' + String(d.valid === true) + '">' + esc(status) + '</span></div>' +
+            '<span class="v4-phone-status" data-valid="' + String(d.valid === true) + '">' + esc(status) + '</span><small>Ownership unverified</small></div>' +
             kv([["Country", country || "Unknown"], ["Number type", d.kind || "Unknown"],
                 ["Original carrier", d.carrier || "Unavailable"], ["Possible time zones", zones || "Unavailable"]]) +
             (d.carrier ? '<small>Carrier may have changed since the number was issued.</small>' : '') +

@@ -29,9 +29,10 @@ class FalsePositiveRequest(BaseModel):
 
 
 @router.get("/metrics")
-async def get_findings_metrics() -> dict[str, Any]:
-    """Returns 10-card summary counts, severity distribution, and status lifecycle counts."""
-    return db.get_finding_metrics()
+async def get_findings_metrics(scan_id: Optional[str] = None) -> dict[str, Any]:
+    """Returns 10-card summary counts, severity distribution, and status lifecycle counts.
+    Pass scan_id to scope metrics to a selected assessment; omit for global totals."""
+    return db.get_finding_metrics(scan_id=scan_id)
 
 
 @router.get("")
