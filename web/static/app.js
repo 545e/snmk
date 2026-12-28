@@ -1859,6 +1859,7 @@ const VIEW_CONTAINER_MAP = {
     'network_security': 'viewNetworkSecurity',
     'api_security': 'viewApiSecurity',
     'code_security': 'viewCodeSecurity',
+    'malware_analysis': 'viewMalwareAnalysis',
     'recon': 'viewNetworkSecurity',
     'fuzzer': 'viewWebSecurity',
     'waf': 'viewApiSecurity',
@@ -1936,6 +1937,7 @@ const BREADCRUMB_MAP = {
     'network_security': 'Security Tools / Network Security & Infrastructure Recon',
     'api_security': 'Security Tools / API Security & WAF Rules',
     'code_security': 'Security Tools / Code Security & SAST Analysis',
+    'malware_analysis': 'Security Tools / Malware Analysis',
     'agents': 'Intelligence / Specialist Multi-Agent Workforce (17 Agents)',
     'mobile_intel': 'Intelligence / AI Mobile Intelligence Center',
     'web_security_headers': 'Security Tools / Web Security Headers & Clickjacking Analyzer',
@@ -2024,10 +2026,14 @@ function navToView(view, updateHash = true) {
     }
 
     // 3. View switching: remove .active from all views, add .active to target
+    const wasMalwareActive = document.getElementById('viewMalwareAnalysis')?.classList.contains('active');
     const allViews = document.querySelectorAll('.swa-view');
     allViews.forEach(v => {
         v.classList.remove('active');
     });
+    if (wasMalwareActive && targetContainerId !== 'viewMalwareAnalysis' && typeof window.cleanupMalwareWorkspace === 'function') {
+        window.cleanupMalwareWorkspace();
+    }
 
     const targetEl = document.getElementById(targetContainerId);
     if (targetEl) {
@@ -2133,6 +2139,8 @@ function navToView(view, updateHash = true) {
         if (typeof wsInit === 'function') wsInit();
     } else if (targetContainerId === 'viewCompliance') {
         if (typeof complianceInit === 'function') complianceInit();
+    } else if (targetContainerId === 'viewMalwareAnalysis') {
+        if (typeof window.initMalwareWorkspace === 'function') window.initMalwareWorkspace();
     } else if (targetContainerId === 'viewProjects') {
         if (typeof pjInit === 'function') pjInit();
     } else if (targetContainerId === 'viewEvidence') {
@@ -17818,19 +17826,35 @@ function renderApiKeysGrid() {
     const grid = document.getElementById('apiKeysGrid');
     if (!grid) return;
 
-    const { integrations, activeCategory, searchQuery } = _apiKeysState;
+    const { providers, integrations, activeCategory, searchQuery } = _apiKeysState;
+    const enterpriseCats = new Set(['siem_edr', 'code_security', 'security_tooling', 'web_security', 'network_security', 'notification', 'enterprise']);
 
-    // Filter integrations
-    let filtered = integrations.filter(item => {
-        if (activeCategory !== 'all' && item.category !== activeCategory) return false;
-        if (searchQuery) {
-            const text = `${item.display_name} ${item.provider_id} ${item.category}`.toLowerCase();
-            if (!text.includes(searchQuery)) return false;
-        }
-        return true;
+    const matchesCategory = (cat) => {
+        if (activeCategory === 'all') return true;
+        if (activeCategory === 'enterprise') return enterpriseCats.has(cat);
+        return cat === activeCategory;
+    };
+
+    const matchesSearch = (name, id, cat, desc = '') => {
+        if (!searchQuery) return true;
+        const text = `${name} ${id} ${cat} ${desc}`.toLowerCase();
+        return text.includes(searchQuery);
+    };
+
+    // Filter configured integrations
+    const filtered = integrations.filter(item =>
+        matchesCategory(item.category) && matchesSearch(item.display_name, item.provider_id, item.category)
+    );
+
+    // Also surface unconfigured / open-source providers from the supported catalog
+    const configuredIds = new Set(integrations.map(i => String(i.provider_id || '').toLowerCase()));
+    const availableProviders = (providers || []).filter(p => {
+        const pid = String(p.provider_id || '').toLowerCase();
+        if (configuredIds.has(pid)) return false;
+        return matchesCategory(p.category) && matchesSearch(p.display_name, p.provider_id, p.category, p.description || '');
     });
 
-    if (integrations.length === 0) {
+    if (integrations.length === 0 && availableProviders.length === 0) {
         // Empty vault onboarding state: show featured providers to quickly configure
         grid.innerHTML = `
             <div style="grid-column: 1/-1; background: var(--bg-card); border: 1px dashed var(--border); border-radius: 12px; padding: 36px 24px; text-align: center;">
@@ -17853,10 +17877,10 @@ function renderApiKeysGrid() {
         return;
     }
 
-    if (filtered.length === 0) {
+    if (filtered.length === 0 && availableProviders.length === 0) {
         grid.innerHTML = `
             <div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted); font-size: 13px;">
-                No configured credentials match category "<strong>${escapeHtml(activeCategory)}</strong>" or search filter.
+                No providers match category "<strong>${escapeHtml(activeCategory)}</strong>" or search filter.
             </div>
         `;
         return;
@@ -17969,6 +17993,56 @@ function renderApiKeysGrid() {
                             </button>
                         </div>
                     </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // Sort available providers: keyless / open-source first, then alphabetical
+    const isKeylessProvider = (p) => {
+        const fields = Array.isArray(p.credential_fields) ? p.credential_fields : [];
+        return fields.length === 0 || fields.every(f => !f.required);
+    };
+    const sortedAvailable = [...availableProviders].sort((a, b) => {
+        const ak = isKeylessProvider(a) ? 0 : 1;
+        const bk = isKeylessProvider(b) ? 0 : 1;
+        if (ak !== bk) return ak - bk;
+        return String(a.display_name || '').localeCompare(String(b.display_name || ''));
+    });
+
+    for (const p of sortedAvailable) {
+        const catLabel = _categoryLabels[p.category] || p.category;
+        const keyless = isKeylessProvider(p);
+        const badge = keyless
+            ? '<span class="badge" style="background: rgba(34, 197, 94, 0.14); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.3);">OPEN SOURCE · AVAILABLE</span>'
+            : '<span class="badge" style="background: rgba(148, 163, 184, 0.12); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.25);">NOT CONFIGURED</span>';
+        const docLink = p.documentation_url
+            ? `<a href="${escapeHtml(p.documentation_url)}" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: none; font-size: 11px;">API Docs &nearr;</a>`
+            : '<span>No key required</span>';
+
+        cardsHtml += `
+            <div class="swa-kpi-card" style="padding: 16px; display: flex; flex-direction: column; justify-content: space-between; opacity: 0.94;" id="cardProv_${escapeHtml(p.provider_id)}">
+                <div>
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 8px;">
+                        <div>
+                            <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.5px; margin-bottom: 2px;">
+                                ${escapeHtml(catLabel)}
+                            </div>
+                            <div style="font-size: 15px; font-weight: 800; color: var(--text-title);">
+                                ${escapeHtml(p.display_name || p.provider_id)}
+                            </div>
+                        </div>
+                        <div>${badge}</div>
+                    </div>
+                    <p style="margin: 0 0 10px 0; font-size: 12px; color: var(--text-muted); line-height: 1.45;">
+                        ${escapeHtml(p.description || '')}
+                    </p>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted);">
+                    ${docLink}
+                    <button class="btn btn-primary" onclick="openAddApiKeyModal('${escapeHtml(p.provider_id)}')" style="padding: 4px 10px; font-size: 11px;">
+                        + Configure
+                    </button>
                 </div>
             </div>
         `;

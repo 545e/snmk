@@ -7683,6 +7683,10 @@ app.include_router(forensics_router)
 from web.email_security_api import email_security_router
 app.include_router(email_security_router)
 
+# Include SNMK V5.5 Defensive Malware Analysis Router
+from web.malware_api import malware_router
+app.include_router(malware_router)
+
 
 
 
