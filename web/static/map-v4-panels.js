@@ -566,6 +566,35 @@
         );
       };
 
+      if (improveBtn) improveBtn.onclick = function () {
+        if (!navigator.geolocation) {
+          if (geoOut) geoOut.textContent = "Geolocation API unavailable in this browser.";
+          return;
+        }
+        if (watchId !== null) {
+          stopWatch();
+          NS.toast("Accuracy improvement cancelled.");
+          return;
+        }
+        improveBtn.textContent = "Cancel Improve";
+        improveBtn.setAttribute("aria-pressed", "true");
+        improveTimer = setTimeout(function () {
+          stopWatch();
+          NS.toast("Accuracy improvement completed (60s limit).");
+        }, 60000);
+        watchId = navigator.geolocation.watchPosition(
+          function (pos) {
+            applyPosition(pos, true, false);
+            if (pos && pos.coords && pos.coords.accuracy && pos.coords.accuracy <= 20) {
+              stopWatch();
+              NS.toast("High accuracy achieved (±" + Math.round(pos.coords.accuracy) + " m).");
+            }
+          },
+          function (err) { showGeoError(err); stopWatch(); },
+          { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
+        );
+      };
+
       if (watchBtn) watchBtn.onclick = function () {
         if (!navigator.geolocation) {
           if (geoOut) geoOut.textContent = "Geolocation API unavailable in this browser.";
