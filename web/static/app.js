@@ -2009,20 +2009,31 @@ function navToView(view, updateHash = true) {
     const directBtn = document.getElementById(btnId);
     if (directBtn) {
         directBtn.classList.add('active');
+        if (typeof directBtn.scrollIntoView === 'function') {
+            directBtn.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        }
     } else {
         // Fallback matching by onclick attribute content
         const matchBtn = Array.from(document.querySelectorAll('.swa-sidebar-link')).find(b => {
             const oc = b.getAttribute('onclick') || '';
             return oc.includes("'" + cleanView + "'") || oc.includes('"' + cleanView + '"');
         });
-        if (matchBtn) matchBtn.classList.add('active');
+        if (matchBtn) {
+            matchBtn.classList.add('active');
+            if (typeof matchBtn.scrollIntoView === 'function') {
+                matchBtn.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            }
+        }
     }
 
     // 2. Update Breadcrumb trail
     const breadcrumbEl = document.getElementById('currentBreadcrumb');
-    if (breadcrumbEl && BREADCRUMB_MAP[cleanView]) {
-        breadcrumbEl.textContent = BREADCRUMB_MAP[cleanView];
-        breadcrumbEl.title = BREADCRUMB_MAP[cleanView];
+    if (breadcrumbEl) {
+        // Always refresh: views missing from the map must not keep showing
+        // the previous page's breadcrumb (e.g. MAP on API Keys / AI Models).
+        const label = BREADCRUMB_MAP[cleanView] || cleanView.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        breadcrumbEl.textContent = label;
+        breadcrumbEl.title = label;
     }
 
     // 3. View switching: remove .active from all views, add .active to target
@@ -4550,7 +4561,7 @@ async function rollbackAutoFixProposal(id) {
 // Login overlay: shown only when backend authentication is actually enabled and required.
 async function showAuthLoginOverlay(ev) {
     try {
-        const res = await fetch('/api/auth/status', { credentials: 'same-origin', cache: 'no-store' });
+        const res = await apiFetch('/api/auth/status', { credentials: 'same-origin', cache: 'no-store', retries: 0 });
         if (res.ok) {
             const st = await res.json();
             if (!st.auth_enabled) {
@@ -4558,9 +4569,11 @@ async function showAuthLoginOverlay(ev) {
                 if (msg && typeof showToast === 'function') showToast(msg, 'warning');
                 return;
             }
-            if (st.authenticated && ev && ev.detail && ev.detail.status === 403) {
-                const msg = ev.detail.detail ? String(ev.detail.detail) : 'Access denied for the current role.';
-                if (typeof showToast === 'function') showToast(msg, 'warning');
+            if (st.authenticated) {
+                // Already signed in (e.g. a 403 role/scope refusal): never
+                // pop the login overlay.
+                const msg = ev && ev.detail && ev.detail.detail ? String(ev.detail.detail) : '';
+                if (msg && typeof showToast === 'function') showToast(msg, 'warning');
                 return;
             }
         }
