@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="en">
 
@@ -45,6 +45,7 @@
     <link rel="stylesheet" href="snmk-v4.css?v=4.1.1-20261224">
     <link rel="stylesheet" href="map-v4.css?v=4.5.4-20261224">
     <link rel="stylesheet" href="map-v5.css?v=5.0.0">
+    <link rel="stylesheet" href="malware-analysis.css?v=5.5.0">
     <!-- Bootstrap the configurable API base URL, then the centralized client.
          api-client.js must load before any script that issues API calls. -->
     <script src="/api/client-config.js"></script>
@@ -55,10 +56,12 @@
     <script src="map-v5.js?v=5.0.0"></script>
 
     <link rel="manifest" href="/static/manifest.json">
+    <link rel="stylesheet" href="snmk-v6.css?v=6.0.0">
+    <link rel="stylesheet" href="forensics-v6.css?v=6.0.0">
 
 </head>
 
-<body>
+<body class="snmk-v6-shell">
     <a class="snmk-skip-link" href="#mainViewport">Skip to main content</a>
 
 
@@ -128,10 +131,6 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
                 <span>Vulnerabilities</span>
             </button>
-            <button class="swa-sidebar-link soc-nav-item" id="navItemEvidence" onclick="navToView('evidence')">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                <span>Evidence</span>
-            </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemCompare" onclick="navToView('compare')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
                 <span>Scan Comparison</span>
@@ -149,14 +148,47 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
                 <span>Crypto Workbench</span>
             </button>
-            <button class="swa-sidebar-link soc-nav-item" id="navItemPcapAnalyzer" onclick="navToView('pcap_analyzer')">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-                <span>PCAP Forensics</span>
-            </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemCorrelation" onclick="navToView('correlation')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
                 <span>Correlation Engine</span>
                 <span class="nav-badge" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; font-size: 9px; padding: 1px 5px; border-radius: 4px; margin-left: auto;">AI</span>
+            </button>
+
+            </div>
+            <div class="nav-sec" style="--sec:#00DFFF">
+            <!-- DIGITAL FORENSICS -->
+            <div class="swa-sidebar-group-title">DIGITAL FORENSICS</div>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemFileForensics" onclick="navToView('forensics')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                <span>File Forensics</span>
+            </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemImageForensics" onclick="navToView('forensics_image')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                <span>Image Forensics</span>
+            </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemVideoForensics" onclick="navToView('forensics_video')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2"></rect></svg>
+                <span>Video Forensics</span>
+            </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemAudioForensics" onclick="navToView('forensics_audio')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                <span>Audio Forensics</span>
+            </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemDocumentForensics" onclick="navToView('forensics_document')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                <span>Document Forensics</span>
+            </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemEmailForensics" onclick="navToView('forensics_email')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                <span>Email Forensics</span>
+            </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemPcapAnalyzer" onclick="navToView('pcap_analyzer')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                <span>PCAP Forensics</span>
+            </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemEvidence" onclick="navToView('evidence')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                <span>Evidence Management</span>
             </button>
 
             </div>
@@ -171,6 +203,10 @@
             <button class="swa-sidebar-link soc-nav-item" id="navItemTools" onclick="navToView('tools')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
                 <span>Security Tools</span>
+            </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemMalwareAnalysis" onclick="navToView('malware_analysis')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>
+                <span>Malware Analysis</span>
             </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemSecurityModules" onclick="navToView('security_modules')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>
@@ -202,7 +238,7 @@
             </div>
             <div class="nav-sec" style="--sec:#a855f7">
             <!-- INTELLIGENCE -->
-            <div class="swa-sidebar-group-title">INTELLIGENCE</div>
+            <div class="swa-sidebar-group-title">AI &amp; INTELLIGENCE</div>
             <button class="swa-sidebar-link soc-nav-item" id="navItemAgents" onclick="navToView('agents')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                 <span>Specialist Agents</span>
@@ -533,6 +569,23 @@
         
 
         <div id="viewDashboard" class="swa-view active">
+        <!-- SNMK V6.0 Security Overview Hero -->
+        <section class="v6-hero-banner" aria-label="Security overview">
+            <div>
+                <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--v6-cyan, #00DFFF); margin-bottom: 6px;">SNMK V6.0 · Authorized VAPT Platform</div>
+                <h1 style="margin: 0 0 8px 0; font-size: clamp(22px, 2.4vw, 30px); font-weight: 800; color: var(--text-title);">Security overview</h1>
+                <p style="margin: 0 0 14px 0; font-size: 13.5px; line-height: 1.5; color: var(--text-muted); max-width: 620px;">
+                    Unified vulnerability assessment, scope governance, consent-gated geolocation, and defensive static malware inspection.
+                </p>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-primary" onclick="navToView('reports')" style="padding: 8px 16px; font-size: 13px; font-weight: 700;">View report</button>
+                    <button type="button" class="btn btn-secondary" onclick="navToView('map')" style="padding: 8px 14px; font-size: 13px;">Open MAP Workspace</button>
+                </div>
+            </div>
+            <div class="v6-hero-media">
+                <img src="/static/assets/v6/dashboard/datacenter-3d-hero.webp" alt="3D Isometric Enterprise Data Center" loading="lazy">
+            </div>
+        </section>
         <!-- ==========================================================
              CYBER AI EXECUTIVE COMMAND CENTER (Match Reference UI)
              ========================================================== -->
@@ -4849,6 +4902,199 @@ Content-Type: application/json
                     </div>
 </div><!-- /viewCodeSecurity -->
 
+<div id="viewMalwareAnalysis" class="swa-view">
+    <div id="snmk-malware-workspace" data-threat-state="IDLE">
+        <div class="mal-header">
+            <div>
+                <h2 class="mal-title"><img src="/static/assets/malware/malware-3d-shield-real.jpg" alt="3D Malware Shield" style="width:38px;height:38px;border-radius:10px;object-fit:cover;vertical-align:middle;border:1px solid rgba(0,212,255,0.35);box-shadow:0 4px 14px rgba(0,212,255,0.3);"> Malware Analysis</h2>
+                <p class="mal-subtitle">Defensive File and Threat Intelligence</p>
+            </div>
+            <div class="mal-header-controls">
+                <button type="button" class="mal-pill-btn" id="malHeaderEnginesBtn" onclick="document.querySelector('[data-mal-sub=providers]')?.click()">⚙️ Engines: <strong id="malEngineHealthCount">--</strong></button>
+                <button type="button" class="mal-pill-btn" id="malHeaderProvidersBtn">🌐 Providers: <strong id="malProviderHealthCount">--</strong></button>
+                <button type="button" class="mal-pill-btn" id="malHeaderHistoryBtn">📜 Analysis History</button>
+                <button type="button" class="mal-pill-btn" id="malHeaderSettingsBtn" onclick="navToView('api_keys')">🔑 API Keys</button>
+            </div>
+        </div>
+
+        <div class="mal-primary-tabs" role="tablist" aria-label="Malware Analysis Modes">
+            <button type="button" class="mal-tab-btn active" data-mal-tab="files" role="tab" aria-selected="true">📁 Files</button>
+            <button type="button" class="mal-tab-btn" data-mal-tab="url" role="tab">🔗 URL</button>
+            <button type="button" class="mal-tab-btn" data-mal-tab="ip" role="tab">🌐 IP Address</button>
+            <button type="button" class="mal-tab-btn" data-mal-tab="domain" role="tab">🏷️ Domain</button>
+            <button type="button" class="mal-tab-btn" data-mal-tab="source" role="tab">💻 Source Code</button>
+            <button type="button" class="mal-tab-btn" data-mal-tab="hash" role="tab">#️⃣ Hash</button>
+        </div>
+
+        <div class="mal-input-card">
+            <div class="mal-mode-panel" data-mal-mode="files" style="display:block;">
+                <div class="v6-chamber-stage">
+                    <div class="v6-chamber-frame">
+                        <img src="/static/assets/v6/malware/examination-chamber.jpg" alt="3D Forensic Malware Examination Chamber">
+                        <div class="v6-chamber-overlay"></div>
+                        <div class="v6-chamber-badge" id="malChamberStateBadge">READY • IDLE</div>
+                    </div>
+                    <div>
+                        <div class="mal-dropzone" id="malDropzone">
+                            <div style="font-weight:700;font-size:14px;color:#f8fafc;">Drag &amp; drop files here for safe static inspection</div>
+                    <div style="font-size:12px;color:#94a3b8;margin:4px 0 10px 0;">Supported: PE (.exe/.dll), ELF, Mach-O, APK/IPA, PDF/Office, Archives, Images, Media, Scripts • Max 50 MB • Never executed</div>
+                            <input type="file" id="malFileInput" multiple style="display:none;">
+                            <button type="button" class="mal-btn-secondary" id="malBrowseFilesBtn">Browse Files</button>
+                        </div>
+                        <div id="malSelectedFilesList" style="margin-top:8px;"></div>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+                            <button type="button" class="mal-btn-primary" id="malAnalyzeFileBtn">Analyze</button>
+                            <button type="button" class="mal-btn-secondary" id="malCancelBtn">Cancel</button>
+                            <button type="button" class="mal-btn-secondary" id="malClearBtn">Clear</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mal-mode-panel" data-mal-mode="url" style="display:none;">
+                <label for="malUrlInput" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#cbd5e1;">HTTP / HTTPS URL (Passive Reputation &amp; Structure Check — Never Visited)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="malUrlInput" class="mal-input" style="flex:1;min-width:240px;" placeholder="https://example.com/login?token=demo">
+                    <button type="button" class="mal-btn-primary" id="malAnalyzeUrlBtn">Analyze Reputation</button>
+                </div>
+            </div>
+
+            <div class="mal-mode-panel" data-mal-mode="ip" style="display:none;">
+                <label for="malIpInput" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#cbd5e1;">IPv4 or IPv6 Address (Passive Classification &amp; Reputation)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="malIpInput" class="mal-input" style="flex:1;min-width:240px;" placeholder="192.0.2.10 or 2001:db8::1">
+                    <button type="button" class="mal-btn-primary" id="malAnalyzeIpBtn">Analyze IP</button>
+                </div>
+            </div>
+
+            <div class="mal-mode-panel" data-mal-mode="domain" style="display:none;">
+                <label for="malDomainInput" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#cbd5e1;">Domain / IDN (Passive Normalization &amp; Threat Intel)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="malDomainInput" class="mal-input" style="flex:1;min-width:240px;" placeholder="example.org">
+                    <button type="button" class="mal-btn-primary" id="malAnalyzeDomainBtn">Analyze Domain</button>
+                </div>
+            </div>
+
+            <div class="mal-mode-panel" data-mal-mode="source" style="display:none;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                    <label for="malSourceInput" style="font-size:12px;font-weight:700;color:#cbd5e1;">Static Source Code Inspection (21 Languages — Never Executed)</label>
+                    <select id="malSourceLang" class="mal-select" style="width:auto;padding:5px 10px;">
+                        <option value="auto">Auto Detect</option>
+                        <option value="python">Python</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="typescript">TypeScript</option>
+                        <option value="powershell">PowerShell</option>
+                        <option value="bash">Bash</option>
+                        <option value="php">PHP</option>
+                        <option value="java">Java</option>
+                        <option value="csharp">C#</option>
+                        <option value="go">Go</option>
+                        <option value="rust">Rust</option>
+                        <option value="sql">SQL</option>
+                    </select>
+                </div>
+                <textarea id="malSourceInput" class="mal-textarea" placeholder="Paste source code snippet for defensive static inspection..."></textarea>
+                <div style="margin-top:8px;">
+                    <button type="button" class="mal-btn-primary" id="malAnalyzeSourceBtn">Analyze Source</button>
+                </div>
+            </div>
+
+            <div class="mal-mode-panel" data-mal-mode="hash" style="display:none;">
+                <label for="malHashInput" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#cbd5e1;">Cryptographic Hash (SHA-256 Primary, SHA-512, SHA-1, MD5)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="malHashInput" class="mal-input" style="flex:1;min-width:240px;" placeholder="Enter 64-char SHA-256 (or MD5/SHA-1/SHA-512)">
+                    <button type="button" class="mal-btn-primary" id="malAnalyzeHashBtn">Lookup Hash</button>
+                </div>
+            </div>
+
+            <div class="mal-progress-wrap" id="malProgressWrap">
+                <div style="font-size:12px;font-weight:700;color:#7dd3fc;" id="malProgressStage">Analyzing...</div>
+                <div class="mal-progress-bar"><div class="mal-progress-fill" id="malProgressFill"></div></div>
+            </div>
+        </div>
+
+        <div class="mal-secondary-tabs">
+            <button type="button" class="mal-subtab-btn active" data-mal-sub="recent">Recent Analyses</button>
+            <button type="button" class="mal-subtab-btn" data-mal-sub="quarantine">Quarantine</button>
+            <button type="button" class="mal-subtab-btn" data-mal-sub="evidence">Evidence</button>
+            <button type="button" class="mal-subtab-btn" data-mal-sub="reports">Reports</button>
+            <button type="button" class="mal-subtab-btn" data-mal-sub="providers">Provider Health</button>
+        </div>
+
+        <div class="mal-lower-grid">
+            <div class="mal-panel" id="malLowerLeftContent"></div>
+            <div class="mal-result-panel" id="malSelectedResultBody"></div>
+        </div>
+    </div>
+</div><!-- /viewMalwareAnalysis -->
+
+<div id="viewForensics" class="swa-view">
+    <div id="snmk-forensics-workspace" data-forensic-state="READY">
+        <div class="for-header">
+            <div>
+                <h2 style="margin:0;font-size:22px;font-weight:800;color:#F3F7FF;">Digital Forensics</h2>
+                <p style="margin:4px 0 0 0;font-size:12.5px;color:#A8BCD4;">Examine authorized digital evidence, inspect metadata and verify file integrity.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-xs btn-secondary" onclick="navToView('evidence')">Evidence Ledger</button>
+                <button type="button" class="btn btn-xs btn-secondary" onclick="navToView('pcap_analyzer')">PCAP Forensics</button>
+                <button type="button" class="btn btn-xs btn-secondary" onclick="navToView('malware_analysis')">Open Malware Analysis</button>
+            </div>
+        </div>
+
+        <div class="for-kpis">
+            <div class="for-kpi"><div style="font-size:11.5px;color:#A8BCD4;">Files examined</div><div class="for-kpi-val" id="forKpiFiles">0</div></div>
+            <div class="for-kpi"><div style="font-size:11.5px;color:#A8BCD4;">Active cases</div><div class="for-kpi-val" id="forKpiCases">1</div></div>
+            <div class="for-kpi"><div style="font-size:11.5px;color:#A8BCD4;">Evidence records</div><div class="for-kpi-val" id="forKpiEvidence">--</div></div>
+            <div class="for-kpi"><div style="font-size:11.5px;color:#A8BCD4;">Reports generated</div><div class="for-kpi-val" id="forKpiReports">--</div></div>
+        </div>
+
+        <div class="for-tabs" role="tablist" aria-label="Forensic Formats">
+            <button type="button" class="for-tab-btn active" data-for-tab="all">All Files</button>
+            <button type="button" class="for-tab-btn" data-for-tab="image">Images</button>
+            <button type="button" class="for-tab-btn" data-for-tab="video">Videos</button>
+            <button type="button" class="for-tab-btn" data-for-tab="audio">Audio</button>
+            <button type="button" class="for-tab-btn" data-for-tab="document">PDF &amp; Documents</button>
+            <button type="button" class="for-tab-btn" data-for-tab="archive">Archives</button>
+            <button type="button" class="for-tab-btn" data-for-tab="email">Email files</button>
+            <button type="button" class="for-tab-btn" data-for-tab="apk">APK metadata</button>
+            <button type="button" class="for-tab-btn" data-for-tab="logs">Logs</button>
+            <button type="button" class="for-tab-btn" data-for-tab="pcap">PCAP</button>
+            <button type="button" class="for-tab-btn" data-for-tab="evidence">Evidence</button>
+            <button type="button" class="for-tab-btn" data-for-tab="reports">Reports</button>
+        </div>
+
+        <div class="for-main-grid">
+            <div class="for-panel">
+                <div class="for-lab-banner">
+                    <img src="/static/assets/v6/forensics/forensics-lab.jpg" alt="3D Digital Forensics Laboratory">
+                </div>
+                <div id="forModeHint" style="font-size:12px;color:#00DFFF;margin-bottom:8px;">Active module: ALL — Static non-executing metadata inspection.</div>
+                <div class="for-dropzone" id="forDropzone">
+                    <div style="font-weight:700;font-size:13.5px;color:#F3F7FF;">Drag &amp; drop authorized evidence file for metadata inspection</div>
+                    <div id="forSelectedName" style="font-size:12px;color:#A8BCD4;margin:6px 0 10px 0;">No file selected.</div>
+                    <input type="file" id="forFileInput" style="display:none;">
+                    <button type="button" class="btn btn-xs btn-secondary" id="forBrowseBtn">Browse files</button>
+                </div>
+                <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-sm btn-primary" id="forExamineBtn">Examine Metadata</button>
+                    <button type="button" class="btn btn-sm btn-secondary" id="forCancelBtn">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-secondary" id="forClearBtn">Clear</button>
+                </div>
+            </div>
+            <div class="for-info-panel" id="forResultPanel"></div>
+        </div>
+
+        <div class="for-panel">
+            <h4 style="margin:0 0 8px 0;font-size:13.5px;color:#F3F7FF;">Recent Forensic Examinations</h4>
+            <table class="for-table">
+                <thead><tr><th>Filename</th><th>Type</th><th>SHA-256</th><th>Location</th><th>Timestamp</th></tr></thead>
+                <tbody id="forHistoryBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div><!-- /viewForensics -->
+
 <!-- Tab 5: Logs -->
 
                     <div id="viewCodeSecTabLogs" class="tab-content" style="display: none;">
@@ -6151,6 +6397,13 @@ Content-Type: application/json
 
     <!-- TAB 2: AI Models Management -->
     <div id="settingsTabAiModels" class="settings-tab-panel" style="display: none;">
+        <div class="v6-3d-card-banner" style="margin-bottom: 14px;">
+            <img src="/static/assets/v6/ai/ai-workstation-3d.webp" alt="3D Local AI Compute Workstation" loading="lazy">
+            <div>
+                <div style="font-size: 13.5px; font-weight: 800; color: var(--text-title);">SNMK V6.0 AI Compute &amp; Model Registry</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Synchronized with API Keys &amp; Copilot. Supports keyless local Ollama inference alongside encrypted cloud providers.</div>
+            </div>
+        </div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
             <p style="font-size: 13px; color: var(--text-muted); margin: 0;">Configure active LLM backends, context windows, sampling temperature, and fallback routing for autonomous agents.</p>
             <button class="btn btn-secondary" onclick="loadAIModelsUI()" style="font-size: 12px; padding: 4px 10px;">Refresh Models</button>
@@ -9256,6 +9509,8 @@ Content-Type: application/json
 <script src="projects.js?v=1.0.0"></script>
 <script src="evidence.js?v=1.0.0"></script>
 <script src="security_readiness.js?v=1.3.0"></script>
+<script src="malware-analysis.js?v=5.5.0"></script>
+<script src="forensics-v6.js?v=6.0.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
 <div id="apiKeyModal" class="modal-custom-overlay" role="dialog" aria-labelledby="apiKeyModalTitle" style="display: none;">
@@ -9300,10 +9555,14 @@ Content-Type: application/json
             </div>
 
             <div id="modalModelRow" style="margin-bottom: 14px; display: none;">
-                <label style="display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;" for="modalApiKeyModelSelect">Default Model</label>
-                <select id="modalApiKeyModelSelect" class="input-target" style="width: 100%; padding: 8px 12px; font-size: 13px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                    <label style="font-size: 12px; font-weight: 600; color: var(--text-muted);" for="modalApiKeyModelSelect">Default Model</label>
+                    <button type="button" id="btnRefreshOllamaTags" class="btn btn-secondary" onclick="refreshOllamaInstalledModels()" style="display: none; padding: 2px 8px; font-size: 11px;">Refresh Installed Models</button>
+                </div>
+                <select id="modalApiKeyModelSelect" class="input-target" style="width: 100%; padding: 8px 12px; font-size: 13px; margin-bottom: 6px;">
                     <!-- Options populated per provider -->
                 </select>
+                <input type="text" id="modalApiKeyCustomModel" class="input-target" style="display: none; width: 100%; padding: 7px 12px; font-size: 12.5px; font-family: var(--mono);" placeholder="Or enter exact installed model ID (e.g. ministral-3:3b)">
             </div>
 
             <div class="snmk-credential-scope-grid">
@@ -9330,10 +9589,15 @@ Content-Type: application/json
             </div>
         </div>
         <div class="modal-custom-footer">
-            <button type="button" class="btn btn-secondary" onclick="testModalApiKey()" id="btnTestModalKey" style="font-size: 12.5px; padding: 7px 16px;">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: -1px; margin-right: 4px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-                Test Connection
-            </button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary" onclick="testModalApiKey()" id="btnTestModalKey" style="font-size: 12.5px; padding: 7px 16px;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: -1px; margin-right: 4px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                    Test Connection
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="testModalInference()" id="btnTestModalInference" style="display: none; font-size: 12.5px; padding: 7px 14px;">
+                    Test Inference
+                </button>
+            </div>
             <div style="display: flex; gap: 8px;">
                 <button type="button" class="btn btn-secondary" onclick="closeApiKeyModal()" style="font-size: 12.5px;">Cancel</button>
                 <button type="button" class="btn btn-primary" onclick="saveModalApiKey()" id="btnSaveModalKey" style="font-size: 12.5px; font-weight: 700; padding: 7px 18px;">

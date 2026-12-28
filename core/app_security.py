@@ -518,3 +518,30 @@ def require_role(allowed_roles: list[str]):
             )
         return ctx
     return dependency
+
+
+def setup_operator_password_cli() -> int:
+    """Interactive masked password-hash generator for SNMK_OPERATOR_PASSWORD_HASH."""
+    import getpass
+
+    print("SNMK Secure First-Time Password Setup (PBKDF2-SHA256)")
+    print("Recommended: unique password of at least 16 characters.")
+    pw1 = getpass.getpass("Enter new operator password: ")
+    if len(pw1) < 12:
+        print("Error: Password must be at least 12 characters (16+ recommended).")
+        return 1
+    pw2 = getpass.getpass("Confirm operator password: ")
+    if not hmac.compare_digest(pw1, pw2):
+        print("Error: Passwords do not match.")
+        return 1
+    hashed = hash_password(pw1)
+    print("\nAdd this line to your .env file (never commit .env to Git):")
+    print(f"SNMK_OPERATOR_PASSWORD_HASH={hashed}")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+
+    if "--setup-password" in sys.argv:
+        raise SystemExit(setup_operator_password_cli())
