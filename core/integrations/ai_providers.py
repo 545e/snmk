@@ -170,41 +170,206 @@ class OllamaLocalAdapter(BaseIntegrationAdapter):
     provider_id = "ollama"
     display_name = "Ollama (Local LLM)"
     category = "ai_provider"
-    description = "Run private, offline open-source models locally (Llama 3, Mistral, Qwen, DeepSeek)."
+    description = "Run private, offline open-source models locally (Ministral, Llama 3, Qwen, DeepSeek)."
     documentation_url = "https://ollama.ai/"
     required_permissions = ["Localhost HTTP Connection"]
-    setup_instructions = "1. Start Ollama locally ('ollama serve').\n2. Provide base URL (default: http://127.0.0.1:11434)."
+    setup_instructions = "1. Start Ollama locally ('ollama serve').\n2. Provide base URL (e.g., http://127.0.0.1:11434 or 11435). No API key required."
 
     def get_credential_fields(self) -> list[dict[str, Any]]:
         return [
             {"key": "base_url", "label": "Ollama Base URL", "type": "url", "required": True, "placeholder": "http://127.0.0.1:11434"}
         ]
 
-    async def test_connection(self, credentials: dict[str, str], endpoint_url: str | None = None) -> dict[str, Any]:
-        custom_base = (endpoint_url or credentials.get("base_url") or "http://127.0.0.1:11434").rstrip("/")
+    @staticmethod
+    def _validate_base(custom_base: str) -> str:
         parsed = urlparse(custom_base)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            return {"success": False, "status": "ERROR", "message": "Invalid Ollama base URL.", "latency_ms": 0}
+            raise EndpointPolicyError("Invalid Ollama base URL.")
+        return validate_integration_endpoint(
+            custom_base,
+            provider_id="ollama",
+            allow_private_addresses=True,
+        )
+
+    async def list_installed_models(self, endpoint_url: str | None = None) -> dict[str, Any]:
+        custom_base = (endpoint_url or "http://127.0.0.1:11434").strip().rstrip("/")
         try:
-            # Ollama is a local model server, so a loopback or private
-            # address is the expected case here -- and no credential is
-            # sent with the request.  The scheme and host checks still
-            # apply.
-            safe_base = validate_integration_endpoint(
-                custom_base,
-                provider_id=self.provider_id,
-                allow_private_addresses=True,
-            )
+            safe_base = self._validate_base(custom_base)
         except EndpointPolicyError as exc:
-            return {"success": False, "status": "BLOCKED", "message": safe_error("Provider blocked the request.", exc), "latency_ms": 0}
+            return {"success": False, "status": "BLOCKED", "models": [], "message": safe_error("Provider blocked the request.", exc), "latency_ms": 0}
         start = time.perf_counter()
         try:
             async with httpx.AsyncClient(base_url=safe_base, timeout=5.0) as client:
                 res = await client.get("/api/tags")
                 latency = int((time.perf_counter() - start) * 1000)
                 if res.status_code == 200:
-                    models = [m.get("name") for m in res.json().get("models", [])][:5]
-                    return {"success": True, "status": "CONNECTED", "message": f"Ollama operational. Models: {', '.join(models) if models else 'None installed'}", "latency_ms": latency}
-                return {"success": False, "status": "ERROR", "message": f"Ollama HTTP {res.status_code}", "latency_ms": latency}
+                    models = [str(m.get("name")) for m in res.json().get("models", []) if m.get("name")]
+                    return {
+                        "success": True,
+                        "status": "SERVER_REACHABLE",
+                        "models": models,
+                        "latency_ms": latency,
+                        "message": f"Server reachable ({len(models)} installed model(s)).",
+                    }
+                return {"success": False, "status": "UNAVAILABLE", "models": [], "message": f"Ollama HTTP {res.status_code}", "latency_ms": latency}
+        except httpx.TimeoutException:
+            return {"success": False, "status": "TIMEOUT", "models": [], "message": "Timed out connecting to Ollama /api/tags.", "latency_ms": int((time.perf_counter() - start) * 1000)}
         except Exception as exc:
-            return {"success": False, "status": "UNREACHABLE", "message": safe_error("Ollama is not running.", exc), "latency_ms": int((time.perf_counter() - start) * 1000)}
+            return {"success": False, "status": "UNAVAILABLE", "models": [], "message": safe_error("Ollama is not running.", exc), "latency_ms": int((time.perf_counter() - start) * 1000)}
+
+    async def test_connection(
+        self,
+        credentials: dict[str, str],
+        endpoint_url: str | None = None,
+        configured_model: str | None = None,
+    ) -> dict[str, Any]:
+        custom_base = (endpoint_url or (credentials or {}).get("base_url") or "http://127.0.0.1:11434").strip().rstrip("/")
+        tags = await self.list_installed_models(custom_base)
+        if not tags["success"]:
+            return {
+                "success": False,
+                "status": tags["status"],
+                "message": tags["message"],
+                "latency_ms": tags["latency_ms"],
+                "server_reachable": False,
+                "model_installed": False,
+                "inference_verified": False,
+                "models": [],
+            }
+        models = tags["models"]
+        if configured_model:
+            installed = configured_model in models
+            if installed:
+                return {
+                    "success": True,
+                    "status": "MODEL_INSTALLED",
+                    "message": f"Server reachable; model '{configured_model}' is installed (inference not yet tested).",
+                    "latency_ms": tags["latency_ms"],
+                    "server_reachable": True,
+                    "model_installed": True,
+                    "inference_verified": False,
+                    "models": models,
+                }
+            return {
+                "success": False,
+                "status": "MODEL_MISSING",
+                "message": f"Server reachable, but model '{configured_model}' is not installed. Installed: {', '.join(models) if models else 'none'}.",
+                "latency_ms": tags["latency_ms"],
+                "server_reachable": True,
+                "model_installed": False,
+                "inference_verified": False,
+                "models": models,
+            }
+        return {
+            "success": True,
+            "status": "SERVER_REACHABLE",
+            "message": f"Ollama server reachable (/api/tags OK). Installed models: {', '.join(models) if models else 'None installed'}",
+            "latency_ms": tags["latency_ms"],
+            "server_reachable": True,
+            "model_installed": bool(models),
+            "inference_verified": False,
+            "models": models,
+        }
+
+    async def test_inference(
+        self,
+        credentials: dict[str, str] | None = None,
+        endpoint_url: str | None = None,
+        model: str | None = None,
+        prompt: str | None = None,
+        timeout_seconds: float | None = None,
+    ) -> dict[str, Any]:
+        import os
+
+        custom_base = (endpoint_url or (credentials or {}).get("base_url") or "http://127.0.0.1:11434").strip().rstrip("/")
+        if not model:
+            return {"success": False, "status": "NOT_CONFIGURED", "provider": "ollama", "model": None, "response": "", "latency_ms": 0, "message": "No Ollama model selected."}
+        try:
+            safe_base = self._validate_base(custom_base)
+        except EndpointPolicyError as exc:
+            return {"success": False, "status": "BLOCKED", "provider": "ollama", "model": model, "response": "", "latency_ms": 0, "message": safe_error("Provider blocked the request.", exc)}
+
+        raw_timeout = timeout_seconds if timeout_seconds is not None else os.getenv("SNMK_OLLAMA_TIMEOUT_SECONDS", "90")
+        try:
+            bounded_timeout = max(5.0, min(float(raw_timeout), 300.0))
+        except (TypeError, ValueError):
+            bounded_timeout = 90.0
+
+        v1_base = safe_base if safe_base.endswith("/v1") else f"{safe_base}/v1"
+        test_prompt = (prompt or "Respond with exactly: SNMK local inference verified.").strip()
+        start = time.perf_counter()
+        try:
+            async with httpx.AsyncClient(base_url=v1_base, timeout=bounded_timeout) as client:
+                res = await client.post(
+                    "/chat/completions",
+                    json={
+                        "model": model,
+                        "messages": [{"role": "user", "content": test_prompt}],
+                        "temperature": 0.1,
+                        "max_tokens": 64,
+                    },
+                )
+                latency = int((time.perf_counter() - start) * 1000)
+                if res.status_code == 200:
+                    data = res.json()
+                    content = (
+                        data.get("choices", [{}])[0].get("message", {}).get("content", "")
+                    ).strip()
+                    if content:
+                        return {
+                            "success": True,
+                            "status": "INFERENCE_VERIFIED",
+                            "provider": "ollama",
+                            "model": model,
+                            "response": content,
+                            "latency_ms": latency,
+                            "message": f"Inference verified with {model} in {latency} ms.",
+                        }
+                    return {
+                        "success": False,
+                        "status": "ERROR",
+                        "provider": "ollama",
+                        "model": model,
+                        "response": "",
+                        "latency_ms": latency,
+                        "message": "Ollama returned an empty response.",
+                    }
+                if res.status_code == 404:
+                    return {
+                        "success": False,
+                        "status": "MODEL_MISSING",
+                        "provider": "ollama",
+                        "model": model,
+                        "response": "",
+                        "latency_ms": latency,
+                        "message": f"Model '{model}' not found on Ollama server.",
+                    }
+                return {
+                    "success": False,
+                    "status": "ERROR",
+                    "provider": "ollama",
+                    "model": model,
+                    "response": "",
+                    "latency_ms": latency,
+                    "message": f"Ollama HTTP {res.status_code}",
+                }
+        except httpx.TimeoutException:
+            return {
+                "success": False,
+                "status": "TIMEOUT",
+                "provider": "ollama",
+                "model": model,
+                "response": "",
+                "latency_ms": int((time.perf_counter() - start) * 1000),
+                "message": f"Ollama inference timed out after {int(bounded_timeout)}s.",
+            }
+        except Exception as exc:
+            return {
+                "success": False,
+                "status": "UNAVAILABLE",
+                "provider": "ollama",
+                "model": model,
+                "response": "",
+                "latency_ms": int((time.perf_counter() - start) * 1000),
+                "message": safe_error("Ollama is unavailable.", exc),
+            }

@@ -297,7 +297,8 @@ External services and AI models can be configured directly through the UI withou
    - **Vulnerability Management**: DefectDojo, Tenable.io.
    - **Cloud Providers**: AWS (Security Hub/STS), Microsoft Azure, Google Cloud Platform (SCC).
 4. Enter credentials. Keys are encrypted at rest using Fernet authenticated encryption and masked in the UI (`sk-***-1234`).
-5. Click **Test** to run an authentic reachability and authentication probe.
+   - **Local Ollama**: No API key is required. Set your local server URL (e.g., `http://127.0.0.1:11434` or `http://127.0.0.1:11435`), populate installed models from `/api/tags` (or enter an exact model ID such as `ministral-3:3b`), and optionally configure `SNMK_OLLAMA_TIMEOUT_SECONDS` (default `90`, bounded `5–300`s) for CPU inference.
+5. Click **Test** to verify reachability/model installation (`SERVER_REACHABLE` / `MODEL_INSTALLED`), and **Test Inference** to verify actual generation (`INFERENCE_VERIFIED`).
 
 ### Credential safety and privacy
 

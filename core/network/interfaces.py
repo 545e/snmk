@@ -169,8 +169,8 @@ def _probe_windows_routing_and_adapters() -> dict[str, Any]:
             proxy_enabled = bool(pe)
             if proxy_enabled:
                 proxy_server, _ = winreg.QueryValueEx(k, "ProxyServer")
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug(f"Windows registry proxy lookup unavailable: {safe_log_text(e)}")
 
     return {
         "active_if_index": active_if_index,
