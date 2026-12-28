@@ -2844,15 +2844,16 @@ def consent_page(session_id: str, request: Request) -> HTMLResponse:
     else:
         html = "<html><body><p>Consent page template missing. Contact your administrator.</p></body></html>"
     # Inject the session id so the page can address the right invitation.
-    safe_session_id = re.sub(r"[^A-Za-z0-9_-]", "", session_id)[:128]
+    import html as _html
+    safe_session_id = _html.escape(re.sub(r"[^A-Za-z0-9_-]", "", session_id)[:128], quote=True)
     raw_token = (request.query_params.get("token") or "").strip()
-    safe_token = re.sub(r"[^A-Za-z0-9_.-]", "", raw_token)[:128]
-    safe_base = json.dumps(str(request.base_url).rstrip("/")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    safe_token = _html.escape(re.sub(r"[^A-Za-z0-9_.-]", "", raw_token)[:128], quote=True)
+    safe_base_url = _html.escape(_consent_base_url(request), quote=True)
     script = (
         "<script>window.__SNMK_CONSENT__ = {"
         f"sessionId: {json.dumps(safe_session_id)}, "
         f"token: {json.dumps(safe_token)}, "
-        f"baseUrl: {safe_base}"
+        f"baseUrl: {json.dumps(safe_base_url)}"
         "};</script>"
     )
     if "</head>" in html:
