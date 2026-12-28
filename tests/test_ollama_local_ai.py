@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 from fastapi.testclient import TestClient
 
-from core.ai_models import ai_model_manager
 from core.integrations.ai_providers import OllamaLocalAdapter
 from core.integrations.registry import integration_registry
 from core.llm_client import SWALLMClient
