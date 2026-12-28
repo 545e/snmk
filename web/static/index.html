@@ -45,6 +45,7 @@
     <link rel="stylesheet" href="snmk-v4.css?v=4.1.1-20261224">
     <link rel="stylesheet" href="map-v4.css?v=4.5.4-20261224">
     <link rel="stylesheet" href="map-v5.css?v=5.0.0">
+    <link rel="stylesheet" href="malware-analysis.css?v=5.5.0">
     <!-- Bootstrap the configurable API base URL, then the centralized client.
          api-client.js must load before any script that issues API calls. -->
     <script src="/api/client-config.js"></script>
@@ -197,6 +198,10 @@
             <button class="swa-sidebar-link soc-nav-item" id="navItemCodeSecurity" onclick="navToView('code_security')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
                 <span>Code Security</span>
+            </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemMalwareAnalysis" onclick="navToView('malware_analysis')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>
+                <span>Malware Analysis</span>
             </button>
 
             </div>
@@ -4849,6 +4854,124 @@ Content-Type: application/json
                     </div>
 </div><!-- /viewCodeSecurity -->
 
+<div id="viewMalwareAnalysis" class="swa-view">
+    <div id="snmk-malware-workspace" data-threat-state="IDLE">
+        <div class="mal-header">
+            <div>
+                <h2 class="mal-title">🛡️ Malware Analysis</h2>
+                <p class="mal-subtitle">Defensive File and Threat Intelligence</p>
+            </div>
+            <div class="mal-header-controls">
+                <button type="button" class="mal-pill-btn" id="malHeaderEnginesBtn" onclick="document.querySelector('[data-mal-sub=providers]')?.click()">⚙️ Engines: <strong id="malEngineHealthCount">--</strong></button>
+                <button type="button" class="mal-pill-btn" id="malHeaderProvidersBtn">🌐 Providers: <strong id="malProviderHealthCount">--</strong></button>
+                <button type="button" class="mal-pill-btn" id="malHeaderHistoryBtn">📜 Analysis History</button>
+                <button type="button" class="mal-pill-btn" id="malHeaderSettingsBtn" onclick="navToView('api_keys')">🔑 API Keys</button>
+            </div>
+        </div>
+
+        <div class="mal-primary-tabs" role="tablist" aria-label="Malware Analysis Modes">
+            <button type="button" class="mal-tab-btn active" data-mal-tab="files" role="tab" aria-selected="true">📁 Files</button>
+            <button type="button" class="mal-tab-btn" data-mal-tab="url" role="tab">🔗 URL</button>
+            <button type="button" class="mal-tab-btn" data-mal-tab="ip" role="tab">🌐 IP Address</button>
+            <button type="button" class="mal-tab-btn" data-mal-tab="domain" role="tab">🏷️ Domain</button>
+            <button type="button" class="mal-tab-btn" data-mal-tab="source" role="tab">💻 Source Code</button>
+            <button type="button" class="mal-tab-btn" data-mal-tab="hash" role="tab">#️⃣ Hash</button>
+        </div>
+
+        <div class="mal-input-card">
+            <div class="mal-mode-panel" data-mal-mode="files" style="display:block;">
+                <div class="mal-dropzone" id="malDropzone">
+                    <div style="font-size:24px;margin-bottom:4px;">📥</div>
+                    <div style="font-weight:700;font-size:14px;color:#f8fafc;">Drag &amp; drop files here for safe static inspection</div>
+                    <div style="font-size:12px;color:#94a3b8;margin:4px 0 10px 0;">Supported: PE (.exe/.dll), ELF, Mach-O, APK/IPA, PDF/Office, Archives, Images, Media, Scripts • Max 50 MB • Never executed</div>
+                    <input type="file" id="malFileInput" multiple style="display:none;">
+                    <button type="button" class="mal-btn-secondary" id="malBrowseFilesBtn">Browse Files</button>
+                </div>
+                <div id="malSelectedFilesList" style="margin-top:8px;"></div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+                    <button type="button" class="mal-btn-primary" id="malAnalyzeFileBtn">Analyze</button>
+                    <button type="button" class="mal-btn-secondary" id="malCancelBtn">Cancel</button>
+                    <button type="button" class="mal-btn-secondary" id="malClearBtn">Clear</button>
+                </div>
+            </div>
+
+            <div class="mal-mode-panel" data-mal-mode="url" style="display:none;">
+                <label for="malUrlInput" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#cbd5e1;">HTTP / HTTPS URL (Passive Reputation &amp; Structure Check — Never Visited)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="malUrlInput" class="mal-input" style="flex:1;min-width:240px;" placeholder="https://example.com/login?token=demo">
+                    <button type="button" class="mal-btn-primary" id="malAnalyzeUrlBtn">Analyze Reputation</button>
+                </div>
+            </div>
+
+            <div class="mal-mode-panel" data-mal-mode="ip" style="display:none;">
+                <label for="malIpInput" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#cbd5e1;">IPv4 or IPv6 Address (Passive Classification &amp; Reputation)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="malIpInput" class="mal-input" style="flex:1;min-width:240px;" placeholder="192.0.2.10 or 2001:db8::1">
+                    <button type="button" class="mal-btn-primary" id="malAnalyzeIpBtn">Analyze IP</button>
+                </div>
+            </div>
+
+            <div class="mal-mode-panel" data-mal-mode="domain" style="display:none;">
+                <label for="malDomainInput" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#cbd5e1;">Domain / IDN (Passive Normalization &amp; Threat Intel)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="malDomainInput" class="mal-input" style="flex:1;min-width:240px;" placeholder="example.org">
+                    <button type="button" class="mal-btn-primary" id="malAnalyzeDomainBtn">Analyze Domain</button>
+                </div>
+            </div>
+
+            <div class="mal-mode-panel" data-mal-mode="source" style="display:none;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                    <label for="malSourceInput" style="font-size:12px;font-weight:700;color:#cbd5e1;">Static Source Code Inspection (21 Languages — Never Executed)</label>
+                    <select id="malSourceLang" class="mal-select" style="width:auto;padding:5px 10px;">
+                        <option value="auto">Auto Detect</option>
+                        <option value="python">Python</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="typescript">TypeScript</option>
+                        <option value="powershell">PowerShell</option>
+                        <option value="bash">Bash</option>
+                        <option value="php">PHP</option>
+                        <option value="java">Java</option>
+                        <option value="csharp">C#</option>
+                        <option value="go">Go</option>
+                        <option value="rust">Rust</option>
+                        <option value="sql">SQL</option>
+                    </select>
+                </div>
+                <textarea id="malSourceInput" class="mal-textarea" placeholder="Paste source code snippet for defensive static inspection..."></textarea>
+                <div style="margin-top:8px;">
+                    <button type="button" class="mal-btn-primary" id="malAnalyzeSourceBtn">Analyze Source</button>
+                </div>
+            </div>
+
+            <div class="mal-mode-panel" data-mal-mode="hash" style="display:none;">
+                <label for="malHashInput" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#cbd5e1;">Cryptographic Hash (SHA-256 Primary, SHA-512, SHA-1, MD5)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="malHashInput" class="mal-input" style="flex:1;min-width:240px;" placeholder="Enter 64-char SHA-256 (or MD5/SHA-1/SHA-512)">
+                    <button type="button" class="mal-btn-primary" id="malAnalyzeHashBtn">Lookup Hash</button>
+                </div>
+            </div>
+
+            <div class="mal-progress-wrap" id="malProgressWrap">
+                <div style="font-size:12px;font-weight:700;color:#7dd3fc;" id="malProgressStage">Analyzing...</div>
+                <div class="mal-progress-bar"><div class="mal-progress-fill" id="malProgressFill"></div></div>
+            </div>
+        </div>
+
+        <div class="mal-secondary-tabs">
+            <button type="button" class="mal-subtab-btn active" data-mal-sub="recent">Recent Analyses</button>
+            <button type="button" class="mal-subtab-btn" data-mal-sub="quarantine">Quarantine</button>
+            <button type="button" class="mal-subtab-btn" data-mal-sub="evidence">Evidence</button>
+            <button type="button" class="mal-subtab-btn" data-mal-sub="reports">Reports</button>
+            <button type="button" class="mal-subtab-btn" data-mal-sub="providers">Provider Health</button>
+        </div>
+
+        <div class="mal-lower-grid">
+            <div class="mal-panel" id="malLowerLeftContent"></div>
+            <div class="mal-result-panel" id="malSelectedResultBody"></div>
+        </div>
+    </div>
+</div><!-- /viewMalwareAnalysis -->
+
 <!-- Tab 5: Logs -->
 
                     <div id="viewCodeSecTabLogs" class="tab-content" style="display: none;">
@@ -9256,6 +9379,7 @@ Content-Type: application/json
 <script src="projects.js?v=1.0.0"></script>
 <script src="evidence.js?v=1.0.0"></script>
 <script src="security_readiness.js?v=1.3.0"></script>
+<script src="malware-analysis.js?v=5.5.0"></script>
 
 <!-- ADD / EDIT / TEST API KEY MODAL -->
 <div id="apiKeyModal" class="modal-custom-overlay" role="dialog" aria-labelledby="apiKeyModalTitle" style="display: none;">
