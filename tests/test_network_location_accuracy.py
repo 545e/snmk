@@ -67,6 +67,7 @@ def test_active_interface_ignores_virtualbox_and_picks_routed_wifi():
     }
     with (
         patch("core.network.interfaces.sys.platform", "win32"),
+        patch("core.network.interfaces.shutil.which", return_value=r"C:\Windows\System32\netsh.exe"),
         patch("core.network.interfaces._probe_windows_routing_and_adapters", return_value=fake_probe),
         patch("core.network.interfaces.psutil.net_if_addrs", return_value=fake_addrs),
         patch("core.network.interfaces.psutil.net_if_stats", return_value=fake_stats),
@@ -125,12 +126,16 @@ def test_isp_lookup_confirms_agreement_and_flags_conflict():
     engine = InternetInfrastructureEngine()
 
     async def _run():
+        from urllib.parse import urlparse
+
         async def _fake_get(url, params=None, **kwargs):
-            if "ipinfo.io" in url:
+            parsed = urlparse(url)
+            host = (parsed.hostname or "").lower()
+            if host == "ipinfo.io":
                 return _mock_resp(200, {"org": "AS24309 Atria Convergence Technologies Pvt. Ltd.", "country": "IN"})
-            if "prefix-overview" in url:
+            if host == "stat.ripe.net" and "prefix-overview" in parsed.path:
                 return _mock_resp(200, {"data": {"asns": [{"asn": 24309, "holder": "ACT-IN"}], "block": {"resource": "49.204.0.0/16"}}})
-            if "rdap.org" in url:
+            if host == "rdap.org":
                 return _mock_resp(200, {"port43": "whois.apnic.net", "name": "ACT-FIBERNET-IN", "country": "IN"})
             return _mock_resp(404)
 
@@ -153,8 +158,11 @@ def test_geo_engine_never_fabricates_radius_and_labels_approximate():
     geo = GeolocationEngine()
 
     async def _run():
+        from urllib.parse import urlparse
+
         async def _fake_get(url, **kwargs):
-            if "ipinfo.io" in url:
+            host = (urlparse(url).hostname or "").lower()
+            if host == "ipinfo.io":
                 return _mock_resp(200, {"city": "Visakhapatnam", "region": "Andhra Pradesh", "country": "IN", "loc": "17.7331,83.3162"})
             return _mock_resp(404)
 

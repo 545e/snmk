@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="en">
 
@@ -538,6 +538,23 @@
         
 
         <div id="viewDashboard" class="swa-view active">
+        <!-- SNMK V6.0 Security Overview Hero -->
+        <section class="v6-hero-banner" aria-label="Security overview">
+            <div>
+                <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--v6-cyan, #00DFFF); margin-bottom: 6px;">SNMK V6.0 · Authorized VAPT Platform</div>
+                <h1 style="margin: 0 0 8px 0; font-size: clamp(22px, 2.4vw, 30px); font-weight: 800; color: var(--text-title);">Security overview</h1>
+                <p style="margin: 0 0 14px 0; font-size: 13.5px; line-height: 1.5; color: var(--text-muted); max-width: 620px;">
+                    Unified vulnerability assessment, scope governance, consent-gated geolocation, and defensive static malware inspection.
+                </p>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-primary" onclick="navToView('reports')" style="padding: 8px 16px; font-size: 13px; font-weight: 700;">View report</button>
+                    <button type="button" class="btn btn-secondary" onclick="navToView('map')" style="padding: 8px 14px; font-size: 13px;">Open MAP Workspace</button>
+                </div>
+            </div>
+            <div class="v6-hero-media">
+                <img src="/static/assets/v6/dashboard/datacenter-3d-hero.webp" alt="3D Isometric Enterprise Data Center" loading="lazy">
+            </div>
+        </section>
         <!-- ==========================================================
              CYBER AI EXECUTIVE COMMAND CENTER (Match Reference UI)
              ========================================================== -->
@@ -4881,7 +4898,7 @@ Content-Type: application/json
         <div class="mal-input-card">
             <div class="mal-mode-panel" data-mal-mode="files" style="display:block;">
                 <div class="mal-dropzone" id="malDropzone">
-                    <div style="margin-bottom:8px;"><img src="/static/assets/malware/malware-3d-scanner-real.jpg" alt="3D Forensic File Scanner" style="width:92px;height:92px;border-radius:14px;object-fit:cover;border:1px solid rgba(0,212,255,0.32);box-shadow:0 10px 24px rgba(0,212,255,0.22);"></div>
+                    <div class="v6-chamber-stage" style="margin-bottom:10px;"><img src="/static/assets/v6/malware/chamber-ready-3d.webp" alt="3D Forensic Malware Examination Chamber" style="width:128px;height:128px;border-radius:14px;object-fit:cover;border:1px solid rgba(0,223,255,0.35);box-shadow:0 10px 26px rgba(0,223,255,0.22);"></div>
                     <div style="font-weight:700;font-size:14px;color:#f8fafc;">Drag &amp; drop files here for safe static inspection</div>
                     <div style="font-size:12px;color:#94a3b8;margin:4px 0 10px 0;">Supported: PE (.exe/.dll), ELF, Mach-O, APK/IPA, PDF/Office, Archives, Images, Media, Scripts • Max 50 MB • Never executed</div>
                     <input type="file" id="malFileInput" multiple style="display:none;">
@@ -6274,6 +6291,13 @@ Content-Type: application/json
 
     <!-- TAB 2: AI Models Management -->
     <div id="settingsTabAiModels" class="settings-tab-panel" style="display: none;">
+        <div class="v6-3d-card-banner" style="margin-bottom: 14px;">
+            <img src="/static/assets/v6/ai/ai-workstation-3d.webp" alt="3D Local AI Compute Workstation" loading="lazy">
+            <div>
+                <div style="font-size: 13.5px; font-weight: 800; color: var(--text-title);">SNMK V6.0 AI Compute &amp; Model Registry</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Synchronized with API Keys &amp; Copilot. Supports keyless local Ollama inference alongside encrypted cloud providers.</div>
+            </div>
+        </div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
             <p style="font-size: 13px; color: var(--text-muted); margin: 0;">Configure active LLM backends, context windows, sampling temperature, and fallback routing for autonomous agents.</p>
             <button class="btn btn-secondary" onclick="loadAIModelsUI()" style="font-size: 12px; padding: 4px 10px;">Refresh Models</button>
@@ -9424,10 +9448,14 @@ Content-Type: application/json
             </div>
 
             <div id="modalModelRow" style="margin-bottom: 14px; display: none;">
-                <label style="display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;" for="modalApiKeyModelSelect">Default Model</label>
-                <select id="modalApiKeyModelSelect" class="input-target" style="width: 100%; padding: 8px 12px; font-size: 13px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                    <label style="font-size: 12px; font-weight: 600; color: var(--text-muted);" for="modalApiKeyModelSelect">Default Model</label>
+                    <button type="button" id="btnRefreshOllamaTags" class="btn btn-secondary" onclick="refreshOllamaInstalledModels()" style="display: none; padding: 2px 8px; font-size: 11px;">Refresh Installed Models</button>
+                </div>
+                <select id="modalApiKeyModelSelect" class="input-target" style="width: 100%; padding: 8px 12px; font-size: 13px; margin-bottom: 6px;">
                     <!-- Options populated per provider -->
                 </select>
+                <input type="text" id="modalApiKeyCustomModel" class="input-target" style="display: none; width: 100%; padding: 7px 12px; font-size: 12.5px; font-family: var(--mono);" placeholder="Or enter exact installed model ID (e.g. ministral-3:3b)">
             </div>
 
             <div class="snmk-credential-scope-grid">
@@ -9454,10 +9482,15 @@ Content-Type: application/json
             </div>
         </div>
         <div class="modal-custom-footer">
-            <button type="button" class="btn btn-secondary" onclick="testModalApiKey()" id="btnTestModalKey" style="font-size: 12.5px; padding: 7px 16px;">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: -1px; margin-right: 4px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-                Test Connection
-            </button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary" onclick="testModalApiKey()" id="btnTestModalKey" style="font-size: 12.5px; padding: 7px 16px;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: -1px; margin-right: 4px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                    Test Connection
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="testModalInference()" id="btnTestModalInference" style="display: none; font-size: 12.5px; padding: 7px 14px;">
+                    Test Inference
+                </button>
+            </div>
             <div style="display: flex; gap: 8px;">
                 <button type="button" class="btn btn-secondary" onclick="closeApiKeyModal()" style="font-size: 12.5px;">Cancel</button>
                 <button type="button" class="btn btn-primary" onclick="saveModalApiKey()" id="btnSaveModalKey" style="font-size: 12.5px; font-weight: 700; padding: 7px 18px;">
