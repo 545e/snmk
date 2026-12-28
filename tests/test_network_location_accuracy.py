@@ -66,8 +66,9 @@ def test_active_interface_ignores_virtualbox_and_picks_routed_wifi():
         "Wi-Fi": SimpleNamespace(isup=True, speed=780, mtu=1500),
     }
     with (
-        patch("core.network.interfaces.sys.platform", "win32"),
-        patch("core.network.interfaces.shutil.which", return_value=r"C:\Windows\System32\netsh.exe"),
+        patch("core.network.interfaces.sys", SimpleNamespace(platform="win32")),
+        patch("core.network.interfaces._network_cache", {"at": 0.0, "info": None}),
+        patch("core.network.interfaces.check_capture_drivers", return_value=(False, "unavailable")),
         patch("core.network.interfaces._probe_windows_routing_and_adapters", return_value=fake_probe),
         patch("core.network.interfaces.psutil.net_if_addrs", return_value=fake_addrs),
         patch("core.network.interfaces.psutil.net_if_stats", return_value=fake_stats),
@@ -126,16 +127,12 @@ def test_isp_lookup_confirms_agreement_and_flags_conflict():
     engine = InternetInfrastructureEngine()
 
     async def _run():
-        from urllib.parse import urlparse
-
         async def _fake_get(url, params=None, **kwargs):
-            parsed = urlparse(url)
-            host = (parsed.hostname or "").lower()
-            if host == "ipinfo.io":
+            if url == "https://ipinfo.io/49.204.237.163/json":
                 return _mock_resp(200, {"org": "AS24309 Atria Convergence Technologies Pvt. Ltd.", "country": "IN"})
-            if host == "stat.ripe.net" and "prefix-overview" in parsed.path:
+            if url == "https://stat.ripe.net/data/prefix-overview/data.json":
                 return _mock_resp(200, {"data": {"asns": [{"asn": 24309, "holder": "ACT-IN"}], "block": {"resource": "49.204.0.0/16"}}})
-            if host == "rdap.org":
+            if url == "https://rdap.org/ip/49.204.237.163":
                 return _mock_resp(200, {"port43": "whois.apnic.net", "name": "ACT-FIBERNET-IN", "country": "IN"})
             return _mock_resp(404)
 
@@ -158,11 +155,8 @@ def test_geo_engine_never_fabricates_radius_and_labels_approximate():
     geo = GeolocationEngine()
 
     async def _run():
-        from urllib.parse import urlparse
-
         async def _fake_get(url, **kwargs):
-            host = (urlparse(url).hostname or "").lower()
-            if host == "ipinfo.io":
+            if url == "https://ipinfo.io/49.204.237.163/json":
                 return _mock_resp(200, {"city": "Visakhapatnam", "region": "Andhra Pradesh", "country": "IN", "loc": "17.7331,83.3162"})
             return _mock_resp(404)
 
@@ -171,7 +165,7 @@ def test_geo_engine_never_fabricates_radius_and_labels_approximate():
         mock_client.__aenter__.return_value = mock_client
         mock_client.__aexit__.return_value = None
 
-        with patch("core.network.geo_engine.httpx.AsyncClient", return_value=mock_client):
+        with patch.object(httpx, "AsyncClient", return_value=mock_client):
             res = await geo.lookup_ip_geolocation("49.204.237.163", force_refresh=True)
             assert res.observation_type == "PUBLIC_IP_GEOLOCATION"
             assert res.approximate_label == "Approximate network location"

@@ -91,13 +91,19 @@ _AUDIT_LOG = logging.getLogger("snmk.email_security")
 _HIBP_RATE_EVENTS: dict[str, list[float]] = {}
 
 
+def _safe_log_token(value: str) -> str:
+    """Strip CR, LF, and control characters to prevent log injection."""
+    cleaned = str(value or "").replace("\r", "").replace("\n", "")
+    return re.sub(r"[\x00-\x1f\x7f]", "", cleaned)
+
+
 def _audit_hibp_event(address: str, event: str, status: str) -> None:
     """Audit HIBP activity without recording raw email addresses or secrets."""
     _AUDIT_LOG.info(
         "hibp_event=%s email=%s status=%s",
-        event,
-        mask_email(address),
-        status,
+        _safe_log_token(event),
+        _safe_log_token(mask_email(address)),
+        _safe_log_token(status),
     )
 
 
