@@ -922,10 +922,12 @@ async def reverse_geocode_location(body: ReverseGeocodeRequest, response: Respon
     if not body.confirm_external:
         raise _error("CONSENT_REQUIRED", "Explicit consent is required before sending coordinates to an external reverse geocoder.", 403)
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        async with httpx.AsyncClient(base_url="https://api.maptiler.com", timeout=8.0) as client:
             if mt_key:
+                lon_val = max(-180.0, min(180.0, float(body.longitude)))
+                lat_val = max(-90.0, min(90.0, float(body.latitude)))
                 res = await client.get(
-                    f"https://api.maptiler.com/geocoding/{body.longitude:.6f},{body.latitude:.6f}.json",
+                    f"/geocoding/{lon_val:.6f},{lat_val:.6f}.json",
                     params={"key": mt_key, "limit": 1},
                 )
                 res.raise_for_status()
@@ -2790,37 +2792,6 @@ def get_invitation_status(session_id: str, response: Response) -> dict[str, Any]
     }
 
 
-@map_router.get("/mobile-geo/invite/{session_id}/qr")
-def invitation_qr(session_id: str, request: Request, token: str | None = Query(default=None, max_length=128)):
-    """Return a PNG QR code encoding the consent invitation URL.
-
-    The QR encodes only the secure HTTPS consent URL. It is rendered by the
-    browser as an image; no token is sent to a third-party QR service.
-    """
-    _ensure_schema()
-    with _connection() as conn:
-        row = conn.execute("SELECT * FROM v45_sharing_sessions WHERE session_id = ?", (session_id,)).fetchone()
-    if not row:
-        raise _error("SESSION_NOT_FOUND", "Invitation not found.", 404)
-    if token is None:
-        raise _error("TOKEN_REQUIRED", "Invitation token is required to generate the QR code.", 403)
-    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    if row["token_hash"] != token_hash:
-        raise _error("INVALID_TOKEN", "Invalid sharing token.", 403)
-    base = _consent_base_url(request)
-    consent_url = f"{base}/consent/invite/{session_id}?token={token}"
-    import qrcode
-    from io import BytesIO
-    qr = qrcode.QRCode(version=None, error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=6, border=4)
-    qr.add_data(consent_url)
-    qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
-    buf = BytesIO()
-    img.save(buf, format="PNG")
-    return Response(content=buf.getvalue(), media_type="image/png",
-                    headers={"Cache-Control": "no-store", "Content-Disposition": 'inline; filename="snmk-consent-qr.png"'})
-
-
 # --- Public consent page -----------------------------------------------------
 
 @consent_router.get("/consent/invite/{session_id}/info")
@@ -2873,12 +2844,15 @@ def consent_page(session_id: str, request: Request) -> HTMLResponse:
     else:
         html = "<html><body><p>Consent page template missing. Contact your administrator.</p></body></html>"
     # Inject the session id so the page can address the right invitation.
-    token = (request.query_params.get("token") or "").strip()
+    safe_session_id = re.sub(r"[^A-Za-z0-9_-]", "", session_id)[:128]
+    raw_token = (request.query_params.get("token") or "").strip()
+    safe_token = re.sub(r"[^A-Za-z0-9_.-]", "", raw_token)[:128]
+    safe_base = json.dumps(str(request.base_url).rstrip("/")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     script = (
         "<script>window.__SNMK_CONSENT__ = {"
-        f"sessionId: {json.dumps(session_id)}, "
-        f"token: {json.dumps(token)}, "
-        f"baseUrl: {json.dumps(str(request.base_url).rstrip('/'))}"
+        f"sessionId: {json.dumps(safe_session_id)}, "
+        f"token: {json.dumps(safe_token)}, "
+        f"baseUrl: {safe_base}"
         "};</script>"
     )
     if "</head>" in html:

@@ -42,8 +42,8 @@ def compile_pdf(typ_source: str, out_path: Path) -> None:
     finally:
         try:
             os.remove(tpath)
-        except OSError:
-            pass
+        except OSError as exc:
+            print(f"Temp typst cleanup skipped: {exc}")
 
 
 def main() -> None:
