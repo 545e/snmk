@@ -1869,7 +1869,17 @@ const VIEW_CONTAINER_MAP = {
     'recon': 'viewNetworkSecurity',
     'fuzzer': 'viewWebSecurity',
     'waf': 'viewApiSecurity',
-    'forensics': 'viewCodeSecurity',
+    'forensics': 'viewForensics',
+    'forensics_image': 'viewForensics',
+    'forensics_video': 'viewForensics',
+    'forensics_audio': 'viewForensics',
+    'forensics_document': 'viewForensics',
+    'forensics_email': 'viewForensics',
+    'forensics_pcap': 'viewForensics',
+    'forensics_evidence': 'viewForensics',
+    'forensics_archive': 'viewForensics',
+    'forensics_logs': 'viewForensics',
+    'forensics_reports': 'viewForensics',
     'siem': 'viewCyberAudit',
     'agents': 'viewAgents',
     'agent_details': 'viewAgents',
@@ -1944,6 +1954,14 @@ const BREADCRUMB_MAP = {
     'api_security': 'Security Tools / API Security & WAF Rules',
     'code_security': 'Security Tools / Code Security & SAST Analysis',
     'malware_analysis': 'Security Tools / Malware Analysis',
+    'forensics': 'Digital Forensics / File Forensics',
+    'forensics_image': 'Digital Forensics / Image Forensics',
+    'forensics_video': 'Digital Forensics / Video Forensics',
+    'forensics_audio': 'Digital Forensics / Audio Forensics',
+    'forensics_document': 'Digital Forensics / Document Forensics',
+    'forensics_email': 'Digital Forensics / Email Forensics',
+    'forensics_pcap': 'Digital Forensics / PCAP Forensics',
+    'forensics_evidence': 'Digital Forensics / Evidence Management',
     'agents': 'Intelligence / Specialist Multi-Agent Workforce (17 Agents)',
     'mobile_intel': 'Intelligence / AI Mobile Intelligence Center',
     'web_security_headers': 'Security Tools / Web Security Headers & Clickjacking Analyzer',
@@ -1966,7 +1984,6 @@ const BREADCRUMB_MAP = {
     'pentest': 'VAPT Results / Vulnerabilities & Findings',
     'fuzzer': 'Security Tools / Web Application Security (OWASP Top 10)',
     'waf': 'Security Tools / API Security & WAF Rules',
-    'forensics': 'Security Tools / Code Security & SAST Analysis',
     'all_tools': 'Security Tools / All Tools & Multi-Tool Integration',
     'siem': 'Platform / Audit Logs & SIEM Telemetry',
     'api_keys': 'Platform / API Keys & Secrets',
@@ -2016,7 +2033,12 @@ function addDataSourceModal(caseId) {
 function navToView(view, updateHash = true) {
     document.title = 'SNMK — Autonomous Cybersecurity Platform';
     if (!view) view = 'dashboard';
-    const cleanView = view.toLowerCase().replace(/[^a-z0-9_]/g, '');
+    // Historical bookmark compatibility: ?mapTab=file#/map -> independent #/forensics
+    const _curParams = new URLSearchParams(window.location.search);
+    if ((view === 'map' || view === 'map_v4') && _curParams.get('mapTab') === 'file') {
+        view = 'forensics';
+    }
+    const cleanView = view.toLowerCase().replace(/\//g, '_').replace(/[^a-z0-9_]/g, '');
     const targetContainerId = VIEW_CONTAINER_MAP[cleanView] || 'viewDashboard';
 
     // 1. Update active states on sidebar items and buttons
@@ -2169,6 +2191,8 @@ function navToView(view, updateHash = true) {
         if (typeof pjInit === 'function') pjInit();
     } else if (targetContainerId === 'viewEvidence') {
         if (typeof evInit === 'function') evInit();
+    } else if (targetContainerId === 'viewForensics') {
+        if (typeof window.initForensicsWorkspace === 'function') window.initForensicsWorkspace(cleanView);
     }
 
     // Auto-switch tabs inside settings if sub-view targeted
