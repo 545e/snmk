@@ -56,10 +56,11 @@
     <script src="map-v5.js?v=5.0.0"></script>
 
     <link rel="manifest" href="/static/manifest.json">
+    <link rel="stylesheet" href="snmk-v6.css?v=6.0.0">
 
 </head>
 
-<body>
+<body class="snmk-v6-shell">
     <a class="snmk-skip-link" href="#mainViewport">Skip to main content</a>
 
 
@@ -4897,18 +4898,26 @@ Content-Type: application/json
 
         <div class="mal-input-card">
             <div class="mal-mode-panel" data-mal-mode="files" style="display:block;">
-                <div class="mal-dropzone" id="malDropzone">
-                    <div class="v6-chamber-stage" style="margin-bottom:10px;"><img src="/static/assets/v6/malware/chamber-ready-3d.webp" alt="3D Forensic Malware Examination Chamber" style="width:128px;height:128px;border-radius:14px;object-fit:cover;border:1px solid rgba(0,223,255,0.35);box-shadow:0 10px 26px rgba(0,223,255,0.22);"></div>
-                    <div style="font-weight:700;font-size:14px;color:#f8fafc;">Drag &amp; drop files here for safe static inspection</div>
+                <div class="v6-chamber-stage">
+                    <div class="v6-chamber-frame">
+                        <img src="/static/assets/v6/malware/examination-chamber.jpg" alt="3D Forensic Malware Examination Chamber">
+                        <div class="v6-chamber-overlay"></div>
+                        <div class="v6-chamber-badge" id="malChamberStateBadge">READY • IDLE</div>
+                    </div>
+                    <div>
+                        <div class="mal-dropzone" id="malDropzone">
+                            <div style="font-weight:700;font-size:14px;color:#f8fafc;">Drag &amp; drop files here for safe static inspection</div>
                     <div style="font-size:12px;color:#94a3b8;margin:4px 0 10px 0;">Supported: PE (.exe/.dll), ELF, Mach-O, APK/IPA, PDF/Office, Archives, Images, Media, Scripts • Max 50 MB • Never executed</div>
-                    <input type="file" id="malFileInput" multiple style="display:none;">
-                    <button type="button" class="mal-btn-secondary" id="malBrowseFilesBtn">Browse Files</button>
-                </div>
-                <div id="malSelectedFilesList" style="margin-top:8px;"></div>
-                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
-                    <button type="button" class="mal-btn-primary" id="malAnalyzeFileBtn">Analyze</button>
-                    <button type="button" class="mal-btn-secondary" id="malCancelBtn">Cancel</button>
-                    <button type="button" class="mal-btn-secondary" id="malClearBtn">Clear</button>
+                            <input type="file" id="malFileInput" multiple style="display:none;">
+                            <button type="button" class="mal-btn-secondary" id="malBrowseFilesBtn">Browse Files</button>
+                        </div>
+                        <div id="malSelectedFilesList" style="margin-top:8px;"></div>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+                            <button type="button" class="mal-btn-primary" id="malAnalyzeFileBtn">Analyze</button>
+                            <button type="button" class="mal-btn-secondary" id="malCancelBtn">Cancel</button>
+                            <button type="button" class="mal-btn-secondary" id="malClearBtn">Clear</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 

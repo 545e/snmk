@@ -1,0 +1,232 @@
+/* ==========================================================================
+ * SNMK V6.0 ULTIMATE — Official Design System & Realistic 3D Surface Tokens
+ * Preserves all existing functional layouts while upgrading surfaces, depth,
+ * typography, and V6 hero/chamber components.
+ * ========================================================================== */
+
+:root {
+    --v6-bg-main: #040C17;
+    --v6-bg-sidebar: #061120;
+    --v6-bg-secondary: #09182B;
+    --v6-bg-card: #0C1D33;
+    --v6-bg-elevated: #102640;
+    --v6-border: #29435F;
+    --v6-cyan: #00DFFF;
+    --v6-blue: #087BFF;
+    --v6-blue-sec: #1659E8;
+    --v6-green: #17DF89;
+    --v6-amber: #FFB43C;
+    --v6-red: #FF405E;
+    --v6-text-primary: #F3F7FF;
+    --v6-text-secondary: #A8BCD4;
+    --v6-text-muted: #8297B2;
+}
+
+body.snmk-v6-shell {
+    background-color: var(--v6-bg-main);
+    color: var(--v6-text-primary);
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+/* Global V6 Shell Refinements */
+body.snmk-v6-shell .swa-sidebar {
+    background: linear-gradient(180deg, var(--v6-bg-sidebar) 0%, #040b15 100%);
+    border-right: 1px solid var(--v6-border);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.45);
+}
+
+body.snmk-v6-shell .swa-topbar {
+    background: rgba(6, 17, 32, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--v6-border);
+}
+
+body.snmk-v6-shell .swa-card,
+body.snmk-v6-shell .soc-kpi-card {
+    background: linear-gradient(165deg, rgba(16, 38, 64, 0.85) 0%, rgba(12, 29, 51, 0.96) 100%);
+    border: 1px solid var(--v6-border);
+    box-shadow: 0 10px 28px rgba(2, 6, 15, 0.45), inset 0 1px 0 rgba(168, 188, 212, 0.08);
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+body.snmk-v6-shell .swa-card:hover {
+    border-color: rgba(0, 223, 255, 0.42);
+}
+
+/* Dashboard V6 Realistic 3D Enterprise Data Center Hero */
+.v6-dashboard-hero {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 20px;
+    align-items: center;
+    background: linear-gradient(135deg, var(--v6-bg-card) 0%, var(--v6-bg-secondary) 55%, #071324 100%);
+    border: 1px solid var(--v6-border);
+    border-radius: 16px;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 18px 40px rgba(2, 6, 15, 0.6), inset 0 1px 0 rgba(0, 223, 255, 0.14);
+    overflow: hidden;
+    position: relative;
+}
+
+.v6-hero-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--v6-cyan);
+    margin-bottom: 6px;
+}
+
+.v6-hero-title {
+    margin: 0 0 8px 0;
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--v6-text-primary);
+}
+
+.v6-hero-desc {
+    margin: 0 0 16px 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--v6-text-secondary);
+    max-width: 560px;
+}
+
+.v6-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.v6-btn-primary {
+    background: linear-gradient(135deg, var(--v6-blue) 0%, var(--v6-blue-sec) 100%);
+    color: #ffffff;
+    border: 1px solid rgba(0, 223, 255, 0.45);
+    border-radius: 9px;
+    padding: 9px 18px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(8, 123, 255, 0.35);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.v6-btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 22px rgba(0, 223, 255, 0.38);
+}
+
+.v6-hero-media {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 223, 255, 0.25);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+    background: var(--v6-bg-main);
+    aspect-ratio: 16 / 9;
+}
+
+.v6-hero-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* MAP V6 Realistic Smartphone & SIM Panel Card */
+.v6-map-device-card {
+    background: linear-gradient(160deg, rgba(16, 38, 64, 0.85), rgba(6, 17, 32, 0.95));
+    border: 1px solid var(--v6-border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 8px 20px rgba(2, 6, 15, 0.45);
+}
+
+.v6-map-device-card img {
+    width: 108px;
+    height: 62px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid rgba(0, 223, 255, 0.3);
+    flex-shrink: 0;
+}
+
+/* Malware V6 Examination Chamber Card */
+#snmk-malware-workspace .v6-chamber-stage {
+    display: grid;
+    grid-template-columns: 230px 1fr;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+#snmk-malware-workspace .v6-chamber-frame {
+    position: relative;
+    width: 230px;
+    height: 230px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1.5px solid var(--mal-result-border);
+    background: radial-gradient(circle at 50% 45%, rgba(0, 223, 255, 0.14), #040C17 75%);
+    box-shadow: 0 14px 32px rgba(2, 6, 15, 0.65), inset 0 0 24px rgba(0, 223, 255, 0.12);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+#snmk-malware-workspace .v6-chamber-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+#snmk-malware-workspace .v6-chamber-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 0 28px var(--mal-result-border);
+    opacity: 0.45;
+}
+
+#snmk-malware-workspace .v6-chamber-badge {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    background: rgba(4, 12, 23, 0.88);
+    border: 1px solid var(--mal-result-border);
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--v6-text-primary);
+    text-align: center;
+    backdrop-filter: blur(6px);
+}
+
+@media (max-width: 980px) {
+    .v6-dashboard-hero {
+        grid-template-columns: 1fr;
+    }
+    #snmk-malware-workspace .v6-chamber-stage {
+        grid-template-columns: 1fr;
+    }
+    #snmk-malware-workspace .v6-chamber-frame {
+        margin: 0 auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.snmk-v6-shell .swa-card,
+    .v6-btn-primary,
+    #snmk-malware-workspace .v6-chamber-frame {
+        transition: none !important;
+        transform: none !important;
+    }
+}
