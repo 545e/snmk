@@ -2755,11 +2755,22 @@ def get_invitation_qr_png(session_id: str, token: str = Query(..., min_length=16
     base = get_str("SNMK_PUBLIC_CONSENT_BASE_URL") or "http://127.0.0.1:8000"
     consent_url = f"{base.rstrip('/')}/consent/invite/{session_id}?token={token}"
     import qrcode
-    img = qrcode.make(consent_url)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
+    try:
+        img = qrcode.make(consent_url)
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        png_bytes = buf.getvalue()
+    except ImportError:
+        import pyvips
+        import qrcode.image.svg
+        qr = qrcode.QRCode(box_size=6, border=4)
+        qr.add_data(consent_url)
+        qr.make(fit=True)
+        svg_buf = io.BytesIO()
+        qr.make_image(image_factory=qrcode.image.svg.SvgPathImage).save(svg_buf)
+        png_bytes = pyvips.Image.svgload_buffer(svg_buf.getvalue()).write_to_buffer(".png")
     return Response(
-        content=buf.getvalue(),
+        content=png_bytes,
         media_type="image/png",
         headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
     )
