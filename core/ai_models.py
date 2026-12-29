@@ -137,18 +137,58 @@ class AIModelManager:
             conn.execute("UPDATE ai_models SET is_default = 1, updated_at = ? WHERE id = ?", (_utc_now(), fallback[0]))
             conn.commit()
 
+    _PROVIDER_ENV_KEYS = {
+        "openai": ["OPENAI_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
+        "anthropic": ["ANTHROPIC_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
+        "gemini": ["GEMINI_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
+        "openrouter": ["OPENROUTER_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
+        "groq": ["GROQ_API_KEY"],
+    }
+
+    def _has_configured_credentials(self, provider: str) -> bool:
+        """True when a vault integration or a valid env key exists for provider."""
+        pid = str(provider or "").lower()
+        if pid == "ollama":
+            return False  # keyless local provider; its statuses are probe-driven
+        try:
+            integs = integration_registry.list_configured_integrations()
+        except Exception:
+            integs = []
+        if any(str(i.get("provider_id", "")).lower() == pid for i in integs):
+            return True
+        for ev in self._PROVIDER_ENV_KEYS.get(pid, []):
+            k = os.environ.get(ev, "").strip()
+            kl = k.lower()
+            if len(k) >= 8 and not (kl in ("your_api_key_here", "change_me", "none", "null")
+                                    or "your_api_key" in kl or "change_me" in kl):
+                return True
+        return False
+
+    def _reconcile_status(self, row: dict[str, Any]) -> dict[str, Any]:
+        """A stored NOT_CONFIGURED is stale once a key exists for the provider
+        (e.g. gpt-4o stayed NOT_CONFIGURED after an OpenAI key was added, while
+        gpt-4-turbo showed CONNECTED). Display CONFIGURED — never CONNECTED,
+        which is reserved for a successful live test — and clear the stale error.
+        Read-only: listing never grants inference."""
+        if str(row.get("status", "")).upper() == "NOT_CONFIGURED" and \
+                self._has_configured_credentials(row.get("provider", "")):
+            row = dict(row)
+            row["status"] = "CONFIGURED"
+            row["last_error"] = ""
+        return row
+
     def list_models(self) -> list[dict[str, Any]]:
         with db.get_connection() as conn:
             conn.row_factory = sqlite3.Row
             self._ensure_one_default_conn(conn)
             rows = conn.execute("SELECT * FROM ai_models ORDER BY is_default DESC, provider, display_name").fetchall()
-            return [dict(r) for r in rows]
+            return [self._reconcile_status(dict(r)) for r in rows]
 
     def get_model(self, model_pk: str) -> dict[str, Any] | None:
         with db.get_connection() as conn:
             conn.row_factory = sqlite3.Row
             r = conn.execute("SELECT * FROM ai_models WHERE id = ? OR model_id = ?", (model_pk, model_pk)).fetchone()
-            return dict(r) if r else None
+            return self._reconcile_status(dict(r)) if r else None
 
     def get_default_model(self) -> dict[str, Any] | None:
         with db.get_connection() as conn:
