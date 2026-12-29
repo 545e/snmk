@@ -19227,7 +19227,6 @@ This will remove the secret from the vault and cannot be undone.`;
 
 async function testAllIntegrationsUI() {
     const btn = document.getElementById('btnTestAllIntegrations');
-    const testing = btn && !btn.dataset.testing === 'true' && btn.innerHTML.includes('Test All Connections');
 
     // If a test-all is already in progress, clicking again cancels it.
     if (_testAllAbortCtrl && !btn.dataset.testing) {

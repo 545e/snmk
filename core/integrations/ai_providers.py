@@ -398,6 +398,7 @@ class GroqCloudAdapter(BaseIntegrationAdapter):
     )
 
     def __init__(self):
+        super().__init__()
         self._models_cache: dict[str, Any] = {"at": 0.0, "data": None, "base": None}
         self.usage: dict[str, Any] = {
             "requests": 0, "prompt_tokens": 0, "completion_tokens": 0,
@@ -661,8 +662,9 @@ class GroqCloudAdapter(BaseIntegrationAdapter):
             if aclose is not None:
                 try:
                     await aclose()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    import logging
+                    logging.getLogger(__name__).debug("Groq stream close skipped: %s", exc.__class__.__name__)
 
     async def test_inference(
         self,
