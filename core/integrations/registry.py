@@ -62,7 +62,16 @@ logger = logging.getLogger("swa.integrations")
 
 
 def _utc_now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="microseconds")
+
+
+def _secret_input(value: str) -> bool:
+    """Blank fields and visual placeholders are never replacement secrets."""
+    return bool(value and value.strip() and "•••" not in value and "***" not in value)
+
+
+# Audited low-impact checks only. Other adapters may submit paid requests.
+READINESS_PROVIDERS = frozenset({"github_status", "cloudflare_status", "openai", "openrouter", "ollama"})
 
 
 class IntegrationRegistry:
@@ -151,6 +160,12 @@ class IntegrationRegistry:
                 )
                 """
             )
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS integration_verification (
+                    profile_id TEXT PRIMARY KEY, last_success_at TEXT,
+                    latency_ms INTEGER, last_rotation_at TEXT
+                )
+            """)
             conn.commit()
 
     def get_adapter(self, provider_id: str) -> BaseIntegrationAdapter | None:
@@ -169,6 +184,7 @@ class IntegrationRegistry:
                 "required_permissions": adapter.required_permissions,
                 "setup_instructions": adapter.setup_instructions,
                 "credential_fields": adapter.get_credential_fields(),
+                "safe_readiness": adapter.provider_id in READINESS_PROVIDERS,
             })
         return out
 
@@ -176,7 +192,7 @@ class IntegrationRegistry:
         """Returns list of all configured integrations with masked secrets."""
         with db.get_connection() as conn:
             conn.row_factory = sqlite3.Row
-            rows = conn.execute("SELECT * FROM integrations ORDER BY category, display_name").fetchall()
+            rows = conn.execute("SELECT i.*, v.last_success_at, v.last_rotation_at, v.latency_ms FROM integrations i LEFT JOIN integration_verification v ON v.profile_id=i.id ORDER BY i.category, i.display_name").fetchall()
             # Single grouped lookup instead of N+1 per-integration credential queries
             cred_rows = conn.execute(
                 "SELECT integration_id, field_key, masked_value FROM encrypted_credentials"
@@ -198,7 +214,7 @@ class IntegrationRegistry:
     def get_integration(self, integration_id: str) -> dict[str, Any] | None:
         with db.get_connection() as conn:
             conn.row_factory = sqlite3.Row
-            r = conn.execute("SELECT * FROM integrations WHERE id = ?", (integration_id,)).fetchone()
+            r = conn.execute("SELECT i.*, v.last_success_at, v.last_rotation_at, v.latency_ms FROM integrations i LEFT JOIN integration_verification v ON v.profile_id=i.id WHERE i.id = ?", (integration_id,)).fetchone()
             if not r:
                 return None
             row_dict = dict(r)
@@ -233,11 +249,21 @@ class IntegrationRegistry:
         credentials = credentials or {}
         iid = integration_id or f"int_{uuid.uuid4().hex[:12]}"
         now = _utc_now()
+        if any(v and v.strip() and not _secret_input(v) for v in credentials.values()):
+            raise ValueError("Masked credentials are not valid replacement values")
         config_obj = config or {}
 
-        # If marked as default AI provider, reset others in the same category
-        if config_obj.get("is_default") and adapter.category == "ai_provider":
-            with db.get_connection() as conn:
+        config_json = json.dumps(config_obj)
+
+        with db.get_connection() as conn:
+            # Defaults and encrypted field changes must commit together.
+            existing_provider = conn.execute(
+                "SELECT provider_id FROM integrations WHERE id=?", (iid,)
+            ).fetchone()
+            if existing_provider and existing_provider[0] != adapter.provider_id:
+                raise ValueError("A profile cannot change providers")
+            # If marked as default AI provider, reset others in the same category
+            if config_obj.get("is_default") and adapter.category == "ai_provider":
                 conn.row_factory = sqlite3.Row
                 all_ai = conn.execute("SELECT id, config_json FROM integrations WHERE category = 'ai_provider'").fetchall()
                 for ai_row in all_ai:
@@ -249,18 +275,16 @@ class IntegrationRegistry:
                                 conn.execute("UPDATE integrations SET config_json = ?, updated_at = ? WHERE id = ?", (json.dumps(c), now, ai_row["id"]))
                         except Exception:
                             logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
-                conn.commit()
 
-        config_json = json.dumps(config_obj)
 
-        with db.get_connection() as conn:
             # Check if exists
             existing = conn.execute("SELECT id FROM integrations WHERE id = ?", (iid,)).fetchone()
             if existing:
                 conn.execute(
                     """
                     UPDATE integrations
-                    SET display_name = ?, endpoint_url = ?, enabled = ?, config_json = ?, updated_at = ?
+                    SET display_name = ?, endpoint_url = ?, enabled = ?, config_json = ?, updated_at = ?,
+                        status = 'CONFIGURED', last_tested_at = NULL, last_error = NULL
                     WHERE id = ?
                     """,
                     (display_name, endpoint_url, 1 if enabled else 0, config_json, now, iid)
@@ -276,9 +300,11 @@ class IntegrationRegistry:
                     (iid, adapter.provider_id, adapter.category, display_name, endpoint_url, 1 if enabled else 0, config_json, now, now)
                 )
 
+            if existing:
+                conn.execute("UPDATE integration_verification SET latency_ms=NULL WHERE profile_id=?", (iid,))
             # Store credentials encrypted
             for k, val in credentials.items():
-                if not val:
+                if not _secret_input(val):
                     continue  # preserve existing if empty during edit
                 cipher_b64, salt_b64 = credentials_vault.encrypt(val)
                 masked = mask_secret(val)
@@ -316,10 +342,19 @@ class IntegrationRegistry:
         if not integ:
             raise ValueError(f"Integration {integration_id} not found")
 
+        if not new_credentials or not all(_secret_input(value) for value in new_credentials.values()):
+            raise ValueError("A new secret is required")
         now = _utc_now()
         with db.get_connection() as conn:
+            changed = conn.execute(
+                """UPDATE integrations SET updated_at=?, status='CONFIGURED',
+                   last_tested_at=NULL, last_error=NULL WHERE id=? AND updated_at=?""",
+                (now, integration_id, integ["updated_at"])
+            )
+            if changed.rowcount != 1:
+                raise ValueError("Profile changed. Refresh and try again.")
             for k, val in new_credentials.items():
-                if not val:
+                if not _secret_input(val):
                     continue
                 cipher_b64, salt_b64 = credentials_vault.encrypt(val)
                 masked = mask_secret(val)
@@ -335,7 +370,12 @@ class IntegrationRegistry:
                     """,
                     (integration_id, k, cipher_b64, salt_b64, masked, now)
                 )
-            conn.execute("UPDATE integrations SET updated_at = ?, status = 'CONFIGURED' WHERE id = ?", (now, integration_id))
+            conn.execute(
+                """INSERT INTO integration_verification(profile_id,last_rotation_at)
+                   VALUES (?,?) ON CONFLICT(profile_id) DO UPDATE SET
+                   last_rotation_at=excluded.last_rotation_at, latency_ms=NULL""",
+                (integration_id, now)
+            )
             conn.commit()
 
         try:
@@ -461,6 +501,7 @@ class IntegrationRegistry:
     def delete_integration(self, integration_id: str) -> bool:
         with db.get_connection() as conn:
             conn.execute("DELETE FROM encrypted_credentials WHERE integration_id = ?", (integration_id,))
+            conn.execute("DELETE FROM integration_verification WHERE profile_id = ?", (integration_id,))
             res = conn.execute("DELETE FROM integrations WHERE id = ?", (integration_id,))
             conn.commit()
             return res.rowcount > 0
@@ -469,7 +510,7 @@ class IntegrationRegistry:
         now = _utc_now()
         with db.get_connection() as conn:
             conn.execute(
-                "UPDATE integrations SET enabled = ?, updated_at = ? WHERE id = ?",
+                "UPDATE integrations SET enabled = ?, updated_at = ?, status='CONFIGURED', last_tested_at=NULL, last_error=NULL WHERE id = ?",
                 (1 if enabled else 0, now, integration_id)
             )
             conn.commit()
@@ -496,11 +537,16 @@ class IntegrationRegistry:
         if not integ:
             return {"success": False, "status": "NOT_FOUND", "message": f"Integration {integration_id} not found."}
 
+        if not integ["enabled"]:
+            return {"success": False, "status": "DISABLED", "message": "Profile disabled"}
         adapter = self.get_adapter(integ["provider_id"])
         if not adapter:
             return {"success": False, "status": "ERROR", "message": f"No adapter for provider {integ['provider_id']}"}
 
         creds = self._get_decrypted_credentials(integration_id)
+        latest = self.get_integration(integration_id)
+        if not latest or latest["updated_at"] != integ["updated_at"] or not latest["enabled"]:
+            return {"success": False, "status": "STALE", "message": "Profile changed"}
         endpoint = integ.get("endpoint_url")
 
         if integ["provider_id"] == "ollama":
@@ -511,16 +557,23 @@ class IntegrationRegistry:
         res = normalize_health_result(raw_res)
         now = _utc_now()
         new_status = res.get("status", "CONNECTED" if res.get("success") else "FAILED")
-        last_error = "" if res.get("success") else res.get("message", "Test failed")
+        # Do not persist arbitrary provider payloads or authentication errors.
+        last_error = "" if res["success"] else new_status
 
         with db.get_connection() as conn:
+            changed = conn.execute(
+                """UPDATE integrations SET status=?, last_tested_at=?, last_error=?, updated_at=?
+                   WHERE id=? AND enabled=1 AND updated_at=?""",
+                (new_status, now, last_error, now, integration_id, integ["updated_at"])
+            )
+            if changed.rowcount != 1:
+                return {"success": False, "status": "STALE", "message": "Profile changed"}
             conn.execute(
-                """
-                UPDATE integrations
-                SET status = ?, last_tested_at = ?, last_error = ?, updated_at = ?
-                WHERE id = ?
-                """,
-                (new_status, now, last_error, now, integration_id)
+                """INSERT INTO integration_verification(profile_id,last_success_at,latency_ms)
+                   VALUES (?,?,?) ON CONFLICT(profile_id) DO UPDATE SET
+                   last_success_at=COALESCE(excluded.last_success_at,last_success_at),
+                   latency_ms=excluded.latency_ms""",
+                (integration_id, now if res["success"] else None, res["latency_ms"])
             )
             conn.commit()
 
@@ -534,15 +587,22 @@ class IntegrationRegistry:
         """Runs live connection tests on all configured integrations with bounded concurrency."""
         configured = self.list_configured_integrations()
         if not configured:
-            return {"total": 0, "passed": 0, "failed": 0, "results": []}
+            return {"total": 0, "passed": 0, "failed": 0, "skipped": 0, "results": []}
 
-        sem = asyncio.Semaphore(max_concurrency)
+        sem = asyncio.Semaphore(max(1, min(5, max_concurrency)))
 
         async def _test_one(item: dict[str, Any]) -> dict[str, Any]:
             async with sem:
                 integ_id = item.get("id")
+                if not item.get("enabled") or item.get("provider_id") not in READINESS_PROVIDERS:
+                    return {
+                        "integration_id": integ_id, "provider_id": item.get("provider_id"),
+                        "display_name": item.get("display_name"), "category": item.get("category"),
+                        "success": False, "status": "SKIPPED", "latency_ms": None,
+                        "message": "Disabled or no approved readiness probe", "tested_at": None
+                    }
                 try:
-                    res = await self.test_integration(integ_id)
+                    res = await asyncio.wait_for(self.test_integration(integ_id), timeout=15)
                     return {
                         "integration_id": integ_id,
                         "provider_id": item.get("provider_id"),
@@ -571,12 +631,14 @@ class IntegrationRegistry:
         results = await asyncio.gather(*tasks)
 
         passed = sum(1 for r in results if r.get("success"))
-        failed = sum(1 for r in results if not r.get("success"))
+        skipped = sum(1 for r in results if r["status"] == "SKIPPED")
+        failed = len(results) - passed - skipped
 
         return {
             "total": len(results),
             "passed": passed,
             "failed": failed,
+            "skipped": skipped,
             "results": results
         }
 
