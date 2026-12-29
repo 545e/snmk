@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from core.health_center import (
     AUTHENTICATION_FAILED,
+    DEGRADED,
     FAILED,
     HEALTHY,
     NOT_CONFIGURED,
@@ -51,6 +52,16 @@ def test_tool_status_reflects_installation():
     inventory = {c["name"]: c for c in result["components"]}
     assert inventory["Nmap"]["executable"] is None
     assert inventory["Nmap"]["valid_output"] is None, "presence is not proof of valid output"
+
+
+def test_degraded_provider_is_not_reported_not_tested():
+    result = _collect(configured_integrations=lambda: [
+        {"display_name": "Cloudflare Service Health", "provider_id": "cloudflare_status",
+         "category": "security_tooling", "status": "DEGRADED", "enabled": 1},
+    ])
+    comp = _by_name(result, "Cloudflare Service Health")
+    assert comp["status"] == DEGRADED
+    assert comp["reachable"] is True
 
 
 def test_integration_statuses_are_truthful():

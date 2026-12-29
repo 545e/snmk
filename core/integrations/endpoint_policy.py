@@ -57,6 +57,7 @@ PROVIDER_HOST_SUFFIXES = {
     "anthropic": ("anthropic.com",),
     "gemini": ("googleapis.com",),
     "openrouter": ("openrouter.ai",),
+    "groq": ("groq.com",),
     "crowdstrike": ("crowdstrike.com", "fal.con", "crestone.io"),
     "virustotal": ("virustotal.com",),
     "abuseipdb": ("abuseipdb.com",),

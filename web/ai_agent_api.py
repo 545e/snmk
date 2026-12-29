@@ -26,6 +26,7 @@ from core.integrations.endpoint_policy import EndpointPolicyError, validate_inte
 from core.integrations.ai_providers import (
     AnthropicAdapter,
     GoogleGeminiAdapter,
+    GroqCloudAdapter,
     OllamaLocalAdapter,
     OpenAIAdapter,
     OpenRouterAdapter,
@@ -79,6 +80,14 @@ PROVIDER_CATALOG = {
             {"id": "deepseek/deepseek-chat", "name": "DeepSeek V3 (High Reasoning Cost-Effective)"},
             {"id": "meta-llama/llama-3.3-70b-instruct", "name": "Llama 3.3 70B Instruct"},
             {"id": "mistralai/mistral-large-2411", "name": "Mistral Large 2"}
+        ]
+    },
+    "groq": {
+        "display_name": "GroqCloud",
+        "description": "GroqCloud high-speed cloud inference. Models are discovered live via the official Models API (no hardcoded model IDs); explicit selection only, local Ollama stays the private default.",
+        "requires_api_key": True,
+        "recommended_models": [
+            {"id": "custom_model_id", "name": "Discover via API Keys > GroqCloud > Refresh Models, then pick a discovered model"}
         ]
     },
     "custom": {
@@ -241,6 +250,9 @@ async def _run_provider_test(provider: str, api_key: str, base_url: str | None =
         return await adapter.test_connection(creds, endpoint_url=base_url)
     elif p_lower == "openrouter":
         adapter = OpenRouterAdapter()
+        return await adapter.test_connection(creds, endpoint_url=base_url)
+    elif p_lower == "groq":
+        adapter = GroqCloudAdapter()
         return await adapter.test_connection(creds, endpoint_url=base_url)
     elif p_lower in ("custom", "ollama"):
         endpoint = base_url or "http://127.0.0.1:11434"
