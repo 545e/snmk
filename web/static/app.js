@@ -17884,9 +17884,17 @@ const _apiKeysState = {
     integrations: [],
     summary: null,
     activeCategory: 'all',
+    activeStatus: 'all',
+    configuredOnly: false,
+    selectedProviderId: null,
+    inspectorTab: 'diagnostics',
     searchQuery: '',
     isLoading: false
 };
+
+// Cancellation handle for Test All Connections (bounded concurrency backend;
+// the client-side abort stops waiting for the response and clears the UI state).
+let _testAllAbortCtrl = null;
 
 const _categoryLabels = {
     'all': 'All Providers',
@@ -18034,6 +18042,26 @@ function updateApiKeyKPIs(sum) {
             ? parts.join(' · ')
             : 'All Endpoints Operational';
     }
+
+    // Update V6.1 Provider Health Bar
+    const total = Math.max(1, Number(sum.total_supported || 0));
+    const connected = Number(sum.connected || 0);
+    const failed = Number(sum.attention_required || 0);
+    const skipped = Math.max(0, total - connected - failed);
+    const elTot = document.getElementById('v61HealthTotal');
+    const elCon = document.getElementById('v61HealthConnected');
+    const elFail = document.getElementById('v61HealthFailed');
+    const elSkip = document.getElementById('v61HealthSkipped');
+    const segOk = document.getElementById('v61HealthSegOk');
+    const segErr = document.getElementById('v61HealthSegErr');
+    const segWarn = document.getElementById('v61HealthSegWarn');
+    if (elTot) elTot.textContent = `${total} providers`;
+    if (elCon) elCon.textContent = `${connected} connected`;
+    if (elFail) elFail.textContent = `${failed} failed`;
+    if (elSkip) elSkip.textContent = `${skipped} skipped`;
+    if (segOk) segOk.style.width = `${Math.round((connected / total) * 100)}%`;
+    if (segErr) segErr.style.width = `${Math.round((failed / total) * 100)}%`;
+    if (segWarn) segWarn.style.width = `${Math.round((skipped / total) * 100)}%`;
 }
 
 function updateActiveAiBanner(llmData) {
@@ -18077,11 +18105,101 @@ function filterApiKeysBySearch() {
     renderApiKeysGrid();
 }
 
+function filterApiKeysByStatus(status, btnEl) {
+    _apiKeysState.activeStatus = status;
+    document.querySelectorAll('.apiKeyStatusFilterBtn').forEach(b => b.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+    renderApiKeysGrid();
+}
+
+function toggleApiKeysConfiguredOnly(checked) {
+    _apiKeysState.configuredOnly = !!checked;
+    renderApiKeysGrid();
+}
+
+function selectApiKeyProvider(providerId) {
+    _apiKeysState.selectedProviderId = providerId;
+    renderApiKeysInspector();
+}
+
+function setApiKeysInspectorTab(tab) {
+    _apiKeysState.inspectorTab = tab;
+    renderApiKeysInspector();
+}
+
+function renderApiKeysInspector() {
+    const box = document.getElementById('apiKeysInspector');
+    if (!box) return;
+    const pid = _apiKeysState.selectedProviderId
+        || (_apiKeysState.integrations[0] && _apiKeysState.integrations[0].provider_id)
+        || (_apiKeysState.providers[0] && _apiKeysState.providers[0].provider_id);
+    if (!pid) {
+        box.innerHTML = '<div style="font-size:13px;color:#8297B2;">No providers available.</div>';
+        return;
+    }
+    const integ = (_apiKeysState.integrations || []).find(i => i.provider_id === pid);
+    const prov = (_apiKeysState.providers || []).find(p => p.provider_id === pid) || integ || {};
+    const name = prov.display_name || pid;
+    const status = String((integ && (integ.effective_status || integ.status)) || 'NOT_CONFIGURED').toUpperCase();
+    const isEnabled = integ ? integ.is_enabled !== false : false;
+    const latency = integ && integ.last_latency_ms != null ? `${integ.last_latency_ms} ms` : '—';
+    const lastTested = (integ && integ.last_tested_at) ? integ.last_tested_at.slice(0, 19).replace('T', ' ') : 'Untested';
+    const updated = (integ && integ.updated_at) ? integ.updated_at.slice(0, 19).replace('T', ' ') : '—';
+    const credSrc = integ ? (integ.has_credentials ? 'Encrypted Secret Store' : 'Keyless / Public') : 'Not configured';
+    const tab = _apiKeysState.inspectorTab || 'diagnostics';
+    const docsUrl = prov.documentation_url || '';
+
+    let tabBody = '';
+    if (tab === 'connection') {
+        tabBody = `
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Status</span><strong style="color:${status === 'CONNECTED' ? '#17DF89' : '#FFB43C'};">${escapeHtml(status)}</strong></div>
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Category</span><span>${escapeHtml(_categoryLabels[prov.category] || prov.category || 'Integration')}</span></div>
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Latency</span><span style="font-family:var(--mono);">${escapeHtml(latency)}</span></div>
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Masked Key</span><code>${escapeHtml((integ && integ.masked_credentials_summary) || 'Not set')}</code></div>
+        `;
+    } else if (tab === 'usage') {
+        tabBody = `
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Active Model</span><span>${escapeHtml((integ && integ.model) || 'N/A')}</span></div>
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Endpoint</span><code style="max-width:170px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml((integ && integ.endpoint_url) || 'Default')}</code></div>
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Scope</span><span>${escapeHtml((integ && integ.scope) || 'global')}</span></div>
+        `;
+    } else {
+        tabBody = `
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Last successful test</span><span>${escapeHtml(lastTested)}</span></div>
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Model discovery</span><span style="color:${status === 'CONNECTED' ? '#17DF89' : '#8297B2'};font-weight:700;">${status === 'CONNECTED' ? 'Verified' : 'Untested'}</span></div>
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Chat / API check</span><span>${escapeHtml((integ && integ.last_message) || (status === 'CONNECTED' ? 'Operational' : 'Untested'))}</span></div>
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Credential source</span><span>${escapeHtml(credSrc)}</span></div>
+            <div class="v61-diag-row"><span style="color:#A8BCD4;">Last rotation</span><span>${escapeHtml(updated)}</span></div>
+        `;
+    }
+
+    box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div style="font-size:16px;font-weight:800;color:#F3F7FF;">${escapeHtml(name)}</div>
+            <span style="font-size:11.5px;font-weight:700;color:${isEnabled ? '#17DF89' : '#8297B2'};">${isEnabled ? '● Enabled' : '○ Disabled'}</span>
+        </div>
+        <div class="v61-inspector-tabs">
+            <button type="button" class="v61-inspector-tab ${tab === 'connection' ? 'active' : ''}" onclick="setApiKeysInspectorTab('connection')">Connection</button>
+            <button type="button" class="v61-inspector-tab ${tab === 'usage' ? 'active' : ''}" onclick="setApiKeysInspectorTab('usage')">Usage</button>
+            <button type="button" class="v61-inspector-tab ${tab === 'diagnostics' ? 'active' : ''}" onclick="setApiKeysInspectorTab('diagnostics')">Diagnostics</button>
+        </div>
+        <div>${tabBody}</div>
+        <div style="margin-top:12px;"><a href="#/cyber_audit" onclick="navToView('cyber_audit');return false;" style="color:#00DFFF;font-size:12px;text-decoration:none;">View audit history</a></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;">
+            ${docsUrl ? `<a href="${escapeHtml(docsUrl)}" target="_blank" rel="noopener" style="color:#00DFFF;font-size:12px;text-decoration:none;">API Docs ↗</a>` : '<span></span>'}
+            ${integ
+                ? `<button type="button" class="btn btn-sm btn-primary" onclick="testSingleIntegration('${escapeHtml(integ.id)}', this)">Test Connection</button>`
+                : `<button type="button" class="btn btn-sm btn-primary" onclick="openAddApiKeyModal('${escapeHtml(pid)}')">+ Configure</button>`
+            }
+        </div>
+    `;
+}
+
 function renderApiKeysGrid() {
     const grid = document.getElementById('apiKeysGrid');
     if (!grid) return;
 
-    const { providers, integrations, activeCategory, searchQuery } = _apiKeysState;
+    const { providers, integrations, activeCategory, activeStatus, searchQuery } = _apiKeysState;
     const enterpriseCats = new Set(['siem_edr', 'code_security', 'security_tooling', 'web_security', 'network_security', 'notification', 'enterprise']);
 
     const matchesCategory = (cat) => {
@@ -18096,13 +18214,19 @@ function renderApiKeysGrid() {
         return text.includes(searchQuery);
     };
 
+    const matchesStatus = (item) => {
+        if (_apiKeysState.activeStatus === 'all') return true;
+        const st = String(item.effective_status || item.status || 'CONFIGURED').toUpperCase();
+        return st === _apiKeysState.activeStatus.toUpperCase();
+    };
+
     // Filter configured integrations
     const filtered = integrations.filter(item =>
-        matchesCategory(item.category) && matchesSearch(item.display_name, item.provider_id, item.category)
+        matchesCategory(item.category) && matchesSearch(item.display_name, item.provider_id, item.category) && matchesStatus(item)
     );
 
     const configuredIds = new Set(integrations.map(i => String(i.provider_id || '').toLowerCase()));
-    const availableProviders = (providers || []).filter(p => {
+    const availableProviders = _apiKeysState.configuredOnly ? [] : (providers || []).filter(p => {
         const pid = String(p.provider_id || '').toLowerCase();
         if (configuredIds.has(pid)) return false;
         return matchesCategory(p.category) && matchesSearch(p.display_name, p.provider_id, p.category, p.description || '');
@@ -18193,8 +18317,41 @@ function renderApiKeysGrid() {
             ? `Tested ${new Date(item.last_tested_at).toLocaleTimeString()}`
             : 'Not tested yet';
 
+        // --- Used By (module dependency map from the provider catalog) ---
+        const usedBy = Array.isArray(item.used_by) ? item.used_by : [];
+        let usedByHtml = '';
+        if (usedBy.length) {
+            usedByHtml = `
+                <div style="margin: 10px 0 0 0; padding: 8px 10px; background: rgba(139, 92, 246, 0.08); border: 1px dashed rgba(139, 92, 246, 0.25); border-radius: 6px;">
+                    <div style="font-size: 10px; text-transform: uppercase; font-weight: 800; color: #8b5cf6; margin-bottom: 4px; letter-spacing: 0.4px;">Used by &rarr;</div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                        ${usedBy.map(m => `<span style="font-size: 10.5px; color: var(--text-body); background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px;">${escapeHtml(m)}</span>`).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Diagnostics / usage (evidence-based, no fabricated values) ---
+        const credSrc = item.credential_source || 'not_configured';
+        const credSrcLabel = credSrc === 'vault' ? 'Vault' : (credSrc === 'environment' ? 'Environment' : (credSrc === 'keyless' ? 'Keyless' : 'Not configured'));
+        const credSrcColor = credSrc === 'vault' ? '#22c55e' : (credSrc === 'environment' ? '#f59e0b' : (credSrc === 'keyless' ? '#38bdf8' : '#94a3b8'));
+        const lastLatency = typeof item.last_latency_ms === 'number' ? `${item.last_latency_ms} ms` : '—';
+        const configVersion = typeof item.config_version === 'number' ? item.config_version : 1;
+        let diagnosticsHtml = `
+            <div style="margin: 10px 0 0 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                <span style="font-size: 10px; color: var(--text-muted);">Cred:</span>
+                <span style="font-size: 10.5px; font-weight: 700; color: ${credSrcColor};">${escapeHtml(credSrcLabel)}</span>
+                <span style="font-size: 10px; color: var(--text-muted);">&middot;</span>
+                <span style="font-size: 10px; color: var(--text-muted);">Last latency:</span>
+                <span style="font-size: 10.5px; font-family: var(--mono); color: var(--text-body);">${escapeHtml(lastLatency)}</span>
+                <span style="font-size: 10px; color: var(--text-muted);">&middot;</span>
+                <span style="font-size: 10px; color: var(--text-muted);">Config v${configVersion}</span>
+            </div>
+        `;
+
+        const isSel = _apiKeysState.selectedProviderId === item.provider_id;
         cardsHtml += `
-            <div class="swa-kpi-card" style="padding: 16px; display: flex; flex-direction: column; justify-content: space-between; position: relative;" id="cardInteg_${escapeHtml(item.id)}">
+            <div class="swa-kpi-card" onclick="selectApiKeyProvider('${escapeHtml(item.provider_id)}')" style="padding: 16px; display: flex; flex-direction: column; justify-content: space-between; position: relative; cursor: pointer; ${isSel ? 'border-color:#00DFFF;box-shadow:0 0 0 1px rgba(0,223,255,0.35);' : ''}" id="cardInteg_${escapeHtml(item.id)}">
                 <div>
                     <!-- Top header row -->
                     <div class="api-key-card-head">
@@ -18226,6 +18383,8 @@ function renderApiKeysGrid() {
 
                     <!-- Error notice -->
                     ${errorHtml}
+                    ${usedByHtml}
+                    ${diagnosticsHtml}
                 </div>
 
                 <!-- Footer actions -->
@@ -18281,8 +18440,9 @@ function renderApiKeysGrid() {
             ? `<a href="${escapeHtml(p.documentation_url)}" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: none; font-size: 11px;">API Docs &nearr;</a>`
             : '<span>No key required</span>';
 
+        const isSelProv = _apiKeysState.selectedProviderId === p.provider_id;
         cardsHtml += `
-            <div class="swa-kpi-card" style="padding: 16px; display: flex; flex-direction: column; justify-content: space-between; opacity: 0.94;" id="cardProv_${escapeHtml(p.provider_id)}">
+            <div class="swa-kpi-card" onclick="selectApiKeyProvider('${escapeHtml(p.provider_id)}')" style="padding: 16px; display: flex; flex-direction: column; justify-content: space-between; opacity: 0.94; cursor: pointer; ${isSelProv ? 'border-color:#00DFFF;box-shadow:0 0 0 1px rgba(0,223,255,0.35);' : ''}" id="cardProv_${escapeHtml(p.provider_id)}">
                 <div>
                     <div class="api-key-card-head">
                         <div class="api-key-card-heading">
@@ -18310,6 +18470,7 @@ function renderApiKeysGrid() {
     }
 
     grid.innerHTML = cardsHtml;
+    renderApiKeysInspector();
 }
 
 /* ==============================================================================
@@ -19066,14 +19227,33 @@ This will remove the secret from the vault and cannot be undone.`;
 
 async function testAllIntegrationsUI() {
     const btn = document.getElementById('btnTestAllIntegrations');
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner" style="display:inline-block; width:12px; height:12px; border-width:2px; vertical-align:-2px; margin-right:6px;"></span>Testing All Vault Connections...';
+    const testing = btn && !btn.dataset.testing === 'true' && btn.innerHTML.includes('Test All Connections');
+
+    // If a test-all is already in progress, clicking again cancels it.
+    if (_testAllAbortCtrl && !btn.dataset.testing) {
+        try { _testAllAbortCtrl.abort(); } catch (_) {}
+        _testAllAbortCtrl = null;
+        if (btn) {
+            btn.dataset.testing = '';
+            btn.disabled = false;
+            btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: -2px; margin-right: 4px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>Test All Connections';
+        }
+        if (typeof showToast === 'function') showToast('Batch connection testing cancelled.', 'info');
+        return;
     }
+
+    if (btn) {
+        btn.dataset.testing = 'true';
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner" style="display:inline-block; width:14px; height:14px; border-width:2px; vertical-align:-2px; margin-right:6px;"></span>Testing all vault connections... <span style="font-weight:700; cursor:pointer; text-decoration:underline;" onclick="testAllIntegrationsUI()">Cancel</span>';
+    }
+
+    _testAllAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
 
     try {
         const res = await apiFetch('/api/integrations/test-all', {
-            method: 'POST'
+            method: 'POST',
+            signal: _testAllAbortCtrl ? _testAllAbortCtrl.signal : undefined,
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
@@ -19086,9 +19266,15 @@ async function testAllIntegrationsUI() {
         }
         await loadApiKeysUI(true);
     } catch (err) {
-        alert('Batch testing error: ' + err.message);
+        if (err && err.name === 'AbortError') {
+            if (typeof showToast === 'function') showToast('Batch connection testing cancelled.', 'info');
+        } else {
+            alert('Batch testing error: ' + err.message);
+        }
     } finally {
+        _testAllAbortCtrl = null;
         if (btn) {
+            btn.dataset.testing = '';
             btn.disabled = false;
             btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: -2px; margin-right: 4px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>Test All Connections';
         }
