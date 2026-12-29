@@ -13863,6 +13863,10 @@ async function renderGroqOllamaComparison(models) {
 }
 
 function renderAIModelsGrid(models) {
+    if (window.AIModelsV62 && typeof window.AIModelsV62.render === 'function') {
+        window.AIModelsV62.render(models);
+        return;
+    }
     const grid = document.getElementById('aiModelsGrid');
     if (!grid) return;
     if (!models || models.length === 0) {
