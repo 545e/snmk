@@ -1,6 +1,6 @@
 {
   "schema": "SNMK V6.1 API Integration Progress",
-  "updated_at_utc": "2026-12-29T12:10:00Z",
+  "updated_at_utc": "2026-12-29T12:30:00Z",
   "branch": "feature/snmk-v6-1-universal-api-ecosystem",
   "baseline_sha": "c5f66363909d3894e3056e3d20cfc1344254165c",
   "workdir": "E:\\SNMK",
@@ -61,7 +61,8 @@
     "Phase B central service: registry extended, provider_catalog, provider_usage_events, write-only secrets, circuit breaker+retries/timeouts, idempotent migration, typed schemas; 12 acceptance tests PASS",
     "Phase C: Groq integration (already committed 414a088, G01-G50 tests pass)",
     "Phase D: Full regression 1611 tests pass; isolated app on port 8099 serving V6.1 code; 28 real browser screenshots; reports 01,02,18,27,28,29,54,55,60 generated",
-    "API Keys UI: Used By module map, diagnostics/usage, status filters, Test All progress+cancel (no UI regressions)"
+    "API Keys UI: Used By module map, diagnostics/usage, status filters, Test All progress+cancel (no UI regressions)",
+    "Production SNMK process restarted on 127.0.0.1:8000; 28 screenshots recaptured from the real app on port 8000"
   ],
   "in_progress": "Sanitized 30-Implementation.diff + independent-review ZIP + SHA-256 + local commit",
   "pending_phase": "E: Stop for human review before any remote write",
@@ -82,5 +83,6 @@
     "sha": "06ffa882468d93af6c5fc8d0b56f26084e6b9c3a",
     "message": "feat(integrations): centralize API providers, Groq AI, capability synchronization and integration diagnostics"
   },
-  "commit_sha": "06ffa882468d93af6c5fc8d0b56f26084e6b9c3a"
+  "commit_sha": "06ffa882468d93af6c5fc8d0b56f26084e6b9c3a",
+  "screenshot_source": "http://127.0.0.1:8000 (SNMK production process restarted on 127.0.0.1:8000)"
 }
