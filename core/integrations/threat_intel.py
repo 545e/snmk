@@ -221,12 +221,14 @@ class URLhausAdapter(BaseIntegrationAdapter):
     category = "threat_intel"
     description = "Malicious URL feed and payload tracking maintained by abuse.ch."
     documentation_url = "https://urlhaus.abuse.ch/api/"
-    required_permissions = ["Public API Access (Optional Auth Key for elevated limits)"]
-    setup_instructions = "1. URLhaus provides public access; enter an Auth-Key if available to raise rate limits."
+    # Verified live: https://urlhaus-api.abuse.ch/v1/urls/recent/ returns
+    # HTTP 401 without an Auth-Key, so this provider is NOT keyless.
+    required_permissions = ["abuse.ch Auth-Key (required; 401 without one)"]
+    setup_instructions = "1. Create a free abuse.ch account API key and paste it below; the public feed rejects unauthenticated requests with HTTP 401."
 
     def get_credential_fields(self) -> list[dict[str, Any]]:
         return [
-            {"key": "auth_key", "label": "Auth-Key (Optional)", "type": "password", "required": False, "placeholder": "Optional abuse.ch API Key"}
+            {"key": "auth_key", "label": "Auth-Key", "type": "password", "required": True, "placeholder": "abuse.ch Auth-Key"}
         ]
 
     async def test_connection(self, credentials: dict[str, str], endpoint_url: str | None = None) -> dict[str, Any]:
@@ -308,5 +310,118 @@ class FirstEpssAdapter(BaseIntegrationAdapter):
                 if res.status_code == 200:
                     return {"success": True, "status": "CONNECTED", "message": "FIRST EPSS API is reachable and operational.", "latency_ms": latency}
                 return {"success": False, "status": "ERROR", "message": f"FIRST EPSS returned HTTP {res.status_code}", "latency_ms": latency}
+        except Exception as exc:
+            return {"success": False, "status": "UNREACHABLE", "message": safe_error("Threat intelligence provider is unreachable.", exc), "latency_ms": int((time.perf_counter() - start) * 1000)}
+
+
+
+class GoogleSafeBrowsingAdapter(BaseIntegrationAdapter):
+    provider_id = "google_safe_browsing"
+    display_name = "Google Safe Browsing"
+    category = "threat_intel"
+    description = "Check URLs against Google Safe Browsing threat lists (phishing, malware, unwanted software)."
+    documentation_url = "https://developers.google.com/safe-browsing/v4/get-started"
+    required_permissions = ["Safe Browsing API v4 Key"]
+    setup_instructions = "1. Enable Safe Browsing API in Google Cloud Console.\n2. Create an API key and paste it below."
+
+    def get_credential_fields(self) -> list[dict[str, Any]]:
+        return [{"key": "api_key", "label": "API Key", "type": "password", "required": True, "placeholder": "AIza..."}]
+
+    async def test_connection(self, credentials: dict[str, str], endpoint_url: str | None = None) -> dict[str, Any]:
+        api_key = credentials.get("api_key", "").strip()
+        if not api_key:
+            return {"success": False, "status": "NOT_CONFIGURED", "message": "Google Safe Browsing API key is missing.", "latency_ms": 0}
+        start = time.perf_counter()
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                res = await client.get("https://safebrowsing.googleapis.com/v4/threatLists", params={"key": api_key})
+                latency = int((time.perf_counter() - start) * 1000)
+                if res.status_code == 200:
+                    return {"success": True, "status": "CONNECTED", "message": "Google Safe Browsing API key verified.", "latency_ms": latency}
+                return {"success": False, "status": "AUTHENTICATION_FAILED" if res.status_code in (400, 401, 403) else "ERROR", "message": f"HTTP {res.status_code}", "latency_ms": latency}
+        except Exception as exc:
+            return {"success": False, "status": "UNREACHABLE", "message": safe_error("Threat intelligence provider is unreachable.", exc), "latency_ms": int((time.perf_counter() - start) * 1000)}
+
+
+class HybridAnalysisAdapter(BaseIntegrationAdapter):
+    provider_id = "hybrid_analysis"
+    display_name = "Hybrid Analysis"
+    category = "threat_intel"
+    description = "Existing sandbox report & hash reputation lookup via Falcon Sandbox / Hybrid Analysis."
+    documentation_url = "https://www.hybrid-analysis.com/docs/api/v2"
+    required_permissions = ["Hybrid Analysis API v2 Key"]
+    setup_instructions = "1. Sign in to hybrid-analysis.com -> Profile -> API Key.\n2. Paste your API key below."
+
+    def get_credential_fields(self) -> list[dict[str, Any]]:
+        return [{"key": "api_key", "label": "API Key", "type": "password", "required": True, "placeholder": "Enter Hybrid Analysis API Key"}]
+
+    async def test_connection(self, credentials: dict[str, str], endpoint_url: str | None = None) -> dict[str, Any]:
+        api_key = credentials.get("api_key", "").strip()
+        if not api_key:
+            return {"success": False, "status": "NOT_CONFIGURED", "message": "Hybrid Analysis API key is missing.", "latency_ms": 0}
+        start = time.perf_counter()
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                res = await client.get("https://www.hybrid-analysis.com/api/v2/key/current", headers={"api-key": api_key, "user-agent": "SNMK-Malware-Analysis"})
+                latency = int((time.perf_counter() - start) * 1000)
+                if res.status_code == 200:
+                    return {"success": True, "status": "CONNECTED", "message": "Hybrid Analysis API key verified.", "latency_ms": latency}
+                return {"success": False, "status": "AUTHENTICATION_FAILED" if res.status_code in (401, 403) else "ERROR", "message": f"HTTP {res.status_code}", "latency_ms": latency}
+        except Exception as exc:
+            return {"success": False, "status": "UNREACHABLE", "message": safe_error("Threat intelligence provider is unreachable.", exc), "latency_ms": int((time.perf_counter() - start) * 1000)}
+
+
+class MetaDefenderAdapter(BaseIntegrationAdapter):
+    provider_id = "metadefender"
+    display_name = "MetaDefender Cloud"
+    category = "threat_intel"
+    description = "OPSWAT MetaDefender Cloud multi-engine hash & indicator reputation lookup."
+    documentation_url = "https://docs.opswat.com/mdcloud"
+    required_permissions = ["MetaDefender Cloud API Key"]
+    setup_instructions = "1. Sign in to metadefender.opswat.com -> Account.\n2. Copy your API key and paste below."
+
+    def get_credential_fields(self) -> list[dict[str, Any]]:
+        return [{"key": "api_key", "label": "API Key", "type": "password", "required": True, "placeholder": "Enter MetaDefender API Key"}]
+
+    async def test_connection(self, credentials: dict[str, str], endpoint_url: str | None = None) -> dict[str, Any]:
+        api_key = credentials.get("api_key", "").strip()
+        if not api_key:
+            return {"success": False, "status": "NOT_CONFIGURED", "message": "MetaDefender API key is missing.", "latency_ms": 0}
+        start = time.perf_counter()
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                res = await client.get("https://api.metadefender.com/v4/apikey", headers={"apikey": api_key})
+                latency = int((time.perf_counter() - start) * 1000)
+                if res.status_code == 200:
+                    return {"success": True, "status": "CONNECTED", "message": "MetaDefender Cloud API key verified.", "latency_ms": latency}
+                return {"success": False, "status": "AUTHENTICATION_FAILED" if res.status_code in (401, 403) else "ERROR", "message": f"HTTP {res.status_code}", "latency_ms": latency}
+        except Exception as exc:
+            return {"success": False, "status": "UNREACHABLE", "message": safe_error("Threat intelligence provider is unreachable.", exc), "latency_ms": int((time.perf_counter() - start) * 1000)}
+
+
+class IPinfoAdapter(BaseIntegrationAdapter):
+    provider_id = "ipinfo"
+    display_name = "IPinfo"
+    category = "threat_intel"
+    description = "ASN, ISP organization, and approximate network geolocation for IPv4/IPv6 reputation."
+    documentation_url = "https://ipinfo.io/developers"
+    required_permissions = ["IPinfo API Token"]
+    setup_instructions = "1. Sign in at ipinfo.io/account/token.\n2. Copy your token and paste below."
+
+    def get_credential_fields(self) -> list[dict[str, Any]]:
+        return [{"key": "token", "label": "API Token", "type": "password", "required": True, "placeholder": "Enter IPinfo Token"}]
+
+    async def test_connection(self, credentials: dict[str, str], endpoint_url: str | None = None) -> dict[str, Any]:
+        token = (credentials.get("token") or credentials.get("api_key") or "").strip()
+        if not token:
+            return {"success": False, "status": "NOT_CONFIGURED", "message": "IPinfo token is missing.", "latency_ms": 0}
+        start = time.perf_counter()
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                res = await client.get("https://ipinfo.io/1.1.1.1/json", params={"token": token})
+                latency = int((time.perf_counter() - start) * 1000)
+                if res.status_code == 200:
+                    return {"success": True, "status": "CONNECTED", "message": "IPinfo token verified.", "latency_ms": latency}
+                return {"success": False, "status": "AUTHENTICATION_FAILED" if res.status_code in (401, 403) else "ERROR", "message": f"HTTP {res.status_code}", "latency_ms": latency}
         except Exception as exc:
             return {"success": False, "status": "UNREACHABLE", "message": safe_error("Threat intelligence provider is unreachable.", exc), "latency_ms": int((time.perf_counter() - start) * 1000)}

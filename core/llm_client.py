@@ -47,18 +47,28 @@ class SWALLMClient:
         self.base_url = base_url or os.getenv("LLM_API_BASE")
         self.credential_source = "direct" if api_key else "none"
 
-        raw_key = (
-            api_key
-            or os.getenv("SWA_AI_API_KEY")
-            or os.getenv("LLM_API_KEY")
-            or os.getenv("OPENROUTER_API_KEY")
-            or os.getenv("OPENAI_API_KEY")
-            or os.getenv("GEMINI_API_KEY")
-            or os.getenv("ANTHROPIC_API_KEY")
-        )
+        # Groq must never reuse the generic SWA_AI_API_KEY (bound to its own
+        # configured provider/base URL, e.g. OpenRouter): explicit Groq key
+        # param or GROQ_API_KEY only; vault lookup below also applies.
+        if self.provider == "groq":
+            raw_key = api_key or os.getenv("GROQ_API_KEY")
+        else:
+            raw_key = (
+                api_key
+                or os.getenv("SWA_AI_API_KEY")
+                or os.getenv("LLM_API_KEY")
+                or os.getenv("OPENROUTER_API_KEY")
+                or os.getenv("OPENAI_API_KEY")
+                or os.getenv("GEMINI_API_KEY")
+                or os.getenv("ANTHROPIC_API_KEY")
+                or os.getenv("GROQ_API_KEY")
+            )
         if raw_key and _is_valid_api_key(raw_key):
             self.api_key = raw_key
-            self.credential_source = "environment"
+            # An explicitly supplied key (e.g. decrypted vault credential passed
+            # by the Copilot endpoint) is explicit operator configuration,
+            # unlike a key picked up from the ambient environment.
+            self.credential_source = "direct" if (api_key and raw_key == api_key) else "environment"
         else:
             self.api_key = None
             self._load_from_database_vault()
@@ -110,6 +120,21 @@ class SWALLMClient:
         if self.provider == "auto":
             if self.base_url and ("ollama" in self.base_url.lower() or ":11434" in self.base_url or ":11435" in self.base_url):
                 self.provider = "ollama"
+            elif self.base_url and (
+                (urlparse(self.base_url).hostname or "").lower() in ("api.groq.com", "groq.com")
+                or (urlparse(self.base_url).hostname or "").lower().endswith(".groq.com")
+            ):
+                self.provider = "groq"
+            elif self.api_key and os.getenv("GROQ_API_KEY") and self.api_key == os.getenv("GROQ_API_KEY"):
+                # Auto-routing to cloud requires explicit operator opt-in via
+                # GROQ_ENABLED + GROQ_EXTERNAL_DATA_ENABLED (no silent fallback).
+                from core.integrations.groq_tools import groq_config
+
+                _cfg = groq_config()
+                if _cfg["enabled"] and _cfg["external_data_enabled"]:
+                    self.provider = "groq"
+                elif self.api_key:
+                    self.provider = "openai"
             elif self.api_key and (os.getenv("OPENROUTER_API_KEY") or (self.model and "openrouter" in str(self.model))):
                 self.provider = "openrouter"
             elif self.api_key and (os.getenv("GEMINI_API_KEY") or (self.model and "gemini" in str(self.model))):
@@ -348,6 +373,34 @@ Return ONLY valid JSON with:
             except Exception as e:
                 logger.warning("Gemini upstream call failed: %s", safe_log_text(e))
                 return "SWA AI Security Notice: Upstream LLM provider unavailable. Local heuristic fallback active."
+
+        # GroqCloud: explicit selection only, delegated to the SDK adapter.
+        elif self.provider == "groq":
+            from core.integrations.groq_tools import groq_config
+
+            cfg = groq_config()
+            # Vault/direct credentials are explicit operator configuration.
+            # Env-only credentials additionally require both opt-in switches.
+            permitted = self.credential_source in ("database_vault", "direct") or (
+                cfg["enabled"] and cfg["external_data_enabled"]
+            )
+            if not permitted:
+                return "SWA AI Security Notice: GroqCloud is not permitted by the current routing policy (explicit vault configuration or GROQ_ENABLED + GROQ_EXTERNAL_DATA_ENABLED required). Local heuristic fallback active."
+            from core.integrations.ai_providers import GroqCloudAdapter
+
+            adapter = GroqCloudAdapter()
+            res = await adapter.chat_completion(
+                {"api_key": self.api_key or ""},
+                endpoint_url=self.base_url,
+                messages=messages,
+                model=self.model or cfg["default_model"] or "",
+                temperature=0.2,
+                max_tokens=2048,
+            )
+            if res.get("success"):
+                return str(res.get("response") or "")
+            logger.warning("Groq upstream call failed: %s", res.get("message"))
+            return "SWA AI Security Notice: GroqCloud provider unavailable. Local heuristic fallback active."
 
         # OpenAI, OpenRouter, Ollama, and Custom OpenAI-compatible endpoints
         else:

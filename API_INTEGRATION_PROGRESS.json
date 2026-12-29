@@ -1,0 +1,85 @@
+{
+  "schema": "SNMK V6.1 API Integration Progress",
+  "updated_at_utc": "2026-12-29T12:45:00Z",
+  "branch": "feature/snmk-v6-1-universal-api-ecosystem",
+  "baseline_sha": "c5f66363909d3894e3056e3d20cfc1344254165c",
+  "workdir": "E:\\SNMK",
+  "phase": "E_stop_for_human_review",
+  "phase_status": "COMPLETE_LOCAL",
+  "current_commit": {
+    "sha": "55b4e00bee88a445c1d31b7c4eb119d0ff1a4bf0",
+    "message": "fix(lint): remove unused F401 imports in registry.py and test_v61_central_service.py"
+  },
+  "main_change_commit": {
+    "sha": "06ffa882468d93af6c5fc8d0b56f26084e6b9c3a",
+    "message": "feat(integrations): centralize API providers, Groq AI, capability synchronization and integration diagnostics"
+  },
+  "completed_tasks": [
+    "Read AGENTS.md and mandatory preservation docs (FEATURE_PRESERVATION, API_COMPATIBILITY, API_KEY_VAULT_ARCHITECTURE, AI_MODEL_AND_PROVIDER_ARCHITECTURE)",
+    "Baseline: API probe, baseline tests, backup created (swa_data.db copy, app.js/styles.css/index.html)",
+    "Phase B: central provider service in core/integrations/registry.py (workspace/scope/profile_id/config_version/capabilities/management_source), provider_usage_events table, write-only credential handling, circuit breaker + bounded retries/timeouts, idempotent migration (dry-run/conflict/rollback/alias canonicalization), typed schemas",
+    "Provider capability catalog (core/integrations/provider_catalog.py) for all 38 adapters with module/used-by mapping",
+    "tests/test_v61_central_service.py: 12 tests (6 mandatory A1-A6 + 6 supporting) all passing; 26-Central-Service-Acceptance.json PASS",
+    "Groq integration verified (already committed 414a088; G01-G50 mocked matrix passing; no live Groq key \u2014 honestly NOT CONFIGURED)",
+    "API Keys UI enhancements: Used By module map, diagnostics/usage (credential source, latency, config version), status filter chips, Test All progress + cancel (AbortController)",
+    "Full regression: 1611 passed, 0 failed",
+    "Production SNMK process restarted on 127.0.0.1:8000 (new code serving: hydration fields, circuit breaker, migration)",
+    "28 real browser screenshots captured from the real app on port 8000 into reports/api-integration-verification/20261229-110035/",
+    "All required reports generated (01-25, 26-30, 53-60) plus 15-Final-API-Audit.pdf",
+    "Sanitized 30-Implementation.diff (excludes pre-existing user edits: tests/test_tls_policy.py, web/v1/router.py)",
+    "Independent review ZIP built and verified (integrity, checksum, offline links, no secrets)"
+  ],
+  "pending_tasks": [
+    "Wait for explicit owner approval before any remote Git write (no push/merge/PR; main untouched)",
+    "Owner to upload the sanitized ZIP in chat for independent review (OpenCode must not upload it)"
+  ],
+  "provider_inventory": {
+    "total_supported_adapters": 38,
+    "total_configured_integrations": 6,
+    "configured_credentials": 1,
+    "connected": 5,
+    "keyless_providers": [
+      "cloudflare_status",
+      "github_status",
+      "cisa_kev",
+      "first_epss",
+      "hibp"
+    ],
+    "keyed_providers_without_live_credentials": 32
+  },
+  "implemented_changes": [
+    "core/integrations/registry.py (modified): workspace/scope/profile_id/config_version/capabilities/management_source columns, provider_usage_events table, write-only credential handling, CircuitBreaker + bounded retries/timeouts in test_integration, get_migration_plan/apply_migration, typed schemas (ProviderConfig, MigrationPlan, MigrationResult, CircuitBreaker), hydration of capabilities/used_by/supported_modules/effective_status/credential_source",
+    "core/integrations/provider_catalog.py (new): provider capability metadata for all 38 adapters, module dependency map, aliases, canonical_provider_id",
+    "tests/test_v61_central_service.py (new): 12 tests (A1-A6 acceptance, migration dry-run/idempotent/conflict/canonicalize, circuit breaker, provider metadata coverage)",
+    "web/static/app.js and web/static/index.html (committed in 09fe33f): Used By module map on provider cards, diagnostics/usage (credential source, latency, config version), status filter chips, Test All progress + cancel (AbortController)",
+    "Reports 01-25, 26-30, 53-60 + 15-Final-API-Audit.pdf under reports/api-integration-verification/20261229-110035/",
+    "26-Central-Service-Acceptance.json and 30-Implementation.diff (sanitized) under the report directory",
+    "API_INTEGRATION_PROGRESS.json at repo root"
+  ],
+  "test_results": {
+    "full_pytest_suite": "1611 passed, 0 failed (python -m pytest tests/ -q)",
+    "central_service_acceptance": "12 passed, 0 failed (tests/test_v61_central_service.py: 6 mandatory A1-A6 + 6 supporting)",
+    "groq_integration": "G01-G50 matrix passing (mocked SDK)",
+    "feature_preservation": "7 passed",
+    "keyless_providers": "passing",
+    "health_center": "passing",
+    "credentials_security": "passing",
+    "hibp_integration": "passing",
+    "tool_health_consistency": "passing"
+  },
+  "remaining_defects": [
+    "32 keyed providers have no live credentials (anthropic, gemini, groq, openai, openrouter, aws, gcp, azure, snyk, ip2location, ipinfodb, bettercap, slack, crowdstrike, elastic_security, ms_sentinel, splunk, wazuh, abuseipdb, alienvault_otx, censys, google_safe_browsing, hybrid_analysis, ipinfo, metadefender, shodan, urlhaus, virustotal, defectdojo, tenable, owasp_zap, securityheaders) \u2014 live checks blocked until operator configuration; documented in 18-Missing-Credentials.csv and 60-Final-Application-Health.html",
+    "Live Groq inference not available (no GROQ_API_KEY) \u2014 provider honestly shows NOT CONFIGURED; no fabricated green status",
+    "Pre-existing browser console issues on the API Keys page (map-v5 403 / aborted scope-scan requests / map-v5.js null-element errors) \u2014 recorded honestly, not caused by V6.1"
+  ],
+  "evidence": [
+    "Test command: python -m pytest tests/ -q -> 1611 passed, 0 failed",
+    "Mandatory gate: tests/test_v61_central_service.py -> 12 passed, 0 failed (all six A1-A6 pass before adapter expansion)",
+    "ZIP: E:\\SNMK\\SNMK-V6.1-API-Independent-Review.zip",
+    "ZIP sha256: 2a8cffc50e69561baaa76fa2fa64d39a45292365ba801b2c7985b4399789e6f0",
+    "Screenshots: 28 (01-api-keys-before.png ... 28-final-health-summary.png) under reports\\api-integration-verification\\20261229-110035\\",
+    "Sanitized diff excludes pre-existing user edits (tests/test_tls_policy.py, web/v1/router.py)"
+  ],
+  "next_action": "Stop for human review. Do not push, merge, create PRs, or modify main. Ask the owner to upload the sanitized ZIP in this chat for independent review.",
+  "commit_sha": "55b4e00bee88a445c1d31b7c4eb119d0ff1a4bf0"
+}
