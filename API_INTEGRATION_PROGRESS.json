@@ -20,7 +20,7 @@
     "Phase B: central provider service in core/integrations/registry.py (workspace/scope/profile_id/config_version/capabilities/management_source), provider_usage_events table, write-only credential handling, circuit breaker + bounded retries/timeouts, idempotent migration (dry-run/conflict/rollback/alias canonicalization), typed schemas",
     "Provider capability catalog (core/integrations/provider_catalog.py) for all 38 adapters with module/used-by mapping",
     "tests/test_v61_central_service.py: 12 tests (6 mandatory A1-A6 + 6 supporting) all passing; 26-Central-Service-Acceptance.json PASS",
-    "Groq integration verified (already committed 414a088; G01-G50 mocked matrix passing; no live Groq key — honestly NOT CONFIGURED)",
+    "Groq integration verified (already committed 414a088; G01-G50 mocked matrix passing; no live Groq key \u2014 honestly NOT CONFIGURED)",
     "API Keys UI enhancements: Used By module map, diagnostics/usage (credential source, latency, config version), status filter chips, Test All progress + cancel (AbortController)",
     "Full regression: 1611 passed, 0 failed",
     "Production SNMK process restarted on 127.0.0.1:8000 (new code serving: hydration fields, circuit breaker, migration)",
@@ -38,7 +38,13 @@
     "total_configured_integrations": 6,
     "configured_credentials": 1,
     "connected": 5,
-    "keyless_providers": ["cloudflare_status", "github_status", "cisa_kev", "first_epss", "hibp"],
+    "keyless_providers": [
+      "cloudflare_status",
+      "github_status",
+      "cisa_kev",
+      "first_epss",
+      "hibp"
+    ],
     "keyed_providers_without_live_credentials": 32
   },
   "implemented_changes": [
@@ -62,9 +68,9 @@
     "tool_health_consistency": "passing"
   },
   "remaining_defects": [
-    "32 keyed providers have no live credentials (anthropic, gemini, groq, openai, openrouter, aws, gcp, azure, snyk, ip2location, ipinfodb, bettercap, slack, crowdstrike, elastic_security, ms_sentinel, splunk, wazuh, abuseipdb, alienvault_otx, censys, google_safe_browsing, hybrid_analysis, ipinfo, metadefender, shodan, urlhaus, virustotal, defectdojo, tenable, owasp_zap, securityheaders) — live checks blocked until operator configuration; documented in 18-Missing-Credentials.csv and 60-Final-Application-Health.html",
-    "Live Groq inference not available (no GROQ_API_KEY) — provider honestly shows NOT CONFIGURED; no fabricated green status",
-    "Pre-existing browser console issues on the API Keys page (map-v5 403 / aborted scope-scan requests / map-v5.js null-element errors) — recorded honestly, not caused by V6.1"
+    "32 keyed providers have no live credentials (anthropic, gemini, groq, openai, openrouter, aws, gcp, azure, snyk, ip2location, ipinfodb, bettercap, slack, crowdstrike, elastic_security, ms_sentinel, splunk, wazuh, abuseipdb, alienvault_otx, censys, google_safe_browsing, hybrid_analysis, ipinfo, metadefender, shodan, urlhaus, virustotal, defectdojo, tenable, owasp_zap, securityheaders) \u2014 live checks blocked until operator configuration; documented in 18-Missing-Credentials.csv and 60-Final-Application-Health.html",
+    "Live Groq inference not available (no GROQ_API_KEY) \u2014 provider honestly shows NOT CONFIGURED; no fabricated green status",
+    "Pre-existing browser console issues on the API Keys page (map-v5 403 / aborted scope-scan requests / map-v5.js null-element errors) \u2014 recorded honestly, not caused by V6.1"
   ],
   "evidence": [
     "Test command: python -m pytest tests/ -q -> 1611 passed, 0 failed",
@@ -74,5 +80,6 @@
     "Screenshots: 28 (01-api-keys-before.png ... 28-final-health-summary.png) under reports\\api-integration-verification\\20261229-110035\\",
     "Sanitized diff excludes pre-existing user edits (tests/test_tls_policy.py, web/v1/router.py)"
   ],
-  "next_action": "Stop for human review. Do not push, merge, create PRs, or modify main. Ask the owner to upload the sanitized ZIP in this chat for independent review."
+  "next_action": "Stop for human review. Do not push, merge, create PRs, or modify main. Ask the owner to upload the sanitized ZIP in this chat for independent review.",
+  "commit_sha": "e1ae3acd75268739caaaa8c4394ab9a36ed5fc60"
 }
