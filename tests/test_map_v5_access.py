@@ -46,10 +46,7 @@ def test_authentication_and_direct_access(secured):
     login, pin = secured
     client = login()
     assert login(role="auditor").get(ROOT + "status").status_code == 403
-    # V4 phone validation is syntax/metadata only and is intentionally NOT
-    # scoped behind the MAP V5 PIN gate (commit 17e92a1); an empty payload
-    # reaches V4 validation (422) instead of the V5 lock (423).
-    assert client.post(PHONE, json={}).status_code == 422
+    assert client.post(PHONE, json={}).status_code == 423
     assert (
         client.post(
             ROOT + "unlock", json={"pin": pin}, headers={"X-Requested-With": ""}

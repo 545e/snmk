@@ -61,15 +61,16 @@ _MAP_CONFIG_CACHE: dict[str, Any] = {}
 
 def _map_config() -> dict[str, Any]:
     """Cached MAP access configuration with sensible secure defaults."""
+    global _MAP_CONFIG_CACHE
     now = time.time()
     cached = _MAP_CONFIG_CACHE.get("values")
-    if cached and now - float(_MAP_CONFIG_CACHE.get("_loaded_at", 0)) < 30:
-        return cached
+    if cached and now - cached.get("_loaded_at", 0) < 30:
+        return cached["values"]
     with _MAP_CONFIG_LOCK:
         now = time.time()
         cached = _MAP_CONFIG_CACHE.get("values")
-        if cached and now - float(_MAP_CONFIG_CACHE.get("_loaded_at", 0)) < 30:
-            return cached
+        if cached and now - cached.get("_loaded_at", 0) < 30:
+            return cached["values"]
         values = {
             "lock_enabled": get_bool("SNMK_MAP_LOCK_ENABLED", True),
             "idle_timeout_minutes": get_int("SNMK_MAP_IDLE_TIMEOUT_MINUTES", 10),
@@ -78,7 +79,7 @@ def _map_config() -> dict[str, Any]:
             "lockout_minutes": get_int("SNMK_MAP_LOCKOUT_MINUTES", 15),
             "default_region": (get_str("SNMK_PHONE_DEFAULT_REGION", "IN") or "IN").upper(),
         }
-        _MAP_CONFIG_CACHE.update({"values": values, "_loaded_at": now})
+        _MAP_CONFIG_CACHE = {"values": values, "_loaded_at": now}
         return values
 
 
@@ -95,7 +96,7 @@ def _future(minutes: int) -> str:
 # ---------------------------------------------------------------------------
 
 _SCHEMA_LOCK = threading.Lock()
-_SCHEMA_STATE: dict[str, bool] = {"ready": False}
+_SCHEMA_READY = False
 
 
 def _connection() -> sqlite3.Connection:
@@ -221,10 +222,11 @@ def _ensure_schema() -> None:
     added via ``ALTER TABLE`` *before* any index is created, so index
     statements never reference a column that does not yet exist.
     """
-    if _SCHEMA_STATE["ready"]:
+    global _SCHEMA_READY
+    if _SCHEMA_READY:
         return
     with _SCHEMA_LOCK:
-        if _SCHEMA_STATE["ready"]:
+        if _SCHEMA_READY:
             return
         conn = _connection()
         try:
@@ -521,7 +523,7 @@ def _ensure_schema() -> None:
             conn.commit()
         finally:
             _close_connection(conn)
-        _SCHEMA_STATE["ready"] = True
+        _SCHEMA_READY = True
 
 
 def _hash_token(token: str) -> str:

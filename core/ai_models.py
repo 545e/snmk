@@ -50,8 +50,6 @@ KNOWN_PROVIDER_MODELS: dict[str, list[dict[str, Any]]] = {
         {"model_id": "deepseek/deepseek-chat", "name": "DeepSeek V3", "context_window": 64000, "description": "High-throughput coding and vulnerability analysis."},
     ],
     "ollama": [
-        {"model_id": "ministral-3:3b", "name": "Ministral 3 (3B Local)", "context_window": 32000, "description": "Compact local Ministral model for offline defensive guidance."},
-        {"model_id": "qwen2.5-coder:3b", "name": "Qwen 2.5 Coder (3B Local)", "context_window": 32000, "description": "Lightweight local code and vulnerability analysis."},
         {"model_id": "llama3.2:latest", "name": "Llama 3.2 (Local)", "context_window": 128000, "description": "Local offline execution with 0 external network requests."},
         {"model_id": "mistral:latest", "name": "Mistral 7B (Local)", "context_window": 32000, "description": "Private local security scanning."},
         {"model_id": "qwen2.5-coder:latest", "name": "Qwen 2.5 Coder (Local)", "context_window": 32000, "description": "Specialized local source code analysis and exploit payload inspection."},
@@ -125,10 +123,7 @@ class AIModelManager:
         if has_def:
             return
         fallback = conn.execute(
-            """SELECT id FROM ai_models WHERE enabled = 1 ORDER BY
-               CASE WHEN status IN ('INFERENCE_VERIFIED', 'CONNECTED', 'MODEL_INSTALLED', 'SERVER_REACHABLE') THEN 0
-                    WHEN id = 'gpt-4o' THEN 1 ELSE 2 END,
-               provider, display_name LIMIT 1"""
+            "SELECT id FROM ai_models WHERE enabled = 1 ORDER BY CASE WHEN id = 'gpt-4o' THEN 0 ELSE 1 END, provider, display_name LIMIT 1"
         ).fetchone()
         if fallback:
             conn.execute("UPDATE ai_models SET is_default = 1, updated_at = ? WHERE id = ?", (_utc_now(), fallback[0]))
@@ -267,15 +262,10 @@ class AIModelManager:
                 "message": f"No API credentials configured for {provider}. Configure in Settings -> API Keys & Integrations.",
                 "latency_ms": 0,
             }
-        elif provider == "ollama":
-            res = await adapter.test_connection(creds, endpoint_url=endpoint, configured_model=model["model_id"])
         else:
             res = await adapter.test_connection(creds, endpoint_url=endpoint)
 
-        if provider == "ollama":
-            new_status = res.get("status", "UNAVAILABLE")
-        else:
-            new_status = "CONNECTED" if res.get("success") else res.get("status", "FAILED")
+        new_status = "CONNECTED" if res.get("success") else res.get("status", "FAILED")
         last_error = "" if res.get("success") else res.get("message", "Test failed")
 
         with db.get_connection() as conn:

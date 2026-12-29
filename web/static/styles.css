@@ -7052,11 +7052,6 @@ tr, .at-item, .soc-nav-item, li[class*="item"] { transition: background-color .1
 .vapt-phase.is-current { border-color:#38bdf8; color:#38bdf8; }
 .vapt-phase.is-current span { background:#38bdf8; color:#07111f; }
 .vapt-phase.is-current strong { color:#f8fafc; }
-.vapt-phase.is-completed { border-color:#10b981; color:#10b981; }
-.vapt-phase.is-completed span { background:rgba(16,185,129,.18); color:#10b981; }
-.vapt-phase.is-completed strong { color:#f8fafc; }
-.vapt-phase.is-failed { border-color:#ef4444; color:#ef4444; }
-.vapt-phase.is-failed span { background:rgba(239,68,68,.18); color:#ef4444; }
 .vapt-secondary-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:0 0 20px; }
 .vapt-mini-kpi { padding:14px 16px; border:1px solid var(--border); border-radius:10px; background:var(--bg-card); }
 .vapt-mini-kpi span,.vapt-mini-kpi small { display:block; color:var(--text-muted); font-size:11px; }
@@ -7068,116 +7063,6 @@ tr, .at-item, .soc-nav-item, li[class*="item"] { transition: background-color .1
 .vapt-control-label { margin-right:auto; color:var(--text-title); font-size:12px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
 .vapt-control-btn { min-height:34px; padding:7px 11px; border:1px solid var(--border); border-radius:7px; background:var(--bg-subtle); color:var(--text-body); cursor:pointer; font-size:12px; font-weight:700; }
 .vapt-control-btn:hover,.vapt-control-btn:focus-visible { border-color:var(--brand); color:var(--text-title); outline:2px solid color-mix(in srgb,var(--brand) 40%,transparent); outline-offset:2px; }
-
-/* ============================================================================
- * SNMK V6.0 Design Tokens, 3D Asset Containers & Reduced-Motion Support
- * ============================================================================ */
-:root {
-  --v6-bg: #040C17;
-  --v6-surface: #071426;
-  --v6-card: #0A192C;
-  --v6-raised: #10243D;
-  --v6-border: #294461;
-  --v6-cyan: #00DFFF;
-  --v6-blue: #087BFF;
-  --v6-success: #16E58A;
-  --v6-warning: #FFB640;
-  --v6-critical: #FF405E;
-  --v6-text-primary: #F2F6FF;
-  --v6-text-secondary: #A8BCD5;
-  --v6-text-muted: #8297B2;
-}
-
-.v6-hero-banner {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
-  gap: 20px;
-  align-items: center;
-  background: linear-gradient(135deg, rgba(10, 25, 44, 0.96) 0%, rgba(7, 20, 38, 0.98) 100%);
-  border: 1px solid var(--v6-border);
-  border-radius: 14px;
-  padding: 18px 22px;
-  margin-bottom: 18px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
-}
-
-.v6-hero-media {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-}
-
-.v6-hero-media img {
-  width: 100%;
-  max-width: 340px;
-  max-height: 175px;
-  object-fit: cover;
-  border-radius: 10px;
-  border: 1px solid rgba(0, 223, 255, 0.25);
-  box-shadow: 0 10px 26px rgba(0, 223, 255, 0.14);
-}
-
-.v6-3d-card-banner {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  background: rgba(10, 25, 44, 0.9);
-  border: 1px solid var(--v6-border);
-  border-radius: 10px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-}
-
-.v6-3d-card-banner img {
-  width: 112px;
-  height: 76px;
-  object-fit: cover;
-  border-radius: 8px;
-  border: 1px solid rgba(0, 223, 255, 0.28);
-  flex-shrink: 0;
-}
-
-.v6-chamber-stage img {
-  transition: filter 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
-}
-
-#snmk-malware-workspace[data-threat-state="ANALYZING"] .v6-chamber-stage img {
-  border-color: var(--v6-cyan);
-  box-shadow: 0 0 26px rgba(0, 223, 255, 0.38);
-}
-
-#snmk-malware-workspace[data-threat-state="CLEAN"] .v6-chamber-stage img {
-  border-color: var(--v6-success);
-  box-shadow: 0 0 24px rgba(22, 229, 138, 0.32);
-}
-
-#snmk-malware-workspace[data-threat-state="SUSPICIOUS"] .v6-chamber-stage img {
-  border-color: var(--v6-warning);
-  box-shadow: 0 0 24px rgba(255, 182, 64, 0.35);
-}
-
-#snmk-malware-workspace[data-threat-state="THREAT_DETECTED"] .v6-chamber-stage img {
-  border-color: var(--v6-critical);
-  box-shadow: 0 0 28px rgba(255, 64, 94, 0.42);
-}
-
-@media (max-width: 900px) {
-  .v6-hero-banner {
-    grid-template-columns: 1fr;
-  }
-  .v6-hero-media {
-    justify-content: flex-start;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .v6-chamber-stage img,
-  .v6-hero-banner,
-  .swa-kpi-card {
-    transition: none !important;
-    animation: none !important;
-  }
-}
 .vapt-tools-panel { margin:0 0 18px; padding:18px; background:var(--bg-card); border:1px solid var(--border); border-radius:12px; }
 .vapt-tool-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
 .vapt-tool-card { display:flex; flex-direction:column; gap:7px; min-height:132px; padding:13px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:9px; }

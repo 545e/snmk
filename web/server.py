@@ -865,8 +865,9 @@ async def auth_status(request: Request):
     """Check current application authentication and role status."""
 
     from core.app_security import (
+        SWA_AUTH_ENABLED,
+        SWA_MASTER_API_KEY,
         authenticate_request,
-        is_auth_required,
     )
 
     try:
@@ -875,7 +876,7 @@ async def auth_status(request: Request):
 
         return {
 
-            "auth_enabled": is_auth_required(),
+            "auth_enabled": SWA_AUTH_ENABLED or bool(SWA_MASTER_API_KEY),
 
             "authenticated": ctx.authenticated,
 
@@ -1346,107 +1347,129 @@ async def copilot_chat_endpoint(req: CopilotChatRequest):
 
 
     from core.database import db
-    from core.integrations.registry import integration_registry
     from core.llm_client import SWALLMClient
     from web.ai_agent_api import _decrypt_key
 
+
+
     # Select configured AI agent
+
     agent = None
+
     if req.agent_id:
+
         agent = db.get_ai_agent(req.agent_id, include_encrypted_key=True)
+
     if not agent:
+
         agent = db.get_default_ai_agent(include_encrypted_key=True)
 
+
+
     agent_name = agent.get("name", "SWA Autonomous Cyber Copilot") if agent else "SWA Autonomous Cyber Copilot"
+
     agent_role = agent.get("role", "Cybersecurity Specialist") if agent else "Cybersecurity Specialist"
+
     agent_provider = agent.get("provider", "heuristic") if agent else "heuristic"
+
     agent_model = agent.get("model", "swa-cyber-reasoning-v2") if agent else "swa-cyber-reasoning-v2"
-    agent_base_url = agent.get("base_url") if agent else None
+
     decrypted_key = _decrypt_key(agent.get("api_key_encrypted", "")) if agent else None
 
-    # Reconcile with default AI integration or default AI model when agent is unconfigured/heuristic
-    if (not agent_provider or agent_provider == "heuristic") and not decrypted_key:
-        default_ai = integration_registry.get_default_ai_provider()
-        if default_ai:
-            agent_provider = default_ai.get("provider_id") or agent_provider
-            agent_model = default_ai.get("model") or agent_model
-            agent_base_url = agent_base_url or default_ai.get("endpoint_url")
-            decrypted_key = (default_ai.get("credentials") or {}).get("api_key") or decrypted_key
-        else:
-            def_model = ai_model_manager.get_default_model()
-            if def_model and def_model.get("provider"):
-                agent_provider = def_model["provider"]
-                agent_model = def_model.get("model_id") or agent_model
+
 
     client = SWALLMClient(
+
         provider=agent_provider,
+
         model=agent_model,
+
         api_key=decrypted_key,
-        base_url=agent_base_url,
+
+        base_url=agent.get("base_url") if agent else None
+
     )
+
     findings = db.list_findings()
 
+
+
     agent_info = {
+
         "id": agent.get("id", "agent_default_swa") if agent else "agent_default_swa",
+
         "name": agent_name,
+
         "role": agent_role,
-        "model": client.model or agent_model,
+
+        "model": agent_model,
+
         "provider": client.provider
+
     }
 
-    # Allow both cloud key-based providers and keyless local Ollama
-    if client.provider != "heuristic" and (client.provider == "ollama" or client.api_key):
+
+
+    # If external LLM key is configured and reachable:
+
+    if client.api_key and client.provider != "heuristic":
+
         top_findings_summary = [
+
             f"- [{f.severity.value if hasattr(f.severity, 'value') else f.severity}] {f.title} ({getattr(f, 'cwe_id', 'CWE-Unknown')}) at {getattr(f, 'endpoint', target)}"
+
             for f in findings[:10]
+
         ]
+
         context_prompt = f"""You are {agent_name}, an expert {agent_role} at SNMK Cybersecurity Platform.
+
 Active Target: {target}
+
 Database Findings Total: {len(findings)}
+
 Recent Discovered Findings:
+
 {chr(10).join(top_findings_summary)}
+
+
 
 User Question: {msg_raw}
 
-Explain saved evidence, relevant security documentation, and defensive remediation recommendations concisely. Do not claim to execute scans or external actions."""
+
+
+Provide a concise, expert, directly actionable response. If the user asks about findings, reference the discovered findings above with cURL PoCs or remediation steps where helpful."""
+
         try:
-            sys_inst = (
-                f"You are {agent_name}, an expert {agent_role} specializing in explaining saved evidence, "
-                "security documentation, and defensive remediation. Never invoke tools or claim autonomous execution."
+
+            llm_reply = await client._call_llm(
+
+                context_prompt,
+
+                history=req.conversation_history,
+
+                system_instruction=f"You are {agent_name}, an expert {agent_role} specializing in penetration testing, threat modeling, and defensive remediation."
+
             )
-            if client.provider == "ollama":
-                gen = await client.generate_with_status(
-                    context_prompt,
-                    history=req.conversation_history,
-                    system_instruction=sys_inst,
-                )
-                if gen["success"] and gen["reply"]:
-                    return {
-                        "success": True,
-                        "reply": gen["reply"],
-                        "provider": client.provider,
-                        "model": gen["model"],
-                        "status": gen["status"],
-                        "latency_ms": gen["latency_ms"],
-                        "agent": agent_info,
-                    }
-            else:
-                llm_reply = await client._call_llm(
-                    context_prompt,
-                    history=req.conversation_history,
-                    system_instruction=sys_inst,
-                )
-                if llm_reply and not llm_reply.startswith("SNMK Security Notice") and not llm_reply.startswith("SWA AI "):
-                    return {
-                        "success": True,
-                        "reply": llm_reply,
-                        "provider": client.provider,
-                        "model": client.model,
-                        "status": "INFERENCE_VERIFIED",
-                        "agent": agent_info,
-                    }
+
+            if llm_reply and not llm_reply.startswith("SNMK Security Notice"):
+
+                return {
+
+                    "success": True,
+
+                    "reply": llm_reply,
+
+                    "provider": client.provider,
+
+                    "agent": agent_info
+
+                }
+
         except Exception:
+
             # Fall back gracefully to deterministic heuristic response
+
             logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
 
 
@@ -4512,203 +4535,6 @@ async def add_scope_target(payload: AddScopeTargetPayload):
 
         "allowed_domains": list(scope_policy.allowed_domains)
 
-    }
-
-
-@app.get("/api/scope/evaluate", dependencies=[Depends(require_role(["admin", "operator", "auditor"]))])
-async def evaluate_scope_endpoint(
-    target: str = "",
-    workspace_id: str | None = None,
-    project_id: str | None = None,
-    scan_id: str | None = None,
-):
-    """Authoritative read-only scope & authorization evaluation for the dashboard."""
-    from core.scope_policy import scope_policy
-
-    ctx = db.get_global_context()
-    eff_ws = workspace_id or ctx.get("workspace_id") or "ws_default"
-    eff_proj = project_id or ctx.get("project_id") or "proj_default"
-    policy = scope_policy.evaluate_scope_status(target)
-
-    approval_status = "none"
-    approval_granted = False
-    try:
-        approvals = db.get_approval_requests()
-        target_host = (policy.get("hostname") or "").lower()
-        matching_approvals = [
-            a for a in approvals
-            if (scan_id and a.get("scan_id") == scan_id)
-            or (target_host and target_host in str(a.get("target_url") or a.get("target") or "").lower())
-        ]
-        if matching_approvals:
-            latest = matching_approvals[0]
-            raw_st = str(latest.get("status") or "").lower()
-            if raw_st == "approved":
-                approval_status = "approved"
-                approval_granted = True
-            elif raw_st == "pending":
-                approval_status = "pending"
-            elif raw_st in ("rejected", "denied"):
-                approval_status = "rejected"
-            elif raw_st == "expired":
-                approval_status = "expired"
-    except Exception:
-        logging.getLogger(__name__).debug("Approval lookup failed during scope evaluate", exc_info=True)
-
-    permitted = bool(policy["authorization_confirmed"] and not policy["excluded"] and approval_status != "rejected")
-    return {
-        **policy,
-        "workspace_id": eff_ws,
-        "project_id": eff_proj,
-        "scan_id": scan_id,
-        "approval_status": approval_status,
-        "approval_granted": approval_granted,
-        "assessment_permitted": permitted,
-    }
-
-
-@app.get("/api/scans/{scan_id}/lifecycle", dependencies=[Depends(require_role(["admin", "operator", "auditor"]))])
-async def get_scan_lifecycle(scan_id: str):
-    """Returns truthful 7-stage assessment lifecycle, evidence, and report state."""
-    from core.scope_policy import scope_policy
-
-    scan = db.get_scan(scan_id)
-    if not scan:
-        raise HTTPException(status_code=404, detail=f"Assessment '{scan_id}' not found")
-
-    scan_dict = scan.model_dump() if hasattr(scan, "model_dump") else scan.dict()
-    raw_status = scan_dict.get("status")
-    status_upper = str(getattr(raw_status, "value", raw_status) or "UNKNOWN").upper()
-    current_phase_raw = str(scan_dict.get("current_phase") or "")
-    recon = scan_dict.get("recon_data") or {}
-    findings = db.get_findings_by_scan(scan_id)
-    evidence_list = db.list_evidence(scan_id=scan_id, limit=200)
-    vuln_reports = db.list_vuln_assessment_reports(limit=50, scan_id=scan_id)
-    all_reports = [r for r in db.get_report_records(limit=50) if r.get("scan_id") == scan_id]
-    reports_count = len(vuln_reports) + len(all_reports)
-    remediation_tickets = db.get_remediation_tickets(scan_id=scan_id)
-
-    policy = scope_policy.evaluate_scope_status(scan_dict.get("target_url") or "")
-    auth_ok = bool(policy.get("authorization_confirmed") and not policy.get("excluded"))
-
-    validated_findings = [
-        f for f in findings
-        if getattr(f, "verified", False)
-        or str(getattr(f, "validation_status", "") or "").upper() in ("CONFIRMED", "VERIFIED", "VALIDATED")
-        or bool(getattr(f, "poc_verified", False))
-    ]
-    retested_tickets = [
-        t for t in remediation_tickets
-        if str(t.get("retest_status") or "").upper() in ("VERIFIED", "PASSED", "RETESTED", "RESOLVED")
-        or str(t.get("lifecycle_status") or t.get("status") or "").upper() in ("VERIFIED", "CLOSED", "RETESTED", "RESOLVED")
-    ]
-
-    is_running = status_upper in ("RUNNING", "IN_PROGRESS", "QUEUED")
-    is_completed = status_upper == "COMPLETED"
-    is_failed = status_upper == "FAILED"
-    is_cancelled = status_upper in ("CANCELLED", "ABORTED")
-
-    has_recon = bool(recon.get("subdomains") or recon.get("ports") or recon.get("technologies") or is_completed)
-    has_discovery = bool(recon.get("urls") or recon.get("endpoints") or recon.get("fuzzing_results") or is_completed)
-
-    def _phase(num: int, name: str, state: str, detail: str) -> dict[str, Any]:
-        return {"step": num, "name": name, "state": state, "detail": detail}
-
-    auth_state = "completed" if auth_ok else ("failed" if policy.get("excluded") else "current")
-    auth_detail = "Authorized" if auth_ok else ("Excluded" if policy.get("excluded") else "Scope unconfirmed")
-
-    if is_completed:
-        recon_p = _phase(2, "Reconnaissance", "completed" if has_recon else "unavailable", "Completed" if has_recon else "No recon data")
-        disc_p = _phase(3, "Discovery", "completed" if has_discovery else "unavailable", "Completed" if has_discovery else "No discovery data")
-        det_p = _phase(4, "Detection", "completed", f"{len(findings)} findings" if findings else "0 findings")
-    elif is_running:
-        phase_l = current_phase_raw.lower()
-        recon_p = _phase(2, "Reconnaissance", "current" if "recon" in phase_l else ("completed" if has_recon else "pending"), current_phase_raw or "Running")
-        disc_p = _phase(3, "Discovery", "current" if ("discov" in phase_l or "fuzz" in phase_l or "crawl" in phase_l) else ("completed" if has_discovery else "pending"), "Running" if "discov" in phase_l else ("Completed" if has_discovery else "Queued"))
-        det_p = _phase(4, "Detection", "current" if ("detect" in phase_l or "scan" in phase_l or "owasp" in phase_l) else "pending", "Running" if "detect" in phase_l else "Queued")
-    elif is_failed or is_cancelled:
-        end_lbl = "Failed" if is_failed else "Cancelled"
-        end_st = "failed" if is_failed else "cancelled"
-        recon_p = _phase(2, "Reconnaissance", "completed" if has_recon else end_st, "Completed" if has_recon else end_lbl)
-        disc_p = _phase(3, "Discovery", "completed" if has_discovery else end_st, "Completed" if has_discovery else end_lbl)
-        det_p = _phase(4, "Detection", end_st, end_lbl)
-    else:
-        recon_p = _phase(2, "Reconnaissance", "pending", "Not started")
-        disc_p = _phase(3, "Discovery", "pending", "Not started")
-        det_p = _phase(4, "Detection", "pending", "Not started")
-
-    if validated_findings:
-        val_p = _phase(5, "Validation", "completed", f"{len(validated_findings)} verified")
-    elif findings:
-        val_p = _phase(5, "Validation", "current" if is_completed else "pending", "Evidence required")
-    else:
-        val_p = _phase(5, "Validation", "pending", "Not started")
-
-    if reports_count > 0:
-        rep_p = _phase(6, "Reporting", "completed", f"{reports_count} report(s)")
-    else:
-        rep_p = _phase(6, "Reporting", "pending", "Not generated")
-
-    if retested_tickets:
-        ret_p = _phase(7, "Retest", "completed", f"{len(retested_tickets)} verified")
-    else:
-        ret_p = _phase(7, "Retest", "pending", "Not started")
-
-    if evidence_list:
-        ev_status = "evidence_available"
-        ev_text = f"{len(evidence_list)} evidence item(s)"
-    elif validated_findings:
-        ev_status = "evidence_available"
-        ev_text = f"{len(validated_findings)} verified finding(s)"
-    elif findings:
-        ev_status = "verification_pending"
-        ev_text = f"{len(findings)} finding(s) · Evidence review pending"
-    elif is_completed:
-        ev_status = "no_evidence"
-        ev_text = "Completed · 0 findings recorded"
-    else:
-        ev_status = "no_evidence"
-        ev_text = f"Assessment {status_upper.lower()}"
-
-    rep_status = "available" if reports_count > 0 else "not_generated"
-    rep_text = f"{reports_count} report(s)" if reports_count > 0 else "No report generated"
-
-    return {
-        "scan_id": scan_id,
-        "target_url": scan_dict.get("target_url"),
-        "profile": scan_dict.get("profile") or "standard",
-        "status": status_upper,
-        "current_phase": current_phase_raw or status_upper,
-        "progress_percent": scan_dict.get("progress_percent", 100 if is_completed else 0),
-        "created_at": scan_dict.get("created_at"),
-        "started_at": scan_dict.get("started_at"),
-        "completed_at": scan_dict.get("completed_at"),
-        "authorization": {
-            "scope_matched": policy.get("scope_matched", False),
-            "authorization_confirmed": auth_ok,
-            "excluded": policy.get("excluded", False),
-            "reason": policy.get("reason", ""),
-        },
-        "evidence_summary": {
-            "status": ev_status,
-            "count": len(evidence_list),
-            "verified_count": len(validated_findings),
-            "text": ev_text,
-        },
-        "report_summary": {
-            "status": rep_status,
-            "count": reports_count,
-            "text": rep_text,
-        },
-        "phases": [
-            _phase(1, "Authorization", auth_state, auth_detail),
-            recon_p,
-            disc_p,
-            det_p,
-            val_p,
-            rep_p,
-            ret_p,
-        ],
     }
 
 
@@ -7857,10 +7683,6 @@ app.include_router(forensics_router)
 from web.email_security_api import email_security_router
 app.include_router(email_security_router)
 
-# Include SNMK V5.5 Defensive Malware Analysis Router
-from web.malware_api import malware_router
-app.include_router(malware_router)
-
 
 
 
@@ -9023,57 +8845,6 @@ async def get_ai_llm_status():
     from core.llm_client import SWALLMClient
     client = SWALLMClient()
     return client.get_status()
-
-
-@app.get("/api/ai/ollama/tags", dependencies=[Depends(require_role(["admin", "operator", "auditor"]))])
-async def get_ollama_installed_tags(base_url: str | None = None):
-    """Query a validated local Ollama server's /api/tags for installed models."""
-    adapter = integration_registry.get_adapter("ollama")
-    if not adapter:
-        raise HTTPException(status_code=404, detail="Ollama adapter not registered")
-    if not base_url:
-        default_ai = integration_registry.get_default_ai_provider()
-        if default_ai and default_ai.get("provider_id") == "ollama":
-            base_url = default_ai.get("endpoint_url")
-    return await adapter.list_installed_models(endpoint_url=base_url)
-
-
-class AITestInferenceRequest(BaseModel):
-    provider_id: str = "ollama"
-    model: str | None = None
-    base_url: str | None = None
-    integration_id: str | None = None
-    prompt: str | None = None
-
-
-@app.post("/api/ai/test-inference", dependencies=[Depends(require_role(["admin", "operator"]))])
-async def test_ai_inference_endpoint(req: AITestInferenceRequest):
-    """Run a short fictional prompt inference test and report truthful status & latency."""
-    provider_id = (req.provider_id or "ollama").lower()
-    model = req.model
-    base_url = req.base_url
-    if req.integration_id:
-        integ = integration_registry.get_integration(req.integration_id)
-        if integ:
-            provider_id = str(integ.get("provider_id") or provider_id).lower()
-            base_url = base_url or integ.get("endpoint_url")
-            model = model or (integ.get("config") or {}).get("default_model")
-
-    if provider_id == "ollama":
-        adapter = integration_registry.get_adapter("ollama")
-        if not adapter:
-            raise HTTPException(status_code=404, detail="Ollama adapter not registered")
-        return await adapter.test_inference(
-            endpoint_url=base_url,
-            model=model,
-            prompt=req.prompt,
-        )
-
-    from core.llm_client import SWALLMClient
-    client = SWALLMClient(provider=provider_id, model=model, base_url=base_url)
-    return await client.generate_with_status(
-        req.prompt or "Respond with exactly: SNMK inference verified."
-    )
 
 
 

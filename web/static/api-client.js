@@ -199,11 +199,8 @@
                 if (!response.ok) {
                     return parseBody(response, requestId).then(function (details) {
                         var detail = (details && (details.detail || details.message)) || '';
-                        var errCode = (details && (details.code || details.error || (details.detail && details.detail.code))) || '';
-                        var detailStr = typeof detail === 'string' ? detail : JSON.stringify(detail);
-                        var isDomain403 = response.status === 403 && /CONSENT_REQUIRED|SCOPE|TARGET_NOT_AUTHORIZED|AUTHORIZATION_REQUIRED|MAP_LOCKED|PIN|Authorization Refusal|consent|scope|locked|CSRF/i.test(errCode + ' ' + detailStr);
-                        var message = 'HTTP ' + response.status + (detailStr ? ': ' + detailStr : '') + ' for ' + method + ' ' + path;
-                        var authFailure = response.status === 401 || (response.status === 403 && !isDomain403);
+                        var message = 'HTTP ' + response.status + (detail ? ': ' + detail : '') + ' for ' + method + ' ' + path;
+                        var authFailure = response.status === 401 || response.status === 403;
                         var err = ApiError(message, {
                             name: authFailure ? 'ApiAuthError' : 'ApiHttpError',
                             status: response.status,
@@ -217,7 +214,7 @@
                         });
                         err.response = response;
                         if (authFailure) {
-                            dispatch('snmk:auth-failure', { status: response.status, url: url, requestId: requestId, detail: detailStr });
+                            dispatch('snmk:auth-failure', { status: response.status, url: url, requestId: requestId });
                         }
                         throw err;
                     });

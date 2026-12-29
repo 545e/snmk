@@ -877,12 +877,6 @@ async function selectScan(scanId) {
     }
 
     loadFindings(scanId);
-    if (typeof syncVaptWorkspaceContext === 'function') {
-        syncVaptWorkspaceContext(scan);
-    }
-    if (typeof syncAssessmentLifecycle === 'function') {
-        syncAssessmentLifecycle(scanId);
-    }
     if (typeof syncSocMetrics === 'function') {
         syncSocMetrics(scanId);
     }
@@ -1865,21 +1859,10 @@ const VIEW_CONTAINER_MAP = {
     'network_security': 'viewNetworkSecurity',
     'api_security': 'viewApiSecurity',
     'code_security': 'viewCodeSecurity',
-    'malware_analysis': 'viewMalwareAnalysis',
     'recon': 'viewNetworkSecurity',
     'fuzzer': 'viewWebSecurity',
     'waf': 'viewApiSecurity',
-    'forensics': 'viewForensics',
-    'forensics_image': 'viewForensics',
-    'forensics_video': 'viewForensics',
-    'forensics_audio': 'viewForensics',
-    'forensics_document': 'viewForensics',
-    'forensics_email': 'viewForensics',
-    'forensics_pcap': 'viewForensics',
-    'forensics_evidence': 'viewForensics',
-    'forensics_archive': 'viewForensics',
-    'forensics_logs': 'viewForensics',
-    'forensics_reports': 'viewForensics',
+    'forensics': 'viewCodeSecurity',
     'siem': 'viewCyberAudit',
     'agents': 'viewAgents',
     'agent_details': 'viewAgents',
@@ -1953,15 +1936,6 @@ const BREADCRUMB_MAP = {
     'network_security': 'Security Tools / Network Security & Infrastructure Recon',
     'api_security': 'Security Tools / API Security & WAF Rules',
     'code_security': 'Security Tools / Code Security & SAST Analysis',
-    'malware_analysis': 'Security Tools / Malware Analysis',
-    'forensics': 'Digital Forensics / File Forensics',
-    'forensics_image': 'Digital Forensics / Image Forensics',
-    'forensics_video': 'Digital Forensics / Video Forensics',
-    'forensics_audio': 'Digital Forensics / Audio Forensics',
-    'forensics_document': 'Digital Forensics / Document Forensics',
-    'forensics_email': 'Digital Forensics / Email Forensics',
-    'forensics_pcap': 'Digital Forensics / PCAP Forensics',
-    'forensics_evidence': 'Digital Forensics / Evidence Management',
     'agents': 'Intelligence / Specialist Multi-Agent Workforce (17 Agents)',
     'mobile_intel': 'Intelligence / AI Mobile Intelligence Center',
     'web_security_headers': 'Security Tools / Web Security Headers & Clickjacking Analyzer',
@@ -1984,17 +1958,9 @@ const BREADCRUMB_MAP = {
     'pentest': 'VAPT Results / Vulnerabilities & Findings',
     'fuzzer': 'Security Tools / Web Application Security (OWASP Top 10)',
     'waf': 'Security Tools / API Security & WAF Rules',
+    'forensics': 'Security Tools / Code Security & SAST Analysis',
     'all_tools': 'Security Tools / All Tools & Multi-Tool Integration',
-    'siem': 'Platform / Audit Logs & SIEM Telemetry',
-    'api_keys': 'Platform / API Keys & Secrets',
-    'ai_models': 'Platform / AI Models',
-    'copilot': 'Intelligence / AI Security Copilot',
-    'map_v5': 'MAP / MAP Intelligence V5',
-    'dfir': 'Operations / PCAP & Digital Forensics',
-    'crypto': 'Operations / Crypto Workbench',
-    'cyber_test': 'Cyber Operations / Test Results',
-    'cyber_deploy': 'Cyber Operations / Cyber Deploy',
-    'acceptance': 'Cyber Operations / Acceptance Checklist'
+    'siem': 'Platform / Audit Logs & SIEM Telemetry'
 };
 
 // Top-bar project selector. Previously this handler did not exist and the
@@ -2004,11 +1970,7 @@ async function switchProject(projectId) {
   try {
     if (projectId) sessionStorage.setItem('snmk_active_project', projectId);
     else sessionStorage.removeItem('snmk_active_project');
-    currentScanId = null;
-    if (typeof resetVaptAssessmentDisplay === 'function') resetVaptAssessmentDisplay();
     if (typeof loadScans === 'function') await loadScans();
-    if (typeof loadGlobalContext === 'function') await loadGlobalContext('');
-    if (typeof syncSocTargetScope === 'function') syncSocTargetScope();
     if (typeof showToast === 'function') {
       showToast(projectId ? `Project ${projectId} selected` : 'All projects selected', 'success');
     }
@@ -2033,12 +1995,7 @@ function addDataSourceModal(caseId) {
 function navToView(view, updateHash = true) {
     document.title = 'SNMK — Autonomous Cybersecurity Platform';
     if (!view) view = 'dashboard';
-    // Historical bookmark compatibility: ?mapTab=file#/map -> independent #/forensics
-    const _curParams = new URLSearchParams(window.location.search);
-    if ((view === 'map' || view === 'map_v4') && _curParams.get('mapTab') === 'file') {
-        view = 'forensics';
-    }
-    const cleanView = view.toLowerCase().replace(/\//g, '_').replace(/[^a-z0-9_]/g, '');
+    const cleanView = view.toLowerCase().replace(/[^a-z0-9_]/g, '');
     const targetContainerId = VIEW_CONTAINER_MAP[cleanView] || 'viewDashboard';
 
     // 1. Update active states on sidebar items and buttons
@@ -2061,31 +2018,20 @@ function navToView(view, updateHash = true) {
 
     // 2. Update Breadcrumb trail
     const breadcrumbEl = document.getElementById('currentBreadcrumb');
-    if (breadcrumbEl) {
-        // Always refresh: views missing from the map must not keep showing
-        // the previous page's breadcrumb (e.g. MAP on API Keys / AI Models).
-        const label = BREADCRUMB_MAP[cleanView] || cleanView.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-        breadcrumbEl.textContent = label;
-        breadcrumbEl.title = label;
+    if (breadcrumbEl && BREADCRUMB_MAP[cleanView]) {
+        breadcrumbEl.textContent = BREADCRUMB_MAP[cleanView];
+        breadcrumbEl.title = BREADCRUMB_MAP[cleanView];
     }
 
     // 3. View switching: remove .active from all views, add .active to target
-    const wasMalwareActive = document.getElementById('viewMalwareAnalysis')?.classList.contains('active');
     const allViews = document.querySelectorAll('.swa-view');
     allViews.forEach(v => {
         v.classList.remove('active');
     });
 
-    if (wasMalwareActive && targetContainerId !== 'viewMalwareAnalysis' && typeof window.cleanupMalwareWorkspace === 'function') {
-        window.cleanupMalwareWorkspace();
-    }
-
     const targetEl = document.getElementById(targetContainerId);
     if (targetEl) {
         targetEl.classList.add('active');
-        if (targetContainerId === 'viewMalwareAnalysis' && typeof window.initMalwareWorkspace === 'function') {
-            window.initMalwareWorkspace();
-        }
     } else {
         const fallbackDash = document.getElementById('viewDashboard');
         if (fallbackDash) fallbackDash.classList.add('active');
@@ -2191,8 +2137,6 @@ function navToView(view, updateHash = true) {
         if (typeof pjInit === 'function') pjInit();
     } else if (targetContainerId === 'viewEvidence') {
         if (typeof evInit === 'function') evInit();
-    } else if (targetContainerId === 'viewForensics') {
-        if (typeof window.initForensicsWorkspace === 'function') window.initForensicsWorkspace(cleanView);
     }
 
     // Auto-switch tabs inside settings if sub-view targeted
@@ -3795,10 +3739,6 @@ function switchWorkspace(ws) {
     if (wsEl) wsEl.textContent = ws === 'ws_default' ? 'Default Enterprise' : ws;
     const dashWs = document.getElementById('dashWorkspaceVal');
     if (dashWs) dashWs.textContent = wsEl ? wsEl.textContent : 'Default Enterprise';
-    currentScanId = null;
-    if (typeof resetVaptAssessmentDisplay === 'function') resetVaptAssessmentDisplay();
-    if (typeof syncVaptWorkspaceContext === 'function') syncVaptWorkspaceContext();
-    if (typeof syncSocTargetScope === 'function') syncSocTargetScope();
 }
 
 function toggleNotifications() {
@@ -4599,26 +4539,8 @@ async function rollbackAutoFixProposal(id) {
     }
 }
 
-// Login overlay: shown only when backend authentication is actually enabled and required.
-async function showAuthLoginOverlay(ev) {
-    try {
-        const res = await apiFetch('/api/auth/status', { credentials: 'same-origin', cache: 'no-store', retries: 0 });
-        if (res.ok) {
-            const st = await res.json();
-            if (!st.auth_enabled) {
-                const msg = ev && ev.detail && ev.detail.detail ? String(ev.detail.detail) : '';
-                if (msg && typeof showToast === 'function') showToast(msg, 'warning');
-                return;
-            }
-            if (st.authenticated) {
-                // Already signed in (e.g. a 403 role/scope refusal): never
-                // pop the login overlay.
-                const msg = ev && ev.detail && ev.detail.detail ? String(ev.detail.detail) : '';
-                if (msg && typeof showToast === 'function') showToast(msg, 'warning');
-                return;
-            }
-        }
-    } catch (_) { /* fall through to overlay if status probe fails on 401 */ }
+// Login overlay: shown when the API rejects a request with 401/403.
+function showAuthLoginOverlay() {
     const overlay = document.getElementById('authLoginOverlay');
     if (overlay) overlay.style.display = 'flex';
 }
@@ -9628,13 +9550,6 @@ async function loadGlobalContext(targetScanId) {
         if (apprEl) {
             apprEl.textContent = ctx.pending_approvals_count;
             apprEl.style.color = ctx.pending_approvals_count > 0 ? '#f85149' : '#3fb950';
-        }
-
-        if (typeof syncVaptWorkspaceContext === 'function') syncVaptWorkspaceContext();
-        if (typeof syncSocTargetScope === 'function') syncSocTargetScope();
-        if (ctx.active_scan_id && !currentScanId) {
-            currentScanId = ctx.active_scan_id;
-            if (typeof syncAssessmentLifecycle === 'function') syncAssessmentLifecycle(ctx.active_scan_id);
         }
 
         refreshAgentCounts();
@@ -15733,13 +15648,8 @@ function copyFindingCurl(curlCmd) {
  * ever being mistaken for the target being scanned.
  */
 let scopeDisplayRevision = 0;
-let _scopeAbortCtrl = null;
 function syncSocTargetScope() {
     const revision = ++scopeDisplayRevision;
-    if (_scopeAbortCtrl) {
-        try { _scopeAbortCtrl.abort(); } catch (_) {}
-    }
-    _scopeAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const input = document.getElementById('targetInput');
     const ctx = document.getElementById('ctxTargetText');
     const target = (input ? input.value : ctx?.textContent || '').trim();
@@ -15747,143 +15657,30 @@ function syncSocTargetScope() {
         const element = document.getElementById(id);
         if (element) element.textContent = target || 'No target selected';
     }
-    const paint = (message, dotColor = '#d97706') => {
+    const paint = message => {
         if (revision !== scopeDisplayRevision) return;
         for (const id of ['socKpiTargetTelemetry', 'vaptScopeStateText']) {
             const element = document.getElementById(id);
             if (element) element.textContent = message;
         }
         const dot = document.querySelector('.vapt-state-dot');
-        if (dot) dot.style.background = dotColor;
+        if (dot) dot.style.background = '#d97706';
     };
-    if (!target) return paint('Select a target', '#94a3b8');
-    paint('Checking scope policy…', '#38bdf8');
-
-    const queryParts = [`target=${encodeURIComponent(target)}`];
-    const projId = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('snmk_active_project') : null;
-    if (projId) queryParts.push(`project_id=${encodeURIComponent(projId)}`);
-    if (typeof currentScanId !== 'undefined' && currentScanId) queryParts.push(`scan_id=${encodeURIComponent(currentScanId)}`);
-
-    const fetchOpts = _scopeAbortCtrl ? { signal: _scopeAbortCtrl.signal } : {};
-    return apiFetch(`/api/scope/evaluate?${queryParts.join('&')}`, fetchOpts)
-        .then(async r => {
-            if (revision !== scopeDisplayRevision) return;
-            if (r.status === 401) return paint('Authentication required', '#ef4444');
-            if (r.status === 403) return paint('Permission denied', '#ef4444');
-            if (!r.ok) return paint('Scope status unavailable', '#d97706');
-            const policy = await r.json();
-            if (revision !== scopeDisplayRevision) return;
-            if (!policy || typeof policy !== 'object') return paint('Scope status unavailable', '#d97706');
-            if (typeof policy.assessment_permitted === 'boolean') {
-                if (policy.excluded) return paint(policy.reason || 'Excluded target', '#ef4444');
-                if (policy.assessment_permitted) {
-                    return paint(`${policy.reason || 'Domain matches allowlist'} · Target authorization confirmed`, '#10b981');
-                }
-                if (policy.scope_matched && policy.approval_status === 'pending') {
-                    return paint('Domain matches allowlist · Pending approval', '#d97706');
-                }
-                return paint(`${policy.reason || 'No domain match'} · Target authorization unconfirmed`, '#d97706');
-            }
-            if (!Array.isArray(policy.allowed_domains)) return paint('Scope status unavailable', '#d97706');
-            const url = new URL(target.includes('://') ? target : 'https://' + target);
-            const host = url.hostname.toLowerCase();
-            const matches = policy.allowed_domains.some(domain => {
-                if (typeof domain !== 'string') return false;
-                const allowed = domain.trim().toLowerCase().replace(/^\.+/, '');
-                return allowed && (host === allowed || host.endsWith('.' + allowed));
-            });
-            const hint = matches ? 'Domain matches allowlist' : 'No domain match';
-            return paint(hint + ' · Target authorization unconfirmed', '#d97706');
-        })
-        .catch(err => {
-            if (err && err.name === 'AbortError') return;
-            paint('Scope status unavailable', '#d97706');
+    if (!target) return paint('Select a target');
+    paint('Checking scope policy…');
+    // The policy summary is not a per-target authorization decision.
+    return apiFetch('/api/scope').then(r => r.ok ? r.json() : null).then(scope => {
+        if (!Array.isArray(scope?.allowed_domains)) return paint('Scope status unavailable');
+        const url = new URL(target.includes('://') ? target : 'https://' + target);
+        const host = url.hostname.toLowerCase();
+        const matches = scope.allowed_domains.some(domain => {
+            if (typeof domain !== 'string') return false;
+            const allowed = domain.trim().toLowerCase().replace(/^\.+/, '');
+            return allowed && (host === allowed || host.endsWith('.' + allowed));
         });
-}
-
-let _lifecycleRevision = 0;
-let _lifecycleAbortCtrl = null;
-
-function resetVaptAssessmentDisplay() {
-    ++_lifecycleRevision;
-    if (_lifecycleAbortCtrl) {
-        try { _lifecycleAbortCtrl.abort(); } catch (_) {}
-    }
-    const profEl = document.getElementById('vaptAssessmentProfile');
-    if (profEl) profEl.textContent = 'No assessment selected';
-    const lastEl = document.getElementById('vaptLastAssessment');
-    if (lastEl) lastEl.textContent = 'Awaiting recorded assessment';
-    const evEl = document.getElementById('vaptEvidenceStatus');
-    if (evEl) evEl.textContent = 'No completed assessment';
-    const track = document.getElementById('vaptPhaseTrack');
-    if (track) {
-        const defaults = [
-            ['Authorization', 'Scope required', true],
-            ['Reconnaissance', 'Not started', false],
-            ['Discovery', 'Not started', false],
-            ['Detection', 'Not started', false],
-            ['Validation', 'Evidence required', false],
-            ['Reporting', 'Not started', false],
-            ['Retest', 'Not started', false],
-        ];
-        track.querySelectorAll('.vapt-phase').forEach((node, idx) => {
-            node.classList.remove('is-completed', 'is-current', 'is-failed');
-            if (defaults[idx] && defaults[idx][2]) node.classList.add('is-current');
-            const small = node.querySelector('small');
-            if (small && defaults[idx]) small.textContent = defaults[idx][1];
-        });
-    }
-}
-
-function renderVaptLifecyclePhases(phases) {
-    const track = document.getElementById('vaptPhaseTrack');
-    if (!track || !Array.isArray(phases)) return;
-    const nodes = track.querySelectorAll('.vapt-phase');
-    phases.forEach((p, idx) => {
-        const node = nodes[idx];
-        if (!node) return;
-        node.classList.remove('is-completed', 'is-current', 'is-failed');
-        if (p.state === 'completed') node.classList.add('is-completed');
-        else if (p.state === 'current') node.classList.add('is-current');
-        else if (p.state === 'failed' || p.state === 'cancelled') node.classList.add('is-failed');
-        const small = node.querySelector('small');
-        if (small) small.textContent = p.detail || p.state || 'Not started';
-    });
-}
-
-function syncAssessmentLifecycle(scanId) {
-    if (!scanId) {
-        resetVaptAssessmentDisplay();
-        return Promise.resolve();
-    }
-    const rev = ++_lifecycleRevision;
-    if (_lifecycleAbortCtrl) {
-        try { _lifecycleAbortCtrl.abort(); } catch (_) {}
-    }
-    _lifecycleAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const fetchOpts = _lifecycleAbortCtrl ? { signal: _lifecycleAbortCtrl.signal } : {};
-    return apiFetch(`/api/scans/${encodeURIComponent(scanId)}/lifecycle`, fetchOpts)
-        .then(async r => {
-            if (rev !== _lifecycleRevision) return;
-            if (!r.ok) return;
-            const data = await r.json().catch(() => null);
-            if (!data || rev !== _lifecycleRevision) return;
-            const profEl = document.getElementById('vaptAssessmentProfile');
-            if (profEl && data.profile) profEl.textContent = String(data.profile).toUpperCase().replace(/_/g, ' ');
-            const lastEl = document.getElementById('vaptLastAssessment');
-            if (lastEl) {
-                const ts = data.completed_at || data.started_at || data.created_at;
-                lastEl.textContent = ts ? `${data.status} · ${new Date(ts).toLocaleString()}` : data.status;
-            }
-            const evEl = document.getElementById('vaptEvidenceStatus');
-            if (evEl && data.evidence_summary && data.report_summary) {
-                evEl.textContent = `${data.evidence_summary.text} · ${data.report_summary.text}`;
-            }
-            renderVaptLifecyclePhases(data.phases);
-        })
-        .catch(err => {
-            if (err && err.name === 'AbortError') return;
-        });
+        const hint = matches ? 'Domain matches allowlist' : 'No domain match';
+        paint(hint + ' · Target authorization unconfirmed');
+    }).catch(() => paint('Scope status unavailable'));
 }
 
 let scopeTimer;
@@ -15901,7 +15698,7 @@ document.addEventListener('input', event => {
 // Keep the VAPT workspace summary tied to the existing global context and
 // assessment telemetry. These values are read-only UI mirrors; they never
 // invent scan state or evidence when the backend has not recorded it.
-function syncVaptWorkspaceContext(scan) {
+function syncVaptWorkspaceContext() {
     const mirror = (sourceId, targetId, fallback) => {
         const source = document.getElementById(sourceId);
         const target = document.getElementById(targetId);
@@ -15912,24 +15709,6 @@ function syncVaptWorkspaceContext(scan) {
     };
     mirror('ctxWorkspaceName', 'vaptWorkspaceName', 'Workspace unavailable');
     mirror('ctxProjectName', 'vaptProjectName', 'Project unavailable');
-    mirror('ctxWorkspaceName', 'dashCurrentWorkspace');
-    mirror('ctxProjectName', 'dashCurrentProject');
-
-    if (scan && scan.id) {
-        const profEl = document.getElementById('vaptAssessmentProfile');
-        if (profEl) profEl.textContent = String(scan.profile || 'standard').toUpperCase().replace(/_/g, ' ');
-        const lastEl = document.getElementById('vaptLastAssessment');
-        if (lastEl) {
-            const ts = scan.completed_at || scan.started_at || scan.created_at;
-            lastEl.textContent = ts ? `${scan.status || 'RECORDED'} · ${new Date(ts).toLocaleString()}` : (scan.status || 'Recorded');
-        }
-        return;
-    }
-
-    if (!currentScanId) {
-        resetVaptAssessmentDisplay();
-        return;
-    }
     mirror('activeScanProfile', 'vaptAssessmentProfile', 'No assessment selected');
     const date = document.getElementById('activeScanDate');
     const last = document.getElementById('vaptLastAssessment');
@@ -17987,7 +17766,7 @@ function updateActiveAiBanner(llmData) {
     // `has_api_key` - never `active_provider`. Only claim a live model when the
     // backend says the request path is actually LLM-assisted.
     const provider = llmData && llmData.provider;
-    const isLiveLlm = Boolean(llmData) && llmData.mode === 'llm_assisted' && provider && provider !== 'heuristic' && (provider === 'ollama' || llmData.has_api_key);
+    const isLiveLlm = Boolean(llmData) && llmData.mode === 'llm_assisted' && provider && provider !== 'heuristic' && llmData.has_api_key;
 
     if (isLiveLlm) {
         const provName = String(provider).toUpperCase();
@@ -18023,34 +17802,19 @@ function renderApiKeysGrid() {
     const grid = document.getElementById('apiKeysGrid');
     if (!grid) return;
 
-    const { providers, integrations, activeCategory, searchQuery } = _apiKeysState;
-    const enterpriseCats = new Set(['siem_edr', 'code_security', 'security_tooling', 'web_security', 'network_security', 'notification', 'enterprise']);
+    const { integrations, activeCategory, searchQuery } = _apiKeysState;
 
-    const matchesCategory = (cat) => {
-        if (activeCategory === 'all') return true;
-        if (activeCategory === 'enterprise') return enterpriseCats.has(cat);
-        return cat === activeCategory;
-    };
-
-    const matchesSearch = (name, id, cat, desc = '') => {
-        if (!searchQuery) return true;
-        const text = `${name} ${id} ${cat} ${desc}`.toLowerCase();
-        return text.includes(searchQuery);
-    };
-
-    // Filter configured integrations
-    const filtered = integrations.filter(item =>
-        matchesCategory(item.category) && matchesSearch(item.display_name, item.provider_id, item.category)
-    );
-
-    const configuredIds = new Set(integrations.map(i => String(i.provider_id || '').toLowerCase()));
-    const availableProviders = (providers || []).filter(p => {
-        const pid = String(p.provider_id || '').toLowerCase();
-        if (configuredIds.has(pid)) return false;
-        return matchesCategory(p.category) && matchesSearch(p.display_name, p.provider_id, p.category, p.description || '');
+    // Filter integrations
+    let filtered = integrations.filter(item => {
+        if (activeCategory !== 'all' && item.category !== activeCategory) return false;
+        if (searchQuery) {
+            const text = `${item.display_name} ${item.provider_id} ${item.category}`.toLowerCase();
+            if (!text.includes(searchQuery)) return false;
+        }
+        return true;
     });
 
-    if (integrations.length === 0 && availableProviders.length === 0) {
+    if (integrations.length === 0) {
         // Empty vault onboarding state: show featured providers to quickly configure
         grid.innerHTML = `
             <div style="grid-column: 1/-1; background: var(--bg-card); border: 1px dashed var(--border); border-radius: 12px; padding: 36px 24px; text-align: center;">
@@ -18073,10 +17837,10 @@ function renderApiKeysGrid() {
         return;
     }
 
-    if (filtered.length === 0 && availableProviders.length === 0) {
+    if (filtered.length === 0) {
         grid.innerHTML = `
             <div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted); font-size: 13px;">
-                No providers match category "<strong>${escapeHtml(activeCategory)}</strong>" or search filter.
+                No configured credentials match category "<strong>${escapeHtml(activeCategory)}</strong>" or search filter.
             </div>
         `;
         return;
@@ -18178,10 +17942,6 @@ function renderApiKeysGrid() {
                             <button class="btn btn-secondary" onclick="testIntegrationKey('${escapeHtml(item.id)}', this)" style="padding: 4px 8px; font-size: 11px;" title="Test Connection">
                                 Test
                             </button>
-                            ${item.category === 'ai_provider' ? `<button class="btn btn-secondary" onclick="testIntegrationInference('${escapeHtml(item.id)}', this)" style="padding: 4px 8px; font-size: 11px;" title="Test Inference">Infer</button>` : ''}
-                            <button class="btn btn-secondary" onclick="openEditApiKeyModal('${escapeHtml(item.id)}')" style="padding: 4px 8px; font-size: 11px;" title="Edit Configuration">
-                                Edit
-                            </button>
                             <button class="btn btn-secondary" onclick="openRotateKeyModal('${escapeHtml(item.id)}', '${escapeHtml(item.display_name)}')" style="padding: 4px 8px; font-size: 11px;" title="Rotate Secret Token">
                                 Rotate
                             </button>
@@ -18193,55 +17953,6 @@ function renderApiKeysGrid() {
                             </button>
                         </div>
                     </div>
-                </div>
-            </div>
-        `;
-    }
-
-    const isKeylessProvider = (p) => {
-        const fields = Array.isArray(p.credential_fields) ? p.credential_fields : [];
-        return fields.length === 0 || fields.every(f => !f.required);
-    };
-    const sortedAvailable = [...availableProviders].sort((a, b) => {
-        const ak = isKeylessProvider(a) ? 0 : 1;
-        const bk = isKeylessProvider(b) ? 0 : 1;
-        if (ak !== bk) return ak - bk;
-        return String(a.display_name || '').localeCompare(String(b.display_name || ''));
-    });
-
-    for (const p of sortedAvailable) {
-        const catLabel = _categoryLabels[p.category] || p.category;
-        const keyless = isKeylessProvider(p);
-        const badge = keyless
-            ? '<span class="badge" style="background: rgba(34, 197, 94, 0.14); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.3);">OPEN SOURCE · AVAILABLE</span>'
-            : '<span class="badge" style="background: rgba(148, 163, 184, 0.12); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.25);">NOT CONFIGURED</span>';
-        const docLink = p.documentation_url
-            ? `<a href="${escapeHtml(p.documentation_url)}" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: none; font-size: 11px;">API Docs &nearr;</a>`
-            : '<span>No key required</span>';
-
-        cardsHtml += `
-            <div class="swa-kpi-card" style="padding: 16px; display: flex; flex-direction: column; justify-content: space-between; opacity: 0.94;" id="cardProv_${escapeHtml(p.provider_id)}">
-                <div>
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 8px;">
-                        <div>
-                            <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.5px; margin-bottom: 2px;">
-                                ${escapeHtml(catLabel)}
-                            </div>
-                            <div style="font-size: 15px; font-weight: 800; color: var(--text-title);">
-                                ${escapeHtml(p.display_name || p.provider_id)}
-                            </div>
-                        </div>
-                        <div>${badge}</div>
-                    </div>
-                    <p style="margin: 0 0 10px 0; font-size: 12px; color: var(--text-muted); line-height: 1.45;">
-                        ${escapeHtml(p.description || '')}
-                    </p>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted);">
-                    ${docLink}
-                    <button class="btn btn-primary" onclick="openAddApiKeyModal('${escapeHtml(p.provider_id)}')" style="padding: 4px 10px; font-size: 11px;">
-                        + Configure
-                    </button>
                 </div>
             </div>
         `;
@@ -18316,7 +18027,6 @@ function hideCredentialDialog(modal) {
 }
 
 async function openAddApiKeyModal(defaultProvider = null) {
-    _apiKeysState.editingIntegrationId = null;
     // If providers list is empty, fetch first
     if (!_apiKeysState.providers.length) {
         try {
@@ -18363,7 +18073,6 @@ async function openAddApiKeyModal(defaultProvider = null) {
     const secretInput = document.getElementById('modalApiKeySecret');
     const nameInput = document.getElementById('modalApiKeyDisplayName');
     const baseUrlInput = document.getElementById('modalApiKeyBaseUrl');
-    const customModelInput = document.getElementById('modalApiKeyCustomModel');
     const defaultCheck = document.getElementById('modalApiKeyIsDefault');
     const feedbackBox = document.getElementById('modalTestFeedbackBox');
 
@@ -18376,7 +18085,6 @@ async function openAddApiKeyModal(defaultProvider = null) {
 
     if (nameInput) nameInput.value = '';
     if (baseUrlInput) baseUrlInput.value = '';
-    if (customModelInput) customModelInput.value = '';
     if (defaultCheck) defaultCheck.checked = false;
     if (feedbackBox) {
         feedbackBox.style.display = 'none';
@@ -18401,83 +18109,6 @@ function closeApiKeyModal() {
     hideCredentialDialog(modal);
 }
 
-async function openEditApiKeyModal(integrationId) {
-    const item = (_apiKeysState.integrations || []).find(i => i.id === integrationId);
-    if (!item) return;
-    await openAddApiKeyModal(item.provider_id);
-    _apiKeysState.editingIntegrationId = item.id;
-
-    const select = document.getElementById('modalApiKeyProviderSelect');
-    const nameInput = document.getElementById('modalApiKeyDisplayName');
-    const baseUrlInput = document.getElementById('modalApiKeyBaseUrl');
-    const scopeSelect = document.getElementById('modalApiKeyScope');
-    const defaultCheck = document.getElementById('modalApiKeyIsDefault');
-    const modelSelect = document.getElementById('modalApiKeyModelSelect');
-    const customModelInput = document.getElementById('modalApiKeyCustomModel');
-
-    if (select) select.value = item.provider_id;
-    if (nameInput) nameInput.value = item.display_name || '';
-    if (baseUrlInput) baseUrlInput.value = item.endpoint_url || '';
-    if (scopeSelect && item.scope) scopeSelect.value = item.scope;
-    if (defaultCheck) defaultCheck.checked = Boolean(item.config && item.config.is_default);
-
-    const savedModel = (item.config && item.config.default_model) || '';
-    if (item.provider_id === 'ollama') {
-        await refreshOllamaInstalledModels(savedModel);
-        if (customModelInput) customModelInput.value = savedModel;
-    } else if (modelSelect && savedModel) {
-        modelSelect.value = savedModel;
-    }
-}
-
-async function refreshOllamaInstalledModels(preferredModel = null) {
-    const baseUrlInput = document.getElementById('modalApiKeyBaseUrl');
-    const modelSelect = document.getElementById('modalApiKeyModelSelect');
-    const customModelInput = document.getElementById('modalApiKeyCustomModel');
-    const feedbackBox = document.getElementById('modalTestFeedbackBox');
-    if (!modelSelect) return;
-
-    const baseUrl = (baseUrlInput && baseUrlInput.value.trim()) || 'http://127.0.0.1:11434';
-    try {
-        const res = await apiFetch(`/api/ai/ollama/tags?base_url=${encodeURIComponent(baseUrl)}`);
-        const data = await res.json();
-        const models = Array.isArray(data.models) ? data.models : [];
-        const currentVal = preferredModel || (customModelInput && customModelInput.value.trim()) || modelSelect.value;
-
-        modelSelect.innerHTML = '';
-        if (models.length > 0) {
-            for (const m of models) {
-                const opt = document.createElement('option');
-                opt.value = m;
-                opt.textContent = `${m} (Installed)`;
-                modelSelect.appendChild(opt);
-            }
-            if (currentVal && models.includes(currentVal)) {
-                modelSelect.value = currentVal;
-            }
-            if (customModelInput && !customModelInput.value) {
-                customModelInput.value = modelSelect.value;
-            }
-        } else {
-            const opt = document.createElement('option');
-            opt.value = currentVal || '';
-            opt.textContent = data.success ? 'No installed models found (/api/tags)' : `Server unavailable (${data.status || 'UNAVAILABLE'})`;
-            modelSelect.appendChild(opt);
-        }
-
-        if (feedbackBox) {
-            feedbackBox.style.display = 'block';
-            feedbackBox.style.padding = '8px 12px';
-            feedbackBox.style.borderRadius = '6px';
-            feedbackBox.style.background = data.success ? 'rgba(56, 189, 248, 0.12)' : 'rgba(245, 158, 11, 0.12)';
-            feedbackBox.style.border = data.success ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid rgba(245, 158, 11, 0.35)';
-            feedbackBox.innerHTML = `<div style="font-size: 12px; color: var(--text-title); font-weight: 700;">${escapeHtml(data.status || 'STATUS')}: ${escapeHtml(data.message || '')}</div>`;
-        }
-    } catch (err) {
-        console.warn('Failed to fetch Ollama /api/tags:', err);
-    }
-}
-
 function onModalProviderChange() {
     const select = document.getElementById('modalApiKeyProviderSelect');
     if (!select) return;
@@ -18490,9 +18121,6 @@ function onModalProviderChange() {
     const baseUrlInput = document.getElementById('modalApiKeyBaseUrl');
     const modelRow = document.getElementById('modalModelRow');
     const modelSelect = document.getElementById('modalApiKeyModelSelect');
-    const customModelInput = document.getElementById('modalApiKeyCustomModel');
-    const refreshTagsBtn = document.getElementById('btnRefreshOllamaTags');
-    const testInferBtn = document.getElementById('btnTestModalInference');
     const secretInput = document.getElementById('modalApiKeySecret');
 
     if (provider) {
@@ -18505,21 +18133,14 @@ function onModalProviderChange() {
         if (nameInput && !nameInput.value) {
             nameInput.placeholder = `Production ${provider.display_name}`;
         }
-        if (secretInput) {
-            if (provId === 'ollama') {
-                secretInput.placeholder = 'Optional — no API key required for local Ollama';
-            } else if (provider.credential_fields && provider.credential_fields.length > 0) {
-                secretInput.placeholder = provider.credential_fields[0].placeholder || 'Enter API key / secret...';
-            }
+        if (secretInput && provider.credential_fields && provider.credential_fields.length > 0) {
+            secretInput.placeholder = provider.credential_fields[0].placeholder || 'Enter API key / secret...';
         }
     }
 
     // AI Model Provider custom options
     if (provider && provider.category === 'ai_provider') {
         if (modelRow) modelRow.style.display = 'block';
-        if (testInferBtn) testInferBtn.style.display = 'inline-flex';
-        if (refreshTagsBtn) refreshTagsBtn.style.display = provId === 'ollama' ? 'inline-block' : 'none';
-        if (customModelInput) customModelInput.style.display = provId === 'ollama' ? 'block' : 'none';
         if (modelSelect) {
             modelSelect.innerHTML = '';
             const presets = _providerModelPresets[provId] || [
@@ -18534,9 +18155,6 @@ function onModalProviderChange() {
         }
     } else {
         if (modelRow) modelRow.style.display = 'none';
-        if (testInferBtn) testInferBtn.style.display = 'none';
-        if (refreshTagsBtn) refreshTagsBtn.style.display = 'none';
-        if (customModelInput) customModelInput.style.display = 'none';
     }
 
     // Custom Base URL visibility (for Ollama, OpenAI-compatible, Wazuh, Splunk, DefectDojo, etc.)
@@ -18545,10 +18163,8 @@ function onModalProviderChange() {
         if (needsUrl.includes(provId)) {
             baseUrlRow.style.display = 'block';
             if (baseUrlInput) {
-                if (provId === 'ollama') {
-                    baseUrlInput.placeholder = 'http://127.0.0.1:11434';
-                    refreshOllamaInstalledModels();
-                } else if (provId === 'defectdojo') baseUrlInput.placeholder = 'https://defectdojo.company.internal/api/v2';
+                if (provId === 'ollama') baseUrlInput.placeholder = 'http://127.0.0.1:11434';
+                else if (provId === 'defectdojo') baseUrlInput.placeholder = 'https://defectdojo.company.internal/api/v2';
                 else if (provId === 'splunk') baseUrlInput.placeholder = 'https://splunk.internal:8089';
                 else baseUrlInput.placeholder = 'https://custom-api-endpoint.com/v1';
             }
@@ -18666,92 +18282,12 @@ async function testModalApiKey() {
     }
 }
 
-async function testModalInference() {
-    const select = document.getElementById('modalApiKeyProviderSelect');
-    const baseUrlInput = document.getElementById('modalApiKeyBaseUrl');
-    const modelSelect = document.getElementById('modalApiKeyModelSelect');
-    const customModelInput = document.getElementById('modalApiKeyCustomModel');
-    const feedbackBox = document.getElementById('modalTestFeedbackBox');
-    const btn = document.getElementById('btnTestModalInference');
-    if (!select) return;
-
-    const provider_id = select.value;
-    const base_url = baseUrlInput ? baseUrlInput.value.trim() : '';
-    const model = (customModelInput && customModelInput.value.trim()) || (modelSelect ? modelSelect.value : '');
-
-    if (btn) { btn.disabled = true; btn.textContent = 'Running Inference...'; }
-    if (feedbackBox) {
-        feedbackBox.style.display = 'block';
-        feedbackBox.style.padding = '10px 14px';
-        feedbackBox.style.borderRadius = '6px';
-        feedbackBox.innerHTML = '<div style="color:var(--text-muted); font-size:12px;">Running short fictional prompt inference test...</div>';
-    }
-    try {
-        const res = await apiFetch('/api/ai/test-inference', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                provider_id,
-                model: model || null,
-                base_url: base_url || null,
-                integration_id: _apiKeysState.editingIntegrationId || null
-            })
-        });
-        const data = await res.json();
-        const ok = res.ok && data.success;
-        if (feedbackBox) {
-            feedbackBox.style.background = ok ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)';
-            feedbackBox.style.border = ok ? '1px solid rgba(34, 197, 94, 0.35)' : '1px solid rgba(239, 68, 68, 0.35)';
-            feedbackBox.innerHTML = `
-                <div style="color: ${ok ? '#22c55e' : '#ef4444'}; font-weight: 700; font-size: 13px;">
-                    ${ok ? '&#10003;' : '&#9888;'} ${escapeHtml(data.status || 'UNKNOWN')} (${escapeHtml(data.provider || provider_id)} / ${escapeHtml(data.model || 'none')})
-                </div>
-                <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px;">
-                    Latency: ${escapeHtml(data.latency_ms != null ? data.latency_ms + ' ms' : 'N/A')} &bull; ${escapeHtml(data.message || data.error || '')}
-                </div>
-                ${data.response ? `<div style="margin-top:6px; font-family:var(--mono); font-size:11.5px; color:var(--text-title); background:var(--bg-input); padding:6px 8px; border-radius:4px;">${escapeHtml(data.response)}</div>` : ''}
-            `;
-        }
-    } catch (err) {
-        if (feedbackBox) {
-            feedbackBox.style.background = 'rgba(239, 68, 68, 0.12)';
-            feedbackBox.style.border = '1px solid rgba(239, 68, 68, 0.35)';
-            feedbackBox.innerHTML = `<div style="color:#ef4444; font-size:12px;">Inference Error: ${escapeHtml(err.message)}</div>`;
-        }
-    } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Test Inference'; }
-    }
-}
-
-async function testIntegrationInference(integrationId, btnEl) {
-    if (btnEl) { btnEl.disabled = true; btnEl.textContent = '...'; }
-    try {
-        const res = await apiFetch('/api/ai/test-inference', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ integration_id: integrationId })
-        });
-        const data = await res.json();
-        const msg = `${data.status || 'UNKNOWN'} (${data.model || 'default'}, ${data.latency_ms || 0} ms): ${data.response || data.message || data.error || ''}`;
-        if (typeof showToast === 'function') {
-            showToast(msg, data.success ? 'success' : 'error');
-        } else {
-            alert(msg);
-        }
-    } catch (err) {
-        if (typeof showToast === 'function') showToast(`Inference test failed: ${err.message}`, 'error');
-    } finally {
-        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Infer'; }
-    }
-}
-
 async function saveModalApiKey() {
     const select = document.getElementById('modalApiKeyProviderSelect');
     const nameInput = document.getElementById('modalApiKeyDisplayName');
     const secretInput = document.getElementById('modalApiKeySecret');
     const baseUrlInput = document.getElementById('modalApiKeyBaseUrl');
     const modelSelect = document.getElementById('modalApiKeyModelSelect');
-    const customModelInput = document.getElementById('modalApiKeyCustomModel');
     const scopeSelect = document.getElementById('modalApiKeyScope');
     const defaultCheck = document.getElementById('modalApiKeyIsDefault');
     const btn = document.getElementById('btnSaveModalKey');
@@ -18761,11 +18297,11 @@ async function saveModalApiKey() {
     const secret = secretInput.value.trim();
     const displayName = (nameInput && nameInput.value.trim()) || '';
     const endpoint_url = baseUrlInput ? baseUrlInput.value.trim() : '';
-    const default_model = (customModelInput && customModelInput.value.trim()) || (modelSelect ? modelSelect.value : null);
+    const default_model = modelSelect ? modelSelect.value : null;
     const scope = scopeSelect ? scopeSelect.value : 'global';
     const is_default = defaultCheck ? defaultCheck.checked : false;
 
-    if (!secret && !_apiKeysState.editingIntegrationId && provider_id !== 'cisa_kev' && provider_id !== 'first_epss' && provider_id !== 'ollama') {
+    if (!secret && provider_id !== 'cisa_kev' && provider_id !== 'first_epss' && provider_id !== 'ollama') {
         alert('Please enter the API key or secret token.');
         secretInput.focus();
         return;
@@ -18778,12 +18314,9 @@ async function saveModalApiKey() {
 
     try {
         const payload = {
-            integration_id: _apiKeysState.editingIntegrationId || null,
             provider_id: provider_id,
             display_name: displayName,
-            credentials: provider_id === 'ollama'
-                ? { base_url: endpoint_url || 'http://127.0.0.1:11434' }
-                : (secret ? { api_key: secret } : {}),
+            credentials: { api_key: secret },
             endpoint_url: endpoint_url || null,
             config: {
                 default_model: default_model,

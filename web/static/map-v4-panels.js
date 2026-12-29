@@ -674,35 +674,19 @@
         if (geoOut) geoOut.textContent = "GPS reading cleared.";
         NS.clearLocation();
       };
-      var applySharingPolicyState = function (btnId, inputId, pol) {
-        var btn = el(root, btnId);
-        var inp = el(root, inputId);
-        var enabled = Boolean(pol && pol.sharing_enabled);
-        if (btn) {
-          btn.disabled = !enabled;
-          btn.title = enabled ? "Create expiring voluntary sharing session" : "Disabled by administrator policy (LOCATION_SHARING_ENABLED=false)";
-        }
-        if (inp) {
-          inp.disabled = !enabled;
-        }
-        return enabled;
-      };
       var loadMobileState = async function () {
         try {
           var st = await api("/api/map/mobile-geo/status");
           var pol = st.policy || {};
-          var sharingEnabled = applySharingPolicyState("#v45ShareCreate", "#v45ShareLabel", pol);
           setHtml(root, "#v45SharePolicy",
-            'Sharing: <b>' + (sharingEnabled ? "ENABLED" : "DISABLED") + "</b> · " +
+            'Sharing: <b>' + (pol.sharing_enabled ? "ENABLED" : "DISABLED") + "</b> · " +
             'Consent required: <b>' + (pol.consent_required ? "YES" : "NO") + "</b> · " +
             'TTL: <b>' + esc(pol.session_ttl_minutes) + " min</b> · " +
             'Background tracking: <b>OFF</b>' +
-            (sharingEnabled ? "" : '<br><span style="color:#f59e0b">Administrator opt-in required: set LOCATION_SHARING_ENABLED=true to create sharing sessions.</span>') +
-            (pol.https_note ? '<br><span style="opacity:.8">' + esc(pol.https_note) + "</span>" : "")
+            '<br><span style="opacity:.8">' + esc(pol.https_note || "") + "</span>"
           );
         } catch (e) {
-          applySharingPolicyState("#v45ShareCreate", "#v45ShareLabel", null);
-          setHtml(root, "#v45SharePolicy", '<div class="v4-note">Sharing policy unavailable. Session creation disabled until status recovers.</div>');
+          setHtml(root, "#v45SharePolicy", '<div class="v4-note">Status unavailable.</div>');
         }
         try {
           var devs = await api("/api/map/mobile-geo/devices");
@@ -761,24 +745,13 @@
       if (refBtn) refBtn.onclick = loadMobileState;
       var shBtn = el(root, "#v45ShareCreate");
       if (shBtn) shBtn.onclick = async function () {
-        if (shBtn.disabled) {
-          NS.toast("Voluntary location sharing is disabled by administrator policy.");
-          return;
-        }
         var label = (el(root, "#v45ShareLabel").value || "").trim() || "Voluntary share";
         try {
           await api("/api/map/mobile-geo/sessions", { body: { label: label } });
           el(root, "#v45ShareLabel").value = "";
           NS.toast("Expiring sharing session created.");
           loadMobileState();
-        } catch (err) {
-          var msg = String((err && err.message) || "");
-          if (msg.indexOf("SHARING_DISABLED") !== -1 || msg.indexOf("503") !== -1) {
-            NS.toast("Voluntary location sharing is disabled. Administrator must enable LOCATION_SHARING_ENABLED=true.");
-          } else {
-            NS.toast(msg || "Unable to create sharing session.");
-          }
-        }
+        } catch (err) { NS.toast(err.message || "Sharing disabled or failed"); }
       };
       root._loadMobileState = loadMobileState;
     },
@@ -794,12 +767,6 @@
     render: function () {
       return (
         '<h2>Mobile Intelligence</h2>' +
-        '<div class="v6-3d-card-banner" style="padding:8px 10px;margin-bottom:10px">' +
-        '<img src="/static/assets/v6/map/smartphone-sim-3d.webp" alt="3D Smartphone and SIM Hardware" style="width:92px;height:66px">' +
-        '<div style="font-size:11.5px;line-height:1.4;color:var(--v4-text-2,#A8BCD5)">' +
-        '<strong style="color:#F2F6FF;display:block;margin-bottom:2px">Mobile Number &amp; SIM Metadata</strong>' +
-        'Numbering-plan region &amp; carrier analysis. Device GPS remains strictly consent-gated.' +
-        '</div></div>' +
         '<div class="v45-subtabs" role="tablist" aria-label="Mobile intelligence modes">' +
         '<button type="button" class="v45-subtab is-active" role="tab" aria-selected="true" data-mob-sub="number">Number Intelligence</button>' +
         '<button type="button" class="v45-subtab" role="tab" aria-selected="false" data-mob-sub="profile">Authorized Profile</button>' +
@@ -830,26 +797,6 @@
         '<div>• <b>Local</b>: Google libphonenumber (E.164, international/national format, country, number type, region, timezone)</div>' +
         '<div>• <b>Optional APIs</b>: Twilio Lookup, Numverify, AbstractAPI (configure in API Keys)</div>' +
         '</div>' +
-        '</details>' +
-        '<details class="v4-details" style="margin-top:6px">' +
-        '<summary>Send GPS Request (SMS Consent Invitation)</summary>' +
-        '<div class="v4-details-body" style="font-size:11.5px;line-height:1.45">' +
-        '<div class="v4-field"><label for="v45SmsPurpose">Purpose (shown to recipient)</label><input id="v45SmsPurpose" maxlength="200" placeholder="Authorized asset / field verification" /></div>' +
-        '<div class="v4-field"><label for="v45SmsOrg">Organization</label><input id="v45SmsOrg" maxlength="100" value="SNMK Security" /></div>' +
-        '<label style="display:flex;gap:6px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="v45SmsConfirm" /> I confirm explicit authorization to send a 15-minute single-use consent request.</label>' +
-        '<div class="v4-row" style="gap:6px;flex-wrap:wrap">' +
-        '<button type="button" class="v4-btn primary" id="v45SmsSendBtn">Send GPS Request (SMS)</button>' +
-        '<button type="button" class="v4-btn" id="v45QrOnlyBtn">Generate QR Invite</button>' +
-        '</div>' +
-        '<div id="v45SmsOut" style="margin-top:8px" aria-live="polite"></div>' +
-        '</details>' +
-        '<details class="v4-details" style="margin-top:6px">' +
-        '<summary>Authorized OSINT (official numbering-plan sources)</summary>' +
-        '<div class="v4-details-body" style="font-size:11.5px;line-height:1.45">' +
-        '<div class="v4-field" style="margin-bottom:6px"><label>Source attribution</label><div class="v4-note" style="margin:2px 0">Google libphonenumber numbering plan (local, offline) &bull; official country calling codes, region and timezone metadata.</div></div>' +
-        '<div class="v4-row" style="gap:6px;flex-wrap:wrap"><button type="button" class="v4-btn ghost" id="v45OsintRefresh" style="font-size:11px;padding:3px 8px">Refresh metadata</button><span class="v4-badge" id="v45OsintBadge" style="font-size:10px">Local numbering plan</span></div>' +
-        '<div id="v45OsintOut" style="margin-top:6px;font-size:11.5px;color:var(--v4-text-2)"></div>' +
-        '<div class="v4-note" style="margin-top:6px;font-size:11px">Legitimate OSINT sources: official numbering-plan data, published carrier metadata, and user-supplied business records. No private subscriber, address, social-profile or leaked-database lookups.</div>' +
         '</details>' +
         '<details class="v4-details" style="margin-top:6px">' +
         '<summary>Location accuracy &amp; privacy notice</summary>' +
@@ -908,22 +855,12 @@
         try {
           var st = await api("/api/map/mobile-geo/status");
           var pol = st.policy || {};
-          var sharingEnabled = Boolean(pol.sharing_enabled);
-          var sBtn = el(root, "#v45SShareCreate");
-          var sInp = el(root, "#v45SShareLabel");
-          if (sBtn) { sBtn.disabled = !sharingEnabled; sBtn.title = sharingEnabled ? "Request GPS location with consent link" : "Disabled by administrator policy (LOCATION_SHARING_ENABLED=false)"; }
-          if (sInp) sInp.disabled = !sharingEnabled;
           setHtml(root, "#v45SSharePolicy",
-            'Sharing: <b>' + (sharingEnabled ? "ENABLED" : "DISABLED") + "</b> · " +
+            'Sharing: <b>' + (pol.sharing_enabled ? "ENABLED" : "DISABLED") + "</b> · " +
             'Consent required: <b>' + (pol.consent_required ? "YES" : "NO") + "</b> · " +
-            'TTL: <b>' + esc(pol.session_ttl_minutes) + " min</b> · Background tracking: <b>OFF</b>" +
-            (sharingEnabled ? "" : '<br><span style="color:#f59e0b">Administrator opt-in required: set LOCATION_SHARING_ENABLED=true to create sharing links.</span>')
+            'TTL: <b>' + esc(pol.session_ttl_minutes) + " min</b> · Background tracking: <b>OFF</b>"
           );
-        } catch (e) {
-          var sBtn2 = el(root, "#v45SShareCreate");
-          if (sBtn2) { sBtn2.disabled = true; sBtn2.title = "Sharing policy unavailable"; }
-          setHtml(root, "#v45SSharePolicy", '<div class="v4-note">Sharing policy unavailable. Session creation disabled until status recovers.</div>');
-        }
+        } catch (e) { setHtml(root, "#v45SSharePolicy", '<div class="v4-note">Status unavailable.</div>'); }
         try {
           var devs = await api("/api/map/mobile-geo/devices");
           var rows = devs.devices || [];
@@ -1248,24 +1185,13 @@
       if (sRef) sRef.onclick = loadShared;
       var sCreate = el(root, "#v45SShareCreate");
       if (sCreate) sCreate.onclick = async function () {
-        if (sCreate.disabled) {
-          NS.toast("Voluntary location sharing is disabled by administrator policy.");
-          return;
-        }
         var label = (el(root, "#v45SShareLabel").value || "").trim() || "Voluntary Shared GPS";
         try {
           await api("/api/map/mobile-geo/sessions", { body: { label: label } });
           el(root, "#v45SShareLabel").value = "";
           NS.toast("Expiring sharing session created.");
           loadShared();
-        } catch (err) {
-          var smsg = String((err && err.message) || "");
-          if (smsg.indexOf("SHARING_DISABLED") !== -1 || smsg.indexOf("503") !== -1) {
-            NS.toast("Voluntary location sharing is disabled. Administrator must enable LOCATION_SHARING_ENABLED=true.");
-          } else {
-            NS.toast(smsg || "Unable to create sharing session.");
-          }
-        }
+        } catch (err) { NS.toast(err.message || "Sharing disabled or failed"); }
       };
 
       var gps = el(root, "#v4Gps");

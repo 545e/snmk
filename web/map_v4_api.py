@@ -33,11 +33,6 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-import secrets
-
-import logging
-from core.error_sanitizer import safe_log_text
-logger = logging.getLogger("snmk.map_v4_api")
 from fastapi import (
     APIRouter,
     Depends,
@@ -50,18 +45,11 @@ from fastapi import (
     Response,
     UploadFile,
 )
-from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.app_security import require_role
 from core.database import DB_PATH, db
 from core.env_loader import get_bool, get_int, get_str
-from core.phone.sms_providers import (
-    get_sms_provider,
-    list_sms_providers,
-    get_idempotency,
-    record_idempotency,
-)
 
 operator = Depends(require_role(["admin", "operator"]))
 admin = Depends(require_role(["admin"]))
@@ -98,9 +86,6 @@ def _connection() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
-
-
-STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 
 
 def _ensure_schema() -> None:
@@ -242,44 +227,7 @@ def _ensure_schema() -> None:
                 """
             )
             conn.commit()
-            _migrate_sharing_sessions(conn)
         _SCHEMA_READY.set()
-
-
-def _migrate_sharing_sessions(conn: sqlite3.Connection) -> None:
-    """Additive, backward-compatible columns for invitation/session tracking.
-
-    Existing rows keep their data; new columns receive NULL defaults. Nothing
-    is renamed, dropped, or replaced.
-    """
-    existing = {row[1] for row in conn.execute("PRAGMA table_info(v45_sharing_sessions)").fetchall()}
-    columns = [
-        ("operator", "TEXT NOT NULL DEFAULT ''"),
-        ("organization", "TEXT NOT NULL DEFAULT ''"),
-        ("case_id", "TEXT NOT NULL DEFAULT ''"),
-        ("purpose", "TEXT NOT NULL DEFAULT ''"),
-        ("permissions", "TEXT NOT NULL DEFAULT '{}'"),
-        ("invitation_type", "TEXT NOT NULL DEFAULT 'direct'"),
-        ("delivery_status", "TEXT NOT NULL DEFAULT ''"),
-        ("delivery_provider", "TEXT NOT NULL DEFAULT ''"),
-        ("delivered_at", "TEXT NOT NULL DEFAULT ''"),
-        ("recipient_opted_out", "INTEGER NOT NULL DEFAULT 0"),
-        ("raw_token_prefix", "TEXT NOT NULL DEFAULT ''"),
-    ]
-    for column, ddl in columns:
-        if column not in existing:
-            try:
-                conn.execute(f"ALTER TABLE v45_sharing_sessions ADD COLUMN {column} {ddl}")
-            except sqlite3.OperationalError:
-                # Column may have been added by a concurrent migration.
-                pass
-    conn.execute(
-        "CREATE INDEX IF NOT EXISTS idx_v45_sessions_operator ON v45_sharing_sessions(operator, created_at)"
-    )
-    conn.execute(
-        "CREATE INDEX IF NOT EXISTS idx_v45_sessions_delivery ON v45_sharing_sessions(delivery_status, created_at)"
-    )
-    conn.commit()
 
 
 def _row(row: sqlite3.Row | None) -> dict[str, Any] | None:
@@ -489,29 +437,17 @@ def capabilities(response: Response) -> dict[str, Any]:
     _no_store(response)
     mt_urls = _maptiler_urls()
     street_ok = bool(get_str("SNMK_STREET_TILES_URL") or mt_urls.get("street") or get_bool("OPENSTREETMAP_ENABLED", True))
-    sat_ok = bool(get_bool("MAP_ENABLE_SATELLITE", True) and (get_str("SNMK_SATELLITE_TILES_URL") or mt_urls.get("satellite") or get_str("MAPBOX_PUBLIC_TOKEN") or get_str("GOOGLE_MAPS_API_KEY")))
+    sat_ok = bool(get_bool("MAP_ENABLE_SATELLITE", True) and (get_str("SNMK_SATELLITE_TILES_URL") or mt_urls.get("satellite")))
     ter_ok = bool(get_bool("MAP_ENABLE_TERRAIN", True) and (get_str("SNMK_TERRAIN_TILES_URL") or mt_urls.get("terrain")))
-    hyb_ok = bool(get_bool("MAP_ENABLE_HYBRID", True) and (get_str("SNMK_SATELLITE_TILES_URL") or mt_urls.get("hybrid") or get_str("GOOGLE_MAPS_API_KEY")))
-    topo_ok = bool(get_bool("OPENTOPOMAP_ENABLED", True))
-    gibs_ok = bool(get_bool("NASA_GIBS_ENABLED", True))
+    hyb_ok = bool(get_bool("MAP_ENABLE_HYBRID", True) and (get_str("SNMK_SATELLITE_TILES_URL") or mt_urls.get("hybrid")))
     layers = {
         "street": street_ok,
         "dark": street_ok,
         "light": street_ok,
         "satellite": sat_ok,
         "terrain": ter_ok,
-        "topographic": topo_ok,
-        "nasa_gibs": gibs_ok,
         "hybrid": hyb_ok,
         "offline": bool(get_str("SNMK_OFFLINE_TILES_DIR")),
-    }
-    engines = {
-        "leaflet": {"configured": True, "label": "Leaflet (Default)"},
-        "maplibre": {"configured": True, "label": "MapLibre GL JS"},
-        "openlayers": {"configured": True, "label": "OpenLayers"},
-        "cesium": {"configured": bool(get_str("CESIUM_ION_TOKEN")), "label": "CesiumJS (3D Earth)"},
-        "google": {"configured": bool(get_str("GOOGLE_MAPS_API_KEY")), "label": "Google Maps JS API"},
-        "arcgis": {"configured": bool(get_str("ARCGIS_API_KEY")), "label": "ArcGIS Maps SDK"},
     }
     providers = [
         _provider("OpenStreetMap streets", street_ok, "Set SNMK_STREET_TILES_URL or OPENSTREETMAP_ENABLED", "map", "osm_streets"),
@@ -542,16 +478,13 @@ def capabilities(response: Response) -> dict[str, Any]:
             "licence_note": "FFmpeg builds carry their own LGPL/GPL terms; SNMK only invokes them as separate processes.",
         },
         "layers": layers,
-        "engines": engines,
         # Browser-facing tile templates. Operators must only put origin-
         # restricted publishable tokens here, never a server-side secret.
         "tile_urls": {
             "street": get_str("SNMK_STREET_TILES_URL") or mt_urls.get("street", ""),
-            "satellite": get_str("SNMK_SATELLITE_TILES_URL") or mt_urls.get("satellite", "") or (f"https://api.mapbox.com/v4/mapbox.satellite/{{z}}/{{x}}/{{y}}@2x.jpg90?access_token={get_str('MAPBOX_PUBLIC_TOKEN')}" if get_str("MAPBOX_PUBLIC_TOKEN") else ""),
+            "satellite": get_str("SNMK_SATELLITE_TILES_URL") or mt_urls.get("satellite", ""),
             "hybrid": mt_urls.get("hybrid", "") or get_str("SNMK_SATELLITE_TILES_URL"),
             "terrain": get_str("SNMK_TERRAIN_TILES_URL") or mt_urls.get("terrain", ""),
-            "topographic": "https://tile.opentopomap.org/{z}/{x}/{y}.png",
-            "nasa_gibs": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/2026-12-24/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg",
         },
         "osm_default": get_bool("OPENSTREETMAP_ENABLED", True),
         "attribution": get_str("SNMK_MAP_ATTRIBUTION", "OpenStreetMap contributors"),
@@ -897,92 +830,6 @@ class PhoneRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     number: str = Field(max_length=40)
     region: str = Field(pattern="^[A-Z]{2}$")
-
-
-class ReverseGeocodeRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    latitude: float = Field(ge=-90.0, le=90.0)
-    longitude: float = Field(ge=-180.0, le=180.0)
-    confirm_external: bool = False
-
-
-@map_router.post("/locations/reverse-geocode")
-async def reverse_geocode_location(body: ReverseGeocodeRequest, response: Response) -> dict[str, Any]:
-    """Reverse-geocode coordinates into an estimated address using MapTiler or configured geocoder."""
-    _no_store(response)
-    mt_key = get_str("MAPTILER_API_KEY")
-    custom_url = get_str("SNMK_GEOCODER_URL")
-    if not mt_key and (not get_bool("SNMK_EXTERNAL_LOOKUPS", False) or not custom_url):
-        return _envelope(
-            "reverse_geocode",
-            {"state": "DISABLED", "reason_code": "NOT_CONFIGURED", "reason": "Configure MAPTILER_API_KEY or SNMK_GEOCODER_URL + SNMK_EXTERNAL_LOOKUPS=true."},
-            source="none",
-            verification="unavailable",
-        )
-    if not body.confirm_external:
-        raise _error("CONSENT_REQUIRED", "Explicit consent is required before sending coordinates to an external reverse geocoder.", 403)
-    try:
-        async with httpx.AsyncClient(base_url="https://api.maptiler.com", timeout=8.0) as client:
-            if mt_key:
-                lon_val = max(-180.0, min(180.0, float(body.longitude)))
-                lat_val = max(-90.0, min(90.0, float(body.latitude)))
-                res = await client.get(
-                    f"/geocoding/{lon_val:.6f},{lat_val:.6f}.json",
-                    params={"key": mt_key, "limit": 1},
-                )
-                res.raise_for_status()
-                feats = res.json().get("features") or []
-                feat = feats[0] if feats else {}
-                ctx = {c.get("id", "").split(".")[0]: c.get("text") for c in (feat.get("context") or []) if isinstance(c, dict)}
-                return _envelope(
-                    "reverse_geocode",
-                    {
-                        "state": "AVAILABLE",
-                        "label": feat.get("place_name") or "Approximate address estimate",
-                        "road": feat.get("text"),
-                        "locality": ctx.get("neighbourhood") or ctx.get("locality"),
-                        "city": ctx.get("place") or ctx.get("municipality"),
-                        "district": ctx.get("subregion"),
-                        "state_region": ctx.get("region"),
-                        "postal_code": ctx.get("postal_code"),
-                        "country": ctx.get("country"),
-                        "note": "Estimated address only; never implies property ownership.",
-                    },
-                    source="MapTiler Geocoding",
-                    verification="address_estimate",
-                )
-            res = await client.get(
-                custom_url.replace("/search", "/reverse") if "/search" in custom_url else custom_url,
-                params={"lat": body.latitude, "lon": body.longitude, "format": "jsonv2"},
-                headers={"User-Agent": "SNMK/5.2 authorized-assessment"},
-            )
-            res.raise_for_status()
-            data = res.json()
-            addr = data.get("address") or {}
-            return _envelope(
-                "reverse_geocode",
-                {
-                    "state": "AVAILABLE",
-                    "label": data.get("display_name") or "Approximate address estimate",
-                    "road": addr.get("road"),
-                    "locality": addr.get("suburb") or addr.get("neighbourhood"),
-                    "city": addr.get("city") or addr.get("town") or addr.get("village"),
-                    "district": addr.get("state_district") or addr.get("county"),
-                    "state_region": addr.get("state"),
-                    "postal_code": addr.get("postcode"),
-                    "country": addr.get("country"),
-                    "note": "Estimated address only; never implies property ownership.",
-                },
-                source="Configured Geocoder",
-                verification="address_estimate",
-            )
-    except Exception:
-        return _envelope(
-            "reverse_geocode",
-            {"state": "FAILED", "reason_code": "PROVIDER_UNAVAILABLE", "reason": "Reverse geocoder did not respond."},
-            source="configured geocoder",
-            verification="unavailable",
-        )
 
 
 @map_router.get("/phone/location-qr")
@@ -2168,30 +2015,6 @@ def register_mobile_device(body: MobileDeviceCreateRequest, request: Request, re
     return {"device": _format_mobile_device(row)}
 
 
-@map_router.post("/mobile-geo/devices/{device_id}/confirm")
-def confirm_mobile_device_enrollment(
-    device_id: str, request: Request, response: Response
-) -> dict[str, Any]:
-    """Device-side confirmation of enrollment (operator checkbox alone does not complete enrollment)."""
-    _write_guard(request)
-    _no_store(response)
-    _ensure_schema()
-    now = _utc()
-    with _connection() as conn:
-        row = conn.execute("SELECT * FROM v45_mobile_devices WHERE device_id = ?", (device_id,)).fetchone()
-        if not row:
-            raise _error("DEVICE_NOT_FOUND", "Enrolled mobile device not found.", 404)
-        if row["revoked"]:
-            raise _error("DEVICE_REVOKED", "This device enrollment was revoked.", 410)
-        conn.execute(
-            "UPDATE v45_mobile_devices SET consent_granted = 1, last_reported_at = COALESCE(last_reported_at, ?) WHERE device_id = ?",
-            (now, device_id),
-        )
-        conn.commit()
-        updated = conn.execute("SELECT * FROM v45_mobile_devices WHERE device_id = ?", (device_id,)).fetchone()
-    return {"device": _format_mobile_device(updated), "confirmed": True, "confirmed_at": now}
-
-
 @map_router.post("/mobile-geo/devices/{device_id}/report")
 def report_mobile_device_location(
     device_id: str, body: MobileDeviceReportRequest, request: Request, response: Response
@@ -2456,463 +2279,6 @@ def submit_sharing_session(session_id: str, body: SharingSubmitRequest, response
             raise _error("ALREADY_SUBMITTED", "Location has already been shared for this single-use link.", 409)
         if body.declined:
             conn.execute("UPDATE v45_sharing_sessions SET revoked = 1 WHERE session_id = ?", (session_id,))
-            conn.commit()
-            return {"session_id": session_id, "declined": True, "note": "Location sharing declined."}
-        if not body.consent or body.latitude is None or body.longitude is None:
-            raise _error("CONSENT_REQUIRED", "Explicit consent and valid coordinates are required.", 403)
-        conn.execute(
-            """
-            UPDATE v45_sharing_sessions
-            SET approved = 1, last_lat = ?, last_lon = ?, last_accuracy_m = ?, last_reported_at = ?
-            WHERE session_id = ?
-            """,
-            (body.latitude, body.longitude, body.accuracy_meters, now, session_id),
-        )
-        conn.commit()
-    return {
-        "session_id": session_id,
-        "shared": True,
-        "latitude": body.latitude,
-        "longitude": body.longitude,
-        "accuracy_meters": body.accuracy_meters,
-        "reported_at": now,
-    }
-
-
-# ---------------------------------------------------------------------------
-# SNMK V5.1 — Consent-based mobile location sharing (invitations)
-# ---------------------------------------------------------------------------
-# A dedicated, public consent router. It carries NO operator authentication
-# dependency: the consent page is opened by a recipient who holds an
-# unguessable single-use token. Authentication for invitation *creation*
-# remains on the authenticated /api/map/mobile-geo/* endpoints above.
-
-consent_router = APIRouter(tags=["Consent-based location sharing"])
-
-
-def _consent_base_url(request: Request) -> str:
-    configured = get_str("SNMK_PUBLIC_CONSENT_BASE_URL")
-    if configured:
-        return configured.rstrip("/")
-    return str(request.base_url).rstrip("/")
-
-
-def _make_token() -> str:
-    """256-bit (32 byte) high-entropy single-use invitation token."""
-    return secrets.token_hex(32)
-
-
-def _format_session_row(row: sqlite3.Row) -> dict[str, Any]:
-    item = dict(row)
-    item["consent_required"] = bool(item.get("consent_required"))
-    item["approved"] = bool(item.get("approved"))
-    item["revoked"] = bool(item.get("revoked"))
-    item["recipient_opted_out"] = bool(item.get("recipient_opted_out"))
-    item["active"] = (not item["revoked"]) and (str(item["expires_at"]) > _utc()) and not item["approved"]
-    try:
-        item["permissions"] = json.loads(item.get("permissions") or "{}")
-    except (ValueError, TypeError):
-        item["permissions"] = {}
-    item["freshness"] = _freshness_label(item.get("last_reported_at"))
-    return item
-
-
-def _require_write_guard(request: Request) -> None:
-    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
-        if request.headers.get("x-snmk-consent") != "1" and request.headers.get("x-snmk-map") != "1":
-            raise HTTPException(403, "Use the SNMK consent page")
-
-
-class InvitationCreateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    label: str = Field(default="Location request", min_length=1, max_length=120)
-    purpose: str = Field(default="Location sharing", min_length=1, max_length=500)
-    case_id: str = Field(default="", max_length=80)
-    organization: str = Field(default="", max_length=120)
-    invitation_type: Literal["sms", "qr", "direct"] = "direct"
-    ttl_minutes: int | None = Field(default=None, ge=1, le=1440)
-
-
-class SmsSendRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    number: str = Field(min_length=3, max_length=40)
-    region: str | None = Field(default=None, max_length=2)
-    purpose: str = Field(min_length=1, max_length=500)
-    case_id: str = Field(default="", max_length=80)
-    organization: str = Field(default="", max_length=120)
-    provider: str | None = Field(default=None, max_length=50)
-    label: str = Field(default="Location request", min_length=1, max_length=120)
-
-
-@map_router.post("/mobile-geo/invite")
-def create_invitation(
-    body: InvitationCreateRequest, request: Request, response: Response
-) -> dict[str, Any]:
-    """Create a single-use consent invitation bound to operator/purpose/case.
-
-    Returns the raw token to the operator (for SMS/QR delivery) and stores
-    only its SHA-256 digest server-side. The raw token is never logged.
-    """
-    _write_guard(request)
-    _no_store(response)
-    _ensure_schema()
-    now = _utc()
-    from datetime import timedelta
-
-    ttl = min(body.ttl_minutes or 15, 1440)
-    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=ttl)).isoformat(timespec="seconds")
-    session_id = f"invite_{uuid.uuid4().hex[:12]}"
-    raw_token = _make_token()
-    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
-    token_prefix = raw_token[:8]
-    permissions = {"location": "one_time", "accuracy": "device_reported"}
-    with _connection() as conn:
-        conn.execute(
-            """
-            INSERT INTO v45_sharing_sessions (
-                session_id, token_hash, label, consent_required, approved, revoked,
-                expires_at, created_at, operator, organization, case_id, purpose,
-                permissions, invitation_type, raw_token_prefix
-            ) VALUES (?, ?, ?, 1, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                session_id, token_hash, body.label.strip(), expires_at, now,
-                getattr(request.state, "identity", "operator") or "operator",
-                body.organization.strip(), body.case_id.strip(), body.purpose.strip(),
-                json.dumps(permissions), body.invitation_type, token_prefix,
-            ),
-        )
-        conn.commit()
-    return {
-        "session_id": session_id,
-        "token": raw_token,
-        "token_prefix": token_prefix,
-        "expires_at": expires_at,
-        "ttl_minutes": ttl,
-        "consent_url": f"{_consent_base_url(request)}/consent/invite/{session_id}?token={raw_token}",
-        "note": "The raw token is shown once. Store only its digest server-side; never log it.",
-    }
-
-
-@map_router.post("/mobile-geo/sms/send")
-async def send_sms_invitation(
-    body: SmsSendRequest, request: Request, response: Response
-) -> dict[str, Any]:
-    """Validate a number, create an invitation and (optionally) send it by SMS.
-
-    Real delivery is disabled by default (SNMK_SMS_DRY_RUN=true). Set
-    SNMK_SMS_DRY_RUN=false and configure an SMS provider in production.
-    Never retries an SMS submission blindly; idempotency keys prevent duplicate
-    charges.
-    """
-    _write_guard(request)
-    _no_store(response)
-    _ensure_schema()
-
-    # 1. Validate the number locally before anything else.
-    from core.phone.validation import validate_number, mask_number
-
-    validation = validate_number(body.number, body.region)
-    if not validation["valid"]:
-        raise _error("INVALID_NUMBER", validation["error"] or "The number could not be validated.", 422)
-    e164 = validation["e164"]
-    masked = mask_number(e164)
-
-    # 2. Determine the SMS provider.
-    provider_id = body.provider
-    dry_run = get_bool("SNMK_SMS_DRY_RUN", True)
-    provider = None
-    if provider_id:
-        provider = get_sms_provider(provider_id)
-        if not provider:
-            raise _error("UNKNOWN_PROVIDER", f"SMS provider '{provider_id}' is not registered.", 404)
-    else:
-        configured = [p for p in list_sms_providers() if p["configured"]]
-        provider = get_sms_provider(configured[0]["id"]) if configured else None
-
-    if not provider or not provider.is_configured():
-        dry_run = True  # Cannot send without a configured provider.
-
-    # 3. Create the invitation (single source of truth for the token).
-    invite = create_invitation(
-        InvitationCreateRequest(
-            label=body.label,
-            purpose=body.purpose,
-            case_id=body.case_id,
-            organization=body.organization,
-            invitation_type="sms",
-        ),
-        request,
-        response,
-    )
-    session_id = invite["session_id"]
-    raw_token = invite["token"]
-    consent_url = invite["consent_url"]
-
-    # Idempotency: key the invitation by recipient + purpose so the same
-    # request is never submitted twice (no duplicate SMS charges). Check before
-    # any provider call so a retry cannot be charged twice.
-    idem_key = hashlib.sha256(
-        f"{e164}|{body.purpose}|{body.organization or ''}".encode("utf-8")
-    ).hexdigest()
-    idem = get_idempotency(idem_key)
-    if idem:
-        return {
-            "session_id": idem["session_id"],
-            "masked_number": masked,
-            "e164": e164,
-            "delivery_status": "duplicate_prevented",
-            "delivery_provider": idem["provider"],
-            "message_id": idem["message_id"],
-            "consent_url": f"{_consent_base_url(request)}/consent/invite/{idem['session_id']}?token={idem.get('token') or ''}",
-            "expires_at": idem.get("expires_at", ""),
-            "ttl_minutes": invite["ttl_minutes"],
-            "dry_run": dry_run,
-            "note": "This invitation was already sent; no duplicate SMS was submitted.",
-        }
-
-    # 4. Build the SMS body (transparent, never disguised).
-    sender_org = body.organization or "SNMK"
-    purpose_preview = body.purpose
-    sms_body = (
-        f"SNMK location request from {sender_org}. "
-        f"Purpose: {purpose_preview}. "
-        f"Review and choose whether to share your current location: {consent_url}. "
-        f"Expires in {invite['ttl_minutes']} minutes. You can decline."
-    )
-
-    delivery_status = "not_sent"
-    delivery_provider = ""
-    message_id = None
-    error_category = None
-    error_message = None
-
-    if dry_run:
-        delivery_status = "simulated"
-        delivery_provider = provider.id if provider else "none"
-        message_id = f"sim_{uuid.uuid4().hex[:12]}"
-    elif provider:
-        try:
-            result = await provider.send(e164, sms_body, session_id)
-            delivery_status = result.status.lower()
-            delivery_provider = provider.id
-            message_id = result.message_id
-            error_category = result.error_category
-            error_message = result.error_message
-        except Exception as exc:  # pragma: no cover - defensive
-            logger.warning("SMS send failed for %s: %s", masked, safe_log_text(exc))
-            delivery_status = "failed"
-            delivery_provider = provider.id
-            error_category = "adapter_error"
-            error_message = "SMS provider adapter raised."
-    else:
-        delivery_status = "no_provider"
-
-    now = _utc()
-    if delivery_status in ("sent", "accepted", "pending", "simulated"):
-        record_idempotency(idem_key, session_id, raw_token,
-                           delivery_provider or (provider.id if provider else "simulated"),
-                           message_id, delivery_status, masked, invite["expires_at"])
-        with _connection() as conn:
-            conn.execute(
-                "UPDATE v45_sharing_sessions SET delivery_status = ?, delivery_provider = ?, delivered_at = ? "
-                "WHERE session_id = ?",
-                (delivery_status, delivery_provider or (provider.id if provider else "simulated"), now, session_id),
-            )
-            conn.commit()
-
-    return {
-        "session_id": session_id,
-        "masked_number": masked,
-        "e164": e164,
-        "delivery_status": delivery_status,
-        "delivery_provider": delivery_provider,
-        "message_id": message_id,
-        "error_category": error_category,
-        "error_message": error_message,
-        "sms_preview": sms_body if dry_run else None,
-        "consent_url": consent_url,
-        "expires_at": invite["expires_at"],
-        "ttl_minutes": invite["ttl_minutes"],
-        "dry_run": dry_run,
-        "note": "SMS delivery is never interpreted as consent. The recipient must explicitly approve on the consent page.",
-    }
-
-
-@map_router.get("/mobile-geo/invite/{session_id}/qr")
-def get_invitation_qr_png(session_id: str, token: str = Query(..., min_length=16, max_length=128)) -> Response:
-    """Generate a local PNG QR code encoding ONLY the single-use HTTPS consent URL."""
-    _ensure_schema()
-    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    with _connection() as conn:
-        row = conn.execute("SELECT session_id, token_hash, revoked, expires_at FROM v45_sharing_sessions WHERE session_id = ?", (session_id,)).fetchone()
-    if not row:
-        raise _error("SESSION_NOT_FOUND", "Invitation not found.", 404)
-    if row["token_hash"] != token_hash:
-        raise _error("INVALID_TOKEN", "Invalid invitation token.", 403)
-    if row["revoked"] or str(row["expires_at"]) <= _utc():
-        raise _error("SESSION_EXPIRED", "Invitation is revoked or expired.", 410)
-    base = get_str("SNMK_PUBLIC_CONSENT_BASE_URL") or "http://127.0.0.1:8000"
-    consent_url = f"{base.rstrip('/')}/consent/invite/{session_id}?token={token}"
-    import qrcode
-    try:
-        img = qrcode.make(consent_url)
-        buf = io.BytesIO()
-        img.save(buf, format="PNG")
-        png_bytes = buf.getvalue()
-    except ImportError:
-        import pyvips
-        import qrcode.image.svg
-        qr = qrcode.QRCode(box_size=6, border=4)
-        qr.add_data(consent_url)
-        qr.make(fit=True)
-        svg_buf = io.BytesIO()
-        qr.make_image(image_factory=qrcode.image.svg.SvgPathImage).save(svg_buf)
-        png_bytes = pyvips.Image.svgload_buffer(svg_buf.getvalue()).write_to_buffer(".png")
-    return Response(
-        content=png_bytes,
-        media_type="image/png",
-        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
-    )
-
-
-@map_router.get("/mobile-geo/invite/{session_id}")
-def get_invitation_status(session_id: str, response: Response) -> dict[str, Any]:
-    """Non-sensitive invitation status for the authenticated operator dashboard."""
-    _no_store(response)
-    _ensure_schema()
-    now = _utc()
-    with _connection() as conn:
-        row = conn.execute("SELECT * FROM v45_sharing_sessions WHERE session_id = ?", (session_id,)).fetchone()
-    if not row:
-        raise _error("SESSION_NOT_FOUND", "Invitation not found.", 404)
-    item = _format_session_row(row)
-    return {
-        "session_id": item["session_id"],
-        "label": item["label"],
-        "status": "approved" if item["approved"] else ("revoked" if item["revoked"] else ("expired" if str(item["expires_at"]) <= now else "pending")),
-        "active": item["active"],
-        "expires_at": item["expires_at"],
-        "invitation_type": item["invitation_type"],
-        "delivery_status": item["delivery_status"],
-        "delivery_provider": item["delivery_provider"],
-        "purpose": item["purpose"],
-        "location_shared": item["approved"] and item["last_lat"] is not None,
-        "recipient_opted_out": item["recipient_opted_out"],
-        "timestamp": now,
-    }
-
-
-# --- Public consent page -----------------------------------------------------
-
-@consent_router.get("/consent/invite/{session_id}/info")
-def consent_invite_info(session_id: str, response: Response) -> dict[str, Any]:
-    """Non-sensitive invitation details for display on the consent page.
-
-    Returns only fields the recipient needs to make a decision: requester,
-    organisation, purpose and expiry. No coordinates, token or credentials.
-    Fetching this is read-only and never consumes the invitation.
-    """
-    _no_store(response)
-    _ensure_schema()
-    now = _utc()
-    with _connection() as conn:
-        row = conn.execute("SELECT * FROM v45_sharing_sessions WHERE session_id = ?", (session_id,)).fetchone()
-    if not row:
-        raise _error("SESSION_NOT_FOUND", "Invitation not found.", 404)
-    if row["revoked"]:
-        return {"session_id": session_id, "status": "revoked", "note": "This invitation was revoked."}
-    if str(row["expires_at"]) <= now:
-        return {"session_id": session_id, "status": "expired", "note": "This invitation has expired."}
-    if row["approved"]:
-        return {"session_id": session_id, "status": "already_shared", "note": "Location has already been shared."}
-    return {
-        "session_id": session_id,
-        "status": "pending",
-        "label": row["label"],
-        "organization": row["organization"] or "Authorized organization",
-        "operator": row["operator"] or "Authorized operator",
-        "purpose": row["purpose"] or "Location sharing",
-        "expires_at": row["expires_at"],
-        "invitation_type": row["invitation_type"],
-    }
-
-
-@consent_router.get("/consent/invite/{session_id}", response_class=HTMLResponse)
-def consent_page(session_id: str, request: Request) -> HTMLResponse:
-    """Lightweight mobile-responsive consent page.
-
-    Public by design: anyone with the link can open it, but nothing happens
-    until the recipient explicitly clicks "Share My Current Location". The
-    page never collects GPS on load and never submits on behalf of scanners.
-    """
-    _ensure_schema()
-    html_path = os.path.join(STATIC_DIR, "consent-invite.html")
-    html = ""
-    if os.path.isfile(html_path):
-        with open(html_path, "r", encoding="utf-8") as fh:
-            html = fh.read()
-    else:
-        html = "<html><body><p>Consent page template missing. Contact your administrator.</p></body></html>"
-    # Inject the session id so the page can address the right invitation.
-    import html as _html
-    safe_session_id = _html.escape(re.sub(r"[^A-Za-z0-9_-]", "", session_id)[:128], quote=True)
-    raw_token = (request.query_params.get("token") or "").strip()
-    safe_token = _html.escape(re.sub(r"[^A-Za-z0-9_.-]", "", raw_token)[:128], quote=True)
-    safe_base_url = _html.escape(_consent_base_url(request), quote=True)
-    script = (
-        "<script>window.__SNMK_CONSENT__ = {"
-        f"sessionId: {json.dumps(safe_session_id)}, "
-        f"token: {json.dumps(safe_token)}, "
-        f"baseUrl: {json.dumps(safe_base_url)}"
-        "};</script>"
-    )
-    if "</head>" in html:
-        html = html.replace("</head>", script + "</head>", 1)
-    elif "<script>" in html:
-        html = html.replace("<script>", script + "<script>", 1)
-    else:
-        html = script + html
-    return HTMLResponse(
-        content=html,
-        headers={
-            "Cache-Control": "no-store, no-cache, must-revalidate",
-            "Referrer-Policy": "no-referrer",
-            "Permissions-Policy": "geolocation=(self), camera=(), microphone=()",
-            "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none';",
-        },
-    )
-
-
-@consent_router.post("/consent/invite/{session_id}/submit")
-def consent_submit(session_id: str, body: SharingSubmitRequest, request: Request, response: Response) -> dict[str, Any]:
-    """Single-use consent location submission from the public consent page.
-
-    Protected by the unguessable token (digest compared server-side), not by
-    operator authentication. Explicit recipient interaction is required.
-    """
-    _require_write_guard(request)
-    _no_store(response)
-    _ensure_schema()
-    now = _utc()
-    token_hash = hashlib.sha256(body.token.encode("utf-8")).hexdigest()
-    with _connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM v45_sharing_sessions WHERE session_id = ?",
-            (session_id,),
-        ).fetchone()
-        if not row:
-            raise _error("SESSION_NOT_FOUND", "Sharing session not found.", 404)
-        if row["token_hash"] != token_hash:
-            raise _error("INVALID_TOKEN", "Invalid sharing token.", 403)
-        if row["revoked"]:
-            raise _error("SESSION_REVOKED", "This sharing session was revoked.", 410)
-        if str(row["expires_at"]) <= now:
-            raise _error("SESSION_EXPIRED", "This sharing session has expired.", 410)
-        if row["approved"]:
-            raise _error("ALREADY_SUBMITTED", "Location has already been shared for this single-use link.", 409)
-        if body.declined:
-            conn.execute("UPDATE v45_sharing_sessions SET revoked = 1, recipient_opted_out = 1 WHERE session_id = ?", (session_id,))
             conn.commit()
             return {"session_id": session_id, "declined": True, "note": "Location sharing declined."}
         if not body.consent or body.latitude is None or body.longitude is None:

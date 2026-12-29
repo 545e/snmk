@@ -503,12 +503,7 @@ class IntegrationRegistry:
         creds = self._get_decrypted_credentials(integration_id)
         endpoint = integ.get("endpoint_url")
 
-        if integ["provider_id"] == "ollama":
-            configured_model = (integ.get("config") or {}).get("default_model")
-            raw_res = await adapter.test_connection(creds, endpoint_url=endpoint, configured_model=configured_model)
-        else:
-            raw_res = await adapter.test_connection(creds, endpoint_url=endpoint)
-        res = normalize_health_result(raw_res)
+        res = normalize_health_result(await adapter.test_connection(creds, endpoint_url=endpoint))
         now = _utc_now()
         new_status = res.get("status", "CONNECTED" if res.get("success") else "FAILED")
         last_error = "" if res.get("success") else res.get("message", "Test failed")

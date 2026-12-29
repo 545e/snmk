@@ -71,33 +71,18 @@ class SWALLMClient:
             from core.integrations.registry import integration_registry
             if self.provider != "auto":
                 creds = integration_registry.get_active_credential(self.provider)
-                if self.provider == "ollama":
-                    default_ai = integration_registry.get_default_ai_provider()
-                    if default_ai and default_ai.get("provider_id") == "ollama":
-                        self.model = self.model or default_ai.get("model")
-                        self.base_url = self.base_url or default_ai.get("endpoint_url")
-                    if not self.base_url and creds and creds.get("base_url"):
-                        self.base_url = creds.get("base_url")
-                    self.credential_source = "local_ollama"
-                    return
                 if creds and _is_valid_api_key(creds.get("api_key")):
                     self.api_key = creds.get("api_key")
                     self.credential_source = "database_vault"
                     if not self.base_url and creds.get("base_url"):
                         self.base_url = creds.get("base_url")
-                return
+                    return
 
             default_ai = integration_registry.get_default_ai_provider()
             if default_ai:
-                prov_id = str(default_ai.get("provider_id") or "").lower()
                 creds = default_ai.get("credentials") or {}
                 key = creds.get("api_key")
-                if prov_id == "ollama":
-                    self.provider = "ollama"
-                    self.model = self.model or default_ai.get("model")
-                    self.base_url = self.base_url or default_ai.get("endpoint_url") or creds.get("base_url") or "http://127.0.0.1:11434"
-                    self.credential_source = "local_ollama"
-                elif key and _is_valid_api_key(key):
+                if key and _is_valid_api_key(key):
                     self.api_key = key
                     self.provider = default_ai.get("provider_id", "auto")
                     self.model = self.model or default_ai.get("model")
@@ -108,7 +93,7 @@ class SWALLMClient:
 
     def _detect_provider(self):
         if self.provider == "auto":
-            if self.base_url and ("ollama" in self.base_url.lower() or ":11434" in self.base_url or ":11435" in self.base_url):
+            if self.base_url and ("ollama" in self.base_url.lower() or ":11434" in self.base_url):
                 self.provider = "ollama"
             elif self.api_key and (os.getenv("OPENROUTER_API_KEY") or (self.model and "openrouter" in str(self.model))):
                 self.provider = "openrouter"
@@ -130,7 +115,6 @@ class SWALLMClient:
             "provider": self.provider,
             "model": self.model or ("heuristic-engine-v2.3" if self.provider == "heuristic" else "default"),
             "has_api_key": bool(self.api_key),
-            "requires_api_key": self.provider != "ollama",
             "mode": "llm_assisted" if self.provider != "heuristic" and has_runtime else "heuristic_fallback",
             "credential_source": self.credential_source if self.provider != "ollama" else "local_ollama",
             "base_url": self.base_url
@@ -271,7 +255,7 @@ Return ONLY valid JSON with:
         return response
 
     async def _call_llm(self, prompt: str, history: list[dict[str, str]] | None = None, system_instruction: str | None = None) -> str:
-        if self.provider == "heuristic" or (self.provider != "ollama" and not self.api_key):
+        if self.provider == "heuristic" or not self.api_key:
             if system_instruction and "--- VERIFIED REPOSITORY SECURITY CONTEXT ---" in system_instruction:
                 extracted = system_instruction.split("--- VERIFIED REPOSITORY SECURITY CONTEXT ---")[1].split("--- END REPOSITORY CONTEXT ---")[0].strip()
                 return (
@@ -359,32 +343,15 @@ Return ONLY valid JSON with:
                 headers["X-Title"] = "SWA AI"
                 model = self.model or "minimax/minimax-m3.1-flash:free"
             elif self.provider == "ollama":
-                raw_base = (self.base_url or "http://127.0.0.1:11434").strip().rstrip("/")
-                try:
-                    from core.integrations.endpoint_policy import EndpointPolicyError, validate_integration_endpoint
-                    safe_base = validate_integration_endpoint(
-                        raw_base,
-                        provider_id="ollama",
-                        allow_private_addresses=True,
-                    )
-                except EndpointPolicyError as e:
-                    logger.warning("Blocked invalid Ollama endpoint: %s", safe_log_text(e))
-                    return "SWA AI Security Notice: Local Ollama endpoint blocked by policy. Heuristic fallback active."
-                base_url = safe_base if safe_base.endswith("/v1") else f"{safe_base}/v1"
-                model = self.model or "ministral-3:3b"
+                base_url = "http://127.0.0.1:11434/v1"
+                model = self.model or "llama3.2"
             else:
                 headers["Authorization"] = f"Bearer {self.api_key}"
 
-            if self.base_url and self.provider != "ollama":
+            if self.base_url:
                 parsed_url = urlparse(self.base_url)
                 if parsed_url.scheme in ("http", "https") and parsed_url.netloc:
                     base_url = f"{parsed_url.scheme}://{parsed_url.netloc}{parsed_url.path.rstrip('/')}"
-
-            raw_timeout = os.getenv("SNMK_OLLAMA_TIMEOUT_SECONDS", "90") if self.provider == "ollama" else "30"
-            try:
-                req_timeout = max(5.0, min(float(raw_timeout), 300.0))
-            except (TypeError, ValueError):
-                req_timeout = 90.0 if self.provider == "ollama" else 30.0
 
             payload = {
                 "model": model,
@@ -392,64 +359,17 @@ Return ONLY valid JSON with:
                 "temperature": 0.2
             }
             try:
-                async with httpx.AsyncClient(base_url=base_url, timeout=req_timeout) as client:
+                async with httpx.AsyncClient(base_url=base_url, timeout=30.0) as client:
                     resp = await client.post("/chat/completions", headers=headers, json=payload)
                     resp.raise_for_status()
                     data = resp.json()
                     return data["choices"][0]["message"]["content"]
-            except httpx.TimeoutException as e:
-                logger.warning("LLM upstream call timed out: %s", safe_log_text(e))
-                return (
-                    "SWA AI Security Notice: LLM inference timed out. Heuristic fallback active."
-                )
             except Exception as e:
                 logger.warning("LLM upstream call failed: %s", safe_log_text(e))
                 return (
                     "SWA AI Heuristic Analysis:\n"
                     "Deterministic security reasoning active. Findings evaluated against OWASP Top 10 standards."
                 )
-
-    async def generate_with_status(
-        self,
-        prompt: str,
-        history: list[dict[str, str]] | None = None,
-        system_instruction: str | None = None,
-    ) -> dict[str, Any]:
-        """Execute LLM generation and return structured, truthful status."""
-        import time as _time
-        if self.provider == "heuristic" or (self.provider != "ollama" and not self.api_key):
-            return {
-                "success": False,
-                "status": "HEURISTIC_FALLBACK",
-                "provider": "heuristic",
-                "model": "heuristic-engine-v2.3",
-                "reply": "",
-                "latency_ms": 0,
-                "error": "No active LLM provider configured.",
-            }
-        start = _time.perf_counter()
-        reply = await self._call_llm(prompt, history=history, system_instruction=system_instruction)
-        latency = int((_time.perf_counter() - start) * 1000)
-        if not reply or reply.startswith("SWA AI Security Notice") or reply.startswith("SWA AI Heuristic Analysis") or reply.startswith("SNMK AI Autonomous"):
-            status = "TIMEOUT" if reply and "timed out" in reply.lower() else ("HEURISTIC_FALLBACK" if reply and reply.startswith("SNMK AI Autonomous") else "UNAVAILABLE")
-            return {
-                "success": False,
-                "status": status,
-                "provider": self.provider,
-                "model": self.model or "default",
-                "reply": "",
-                "latency_ms": latency,
-                "error": reply or "Empty response from provider.",
-            }
-        return {
-            "success": True,
-            "status": "INFERENCE_VERIFIED",
-            "provider": self.provider,
-            "model": self.model or "default",
-            "reply": reply,
-            "latency_ms": latency,
-            "error": None,
-        }
 
     def _heuristic_poc_analysis(self, finding_title: str, endpoint: str, request_data: str, response_data: str) -> dict[str, Any]:
         """Autonomous deterministic heuristic classification and CVSS scoring.
