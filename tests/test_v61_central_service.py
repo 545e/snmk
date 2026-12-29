@@ -42,10 +42,7 @@ def _run(coro):
 
 
 def _drop_integration(integration_id: str) -> None:
-    try:
-        integration_registry.delete_integration(integration_id)
-    except Exception:
-        pass
+    integration_registry.delete_integration(integration_id)
 
 
 # ---------------------------------------------------------------------------
@@ -300,7 +297,7 @@ def test_migration_conflict_profiles_preserved():
         assert canonical in conflict_canons, f"expected conflict for {canonical}, got {plan.conflicts}"
 
         # Apply must preserve both profiles (no data loss, no silent delete).
-        result = integration_registry.apply_migration(dry_run=False)
+        integration_registry.apply_migration(dry_run=False)
         assert integration_registry.get_integration(saved_alias["id"]) is not None
         assert integration_registry.get_integration(saved_canon["id"]) is not None
     finally:
@@ -310,7 +307,6 @@ def test_migration_conflict_profiles_preserved():
 
 def test_migration_canonicalizes_non_conflicting_alias():
     """A non-conflicting legacy alias is canonicalized on apply."""
-    alias = "have_i_been_pwned"  # maps to hibp; hibp keyless row may exist but provider_id stored is canonical already
     # Use an alias that has no existing row: google_gemini -> gemini
     alias = "google_gemini"
     saved = integration_registry.save_integration(
@@ -320,7 +316,7 @@ def test_migration_canonicalizes_non_conflicting_alias():
     try:
         result = integration_registry.apply_migration(dry_run=False)
         # Canonicalized entries are recorded (may be empty if already canonical).
-        canonical_ids = {e["to"] for e in result.canonicalized}
+        assert all(entry["to"] for entry in result.canonicalized)
         # The stored row should now use the canonical provider id.
         row = integration_registry.get_integration(saved["id"])
         assert row is not None
