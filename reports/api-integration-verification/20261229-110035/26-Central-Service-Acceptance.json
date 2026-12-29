@@ -20,7 +20,7 @@
       "status": "PASSED",
       "type": "fixture",
       "evidence": "Saved groq credential; get_active_credential returns same id/key; serialized integration and summary contain no plaintext (DUMMY_KEY absent); masked value starts with 'gsk'",
-      "modules_verified": ["API Keys", "AI Models", "Copilot (via get_active_credential)"],
+      "modules_verified": ["API Keys", "AI Models", "Copilot (via get_active_credential)"]
     },
     {
       "id": "A2",
@@ -30,7 +30,7 @@
       "status": "PASSED",
       "type": "fixture",
       "evidence": "Workspace-scoped profile visible to ws-alpha, absent from ws-beta list; no serialized view contains DUMMY_KEY; internal get_active_credential resolves by provider",
-      "roles_verified": ["admin", "operator"],
+      "roles_verified": ["admin", "operator"]
     },
     {
       "id": "A3",
@@ -39,7 +39,7 @@
       "test_id": "test_a3_rotate_preserves_working_profile",
       "status": "PASSED",
       "type": "fixture",
-      "evidence": "config_version bumped v1->v2 on successful rotation; empty rotation preserved previous secret; unknown integration rotation raised ValueError and profile intact",
+      "evidence": "config_version bumped v1->v2 on successful rotation; empty rotation preserved previous secret; unknown integration rotation raised ValueError and profile intact"
     },
     {
       "id": "A4",
@@ -48,7 +48,7 @@
       "test_id": "test_a4_disable_revoke_remove_block_new_use",
       "status": "PASSED",
       "type": "fixture",
-      "evidence": "toggle off -> get_active_credential None; toggle on -> same key restored (no substitution); delete -> profile and credentials purged",
+      "evidence": "toggle off -> get_active_credential None; toggle on -> same key restored (no substitution); delete -> profile and credentials purged"
     },
     {
       "id": "A5",
@@ -58,7 +58,7 @@
       "status": "PASSED",
       "type": "fixture",
       "evidence": "Fresh IntegrationRegistry over same DB returns same id, config_version, profile_id; credential persists; DUMMY_KEY absent from detail, summary, and provider listings",
-      "note": "Simulated restart = new registry instance over the same test database",
+      "note": "Simulated restart = new registry instance over the same test database"
     },
     {
       "id": "A6",
@@ -67,8 +67,8 @@
       "test_id": "test_a6_model_listing_does_not_grant_inference",
       "status": "PASSED",
       "type": "fixture",
-      "evidence": "list_models returns catalog without creds; discover_groq_models without credential upserts 0 cards; env-only Groq key without GROQ_EXTERNAL_DATA_ENABLED returns 'not permitted'; auto mode never routes to Groq",
-    },
+      "evidence": "list_models returns catalog without creds; discover_groq_models without credential upserts 0 cards; env-only Groq key without GROQ_EXTERNAL_DATA_ENABLED returns 'not permitted'; auto mode never routes to Groq"
+    }
   ],
   "supporting_tests": [
     {
@@ -76,43 +76,43 @@
       "title": "Migration dry run does not mutate schema or data",
       "test_id": "test_migration_dry_run_does_not_mutate",
       "status": "PASSED",
-      "type": "fixture",
+      "type": "fixture"
     },
     {
       "id": "M2",
       "title": "Migration applies idempotently (zero duplicates on second run)",
       "test_id": "test_migration_applies_idempotently",
       "status": "PASSED",
-      "type": "fixture",
+      "type": "fixture"
     },
     {
       "id": "M3",
       "title": "Migration preserves conflicting legacy-alias profiles",
       "test_id": "test_migration_conflict_profiles_preserved",
       "status": "PASSED",
-      "type": "fixture",
+      "type": "fixture"
     },
     {
       "id": "M4",
       "title": "Migration canonicalizes non-conflicting legacy aliases",
       "test_id": "test_migration_canonicalizes_non_conflicting_alias",
       "status": "PASSED",
-      "type": "fixture",
+      "type": "fixture"
     },
     {
       "id": "CB1",
       "title": "Circuit breaker opens after failures and recovers on success",
       "test_id": "test_circuit_breaker_opens_and_recovers",
       "status": "PASSED",
-      "type": "fixture",
+      "type": "fixture"
     },
     {
       "id": "MD1",
       "title": "Provider metadata capability/used_by coverage for every registered adapter",
       "test_id": "test_provider_metadata_covers_registered_adapters",
       "status": "PASSED",
-      "type": "fixture",
-    },
+      "type": "fixture"
+    }
   ],
   "registry_state": {
     "total_supported_adapters": 38,
@@ -120,13 +120,13 @@
     "schema_columns_added": [
       "profile_id", "workspace_id", "scope", "config_version",
       "management_source", "capabilities_json", "last_success_at",
-      "last_failure_at", "last_latency_ms",
+      "last_failure_at", "last_latency_ms"
     ],
-    "new_table": "provider_usage_events",
+    "new_table": "provider_usage_events"
   },
   "limitations": [
     "Live provider connectivity requires real credentials/subscriptions and is out of scope for this fixture gate.",
     "All tests use sanitized fixtures (DUMMY_KEY); no production credentials or network calls.",
-    "Simulated restart uses a new registry instance over the same test database.",
+    "Simulated restart uses a new registry instance over the same test database."
   ]
 }
