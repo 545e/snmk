@@ -476,6 +476,20 @@ class GroqCloudAdapter(BaseIntegrationAdapter):
             self.usage["prompt_tokens"] += int(getattr(usage, "prompt_tokens", 0) or 0)
             self.usage["completion_tokens"] += int(getattr(usage, "completion_tokens", 0) or 0)
 
+    @staticmethod
+    def model_kind(model_id: str) -> str:
+        """Classify a Groq model by API surface (chat vs non-chat specialty models)."""
+        mid = (model_id or "").lower()
+        if "safeguard" in mid:
+            return "chat"
+        if "whisper" in mid:
+            return "speech-to-text"
+        if "orpheus" in mid or "playai" in mid or mid.endswith("-tts"):
+            return "text-to-speech"
+        if "prompt-guard" in mid:
+            return "safety-classifier"
+        return "chat"
+
     def usage_snapshot(self) -> dict[str, Any]:
         n = self.usage["requests"]
         return {
@@ -561,6 +575,9 @@ class GroqCloudAdapter(BaseIntegrationAdapter):
             return {"success": False, "status": "NOT_CONFIGURED", "provider": "groq", "model": model, "response": "", "latency_ms": 0, "usage": self.usage_snapshot(), "message": "Groq API key missing."}
         if not model:
             return {"success": False, "status": "ERROR", "provider": "groq", "model": None, "response": "", "latency_ms": 0, "usage": self.usage_snapshot(), "message": "No Groq model selected. Discover models first and choose one explicitly."}
+        kind = self.model_kind(model)
+        if kind != "chat":
+            return {"success": False, "status": "NON_CHAT_MODEL", "provider": "groq", "model": model, "response": "", "latency_ms": 0, "usage": self.usage_snapshot(), "message": f"{model} is a {kind} model, not a chat model; a chat completion test does not apply (Groq would return 400). Use a chat model (e.g. openai/gpt-oss-120b) for inference tests."}
         try:
             base = self._resolve_base(credentials, endpoint_url)
         except EndpointPolicyError as exc:
