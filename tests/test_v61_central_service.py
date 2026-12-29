@@ -137,7 +137,9 @@ def test_a3_rotate_preserves_working_profile():
         assert integration_registry.get_active_credential("groq")["api_key"] == DUMMY_KEY + "rotated"
 
         # Write-only: an empty field never erases a working secret.
-        integration_registry.rotate_credential(saved["id"], {"api_key": ""})
+        with pytest.raises(ValueError, match="A new secret is required"):
+            integration_registry.rotate_credential(saved["id"], {"api_key": ""})
+        assert integration_registry.get_integration(saved["id"])["config_version"] == v2
         assert integration_registry.get_active_credential("groq")["api_key"] == DUMMY_KEY + "rotated"
 
         # Failed rotation (unknown integration) raises and preserves the profile.
