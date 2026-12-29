@@ -17,6 +17,64 @@
   --am-warn: #FFBA32;
   --am-err: #FF475F;
   --am-local: #60A5FA;
+  --am-btn-bg: rgba(10, 28, 50, 0.9);
+  --am-cap-bg: rgba(10, 28, 50, 0.9);
+}
+
+/* Light Mode Theme Tokens */
+[data-theme="light"] #settingsTabAiModels {
+  --am-bg: #F8FAFC;
+  --am-card: #FFFFFF;
+  --am-card-hover: #F8FAFC;
+  --am-meta: #F1F5F9;
+  --am-border: #CBD5E1;
+  --am-text: #0F172A;
+  --am-text-2: #334155;
+  --am-muted: #64748B;
+  --am-cyan: #0284C7;
+  --am-blue: #2563EB;
+  --am-purple: #7C3AED;
+  --am-emerald: #059669;
+  --am-warn: #B45309;
+  --am-err: #DC2626;
+  --am-local: #2563EB;
+  --am-btn-bg: #F8FAFC;
+  --am-cap-bg: #F1F5F9;
+}
+
+[data-theme="light"] .am-card {
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .am-card:hover {
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="light"] .am-card.is-default {
+  border-color: #059669;
+  box-shadow: 0 0 0 1px rgba(5, 150, 105, 0.25), 0 6px 16px rgba(5, 150, 105, 0.08);
+}
+
+[data-theme="light"] .am-drawer {
+  background: #FFFFFF;
+  border-left-color: #CBD5E1;
+  color: #0F172A;
+}
+
+[data-theme="light"] .am-drawer-kv span:first-child { color: #64748B; }
+[data-theme="light"] .am-drawer-kv span:last-child { color: #0F172A; }
+[data-theme="light"] .am-drawer-kv { border-bottom-color: #E2E8F0; }
+
+[data-theme="light"] #settingsTabAiModels .v6-3d-card-banner {
+  background: #FFFFFF;
+  border-color: #CBD5E1;
+}
+
+[data-theme="light"] #copilotBtn,
+[data-theme="light"] .topbar-copilot-btn {
+  background: #EDE9FE !important;
+  color: #5B21B6 !important;
+  border-color: #C4B5FD !important;
 }
 
 .am-v62-toolbar {
@@ -381,8 +439,8 @@
   font-size: 11px;
   font-weight: 700;
   color: var(--am-text-2);
-  background: rgba(10, 28, 50, 0.9);
-  border: 1px solid rgba(37, 68, 96, 0.8);
+  background: var(--am-cap-bg, rgba(10, 28, 50, 0.9));
+  border: 1px solid var(--am-border);
   border-radius: 6px;
   padding: 2px 8px;
   margin-top: 6px;
@@ -412,7 +470,7 @@
 
 .am-btn {
   border: 1px solid var(--am-border);
-  background: rgba(10, 28, 50, 0.9);
+  background: var(--am-btn-bg, rgba(10, 28, 50, 0.9));
   color: var(--am-text);
   font-size: 11px;
   font-weight: 700;

@@ -89,8 +89,8 @@
       make: () => badge('meta.svg', 'Llama Prompt Guard', {
         tint: 'rgba(168, 85, 247, 0.6)',
         bg: 'linear-gradient(145deg, #2d174d 0%, #120921 100%)',
-        sub: '🛡',
-        subBg: '#A855F7',
+        sub: '<svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linejoin="round"><path d="M6 1.5l3.5 1.3v2.7c0 2.2-1.5 3.9-3.5 4.8-2-.9-3.5-2.6-3.5-4.8V2.8L6 1.5z"/></svg>',
+        subBg: '#9333EA',
       }),
     },
     ollama: {
