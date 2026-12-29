@@ -8833,6 +8833,9 @@ async def ai_status(probe: bool = False):
 
 
 class IntegrationCreateRequest(BaseModel):
+    # This registry has no trusted workspace binding. Do not silently
+    # promote a restricted write to the installation-wide credential store.
+    scope: Literal["global"] = "global"
     provider_id: str
     display_name: str | None = None
     endpoint_url: str | None = None
@@ -8915,6 +8918,8 @@ async def save_integration_endpoint(req: IntegrationCreateRequest):
 
     try:
 
+        if (req.config or {}).get("scope", "global") != "global":
+            raise ValueError("Restricted scope requires a verified workspace")
         saved = integration_registry.save_integration(
 
             provider_id=req.provider_id,

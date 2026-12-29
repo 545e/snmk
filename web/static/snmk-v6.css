@@ -230,3 +230,15 @@ body.snmk-v6-shell .swa-card:hover {
         transform: none !important;
     }
 }
+
+/* Prevent a retained transform from clipping the fixed provider workspace. */
+#viewApiKeys.active:has(snmk-provider-center:not([hidden])) {
+    animation: none !important;
+    transform: none !important;
+}
+#viewApiKeys:has(snmk-provider-center:not([hidden])) > :not(snmk-provider-center) {
+    display: none !important;
+}
+body:has(#viewApiKeys.active snmk-provider-center:not([hidden])) :is(.swa-sidebar,.swa-topbar,.soc-top-strip) {
+    visibility: hidden;
+}
