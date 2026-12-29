@@ -288,7 +288,12 @@ class AIModelManager:
             new_status = res.get("status", "FAILED")
         else:
             new_status = "CONNECTED" if res.get("success") else res.get("status", "FAILED")
-        last_error = "" if res.get("success") else res.get("message", "Test failed")
+        if res.get("status") == "NON_CHAT_MODEL":
+            # Expected for specialty (TTS/STT/guard) models: not an error condition.
+            new_status = "NON_CHAT"
+            last_error = ""
+        else:
+            last_error = "" if res.get("success") else res.get("message", "Test failed")
 
         with db.get_connection() as conn:
             conn.execute(
@@ -332,10 +337,11 @@ class AIModelManager:
                 existing = conn.execute(
                     "SELECT id FROM ai_models WHERE provider = 'groq' AND model_id = ?", (m["id"],)
                 ).fetchone()
-                status = "AVAILABLE" if m.get("active") else "UNAVAILABLE"
+                kind = adapter.model_kind(m["id"]) if hasattr(adapter, "model_kind") else "chat"
+                status = ("NON_CHAT" if kind != "chat" else "AVAILABLE") if m.get("active") else "UNAVAILABLE"
                 description = (
                     f"Discovered via Groq Models API. owned_by={m.get('owned_by') or 'n/a'}, "
-                    f"active={m.get('active')}, context_window={m.get('context_window') or 'n/a'}."
+                    f"active={m.get('active')}, context_window={m.get('context_window') or 'n/a'}, type={kind}."
                 )
                 if existing:
                     conn.execute(
