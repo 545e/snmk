@@ -20,6 +20,7 @@ from core.database import db
 from core.integrations.ai_providers import (
     AnthropicAdapter,
     GoogleGeminiAdapter,
+    GroqCloudAdapter,
     OllamaLocalAdapter,
     OpenAIAdapter,
     OpenRouterAdapter,
@@ -43,6 +44,10 @@ from core.integrations.threat_intel import (
     CensysAdapter,
     CisaKevAdapter,
     FirstEpssAdapter,
+    GoogleSafeBrowsingAdapter,
+    HybridAnalysisAdapter,
+    IPinfoAdapter,
+    MetaDefenderAdapter,
     ShodanAdapter,
     URLhausAdapter,
     VirusTotalAdapter,
@@ -60,6 +65,18 @@ from core.error_sanitizer import safe_error
 
 logger = logging.getLogger("swa.integrations")
 
+# Providers whose live test endpoint succeeds with zero credentials
+# (verified against the public endpoints). URLhaus (401 without an
+# Auth-Key) and Slack (needs a webhook URL or bot token) are deliberately
+# excluded even though all their credential fields are optional.
+KEYLESS_PROVIDER_IDS = frozenset({
+    "github_status",
+    "cloudflare_status",
+    "hibp",
+    "first_epss",
+    "cisa_kev",
+})
+
 
 def _utc_now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
@@ -72,6 +89,43 @@ class IntegrationRegistry:
         self._adapters: dict[str, BaseIntegrationAdapter] = {}
         self._register_defaults()
         self._ensure_tables()
+        self.ensure_keyless_integrations()
+
+    def ensure_keyless_integrations(self) -> list[str]:
+        """Idempotently enable keyless providers (no credentials to store).
+
+        Creates a CONFIGURED integration row for every keyless provider
+        that has none yet, so keyless APIs show as configured/testable
+        instead of 'available but not set up'. Returns provider ids
+        created on this call.
+        """
+        created: list[str] = []
+        now = _utc_now()
+        with db.get_connection() as conn:
+            conn.row_factory = sqlite3.Row
+            existing = {
+                str(r["provider_id"]).lower()
+                for r in conn.execute("SELECT provider_id FROM integrations").fetchall()
+            }
+            for pid in sorted(KEYLESS_PROVIDER_IDS):
+                if pid in existing:
+                    continue
+                adapter = self._adapters.get(pid)
+                if not adapter:
+                    continue
+                conn.execute(
+                    """
+                    INSERT INTO integrations (
+                        id, provider_id, category, display_name, endpoint_url,
+                        enabled, status, config_json, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, 1, 'CONFIGURED', ?, ?, ?)
+                    """,
+                    (f"int_{uuid.uuid4().hex[:12]}", adapter.provider_id, adapter.category,
+                     adapter.display_name, None, json.dumps({"keyless": True}), now, now),
+                )
+                created.append(pid)
+            conn.commit()
+        return created
 
     def _register_defaults(self):
         adapters = [
@@ -80,6 +134,7 @@ class IntegrationRegistry:
             AnthropicAdapter(),
             GoogleGeminiAdapter(),
             OpenRouterAdapter(),
+            GroqCloudAdapter(),
             OllamaLocalAdapter(),
             # Threat Intel
             VirusTotalAdapter(),
@@ -93,6 +148,10 @@ class IntegrationRegistry:
             URLhausAdapter(),
             CisaKevAdapter(),
             FirstEpssAdapter(),
+            GoogleSafeBrowsingAdapter(),
+            HybridAnalysisAdapter(),
+            MetaDefenderAdapter(),
+            IPinfoAdapter(),
             # Security tooling & services
             IP2LocationAdapter(),
             IPInfoDBAdapter(),
@@ -169,6 +228,10 @@ class IntegrationRegistry:
                 "required_permissions": adapter.required_permissions,
                 "setup_instructions": adapter.setup_instructions,
                 "credential_fields": adapter.get_credential_fields(),
+                # Server-side truth: only these succeed with no credentials.
+                # (Optional-field providers like Slack/URLhaus still need a key.)
+                "keyless": adapter.provider_id in KEYLESS_PROVIDER_IDS,
+                "requires_credentials": adapter.provider_id not in KEYLESS_PROVIDER_IDS,
             })
         return out
 
@@ -426,6 +489,15 @@ class IntegrationRegistry:
         disabled = sum(1 for i in configured if not i.get("enabled"))
         attention = auth_failures + rate_limited + unavailable
         unconfigured = max(0, total_supported - total_configured)
+        configured_ids = {str(i.get("provider_id", "")).lower() for i in configured}
+        keyless_unconfigured = sum(
+            1 for pid in KEYLESS_PROVIDER_IDS
+            if pid in self._adapters and pid not in configured_ids
+        )
+        keyed_unconfigured = sum(
+            1 for pid in self._adapters
+            if pid not in KEYLESS_PROVIDER_IDS and pid not in configured_ids
+        )
 
         # Count configured credential fields (one per field_key row in encrypted_credentials).
         # A provider with multiple credentials counts once toward total_configured but each
@@ -455,6 +527,9 @@ class IntegrationRegistry:
             "attention_required": attention,
             "disabled": disabled,
             "unconfigured": unconfigured,
+            "keyless_supported": len([p for p in KEYLESS_PROVIDER_IDS if p in self._adapters]),
+            "keyless_unconfigured": keyless_unconfigured,
+            "keyed_unconfigured": keyed_unconfigured,
             "by_category": cat_counts
         }
 
