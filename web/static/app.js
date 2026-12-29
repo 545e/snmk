@@ -13831,7 +13831,7 @@ async function renderGroqOllamaComparison(models) {
     const rows = [
         ['Deployment', 'Local (this machine)', 'Cloud · api.groq.com'],
         ['Configuration status', ollama ? escH(ollama.status || 'CONFIGURED') : 'Not configured', groq ? escH(groq.status || 'CONFIGURED') : 'Not configured (no key)'],
-        ['Selected/available model', escH((ollamaModels.find(m => m.is_default) || ollamaModels[0] || {}).model_id || '—'), groqModels.length ? escH(groqModels.length + ' discovered (see cards)') : 'None discovered yet'],
+        ['Selected/available model', (() => { const sel = ollamaModels.find(m => String(m.status || '').toUpperCase() === 'MODEL_INSTALLED') || ollamaModels.find(m => m.is_default) || ollamaModels[0]; const missing = ollamaModels.filter(m => String(m.status || '').toUpperCase() === 'MODEL_MISSING').map(m => m.model_id); return escH(sel ? `${sel.model_id} (${sel.status || 'CONFIGURED'})` : '—') + (missing.length ? escH(` · not installed: ${missing.join(', ')}`) : ''); })(), groqModels.length ? escH(groqModels.length + ' discovered (see cards)') : 'None discovered yet'],
         ['Inference verification', ollama && ollama.last_tested_at ? 'Tested ' + escH(ollama.last_tested_at) : 'Use Test on the model card', groq && groq.last_tested_at ? 'Tested ' + escH(groq.last_tested_at) : 'Not verified (no live key)'],
         ['Privacy / offline', 'Private · works offline', 'Requires internet + explicit selection; prompts leave the machine'],
         ['Latency', 'Measured when you run Test (no fabricated figures)', 'Measured when you run Test (no fabricated figures)'],
