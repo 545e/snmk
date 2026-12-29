@@ -9022,7 +9022,14 @@ async def get_ai_llm_status():
     """Return operational status of the active AI reasoning client."""
     from core.llm_client import SWALLMClient
     client = SWALLMClient()
-    return client.get_status()
+    status = client.get_status()
+    # Groq usage counters for the in-process adapter (requests/tokens/latency).
+    # Zero until an operator explicitly runs a Groq inference; never fabricated.
+    groq_adapter = integration_registry.get_adapter("groq")
+    if groq_adapter is not None:
+        status["groq_usage"] = groq_adapter.usage_snapshot()
+        status["groq_configured"] = bool(integration_registry.get_active_credential("groq"))
+    return status
 
 
 @app.get("/api/ai/ollama/tags", dependencies=[Depends(require_role(["admin", "operator", "auditor"]))])
@@ -9058,6 +9065,20 @@ async def test_ai_inference_endpoint(req: AITestInferenceRequest):
             provider_id = str(integ.get("provider_id") or provider_id).lower()
             base_url = base_url or integ.get("endpoint_url")
             model = model or (integ.get("config") or {}).get("default_model")
+
+    if provider_id == "groq":
+        adapter = integration_registry.get_adapter("groq")
+        if not adapter:
+            raise HTTPException(status_code=404, detail="Groq adapter not registered")
+        creds = integration_registry.get_active_credential("groq") or {}
+        from core.integrations.groq_tools import groq_config
+
+        return await adapter.test_inference(
+            creds,
+            endpoint_url=base_url,
+            model=model or groq_config()["default_model"] or None,
+            prompt=req.prompt,
+        )
 
     if provider_id == "ollama":
         adapter = integration_registry.get_adapter("ollama")
@@ -9209,6 +9230,24 @@ async def test_ai_model(model_id: str):
 
     return result
 
+
+
+@app.post("/api/ai/models/groq/discover")
+async def discover_groq_models(force: bool = False):
+    """Discover Groq models via the official Models API and upsert model cards.
+
+    Requires a vault-configured GroqCloud credential (Platform > API Keys)
+    or GROQ_ENABLED=true with GROQ_API_KEY in the environment. Never
+    changes the operator's existing default model.
+    """
+    result = await ai_model_manager.discover_groq_models(force=force)
+    audit.record(
+        "ai_model.groq_discover",
+        "groq",
+        "SUCCESS" if result.get("success") else "FAILED",
+        str(result.get("message") or result.get("status") or "")[:200],
+    )
+    return result
 
 
 @app.post("/api/ai/models/{model_id}/default")

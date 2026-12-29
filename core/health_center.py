@@ -95,6 +95,10 @@ def _provider_health(raw: str, enabled: Any) -> tuple[str, bool | None, bool | N
         return FAILED, False, None, "Provider was unreachable during the last check."
     if raw in ("FAILED", "ERROR"):
         return FAILED, None, None, "Provider check failed. Review the integration configuration."
+    if raw == "DEGRADED":
+        # The provider answered the check but reported a degraded/vendor
+        # incident state: reachable, but not fully healthy.
+        return DEGRADED, True, None, "Provider responded but reported degradation during the last check."
     if raw == "DISCONNECTED":
         return DEGRADED, None, None, "No successful connection has been verified."
     return NOT_TESTED, None, None, "No verified connection check is recorded."

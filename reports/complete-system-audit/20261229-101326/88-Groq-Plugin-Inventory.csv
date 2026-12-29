@@ -1,0 +1,21 @@
+capability,status,evidence_or_note
+01 Groq chat completion adapter,IMPLEMENTED,Adapter chat_completion via AsyncGroq; mocked-tested; live requires key
+02 Streaming response adapter,IMPLEMENTED (adapter-level),async delta generator + cancellation cleanup; Copilot transport still request/response
+03 Dynamic model discovery,IMPLEMENTED,models.list + 300s cache + DB upsert; returns NOT_CONFIGURED without key
+04 Provider health service,IMPLEMENTED,Existing /Test + health-center DEGRADED mapping
+05 Structured output adapter,IMPLEMENTED,JSON parse + pydantic validation helper; malformed rejected
+06 Safe local function calling,"IMPLEMENTED (opt-in, off by default)",Read-only allowlist in groq_tools.py; GROQ_TOOL_CALLING_ENABLED=false default
+07 Copilot integration,IMPLEMENTED,Explicit groq provider via SWALLMClient delegation
+08 Report summarization,IMPLEMENTED via tools,Risk/finding count-only summaries; no report mutation
+09 Defensive remediation explanation,IMPLEMENTED via Copilot,Existing remediation generation with groq provider
+10 Metadata explanation,IMPLEMENTED via tools,Count-only redacted summaries; no evidence transmission
+11 Application documentation assistant,IMPLEMENTED via tools,get_application_documentation canned topics
+12 Usage monitoring,IMPLEMENTED,In-process counters exposed at /api/ai/llm-status (groq_usage); session-scoped
+13 Provider latency monitoring,IMPLEMENTED,latency_ms on test/chat results + avg in usage snapshot
+14 Rate-limit management,IMPLEMENTED,"429 mapped to RATE_LIMITED; bounded SDK retries (max 5, default 2); no infinite retry"
+15 Error handling,IMPLEMENTED,"13 mapped error classes, fixed safe messages"
+16 Local model alternative,PRESERVED,Ollama remains private default; heuristic fallback labelled
+17 Speech-to-text adapter,NOT IMPLEMENTED,Groq Whisper exists upstream but is not wired; no audio is sent anywhere
+18 Text-to-speech adapter,NOT IMPLEMENTED,Not wired; honest unavailable
+19 Image understanding adapter,NOT IMPLEMENTED,Not wired; no images are sent anywhere
+20 MCP integration,DISABLED BY DEFAULT / NOT REGISTERED,GROQ_REMOTE_MCP_ENABLED=false; no MCP server registered (see 90-Groq-MCP-Validation.md)

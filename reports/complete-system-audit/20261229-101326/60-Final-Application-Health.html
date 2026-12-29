@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>SNMK V5.5 Final Application Health</title>
+<style>
+body { font-family: system-ui, sans-serif; background: #0b1220; color: #e2e8f0; margin: 0; padding: 28px; }
+.wrap { max-width: 1180px; margin: 0 auto; }
+.hdr { background: #111a2e; border: 1px solid #1e293b; border-left: 6px solid #10b981; border-radius: 10px; padding: 18px 22px; margin-bottom: 18px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.kpi { background: #111a2e; border: 1px solid #1e293b; border-radius: 10px; padding: 14px; }
+.kpi .val { font-size: 22px; font-weight: 800; color: #38bdf8; }
+.panel { background: #111a2e; border: 1px solid #1e293b; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { border-bottom: 1px solid #1e293b; padding: 8px 10px; text-align: left; }
+th { color: #93c5fd; }
+a { color: #38bdf8; }
+</style></head>
+<body><div class="wrap">
+<div class="hdr">
+  <div style="font-size:12px;color:#94a3b8;">SNMK V5.5 FINAL APPLICATION HEALTH DASHBOARD</div>
+  <h1 style="margin:4px 0;">Release Readiness: CONDITIONALLY READY</h1>
+  <div>Branch: <code>feature/snmk-v5-5-complete-audit-malware</code> | Local SHA: <code>17e92a1</code> | Remote main: <code>82a172e</code> | Generated: 2026-12-28 05:05:34 UTC</div>
+</div>
+<div class="kpis">
+  <div class="kpi"><div>FastAPI Routes</div><div class="val">254+</div></div>
+  <div class="kpi"><div>Malware + Preservation Tests</div><div class="val">12 / 12 PASSED</div></div>
+  <div class="kpi"><div>Live Screenshots</div><div class="val">22</div></div>
+  <div class="kpi"><div>Unresolved Baseline Bugs</div><div class="val">1 (P2)</div></div>
+</div>
+<div class="panel">
+  <h2>Local Malware Analysis Engines</h2>
+  <table><thead><tr><th>Engine</th><th>Status</th><th>Version</th></tr></thead><tbody><tr><td>Microsoft Defender</td><td>HEALTHY</td><td>Windows Native MpCmdRun</td></tr><tr><td>ClamAV</td><td>NOT_CONFIGURED</td><td>Not installed</td></tr><tr><td>YARA Defensive Rules</td><td>HEALTHY</td><td>v1.0 (6 reviewed rules)</td></tr><tr><td>ExifTool</td><td>HEALTHY</td><td>Installed</td></tr><tr><td>FFprobe</td><td>HEALTHY</td><td>Installed</td></tr><tr><td>pypdf Document Inspector</td><td>HEALTHY</td><td>Installed</td></tr></tbody></table>
+</div>
+<div class="panel">
+  <h2>Threat Intelligence Providers</h2>
+  <table><thead><tr><th>Provider</th><th>Env Variable</th><th>Status</th></tr></thead><tbody><tr><td>VirusTotal</td><td><code>VIRUSTOTAL_API_KEY</code></td><td>NOT_CONFIGURED</td></tr><tr><td>Abuse.ch (URLhaus / MalwareBazaar / ThreatFox)</td><td><code>ABUSECH_AUTH_KEY</code></td><td>NOT_CONFIGURED</td></tr><tr><td>AlienVault OTX</td><td><code>OTX_API_KEY</code></td><td>NOT_CONFIGURED</td></tr><tr><td>AbuseIPDB</td><td><code>ABUSEIPDB_API_KEY</code></td><td>NOT_CONFIGURED</td></tr><tr><td>Google Safe Browsing</td><td><code>GOOGLE_SAFE_BROWSING_API_KEY</code></td><td>NOT_CONFIGURED</td></tr><tr><td>Hybrid Analysis</td><td><code>HYBRID_ANALYSIS_API_KEY</code></td><td>NOT_CONFIGURED</td></tr><tr><td>MetaDefender Cloud</td><td><code>METADEFENDER_API_KEY</code></td><td>NOT_CONFIGURED</td></tr><tr><td>IPinfo</td><td><code>IPINFO_TOKEN</code></td><td>NOT_CONFIGURED</td></tr></tbody></table>
+</div>
+<div class="panel">
+  <h2>Audit Artifacts &amp; Links</h2>
+  <ul>
+    <li><a href="53-Malware-UI-Gallery.html">53-Malware-UI-Gallery.html</a></li>
+    <li><a href="54-Unresolved-Bugs.csv">54-Unresolved-Bugs.csv</a></li>
+    <li><a href="52-Sample-Malware-Report.pdf">52-Sample-Malware-Report.pdf</a></li>
+    <li><a href="26-SNMK-Final-Audit-Report.pdf">26-SNMK-Final-Audit-Report.pdf</a></li>
+    <li><a href="59-Final-Release-Summary.pdf">59-Final-Release-Summary.pdf</a></li>
+  </ul>
+</div>
+</div><section><h2>GroqCloud Integration (2026-12-29)</h2><p>Groq added as explicit-only cloud AI provider (34+ registered; honestly NOT CONFIGURED — no key on this machine). Mocked G01-G50 matrix: see 101-Groq-Test-Results.csv in this review directory. Ollama remains the private default; no silent cloud fallback. Live Groq verification is BLOCKED on an owner-supplied key (GRQ-001).</p></section></body></html>

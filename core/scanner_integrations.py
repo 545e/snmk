@@ -134,7 +134,10 @@ class ScannerIntegrations:
             return None
         try:
             import subprocess
-            proc = subprocess.run([binary] + args, capture_output=True, text=True, timeout=5.0)
+            # Batch/cmd launchers cannot be CreateProcess'd directly on Windows.
+            argv = (["cmd", "/c", binary] + args
+                    if binary.lower().endswith((".bat", ".cmd")) else [binary] + args)
+            proc = subprocess.run(argv, capture_output=True, text=True, timeout=5.0)
             raw = f"{proc.stdout or ''}\n{proc.stderr or ''}"
             clean = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw)
             for line in clean.splitlines():

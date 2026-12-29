@@ -6406,8 +6406,12 @@ Content-Type: application/json
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
             <p style="font-size: 13px; color: var(--text-muted); margin: 0;">Configure active LLM backends, context windows, sampling temperature, and fallback routing for autonomous agents.</p>
-            <button class="btn btn-secondary" onclick="loadAIModelsUI()" style="font-size: 12px; padding: 4px 10px;">Refresh Models</button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button class="btn btn-secondary" onclick="discoverGroqModels()" style="font-size: 12px; padding: 4px 10px;" title="Fetch the current Groq catalog from the official Models API (requires a configured GroqCloud key)">Discover Groq Models</button>
+                <button class="btn btn-secondary" onclick="loadAIModelsUI()" style="font-size: 12px; padding: 4px 10px;">Refresh Models</button>
+            </div>
         </div>
+        <div id="groqOllamaComparison" style="margin-bottom: 16px;"></div>
         <div id="aiModelsGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px;">
             <div style="color: var(--text-muted); font-size: 13px;">Loading configured AI models...</div>
         </div>
@@ -9266,6 +9270,7 @@ Content-Type: application/json
                             <option value="anthropic">Anthropic Claude (3.5 Sonnet, Haiku)</option>
                             <option value="gemini">Google Gemini (1.5 Pro, Flash)</option>
                             <option value="openrouter">OpenRouter (Multi-Model Gateway)</option>
+                            <option value="groq">GroqCloud (Cloud inference · explicit selection only)</option>
                             <option value="custom">Custom OpenAI-Compatible API / Ollama</option>
                             <option value="heuristic">SNMK Deterministic Heuristic (Offline Safe)</option>
                         </select>
