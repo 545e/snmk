@@ -7,8 +7,8 @@
   "phase": "E_stop_for_human_review",
   "phase_status": "COMPLETE_LOCAL",
   "current_commit": {
-    "sha": "e1ae3acd75268739caaaa8c4394ab9a36ed5fc60",
-    "message": "chore: record production restart and screenshot recapture in API_INTEGRATION_PROGRESS.json"
+    "sha": "55b4e00bee88a445c1d31b7c4eb119d0ff1a4bf0",
+    "message": "fix(lint): remove unused F401 imports in registry.py and test_v61_central_service.py"
   },
   "main_change_commit": {
     "sha": "06ffa882468d93af6c5fc8d0b56f26084e6b9c3a",
@@ -76,10 +76,10 @@
     "Test command: python -m pytest tests/ -q -> 1611 passed, 0 failed",
     "Mandatory gate: tests/test_v61_central_service.py -> 12 passed, 0 failed (all six A1-A6 pass before adapter expansion)",
     "ZIP: E:\\SNMK\\SNMK-V6.1-API-Independent-Review.zip",
-    "ZIP sha256: 7ec12124ece67bc523360fcc5055a4d2a8878be977bd5b0756bae1fdfa5212f3",
+    "ZIP sha256: 2a8cffc50e69561baaa76fa2fa64d39a45292365ba801b2c7985b4399789e6f0",
     "Screenshots: 28 (01-api-keys-before.png ... 28-final-health-summary.png) under reports\\api-integration-verification\\20261229-110035\\",
     "Sanitized diff excludes pre-existing user edits (tests/test_tls_policy.py, web/v1/router.py)"
   ],
   "next_action": "Stop for human review. Do not push, merge, create PRs, or modify main. Ask the owner to upload the sanitized ZIP in this chat for independent review.",
-  "commit_sha": "e1ae3acd75268739caaaa8c4394ab9a36ed5fc60"
+  "commit_sha": "55b4e00bee88a445c1d31b7c4eb119d0ff1a4bf0"
 }
