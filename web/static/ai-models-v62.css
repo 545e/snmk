@@ -184,8 +184,15 @@
 
 .am-icon-svg {
   display: block;
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.38));
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.am-card:hover .am-icon-svg {
+  transform: scale(1.06);
+  filter: drop-shadow(0 6px 14px rgba(0, 229, 255, 0.22));
 }
 
 .am-top-meta {
