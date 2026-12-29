@@ -76,7 +76,7 @@
     "Test command: python -m pytest tests/ -q -> 1611 passed, 0 failed",
     "Mandatory gate: tests/test_v61_central_service.py -> 12 passed, 0 failed (all six A1-A6 pass before adapter expansion)",
     "ZIP: E:\\SNMK\\SNMK-V6.1-API-Independent-Review.zip",
-    "ZIP sha256: 35191ba6030303dbf3d7e021b4df735baa8a5128756bf4ac054b5debda44357a",
+    "ZIP sha256: 7ec12124ece67bc523360fcc5055a4d2a8878be977bd5b0756bae1fdfa5212f3",
     "Screenshots: 28 (01-api-keys-before.png ... 28-final-health-summary.png) under reports\\api-integration-verification\\20261229-110035\\",
     "Sanitized diff excludes pre-existing user edits (tests/test_tls_policy.py, web/v1/router.py)"
   ],
