@@ -120,7 +120,10 @@ class SWALLMClient:
         if self.provider == "auto":
             if self.base_url and ("ollama" in self.base_url.lower() or ":11434" in self.base_url or ":11435" in self.base_url):
                 self.provider = "ollama"
-            elif self.base_url and "groq.com" in self.base_url.lower():
+            elif self.base_url and (
+                (urlparse(self.base_url).hostname or "").lower() in ("api.groq.com", "groq.com")
+                or (urlparse(self.base_url).hostname or "").lower().endswith(".groq.com")
+            ):
                 self.provider = "groq"
             elif self.api_key and os.getenv("GROQ_API_KEY") and self.api_key == os.getenv("GROQ_API_KEY"):
                 # Auto-routing to cloud requires explicit operator opt-in via
