@@ -17928,6 +17928,20 @@ async function loadApiKeysUI(forceRefresh = false) {
         }
 
         renderApiKeysGrid();
+        const center = document.querySelector('#viewApiKeys snmk-provider-center');
+        const launcher = document.getElementById('showProviderCenter');
+        if (center && launcher && typeof center.update === 'function') {
+            center.hidden = launcher.hidden = true;
+            if (provRes.value?.ok && integRes.value?.ok) {
+                center.update(_apiKeysState.providers, _apiKeysState.integrations);
+                launcher.onclick = () => {
+                    center.style.removeProperty('display');
+                    center.hidden = false;
+                };
+                launcher.hidden = false;
+                if (!center.style.display) center.hidden = false;
+            }
+        }
     } catch (err) {
         console.error('Failed to load API keys UI:', err);
         if (grid) {
