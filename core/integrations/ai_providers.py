@@ -417,7 +417,10 @@ class GroqCloudAdapter(BaseIntegrationAdapter):
     def _default_client_factory(api_key: str, base_url: str, timeout: float, max_retries: int):
         from groq import AsyncGroq
 
-        return AsyncGroq(api_key=api_key, base_url=base_url, timeout=timeout, max_retries=max_retries)
+        # The groq SDK appends /openai/v1 to base_url itself; SNMK's canonical
+        # base includes that suffix, so strip it to avoid /openai/v1/openai/v1/...
+        sdk_base = base_url[:-len("/openai/v1")] if base_url.endswith("/openai/v1") else base_url
+        return AsyncGroq(api_key=api_key, base_url=sdk_base or "https://api.groq.com", timeout=timeout, max_retries=max_retries)
 
     def _resolve_key(self, credentials: dict[str, str] | None) -> str:
         key = ((credentials or {}).get("api_key") or "").strip()
