@@ -1,0 +1,2 @@
+model_id,provider,status,active,context_window,owned_by,note
+NO_MODELS_DISCOVERED,groq,NOT_CONFIGURED,,, ,Discovery returned NOT_CONFIGURED on 2026-12-29 — no Groq credential configured yet; run Discover Groq Models after adding a key

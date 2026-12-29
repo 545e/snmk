@@ -26,7 +26,12 @@ def registry(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "db", SimpleNamespace(get_connection=connection))
     monkeypatch.setattr(module, "credentials_vault", CredentialManager(master_key=b"fixture-only"))
     monkeypatch.setattr("core.audit.AuditLog.record", lambda *a, **kw: None)
-    return module.IntegrationRegistry()
+    registry = module.IntegrationRegistry()
+    # Exercise profile counts and bulk checks in isolation, without live keyless probes.
+    for row in registry.list_configured_integrations():
+        assert row["provider_id"] in module.KEYLESS_PROVIDER_IDS
+        registry.delete_integration(row["id"])
+    return registry
 
 
 def save(r):

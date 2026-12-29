@@ -1,0 +1,17 @@
+# 104 — Groq Final Health
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Provider registered | PASS | /api/integrations/providers (groq, keyless=false) |
+| Official SDK installed | PASS | groq 1.7.0 in venv + requirements.txt |
+| API key configured | BLOCKED | No real key on this machine; card honestly NOT CONFIGURED |
+| Credential storage | PASS | Existing encrypted vault; lifecycle tests G05-G11 |
+| Model discovery | PASS (mocked) / BLOCKED (live) | G12 mocked; live returns NOT_CONFIGURED |
+| Live inference | NOT TESTED | Requires owner key + approval |
+| Streaming | PASS (mocked adapter) | G21/G22; Copilot transport unchanged |
+| Copilot integration | PASS | Explicit groq provider delegation (G19) |
+| Ollama preserved | PASS | Active engine still OLLAMA ministral-3:3b after restart |
+| Privacy gates | PASS | G34-G37 |
+| Regression | PASS | 97 tests passed |
+
+Remaining defects: see 102-Groq-Unresolved-Issues.csv (GRQ-001..007). No Git commit/push/merge/PR was performed.

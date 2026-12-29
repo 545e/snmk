@@ -49,6 +49,9 @@ KNOWN_PROVIDER_MODELS: dict[str, list[dict[str, Any]]] = {
         {"model_id": "meta-llama/llama-3.3-70b-instruct", "name": "Llama 3.3 70B Instruct", "context_window": 128000, "description": "Open-weight frontier model for private enterprise analysis."},
         {"model_id": "deepseek/deepseek-chat", "name": "DeepSeek V3", "context_window": 64000, "description": "High-throughput coding and vulnerability analysis."},
     ],
+    # Groq is discovery-only: model IDs are fetched live from the official
+    # Models API (see discover_groq_models) and never hardcoded here.
+    "groq": [],
     "ollama": [
         {"model_id": "ministral-3:3b", "name": "Ministral 3 (3B Local)", "context_window": 32000, "description": "Compact local Ministral model for offline defensive guidance."},
         {"model_id": "qwen2.5-coder:3b", "name": "Qwen 2.5 Coder (3B Local)", "context_window": 32000, "description": "Lightweight local code and vulnerability analysis."},
@@ -134,18 +137,58 @@ class AIModelManager:
             conn.execute("UPDATE ai_models SET is_default = 1, updated_at = ? WHERE id = ?", (_utc_now(), fallback[0]))
             conn.commit()
 
+    _PROVIDER_ENV_KEYS = {
+        "openai": ["OPENAI_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
+        "anthropic": ["ANTHROPIC_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
+        "gemini": ["GEMINI_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
+        "openrouter": ["OPENROUTER_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
+        "groq": ["GROQ_API_KEY"],
+    }
+
+    def _has_configured_credentials(self, provider: str) -> bool:
+        """True when a vault integration or a valid env key exists for provider."""
+        pid = str(provider or "").lower()
+        if pid == "ollama":
+            return False  # keyless local provider; its statuses are probe-driven
+        try:
+            integs = integration_registry.list_configured_integrations()
+        except Exception:
+            integs = []
+        if any(str(i.get("provider_id", "")).lower() == pid for i in integs):
+            return True
+        for ev in self._PROVIDER_ENV_KEYS.get(pid, []):
+            k = os.environ.get(ev, "").strip()
+            kl = k.lower()
+            if len(k) >= 8 and not (kl in ("your_api_key_here", "change_me", "none", "null")
+                                    or "your_api_key" in kl or "change_me" in kl):
+                return True
+        return False
+
+    def _reconcile_status(self, row: dict[str, Any]) -> dict[str, Any]:
+        """A stored NOT_CONFIGURED is stale once a key exists for the provider
+        (e.g. gpt-4o stayed NOT_CONFIGURED after an OpenAI key was added, while
+        gpt-4-turbo showed CONNECTED). Display CONFIGURED — never CONNECTED,
+        which is reserved for a successful live test — and clear the stale error.
+        Read-only: listing never grants inference."""
+        if str(row.get("status", "")).upper() == "NOT_CONFIGURED" and \
+                self._has_configured_credentials(row.get("provider", "")):
+            row = dict(row)
+            row["status"] = "CONFIGURED"
+            row["last_error"] = ""
+        return row
+
     def list_models(self) -> list[dict[str, Any]]:
         with db.get_connection() as conn:
             conn.row_factory = sqlite3.Row
             self._ensure_one_default_conn(conn)
             rows = conn.execute("SELECT * FROM ai_models ORDER BY is_default DESC, provider, display_name").fetchall()
-            return [dict(r) for r in rows]
+            return [self._reconcile_status(dict(r)) for r in rows]
 
     def get_model(self, model_pk: str) -> dict[str, Any] | None:
         with db.get_connection() as conn:
             conn.row_factory = sqlite3.Row
             r = conn.execute("SELECT * FROM ai_models WHERE id = ? OR model_id = ?", (model_pk, model_pk)).fetchone()
-            return dict(r) if r else None
+            return self._reconcile_status(dict(r)) if r else None
 
     def get_default_model(self) -> dict[str, Any] | None:
         with db.get_connection() as conn:
@@ -252,6 +295,10 @@ class AIModelManager:
                 "anthropic": ["ANTHROPIC_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
                 "gemini": ["GEMINI_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
                 "openrouter": ["OPENROUTER_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
+                # Deliberately no SWA_AI_API_KEY fallback: that generic key is
+                # bound to its configured base URL provider (e.g. OpenRouter)
+                # and must never be sent to api.groq.com.
+                "groq": ["GROQ_API_KEY"],
             }
             if provider in env_map:
                 for ev in env_map[provider]:
@@ -269,14 +316,24 @@ class AIModelManager:
             }
         elif provider == "ollama":
             res = await adapter.test_connection(creds, endpoint_url=endpoint, configured_model=model["model_id"])
+        elif provider == "groq":
+            # Real (minimal) inference, not just auth: sets INFERENCE_VERIFIED.
+            res = await adapter.test_inference(creds, endpoint_url=endpoint, model=model["model_id"])
         else:
             res = await adapter.test_connection(creds, endpoint_url=endpoint)
 
         if provider == "ollama":
             new_status = res.get("status", "UNAVAILABLE")
+        elif provider == "groq":
+            new_status = res.get("status", "FAILED")
         else:
             new_status = "CONNECTED" if res.get("success") else res.get("status", "FAILED")
-        last_error = "" if res.get("success") else res.get("message", "Test failed")
+        if res.get("status") == "NON_CHAT_MODEL":
+            # Expected for specialty (TTS/STT/guard) models: not an error condition.
+            new_status = "NON_CHAT"
+            last_error = ""
+        else:
+            last_error = "" if res.get("success") else res.get("message", "Test failed")
 
         with db.get_connection() as conn:
             conn.execute(
@@ -292,6 +349,59 @@ class AIModelManager:
         res["model_id"] = model["model_id"]
         res["display_name"] = model["display_name"]
         return res
+
+    async def discover_groq_models(self, *, force: bool = False) -> dict[str, Any]:
+        """Discover Groq models via the official Models API and upsert cards.
+
+        Never selects a default implicitly: discovered models are stored
+        non-default, so the operator's existing default (e.g. Ollama local)
+        is preserved. Returns a truthful status when no credential exists.
+        """
+        adapter = integration_registry.get_adapter("groq")
+        if not adapter:
+            return {"success": False, "status": "ERROR", "models": [], "message": "Groq adapter is not registered."}
+        creds: dict[str, str] = {}
+        endpoint = None
+        integs = [i for i in integration_registry.list_configured_integrations() if i["provider_id"] == "groq"]
+        if integs:
+            creds = integration_registry._get_decrypted_credentials(integs[0]["id"])
+            endpoint = integs[0].get("endpoint_url")
+        res = await adapter.list_models(creds, endpoint_url=endpoint, force=force)
+        if not res.get("success"):
+            return {**res, "models": [], "upserted": 0}
+        now = _utc_now()
+        upserted = 0
+        with db.get_connection() as conn:
+            conn.row_factory = sqlite3.Row
+            for m in res["models"]:
+                existing = conn.execute(
+                    "SELECT id FROM ai_models WHERE provider = 'groq' AND model_id = ?", (m["id"],)
+                ).fetchone()
+                kind = adapter.model_kind(m["id"]) if hasattr(adapter, "model_kind") else "chat"
+                status = ("NON_CHAT" if kind != "chat" else "AVAILABLE") if m.get("active") else "UNAVAILABLE"
+                description = (
+                    f"Discovered via Groq Models API. owned_by={m.get('owned_by') or 'n/a'}, "
+                    f"active={m.get('active')}, context_window={m.get('context_window') or 'n/a'}, type={kind}."
+                )
+                if existing:
+                    conn.execute(
+                        "UPDATE ai_models SET display_name = ?, description = ?, status = ?, updated_at = ? WHERE id = ?",
+                        (m["id"], description, status, now, existing["id"]),
+                    )
+                else:
+                    conn.execute(
+                        """
+                        INSERT INTO ai_models (
+                            id, provider, model_id, display_name, description,
+                            max_tokens, temperature, timeout_seconds, is_default,
+                            fallback_model_id, enabled, status, created_at, updated_at
+                        ) VALUES (?, 'groq', ?, ?, ?, 4096, 0.2, 45, 0, NULL, 1, ?, ?, ?)
+                        """,
+                        (f"groq-{uuid.uuid4().hex[:10]}", m["id"], m["id"], description, status, now, now),
+                    )
+                upserted += 1
+            conn.commit()
+        return {**res, "upserted": upserted, "models": self.list_models()}
 
     def get_known_catalog(self) -> dict[str, list[dict[str, Any]]]:
         return KNOWN_PROVIDER_MODELS

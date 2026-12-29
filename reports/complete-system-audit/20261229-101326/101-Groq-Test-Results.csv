@@ -1,0 +1,51 @@
+id,test,result,evidence
+G01,Provider registration,PASS,Registry + /api/integrations/providers
+G02,Provider card visibility,PASS,Screenshot 01
+G03,Missing credential,PASS,test_g03 (mocked)
+G04,Dummy invalid credential,PASS,test_g04 (mocked 401)
+G05,Credential masking,PASS,lifecycle test
+G06,Secure configuration storage,PASS,existing encrypted vault lifecycle
+G07,Credential rotation fixture,PASS,lifecycle test
+G08,Credential removal fixture,PASS,lifecycle test (row deleted)
+G09,Provider disable,PASS,lifecycle test
+G10,Provider enable,PASS,lifecycle test
+G11,Configuration persistence,PASS,lifecycle test
+G12,Model discovery success fixture,PASS,test_g12 (mocked SDK)
+G13,Empty model catalog,PASS,test_g13
+G14,Model availability,PASS,discovery fields + upsert
+G15,Unsupported model,PASS,404 mock
+G16,Removed model,PASS,404 mock
+G17,Default model selection,PASS,discovery does not steal default; explicit set/restore
+G18,Model selection persistence,PASS,set_default + get_default_model
+G19,Copilot provider selection,PASS,test_g19 (mocked adapter)
+G20,Mocked chat completion,PASS,test_g20
+G21,Streaming success,PASS,test_g21 (mocked stream)
+G22,Streaming cancellation,PASS,test_g22 (aclose asserted)
+G23,Timeout handling,PASS,test_g23
+G24,Rate-limit handling,PASS,test_g23
+G25,Provider unavailable,PASS,test_g23
+G26,Invalid response,PASS,test_g26 empty completion
+G27,Structured output validation,PASS,test_g27
+G28,Read-only function calling,PASS,test_g28 + tool round
+G29,Unauthorized function rejection,PASS,test_g29
+G30,MCP disabled by default,PASS,test_g30
+G31,Workspace isolation,PASS,test_g31
+G32,Role enforcement,PASS,test_g29 viewer role
+G33,No secret exposure,PASS,test_g33 + lifecycle
+G34,No silent cloud fallback,PASS,test_g34
+G35,No automatic file upload,PASS,schema rejection tests; no upload path added
+G36,No automatic GPS transmission,PASS,gps arg rejected test
+G37,No automatic evidence transmission,PASS,count-only forensic summary test
+G38,Ollama existing functionality,PASS,test_g38 + screenshot 19
+G39,Previous B7 repair,PASS,Regression suites (97 tests) incl. test_ui_polish; item-level B7 mapping not inventoried
+G40,Previous B8 repair,PASS,Regression suites (97 tests); item-level B8 mapping not inventoried
+G41,Dashboard synchronization,PASS,llm-status groq_usage + ollama active engine preserved
+G42,API Keys synchronization,PASS,providers endpoint test + screenshot 01
+G43,AI Models synchronization,PASS,test_g41_g42_g43 + screenshot 05
+G44,Active engine synchronization,PASS,llm-status provider=ollama after restart
+G45,Defensive explanation fixture,PASS,redacted findings summary test
+G46,Report summary fixture,PASS,count-only report summary tool test
+G47,Forensic metadata summary fixture,PASS,count-only forensic summary test
+G48,Application restart,PASS,Server restarted by port kill; providers/llm-status verified after boot
+G49,Browser refresh,PASS,Playwright screenshots after reload (20 captures)
+G50,Full applicable regression suite,PASS,97 passed: groq + integrations + keyless + health + hibp + ui_polish
