@@ -20,13 +20,10 @@ UTC = getattr(datetime, "UTC", timezone.utc)
 from typing import Any
 
 from core.integrations.provider_catalog import (
-    MODULE_LABELS,
     PROVIDER_ALIASES,
     canonical_provider_id,
-    get_module_dependencies,
     get_provider_capability_metadata,
     get_provider_used_by,
-    PROVIDER_METADATA,
 )
 
 from core.credentials import credentials_vault, mask_secret
