@@ -58,6 +58,7 @@
     <link rel="manifest" href="/static/manifest.json">
     <link rel="stylesheet" href="snmk-v6.css?v=6.0.0">
     <link rel="stylesheet" href="forensics-v6.css?v=6.0.0">
+    <link rel="stylesheet" href="snmk-live-monitor.css?v=6.2.0">
 
 </head>
 
@@ -569,21 +570,106 @@
         
 
         <div id="viewDashboard" class="swa-view active">
-        <!-- SNMK V6.0 Security Overview Hero -->
-        <section class="v6-hero-banner" aria-label="Security overview">
-            <div>
-                <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--v6-cyan, #00DFFF); margin-bottom: 6px;">SNMK V6.0 · Authorized VAPT Platform</div>
-                <h1 style="margin: 0 0 8px 0; font-size: clamp(22px, 2.4vw, 30px); font-weight: 800; color: var(--text-title);">Security overview</h1>
-                <p style="margin: 0 0 14px 0; font-size: 13.5px; line-height: 1.5; color: var(--text-muted); max-width: 620px;">
-                    Unified vulnerability assessment, scope governance, consent-gated geolocation, and defensive static malware inspection.
+        <!-- SNMK V6.2 Security Overview Hero + Live VAPT Assessment Monitor -->
+        <section class="v6-hero-banner has-live-monitor" aria-label="Security overview">
+            <div style="min-width:0;">
+                <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--v6-cyan, #00DFFF); margin-bottom: 6px;">SNMK V6.2 · Authorized VAPT Platform</div>
+                <h1 style="margin: 0 0 8px 0; font-size: clamp(22px, 2.3vw, 30px); font-weight: 800; color: var(--text-title);">Security overview</h1>
+                <p style="margin: 0 0 10px 0; font-size: 13px; line-height: 1.48; color: var(--text-muted); max-width: 520px;">
+                    Unified vulnerability assessment, scope governance, consent-gated geolocation, and live telemetry driven strictly by backend records.
                 </p>
+                <div style="font-size: 11.5px; color: #ACC0D6; margin-bottom: 12px; display:flex; align-items:center; gap:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                    <span style="color:#7C95B2; font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:.06em;">Target:</span>
+                    <span id="v6HeroTarget" style="font-family:var(--mono); color:#EDF6FF; overflow:hidden; text-overflow:ellipsis;">No assessment selected</span>
+                </div>
                 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                     <button type="button" class="btn btn-primary" onclick="navToView('reports')" style="padding: 8px 16px; font-size: 13px; font-weight: 700;">View report</button>
                     <button type="button" class="btn btn-secondary" onclick="navToView('map')" style="padding: 8px 14px; font-size: 13px;">Open MAP Workspace</button>
                 </div>
             </div>
-            <div class="v6-hero-media">
-                <img src="/static/assets/v6/dashboard/datacenter-3d-hero.webp" alt="3D Isometric Enterprise Data Center" loading="lazy">
+
+            <div id="snmkLiveMonitor" data-state="IDLE" data-sweeping="false" aria-label="Live VAPT Assessment Monitor">
+                <div class="lm-header">
+                    <div class="lm-tabs" role="tablist" aria-label="Monitor views">
+                        <button type="button" class="lm-tab is-active" role="tab" aria-selected="true" data-lm-tab="radar">Radar</button>
+                        <button type="button" class="lm-tab" role="tab" aria-selected="false" data-lm-tab="agents">Agents</button>
+                        <button type="button" class="lm-tab" role="tab" aria-selected="false" data-lm-tab="timeline">Timeline</button>
+                    </div>
+                    <div class="lm-header-meta">
+                        <span class="lm-state-pill" id="lmStatePill">Ready to scan</span>
+                        <span class="lm-timer" id="lmElapsedTimer" aria-label="Elapsed assessment time">00:00:00</span>
+                    </div>
+                </div>
+
+                <!-- Radar Panel (Default) -->
+                <div class="lm-panel is-active" data-lm-panel="radar" role="tabpanel">
+                    <div class="lm-radar-layout">
+                        <div class="lm-radar-wrap" id="lmProgressBarRole" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Assessment progress">
+                            <svg class="lm-radar-svg" viewBox="0 0 180 180" aria-hidden="true">
+                                <defs>
+                                    <linearGradient id="lmSweepGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                        <stop offset="0%" stop-color="currentColor" stop-opacity="0"/>
+                                        <stop offset="100%" stop-color="currentColor" stop-opacity="0.38"/>
+                                    </linearGradient>
+                                </defs>
+                                <circle cx="90" cy="90" r="87" fill="rgba(5,11,24,0.65)" stroke="rgba(39,68,95,0.6)" stroke-width="1"/>
+                                <g id="lmTicksGroup"></g>
+                                <circle cx="90" cy="90" r="72" fill="none" stroke="rgba(124,149,178,0.18)" stroke-width="8"/>
+                                <circle cx="90" cy="90" r="56" fill="none" stroke="rgba(39,68,95,0.45)" stroke-width="1"/>
+                                <circle cx="90" cy="90" r="38" fill="none" stroke="rgba(39,68,95,0.35)" stroke-width="1"/>
+                                <g class="lm-sweep-group" style="color: var(--lm-accent);">
+                                    <path d="M90 90 L90 22 A68 68 0 0 1 154 66 Z" fill="url(#lmSweepGrad)"/>
+                                    <line x1="90" y1="90" x2="90" y2="22" stroke="var(--lm-accent)" stroke-width="1.5" stroke-opacity="0.85"/>
+                                </g>
+                                <circle id="lmProgressRing" class="lm-ring-progress" cx="90" cy="90" r="72" fill="none" stroke-width="8" stroke-linecap="round" transform="rotate(-90 90 90)" stroke-dasharray="452.39" stroke-dashoffset="452.39"/>
+                            </svg>
+                            <div class="lm-center-overlay">
+                                <div class="lm-pct" id="lmProgressPct">0%</div>
+                                <div class="lm-pct-sub" id="lmProgressSub">Ready to scan</div>
+                            </div>
+                        </div>
+
+                        <div class="lm-radar-meta">
+                            <div class="lm-meta-row">
+                                <span class="lm-meta-label">Assessment target</span>
+                                <span class="lm-meta-value" id="lmTargetText">No assessment selected</span>
+                            </div>
+                            <div class="lm-meta-row">
+                                <span class="lm-meta-label">Current phase</span>
+                                <span class="lm-meta-value lm-meta-phase" id="lmPhaseText">Awaiting assessment</span>
+                            </div>
+                            <div class="lm-inline-stats">
+                                <span class="lm-mini-chip">Execution:<strong id="lmActiveAgentsCount">0 active</strong></span>
+                            </div>
+                            <div class="lm-controls">
+                                <button type="button" class="lm-ctrl-btn is-danger" id="lmCancelBtn" disabled>Cancel</button>
+                                <button type="button" class="lm-ctrl-btn" id="lmViewReportBtn" disabled>Open Report</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Agents Panel -->
+                <div class="lm-panel" data-lm-panel="agents" role="tabpanel">
+                    <div class="lm-list" id="lmAgentsList">
+                        <div class="lm-empty">No live per-agent execution telemetry recorded yet. Registered agents are not counted as active until executing.</div>
+                    </div>
+                </div>
+
+                <!-- Timeline Panel -->
+                <div class="lm-panel" data-lm-panel="timeline" role="tabpanel">
+                    <div class="lm-list" id="lmTimelineList">
+                        <div class="lm-empty">No recorded lifecycle stages for the selected assessment.</div>
+                    </div>
+                </div>
+
+                <!-- Findings Footer (selected assessment only) -->
+                <div class="lm-findings-footer" aria-label="Selected assessment findings by severity">
+                    <div class="lm-sev-box lm-sev-crit" id="lmBoxCritical"><span class="lm-sev-label">Critical</span><span class="lm-sev-count" id="lmCountCritical">&mdash;</span></div>
+                    <div class="lm-sev-box lm-sev-high"><span class="lm-sev-label">High</span><span class="lm-sev-count" id="lmCountHigh">&mdash;</span></div>
+                    <div class="lm-sev-box lm-sev-med"><span class="lm-sev-label">Medium</span><span class="lm-sev-count" id="lmCountMedium">&mdash;</span></div>
+                    <div class="lm-sev-box lm-sev-low"><span class="lm-sev-label">Low</span><span class="lm-sev-count" id="lmCountLow">&mdash;</span></div>
+                </div>
             </div>
         </section>
         <!-- ==========================================================
@@ -9792,6 +9878,7 @@ Content-Type: application/json
     </form>
 </div>
 
+<script src="snmk-live-monitor.js?v=6.2.0"></script>
 </body>
 
 </html>

@@ -542,6 +542,9 @@ function pollScanStatus(scanId) {
             if (tasksText) {
                 tasksText.textContent = `(Findings: ${scan.findings_count || 0})`;
             }
+            if (window.SNMKLiveMonitor && typeof window.SNMKLiveMonitor.updateFromScan === 'function') {
+                window.SNMKLiveMonitor.updateFromScan(scan);
+            }
 
             if (scan.recon_data) {
                 if (Array.isArray(scan.recon_data.subdomains) && scan.recon_data.subdomains.length > 0) {
@@ -829,8 +832,17 @@ async function selectScan(scanId) {
 
     const bar = document.getElementById('activeScanProgressBar');
     const pctText = document.getElementById('activeScanProgressText');
-    if (bar) bar.style.width = (scan.status === 'COMPLETED' ? '100%' : '50%');
-    if (pctText) pctText.textContent = (scan.status === 'COMPLETED' ? '100%' : '50%');
+    let selPct = null;
+    if (typeof scan.progress_percent === 'number' && Number.isFinite(scan.progress_percent)) {
+        selPct = Math.max(0, Math.min(100, scan.progress_percent));
+    } else if (scan.status === 'COMPLETED') {
+        selPct = 100;
+    }
+    if (bar) bar.style.width = (selPct === null ? 0 : selPct) + '%';
+    if (pctText) pctText.textContent = selPct === null ? 'unknown' : selPct + '%';
+    if (window.SNMKLiveMonitor && typeof window.SNMKLiveMonitor.updateFromScan === 'function') {
+        window.SNMKLiveMonitor.updateFromScan(scan);
+    }
 
     // Update Subheader Authorized Target & Status
     const ctxTargetEl = document.getElementById('ctxTargetText');
@@ -2292,6 +2304,9 @@ async function loadFindings(scanId) {
             // Render Table
             renderVulnTable(items);
             updateVulnPaginationUI();
+            if (scanId && window.SNMKLiveMonitor && typeof window.SNMKLiveMonitor.updateFindings === 'function') {
+                window.SNMKLiveMonitor.updateFindings(items, scanId);
+            }
 
             // Also render container for active assessment dashboard and legacy compatibility
             renderFindings(items);
@@ -15861,6 +15876,9 @@ function resetVaptAssessmentDisplay() {
     if (_lifecycleAbortCtrl) {
         try { _lifecycleAbortCtrl.abort(); } catch (_) {}
     }
+    if (window.SNMKLiveMonitor && typeof window.SNMKLiveMonitor.reset === 'function') {
+        window.SNMKLiveMonitor.reset();
+    }
     const profEl = document.getElementById('vaptAssessmentProfile');
     if (profEl) profEl.textContent = 'No assessment selected';
     const lastEl = document.getElementById('vaptLastAssessment');
@@ -15932,6 +15950,9 @@ function syncAssessmentLifecycle(scanId) {
                 evEl.textContent = `${data.evidence_summary.text} · ${data.report_summary.text}`;
             }
             renderVaptLifecyclePhases(data.phases);
+            if (window.SNMKLiveMonitor && typeof window.SNMKLiveMonitor.updateFromLifecycle === 'function') {
+                window.SNMKLiveMonitor.updateFromLifecycle(data);
+            }
         })
         .catch(err => {
             if (err && err.name === 'AbortError') return;
