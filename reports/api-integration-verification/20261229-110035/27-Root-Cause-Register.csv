@@ -1,0 +1,6 @@
+root_cause_id,issue,description,status,evidence
+RC-01,API Keys provider/tool count mismatch,Header KPI (total_supported) counts 38 registered adapters; health-center summary counts 37 distinct components. These are different registries (API vault vs tool health). Not a defect — document numerator/denominator.,Documented,26-Central-Service-Acceptance.json
+RC-02,Groq credential not configured live,No GROQ_API_KEY in vault or environment; Groq model discovery and inference blocked until operator configures key (explicit opt-in).,Documented (missing credential),18-Missing-Credentials.csv
+RC-03,Stale server process serving pre-V6.1 code,"Live PID serves registry without hydration fields; requires documented restart to load V6.1 registry with hydration, circuit breaker, migration.",Planned restart (Phase D),60-Final-Application-Health.html
+RC-04,Pre-existing uncommitted edits by another workstream,tests/test_tls_policy.py and web/v1/router.py modified but not by this workstream; preserved untouched per AGENTS.md.,"Preserved, not committed",API_INTEGRATION_PROGRESS.json
+RC-05,Ollama default model missing,ollama-local default llama3.2:latest not installed; ministral-3:3b installed and set as default. Documented local state.,Documented,test output / DB

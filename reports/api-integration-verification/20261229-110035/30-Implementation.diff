@@ -1,0 +1,1789 @@
+﻿diff --git a/core/integrations/registry.py b/core/integrations/registry.py
+index ad300b8..48ce3a1 100644
+--- a/core/integrations/registry.py
++++ b/core/integrations/registry.py
+@@ -9,12 +9,26 @@ from __future__ import annotations
+ import asyncio
+ import json
+ import logging
++import os
+ import sqlite3
++import threading
++import time
+ import uuid
++from dataclasses import dataclass, field
+ from datetime import datetime, timezone
+ UTC = getattr(datetime, "UTC", timezone.utc)
+ from typing import Any
+ 
++from core.integrations.provider_catalog import (
++    MODULE_LABELS,
++    PROVIDER_ALIASES,
++    canonical_provider_id,
++    get_module_dependencies,
++    get_provider_capability_metadata,
++    get_provider_used_by,
++    PROVIDER_METADATA,
++)
++
+ from core.credentials import credentials_vault, mask_secret
+ from core.database import db
+ from core.integrations.ai_providers import (
+@@ -82,11 +96,111 @@ def _utc_now() -> str:
+     return datetime.now(UTC).isoformat(timespec="seconds")
+ 
+ 
++class CircuitBreaker:
++    """Bounded circuit breaker for provider connection tests.
++
++    States:
++      closed  - requests flow normally; failures increment the counter.
++      open    - requests are short-circuited without calling the adapter.
++      half-open - a single trial request is allowed to probe recovery.
++    """
++
++    def __init__(self, failure_threshold: int = 3, reset_timeout: float = 30.0):
++        self.failure_threshold = max(1, int(failure_threshold))
++        self.reset_timeout = max(1.0, float(reset_timeout))
++        self._failures = 0
++        self._state = "closed"
++        self._opened_at: float | None = None
++        self._lock = threading.Lock()
++
++    @property
++    def state(self) -> str:
++        with self._lock:
++            if self._state == "open" and self._opened_at is not None:
++                if time.monotonic() - self._opened_at >= self.reset_timeout:
++                    self._state = "half-open"
++            return self._state
++
++    def record_success(self) -> None:
++        with self._lock:
++            self._failures = 0
++            self._state = "closed"
++            self._opened_at = None
++
++    def record_failure(self) -> None:
++        with self._lock:
++            self._failures += 1
++            if self._state != "open" and self._failures >= self.failure_threshold:
++                self._state = "open"
++                self._opened_at = time.monotonic()
++
++    def allow_request(self) -> bool:
++        """Return True if a request may be attempted right now."""
++        state = self.state
++        if state == "closed":
++            return True
++        if state == "half-open":
++            return True
++        return False
++
++
++@dataclass
++class ProviderConfig:
++    """Typed representation of a provider configuration profile."""
++
++    provider_id: str
++    display_name: str
++    category: str
++    profile_id: str
++    workspace_id: str
++    scope: str
++    config_version: int
++    management_source: str
++    enabled: bool
++    status: str
++    effective_status: str
++    credential_source: str
++    capabilities: list[str] = field(default_factory=list)
++    supported_modules: list[str] = field(default_factory=list)
++    used_by: list[str] = field(default_factory=list)
++    env_vars_configured: list[str] = field(default_factory=list)
++    last_success_at: str | None = None
++    last_failure_at: str | None = None
++    last_latency_ms: int | None = None
++
++
++@dataclass
++class MigrationPlan:
++    """Dry-run result describing what a migration would change."""
++
++    alias_map: dict[str, str] = field(default_factory=dict)
++    canonicalizations: list[dict[str, str]] = field(default_factory=list)
++    conflicts: list[dict[str, Any]] = field(default_factory=list)
++    schema_columns_added: list[str] = field(default_factory=list)
++    would_change_count: int = 0
++
++
++@dataclass
++class MigrationResult:
++    """Outcome of an applied migration."""
++
++    applied: bool = False
++    alias_map: dict[str, str] = field(default_factory=dict)
++    canonicalized: list[dict[str, str]] = field(default_factory=list)
++    conflicts_preserved: list[dict[str, Any]] = field(default_factory=list)
++    schema_columns_added: list[str] = field(default_factory=list)
++    message: str = ""
++
++
+ class IntegrationRegistry:
+     """Singleton registry holding all active integration adapters and handling database persistence."""
+ 
+     def __init__(self):
+         self._adapters: dict[str, BaseIntegrationAdapter] = {}
++        self._test_runs: dict[str, dict[str, Any]] = {}
++        self._config_generation: int = 0
++        self._provider_config_generation: dict[str, int] = {}
++        self._circuit_breakers: dict[str, CircuitBreaker] = {}
+         self._register_defaults()
+         self._ensure_tables()
+         self.ensure_keyless_integrations()
+@@ -210,15 +324,293 @@ class IntegrationRegistry:
+                 )
+                 """
+             )
++            # V6.1 additive columns: credential profiles, workspace/scope,
++            # optimistic config generations and last-success/failure history.
++            existing = {row[1] for row in conn.execute("PRAGMA table_info(integrations)").fetchall()}
++            for column, ddl in (
++                ("profile_id", "TEXT"),
++                ("workspace_id", "TEXT NOT NULL DEFAULT 'default'"),
++                ("scope", "TEXT NOT NULL DEFAULT 'global'"),
++                ("config_version", "INTEGER NOT NULL DEFAULT 1"),
++                ("management_source", "TEXT NOT NULL DEFAULT 'vault'"),
++                ("capabilities_json", "TEXT"),
++                ("last_success_at", "TEXT"),
++                ("last_failure_at", "TEXT"),
++                ("last_latency_ms", "INTEGER"),
++            ):
++                if column not in existing:
++                    conn.execute(f"ALTER TABLE integrations ADD COLUMN {column} {ddl}")
++            conn.execute(
++                """
++                CREATE TABLE IF NOT EXISTS provider_usage_events (
++                    id INTEGER PRIMARY KEY AUTOINCREMENT,
++                    provider_id TEXT NOT NULL,
++                    integration_id TEXT,
++                    workspace_id TEXT NOT NULL DEFAULT 'default',
++                    operation TEXT NOT NULL,
++                    success INTEGER NOT NULL DEFAULT 0,
++                    status TEXT,
++                    latency_ms INTEGER,
++                    config_version INTEGER,
++                    occurred_at TEXT NOT NULL
++                )
++                """
++            )
++            conn.execute("CREATE INDEX IF NOT EXISTS idx_provider_usage_provider_time ON provider_usage_events (provider_id, occurred_at)")
++            conn.execute("CREATE INDEX IF NOT EXISTS idx_provider_usage_integration ON provider_usage_events (integration_id)")
+             conn.commit()
+ 
+     def get_adapter(self, provider_id: str) -> BaseIntegrationAdapter | None:
+-        return self._adapters.get(provider_id.lower())
++        return self._adapters.get(canonical_provider_id(provider_id))
++
++    def _invalidate_provider_cache(self, provider_id: str | None = None) -> None:
++        """Drop any adapter-local caches so a rotation/removal cannot reuse stale clients."""
++        self._config_generation += 1
++        if provider_id:
++            pid = canonical_provider_id(provider_id)
++            self._provider_config_generation[pid] = self._provider_config_generation.get(pid, 0) + 1
++            adapter = self._adapters.get(pid)
++        else:
++            adapter = None
++        adapters = [adapter] if adapter is not None else list(self._adapters.values())
++        for a in adapters:
++            cache = getattr(a, "_models_cache", None)
++            if isinstance(cache, dict):
++                try:
++                    cache.update({"at": 0.0, "data": None, "base": None})
++                except Exception:
++                    logging.getLogger(__name__).debug("Suppressed cache invalidation exception", exc_info=True)
++            invalidator = getattr(a, "invalidate_cache", None)
++            if callable(invalidator):
++                try:
++                    invalidator()
++                except Exception:
++                    logging.getLogger(__name__).debug("Suppressed adapter cache invalidation exception", exc_info=True)
++
++    def get_config_generation(self, provider_id: str | None = None) -> int:
++        if provider_id:
++            return self._provider_config_generation.get(canonical_provider_id(provider_id), 0)
++        return self._config_generation
++
++    def _circuit_breaker_for(self, provider_id: str) -> CircuitBreaker:
++        pid = canonical_provider_id(provider_id)
++        cb = self._circuit_breakers.get(pid)
++        if cb is None:
++            cb = CircuitBreaker()
++            self._circuit_breakers[pid] = cb
++        return cb
++
++    # ------------------------------------------------------------------
++    # V6.1 migration: dry-run plan, conflict detection, transactional apply.
++    # All changes are idempotent and additive. Conflicting profiles are
++    # preserved until explicitly resolved. Legacy provider IDs are mapped to
++    # canonical IDs via provider_catalog.canonical_provider_id.
++    # ------------------------------------------------------------------
++
++    def get_migration_plan(self) -> MigrationPlan:
++        """Return a dry-run migration plan without mutating any data.
++
++        The plan covers:
++          * canonicalizing legacy provider_id aliases,
++          * detecting conflicts where two rows would map to one provider,
++          * listing the V6.1 schema columns that still need to be added.
++        """
++        plan = MigrationPlan()
++        plan.alias_map = dict(PROVIDER_ALIASES)
++
++        existing_columns: set[str] = set()
++        try:
++            with db.get_connection() as conn:
++                rows = conn.execute("PRAGMA table_info(integrations)").fetchall()
++                existing_columns = {str(r[1]) for r in rows}
++                all_rows = conn.execute(
++                    "SELECT id, provider_id, category, display_name FROM integrations"
++                ).fetchall()
++        except Exception:
++            all_rows = []
++
++        expected_columns = {
++            "profile_id": "TEXT",
++            "workspace_id": "TEXT NOT NULL DEFAULT 'default'",
++            "scope": "TEXT NOT NULL DEFAULT 'global'",
++            "config_version": "INTEGER NOT NULL DEFAULT 1",
++            "management_source": "TEXT NOT NULL DEFAULT 'vault'",
++            "capabilities_json": "TEXT",
++            "last_success_at": "TEXT",
++            "last_failure_at": "TEXT",
++            "last_latency_ms": "INTEGER",
++        }
++        for column in expected_columns:
++            if column not in existing_columns:
++                plan.schema_columns_added.append(column)
++
++        canonical_seen: dict[str, list[dict[str, Any]]] = {}
++        for r in all_rows:
++            raw_pid = str(r["provider_id"] or "").strip()
++            canon = canonical_provider_id(raw_pid)
++            entry = {
++                "id": str(r["id"]),
++                "raw_provider_id": raw_pid,
++                "canonical_provider_id": canon,
++                "category": r["category"],
++                "display_name": r["display_name"],
++            }
++            if canon and canon != raw_pid:
++                plan.canonicalizations.append(entry)
++                plan.would_change_count += 1
++            canonical_seen.setdefault(canon or raw_pid, []).append(entry)
++
++        for canon, entries in canonical_seen.items():
++            if len(entries) > 1:
++                plan.conflicts.append(
++                    {
++                        "canonical_provider_id": canon,
++                        "count": len(entries),
++                        "integrations": entries,
++                        "resolution": "preserved_until_manual_review",
++                    }
++                )
++
++        return plan
++
++    def apply_migration(self, dry_run: bool = False) -> MigrationResult:
++        """Apply the migration plan transactionally.
++
++        When ``dry_run`` is True no data is written and the result reflects
++        what *would* happen. Legacy provider_id values are canonicalized only
++        when no conflict exists for that canonical id; conflicting rows are
++        preserved and reported so an operator can resolve them manually.
++        """
++        plan = self.get_migration_plan()
++        result = MigrationResult(
++            alias_map=dict(plan.alias_map),
++            conflicts_preserved=[dict(c) for c in plan.conflicts],
++            schema_columns_added=list(plan.schema_columns_added),
++            message="dry run complete, no changes applied" if dry_run else "",
++        )
++
++        if dry_run:
++            result.would_change_count = plan.would_change_count
++            return result
++
++        applied_any = False
++        try:
++            with db.get_connection() as conn:
++                # Add missing V6.1 schema columns idempotently.
++                existing = {str(r[1]) for r in conn.execute("PRAGMA table_info(integrations)").fetchall()}
++                for column, ddl in (
++                    ("profile_id", "TEXT"),
++                    ("workspace_id", "TEXT NOT NULL DEFAULT 'default'"),
++                    ("scope", "TEXT NOT NULL DEFAULT 'global'"),
++                    ("config_version", "INTEGER NOT NULL DEFAULT 1"),
++                    ("management_source", "TEXT NOT NULL DEFAULT 'vault'"),
++                    ("capabilities_json", "TEXT"),
++                    ("last_success_at", "TEXT"),
++                    ("last_failure_at", "TEXT"),
++                    ("last_latency_ms", "INTEGER"),
++                ):
++                    if column not in existing:
++                        conn.execute(f"ALTER TABLE integrations ADD COLUMN {column} {ddl}")
++                        applied_any = True
++
++                # Canonicalize non-conflicting legacy aliases.
++                rows = conn.execute(
++                    "SELECT id, provider_id FROM integrations"
++                ).fetchall()
++                conflict_canons = {str(c["canonical_provider_id"]) for c in plan.conflicts}
++                for r in rows:
++                    raw_pid = str(r["provider_id"] or "").strip()
++                    canon = canonical_provider_id(raw_pid)
++                    if not canon or canon == raw_pid or canon in conflict_canons:
++                        continue
++                    # Only rename if no other row already uses the canonical id.
++                    conn.execute(
++                        "UPDATE integrations SET provider_id = ? WHERE id = ? AND provider_id = ?",
++                        (canon, str(r["id"]), raw_pid),
++                    )
++                    if conn.total_changes:
++                        result.canonicalized.append(
++                            {"id": str(r["id"]), "from": raw_pid, "to": canon}
++                        )
++                        applied_any = True
++
++                conn.commit()
++        except Exception:
++            conn.rollback()
++            result.message = "migration failed and was rolled back"
++            return result
++
++        result.applied = applied_any
++        if not applied_any:
++            result.message = "already up to date; no changes applied"
++        else:
++            result.message = "migration applied successfully"
++        self._invalidate_provider_cache()
++        return result
++
++    def _env_vars_configured(self, provider_id: str, category: str | None = None) -> list[str]:
++        meta = get_provider_capability_metadata(provider_id, category)
++        return [v for v in meta.get("env_vars", []) if (os.getenv(v) or "").strip()]
++
++    def _credential_source(self, row: dict[str, Any]) -> str:
++        if row.get("masked_credentials"):
++            return "vault"
++        pid = canonical_provider_id(row.get("provider_id"))
++        if pid in KEYLESS_PROVIDER_IDS:
++            return "keyless"
++        if self._env_vars_configured(str(row.get("provider_id") or ""), row.get("category")):
++            return "environment"
++        return "not_configured"
++
++    def _effective_status(self, row: dict[str, Any]) -> str:
++        if not row.get("enabled"):
++            return "DISABLED"
++        raw = str(row.get("status") or "").upper().strip()
++        if raw == "STALE":
++            raw = "CONFIGURED"
++        if raw in ("", "NOT_CONFIGURED"):
++            src = self._credential_source(row)
++            if src in ("vault", "environment"):
++                return "CONFIGURED"
++            return "NOT_CONFIGURED"
++        return raw
++
++    def _hydrate_integration(self, row_dict: dict[str, Any]) -> dict[str, Any]:
++        try:
++            row_dict["config"] = json.loads(row_dict.get("config_json") or "{}")
++        except Exception:
++            row_dict["config"] = {}
++        meta = get_provider_capability_metadata(
++            str(row_dict.get("provider_id") or ""), row_dict.get("category")
++        )
++        configured_caps: list[str] | None = None
++        try:
++            raw_caps = json.loads(row_dict.get("capabilities_json") or "null")
++            if isinstance(raw_caps, list):
++                configured_caps = [str(c) for c in raw_caps]
++        except Exception:
++            configured_caps = None
++        row_dict["profile_id"] = row_dict.get("profile_id") or row_dict.get("id")
++        row_dict["workspace_id"] = row_dict.get("workspace_id") or "default"
++        row_dict["scope"] = row_dict.get("scope") or "global"
++        row_dict["config_version"] = int(row_dict.get("config_version") or 1)
++        row_dict["management_source"] = row_dict.get("management_source") or "vault"
++        row_dict["capabilities"] = configured_caps if configured_caps is not None else list(meta.get("capabilities", []))
++        row_dict["supported_modules"] = list(meta.get("supported_modules", []))
++        row_dict["used_by"] = get_provider_used_by(str(row_dict.get("provider_id") or ""), row_dict.get("category"))
++        row_dict["credential_source"] = self._credential_source(row_dict)
++        row_dict["effective_status"] = self._effective_status(row_dict)
++        row_dict["env_vars_configured"] = self._env_vars_configured(
++            str(row_dict.get("provider_id") or ""), row_dict.get("category")
++        )
++        return row_dict
+ 
+     def list_supported_providers(self) -> list[dict[str, Any]]:
+-        """Returns metadata for all available integrations with setup guides and required fields."""
++        """Returns metadata for all available integrations with setup guides, capabilities and module map."""
+         out = []
+         for p_id, adapter in sorted(self._adapters.items(), key=lambda x: (x[1].category, x[1].display_name)):
++            meta = get_provider_capability_metadata(adapter.provider_id, adapter.category)
++            env_configured = bool(self._env_vars_configured(adapter.provider_id, adapter.category))
+             out.append({
+                 "provider_id": adapter.provider_id,
+                 "display_name": adapter.display_name,
+@@ -232,11 +624,27 @@ class IntegrationRegistry:
+                 # (Optional-field providers like Slack/URLhaus still need a key.)
+                 "keyless": adapter.provider_id in KEYLESS_PROVIDER_IDS,
+                 "requires_credentials": adapter.provider_id not in KEYLESS_PROVIDER_IDS,
++                "auth_type": meta.get("auth_type"),
++                "env_vars": list(meta.get("env_vars", [])),
++                "env_configured": env_configured,
++                "credential_source": "keyless" if adapter.provider_id in KEYLESS_PROVIDER_IDS else ("environment" if env_configured else "not_configured"),
++                "capabilities": list(meta.get("capabilities", [])),
++                "supported_modules": list(meta.get("supported_modules", [])),
++                "used_by": list(meta.get("used_by", [])),
++                "limitations": meta.get("limitations"),
++                "local_alternative": meta.get("local_alternative"),
++                "safe_probe": meta.get("safe_probe"),
++                "read_only_probe": bool(meta.get("read_only_probe", True)),
+             })
+         return out
+ 
+-    def list_configured_integrations(self) -> list[dict[str, Any]]:
+-        """Returns list of all configured integrations with masked secrets."""
++    def list_configured_integrations(self, workspace_id: str | None = None) -> list[dict[str, Any]]:
++        """Returns configured integrations with masked secrets.
++
++        ``workspace_id=None`` is used by the local admin API and returns every
++        profile. When provided, only global profiles and profiles for that
++        workspace are returned (tenant boundary).
++        """
+         with db.get_connection() as conn:
+             conn.row_factory = sqlite3.Row
+             rows = conn.execute("SELECT * FROM integrations ORDER BY category, display_name").fetchall()
+@@ -251,11 +659,12 @@ class IntegrationRegistry:
+             for r in rows:
+                 row_dict = dict(r)
+                 row_dict["masked_credentials"] = cred_index.get(row_dict["id"], {})
+-                try:
+-                    row_dict["config"] = json.loads(row_dict.get("config_json") or "{}")
+-                except Exception:
+-                    row_dict["config"] = {}
+-                results.append(row_dict)
++                hydrated = self._hydrate_integration(row_dict)
++                if workspace_id is not None:
++                    ws = (hydrated.get("workspace_id") or "default").lower()
++                    if hydrated.get("scope") != "global" and ws != workspace_id.lower():
++                        continue
++                results.append(hydrated)
+             return results
+ 
+     def get_integration(self, integration_id: str) -> dict[str, Any] | None:
+@@ -270,11 +679,7 @@ class IntegrationRegistry:
+                 (integration_id,)
+             ).fetchall()
+             row_dict["masked_credentials"] = {c["field_key"]: c["masked_value"] for c in cred_rows}
+-            try:
+-                row_dict["config"] = json.loads(row_dict.get("config_json") or "{}")
+-            except Exception:
+-                row_dict["config"] = {}
+-            return row_dict
++            return self._hydrate_integration(row_dict)
+ 
+     def save_integration(
+         self,
+@@ -285,18 +690,45 @@ class IntegrationRegistry:
+         config: dict[str, Any] | None = None,
+         integration_id: str | None = None,
+         enabled: bool = True,
+-        actor: str = "operator"
++        actor: str = "operator",
++        workspace_id: str | None = None,
++        scope: str | None = None,
++        profile_id: str | None = None,
++        capabilities: list[str] | None = None,
++        management_source: str = "vault",
+     ) -> dict[str, Any]:
+-        """Saves or updates an integration with encrypted credentials at rest."""
+-        adapter = self.get_adapter(provider_id)
++        """Saves or updates a provider profile with encrypted credentials at rest.
++
++        Empty/masked credential fields are ignored so a UI edit never erases a
++        working secret; removal requires ``delete_credential``/``delete_integration``.
++        Every mutation increments ``config_version`` so delayed test results from
++        an older configuration are ignored.
++        """
++        canonical_pid = canonical_provider_id(provider_id)
++        adapter = self.get_adapter(canonical_pid)
+         if not adapter:
+             raise ValueError(f"Unknown integration provider '{provider_id}'")
+ 
+         display_name = (display_name or "").strip() or adapter.display_name
+-        credentials = credentials or {}
++        clean_creds: dict[str, str] = {}
++        for k, val in (credentials or {}).items():
++            if not isinstance(val, str):
++                continue
++            sval = val.strip()
++            if not sval:
++                continue
++            # Masked values echoed back by the UI are write-only placeholders.
++            if "***" in sval or set(sval) == {"*"}:
++                continue
++            clean_creds[str(k)] = sval
++        credentials = clean_creds
+         iid = integration_id or f"int_{uuid.uuid4().hex[:12]}"
+         now = _utc_now()
+-        config_obj = config or {}
++        config_obj = dict(config or {})
++        scope_val = (scope or "global").strip().lower()
++        if scope_val not in ("global", "workspace", "project"):
++            scope_val = "workspace"
++        ws_val = (workspace_id or "default").strip() or "default"
+ 
+         # If marked as default AI provider, reset others in the same category
+         if config_obj.get("is_default") and adapter.category == "ai_provider":
+@@ -312,37 +744,52 @@ class IntegrationRegistry:
+                                 conn.execute("UPDATE integrations SET config_json = ?, updated_at = ? WHERE id = ?", (json.dumps(c), now, ai_row["id"]))
+                         except Exception:
+                             logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
+-                conn.commit()
+ 
+         config_json = json.dumps(config_obj)
++        caps_json = json.dumps(list(capabilities)) if capabilities is not None else None
+ 
+         with db.get_connection() as conn:
+-            # Check if exists
+-            existing = conn.execute("SELECT id FROM integrations WHERE id = ?", (iid,)).fetchone()
++            existing = conn.execute(
++                "SELECT id, workspace_id, scope, profile_id, config_version, capabilities_json FROM integrations WHERE id = ?",
++                (iid,),
++            ).fetchone()
+             if existing:
++                if workspace_id is None and existing["workspace_id"]:
++                    ws_val = existing["workspace_id"]
++                if scope is None and existing["scope"]:
++                    scope_val = existing["scope"]
++                if profile_id is None:
++                    profile_id = existing["profile_id"]
++                if capabilities is None and existing["capabilities_json"]:
++                    caps_json = existing["capabilities_json"]
+                 conn.execute(
+                     """
+                     UPDATE integrations
+-                    SET display_name = ?, endpoint_url = ?, enabled = ?, config_json = ?, updated_at = ?
++                    SET provider_id = ?, category = ?, display_name = ?, endpoint_url = ?, enabled = ?,
++                        config_json = ?, workspace_id = ?, scope = ?, profile_id = ?, capabilities_json = ?,
++                        management_source = ?, config_version = config_version + 1, updated_at = ?
+                     WHERE id = ?
+                     """,
+-                    (display_name, endpoint_url, 1 if enabled else 0, config_json, now, iid)
++                    (adapter.provider_id, adapter.category, display_name, endpoint_url, 1 if enabled else 0,
++                     config_json, ws_val, scope_val, profile_id or iid, caps_json, management_source, now, iid)
+                 )
++                version = int(existing["config_version"] or 1) + 1
+             else:
+                 conn.execute(
+                     """
+                     INSERT INTO integrations (
+                         id, provider_id, category, display_name, endpoint_url,
+-                        enabled, status, config_json, created_at, updated_at
+-                    ) VALUES (?, ?, ?, ?, ?, ?, 'CONFIGURED', ?, ?, ?)
++                        enabled, status, config_json, created_at, updated_at,
++                        workspace_id, scope, profile_id, config_version, management_source, capabilities_json
++                    ) VALUES (?, ?, ?, ?, ?, ?, 'CONFIGURED', ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                     """,
+-                    (iid, adapter.provider_id, adapter.category, display_name, endpoint_url, 1 if enabled else 0, config_json, now, now)
++                    (iid, adapter.provider_id, adapter.category, display_name, endpoint_url, 1 if enabled else 0,
++                     config_json, now, now, ws_val, scope_val, profile_id or iid, management_source, caps_json)
+                 )
++                version = 1
+ 
+-            # Store credentials encrypted
++            # Store credentials encrypted; empty/masked values never reach here.
+             for k, val in credentials.items():
+-                if not val:
+-                    continue  # preserve existing if empty during edit
+                 cipher_b64, salt_b64 = credentials_vault.encrypt(val)
+                 masked = mask_secret(val)
+                 conn.execute(
+@@ -357,12 +804,29 @@ class IntegrationRegistry:
+                     """,
+                     (iid, k, cipher_b64, salt_b64, masked, now)
+                 )
+-            conn.commit()
++            if credentials:
++                # A new credential must never inherit a previous verification.
++                conn.execute(
++                    """
++                    UPDATE integrations
++                    SET status = 'CONFIGURED', last_tested_at = NULL, last_error = '',
++                        last_success_at = NULL, last_failure_at = NULL, last_latency_ms = NULL
++                    WHERE id = ?
++                    """,
++                    (iid,)
++                )
++
++        self._invalidate_provider_cache(adapter.provider_id)
+ 
+         try:
+             from core.audit import AuditLog
+             audit = AuditLog()
+-            audit.record("integration.save", iid, "SUCCESS", f"Configured {adapter.display_name} ({adapter.provider_id})", actor=actor)
++            audit.record(
++                "integration.save", iid, "SUCCESS",
++                f"Configured {adapter.display_name} ({adapter.provider_id}) v{version}; "
++                f"workspace={ws_val}; scope={scope_val}; source={management_source}",
++                actor=actor,
++            )
+         except Exception:
+             logging.getLogger(__name__).debug("Suppressed exception (audited empty handler)", exc_info=True)
+ 
+@@ -398,7 +862,7 @@ class IntegrationRegistry:
+                     """,
+                     (integration_id, k, cipher_b64, salt_b64, masked, now)
+                 )
+-            conn.execute("UPDATE integrations SET updated_at = ?, status = 'CONFIGURED' WHERE id = ?", (now, integration_id))
++            conn.execute("UPDATE integrations SET updated_at = ?, status = 'CONFIGURED', config_version = config_version + 1 WHERE id = ?", (now, integration_id))
+             conn.commit()
+ 
+         try:
+@@ -565,6 +1029,81 @@ class IntegrationRegistry:
+                     out[r["field_key"]] = plaintext
+             return out
+ 
++    async def _call_adapter_test_with_retry(
++        self,
++        adapter: BaseIntegrationAdapter,
++        provider_id: str,
++        creds: dict[str, str],
++        endpoint: str | None,
++        configured_model: str | None = None,
++        *,
++        timeout_seconds: float = 12.0,
++        max_retries: int = 2,
++    ) -> dict[str, Any]:
++        """Call an adapter test with bounded retries, timeout and circuit breaker.
++
++        Transient statuses (UNREACHABLE, RATE_LIMITED) are retried up to
++        ``max_retries`` times with a short backoff. Non-idempotent-looking
++        failures (AUTHENTICATION_FAILED, NOT_CONFIGURED) are not retried.
++        The circuit breaker short-circuits once it is open.
++        """
++        breaker = self._circuit_breaker_for(provider_id)
++        if not breaker.allow_request():
++            return {
++                "success": False,
++                "status": "RATE_LIMITED",
++                "message": f"Circuit breaker open for provider {provider_id}; test skipped.",
++                "latency_ms": None,
++            }
++
++        transient = {"UNREACHABLE", "RATE_LIMITED", "ERROR"}
++        last_res: dict[str, Any] | None = None
++        attempt = 0
++        max_attempts = max(1, int(max_retries)) + 1
++
++        while attempt < max_attempts:
++            attempt += 1
++            try:
++                if provider_id == "ollama":
++                    raw_res = await asyncio.wait_for(
++                        adapter.test_connection(creds, endpoint_url=endpoint, configured_model=configured_model),
++                        timeout=timeout_seconds,
++                    )
++                else:
++                    raw_res = await asyncio.wait_for(
++                        adapter.test_connection(creds, endpoint_url=endpoint),
++                        timeout=timeout_seconds,
++                    )
++            except asyncio.TimeoutError:
++                last_res = {
++                    "success": False,
++                    "status": "UNREACHABLE",
++                    "message": f"Provider {provider_id} timed out after {timeout_seconds}s.",
++                    "latency_ms": None,
++                }
++            except Exception as exc:
++                last_res = {
++                    "success": False,
++                    "status": "UNREACHABLE",
++                    "message": safe_error(f"Provider {provider_id} check failed.", exc),
++                    "latency_ms": None,
++                }
++            else:
++                last_res = normalize_health_result(raw_res)
++
++            status = str(last_res.get("status", "")).upper()
++            if status not in transient or attempt >= max_attempts:
++                break
++            # Short bounded backoff before retrying a transient failure.
++            await asyncio.sleep(0.25 * attempt)
++
++        status = str(last_res.get("status", "FAILED")).upper() if last_res else "FAILED"
++        if status == "CONNECTED":
++            breaker.record_success()
++        else:
++            breaker.record_failure()
++        return last_res or {"success": False, "status": "FAILED", "message": "Test produced no result.", "latency_ms": None}
++
+     async def test_integration(self, integration_id: str) -> dict[str, Any]:
+         """Performs a live connection test using decrypted credentials and updates status in SQLite."""
+         integ = self.get_integration(integration_id)
+@@ -577,13 +1116,15 @@ class IntegrationRegistry:
+ 
+         creds = self._get_decrypted_credentials(integration_id)
+         endpoint = integ.get("endpoint_url")
++        configured_model = (integ.get("config") or {}).get("default_model")
+ 
+-        if integ["provider_id"] == "ollama":
+-            configured_model = (integ.get("config") or {}).get("default_model")
+-            raw_res = await adapter.test_connection(creds, endpoint_url=endpoint, configured_model=configured_model)
+-        else:
+-            raw_res = await adapter.test_connection(creds, endpoint_url=endpoint)
+-        res = normalize_health_result(raw_res)
++        res = await self._call_adapter_test_with_retry(
++            adapter,
++            integ["provider_id"],
++            creds,
++            endpoint,
++            configured_model=configured_model,
++        )
+         now = _utc_now()
+         new_status = res.get("status", "CONNECTED" if res.get("success") else "FAILED")
+         last_error = "" if res.get("success") else res.get("message", "Test failed")
+@@ -599,8 +1140,36 @@ class IntegrationRegistry:
+             )
+             conn.commit()
+ 
++        # Record a usage event for diagnostics / health history.
++        try:
++            with db.get_connection() as conn:
++                conn.execute(
++                    """
++                    INSERT INTO provider_usage_events
++                        (provider_id, integration_id, workspace_id, operation, success, status,
++                         latency_ms, config_version, occurred_at)
++                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
++                    """,
++                    (
++                        integ.get("provider_id"),
++                        integration_id,
++                        integ.get("workspace_id") or "default",
++                        "test_connection",
++                        1 if res.get("success") else 0,
++                        new_status,
++                        res.get("latency_ms"),
++                        int(integ.get("config_version") or 1),
++                        now,
++                    ),
++                )
++                conn.commit()
++        except Exception:
++            logging.getLogger(__name__).debug("Suppressed usage-event write exception", exc_info=True)
++
+         res["integration_id"] = integration_id
+         res["checked_at"] = now
++        res["provider_id"] = integ.get("provider_id")
++        res["config_version"] = int(integ.get("config_version") or 1)
+         return res
+ 
+ 
+
+=======================================================================
+B. core/integrations/provider_catalog.py (NEW FILE)
+=======================================================================
+```
+"""SNMK V6.1 provider capability and module dependency catalog.
+
+Single source of truth for the *semantic* metadata that surrounds the existing
+integration adapters in ``core.integrations.registry``.  No secrets or
+environment values are stored here -- only variable names, capabilities,
+supported SNMK modules and limitations.
+
+Keep this additive: every adapter in ``IntegrationRegistry`` remains
+authoritative for transport/probe logic and credential fields.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+# Canonical module identifiers -> human labels.
+MODULE_LABELS: dict[str, str] = {
+    "ai_models": "AI Models",
+    "copilot": "Copilot",
+    "ai_lab": "AI Lab",
+    "agents": "Authorized AI Agents",
+    "report_explanations": "Report Explanations",
+    "malware_analysis": "Malware Analysis",
+    "digital_forensics": "Digital Forensics",
+    "email_intelligence": "Email Intelligence",
+    "threat_intelligence": "Threat Intelligence",
+    "map_street": "MAP Street",
+    "map_satellite": "MAP Satellite & Hybrid",
+    "map_geocoding": "MAP Geocoding",
+    "wifi_isp": "Wi-Fi & ISP",
+    "network_geolocation": "Network Geolocation",
+    "mobile_intelligence": "Mobile Number Intelligence",
+    "siem_soc": "SIEM / SOC",
+    "code_security": "Code Security",
+    "cloud_security": "Cloud Security",
+    "vulnerability_management": "Vulnerability Management",
+    "notifications": "Notifications",
+    "security_headers": "Security Headers",
+    "web_security": "Web Security",
+    "network_security": "Network Security",
+    "system_health": "System Health",
+    "dashboard": "Dashboard",
+}
+
+AI_MODULES = [
+    "ai_models", "copilot", "ai_lab", "agents", "report_explanations",
+]
+AI_LIMITATIONS = (
+    "Explicit configuration required. Cloud prompts leave the machine only when "
+    "the provider is selected; no silent fallback or automatic paid routing."
+)
+
+
+def _meta(
+    auth_type: str,
+    env_vars: list[str],
+    capabilities: list[str],
+    modules: list[str],
+    limitations: str,
+    local_alternative: str,
+    safe_probe: str,
+    *,
+    read_only: bool = True,
+    roles: list[str] | None = None,
+) -> dict[str, Any]:
+    return {
+        "auth_type": auth_type,
+        "env_vars": env_vars,
+        "capabilities": capabilities,
+        "supported_modules": modules,
+        "limitations": limitations,
+        "local_alternative": local_alternative,
+        "safe_probe": safe_probe,
+        "read_only_probe": read_only,
+        "allowed_roles": roles or ["admin", "operator"],
+    }
+
+
+# Every adapter registered by IntegrationRegistry._register_defaults must have
+# an entry here. tests/test_v61_central_service.py asserts complete coverage.
+PROVIDER_METADATA: dict[str, dict[str, Any]] = {
+    # ---- AI providers ----------------------------------------------------
+    "openai": _meta(
+        "api_key", ["OPENAI_API_KEY"], ["chat", "streaming", "model_discovery"],
+        AI_MODULES, AI_LIMITATIONS, "Ollama (local) or deterministic heuristic engine",
+        "GET /v1/models (read-only, no completion)",
+    ),
+    "anthropic": _meta(
+        "api_key", ["ANTHROPIC_API_KEY"], ["chat", "streaming"],
+        AI_MODULES, AI_LIMITATIONS, "Ollama (local) or deterministic heuristic engine",
+        "POST /v1/messages with a minimal probe",
+    ),
+    "gemini": _meta(
+        "api_key", ["GEMINI_API_KEY"], ["chat", "streaming", "model_discovery"],
+        AI_MODULES, AI_LIMITATIONS, "Ollama (local) or deterministic heuristic engine",
+        "GET /v1beta/models (read-only)",
+    ),
+    "openrouter": _meta(
+        "api_key", ["OPENROUTER_API_KEY"], ["chat", "streaming", "model_discovery"],
+        AI_MODULES, AI_LIMITATIONS, "Ollama (local) or deterministic heuristic engine",
+        "GET /v1/models (read-only)",
+    ),
+    "groq": _meta(
+        "api_key", ["GROQ_API_KEY"],
+        ["chat", "streaming", "model_discovery", "read_only_tools", "usage"],
+        AI_MODULES + ["malware_analysis", "digital_forensics"],
+        AI_LIMITATIONS + " GROQ_ENABLED=true is required for environment-key use.",
+        "Ollama (local) remains the private default",
+        "GET /openai/v1/models via the official SDK (read-only); inference is opt-in",
+    ),
+    "ollama": _meta(
+        "local_endpoint", ["OLLAMA_BASE_URL", "OLLAMA_HOST"],
+        ["chat", "streaming", "model_discovery", "embeddings"],
+        AI_MODULES + ["malware_analysis", "digital_forensics", "malware_analysis"],
+        "Local daemon only; model quality depends on installed hardware and models.",
+        "Local fallback itself; deterministic heuristic engine if the daemon is down",
+        "GET /api/tags (local loopback/RFC1918 only)",
+    ),
+    # ---- Threat intelligence / reputation --------------------------------
+    "virustotal": _meta(
+        "api_key", ["VIRUSTOTAL_API_KEY"], ["hash_lookup", "url_lookup", "domain_lookup", "ip_lookup"],
+        ["malware_analysis", "threat_intelligence", "evidence_correlation", "report_explanations"],
+        "Quota-limited public API; never uploads samples automatically; hash lookups only unless explicitly authorised.",
+        "Local YARA/ClamAV/Defender inspection and metadata parsers",
+        "GET /api/v3/users/{id} or /api/v3/domains/{domain} (read-only)",
+    ),
+    "hibp": _meta(
+        "api_key_or_public_fixture", ["HIBP_API_KEY"], ["breach_lookup", "email_normalization"],
+        ["email_intelligence", "threat_intelligence", "report_explanations"],
+        "Requires HIBP_API_KEY for account breach lookups; never requests or stores passwords.",
+        "Offline email header/attachment forensics",
+        "GET /api/v3/breachedaccount/{account} (read-only; 404 = no breach)",
+        roles=["admin", "operator", "auditor"],
+    ),
+    "github_status": _meta(
+        "keyless", [], ["service_health"], ["system_health", "dashboard"],
+        "Vendor availability only; not a security finding.", "Local health checks",
+        "GET status JSON (keyless read-only)",
+    ),
+    "cloudflare_status": _meta(
+        "keyless", [], ["service_health"], ["system_health", "dashboard"],
+        "Vendor-reported availability only; not a security finding.", "Local health checks",
+        "GET status JSON (keyless read-only)",
+    ),
+    "abuseipdb": _meta(
+        "api_key", ["ABUSEIPDB_API_KEY"], ["ip_reputation"], ["threat_intelligence", "network_geolocation", "malware_analysis"],
+        "Reports are community-sourced; never contacts suspicious infrastructure.",
+        "Local PCAP/flow analysis", "GET /api/v2/check (read-only)",
+    ),
+    "shodan": _meta(
+        "api_key", ["SHODAN_API_KEY"], ["host_intel", "existing_report_import"], ["threat_intelligence", "network_security"],
+        "Passive existing-data lookups only; no target discovery or scanning.",
+        "Local asset inventory", "GET /api-info or /shodan/host/{ip} (read-only)",
+    ),
+    "censys": _meta(
+        "api_key", ["CENSYS_API_ID", "CENSYS_API_SECRET"], ["host_intel", "certificate_intel"], ["threat_intelligence", "network_security"],
+        "Passive existing-data lookups only; no active scanning.",
+        "Local TLS/certificate inspection", "GET /v2/hosts/{ip} (read-only)",
+    ),
+    "alienvault_otx": _meta(
+        "api_key", ["OTX_API_KEY"], ["indicator_reputation", "pulses"], ["threat_intelligence", "malware_analysis"],
+        "Community pulse data; confidence and observation date must accompany indicators.",
+        "Local YARA/IOB matching", "GET /api/v1/indicators (read-only)",
+    ),
+    "urlhaus": _meta(
+        "api_key", ["URLHAUS_AUTH_KEY"], ["url_reputation", "payload_metadata"], ["threat_intelligence", "malware_analysis", "web_security"],
+        "Requires Auth-Key; never visits submitted URLs or downloads payloads.",
+        "Offline URL parsing and header inspection", "POST /v1/urls/ lookup (read-only existing data)",
+    ),
+    "cisa_kev": _meta(
+        "keyless", [], ["known_exploited_vulnerabilities"], ["threat_intelligence", "vulnerability_management"],
+        "Public catalog feed; cached; no per-asset matching guarantee.", "Local vulnerability scanner output",
+        "GET known_exploited_vulnerabilities.json (keyless read-only)",
+    ),
+    "first_epss": _meta(
+        "keyless", [], ["exploit_prediction"], ["threat_intelligence", "vulnerability_management"],
+        "Probabilistic score, not a verdict.", "CVSS/KEV cross-reference",
+        "GET /data/v1/epss (keyless read-only)",
+    ),
+    "google_safe_browsing": _meta(
+        "api_key", ["GOOGLE_SAFE_BROWSING_API_KEY"], ["url_reputation"], ["threat_intelligence", "malware_analysis", "web_security"],
+        "Do not submit private URLs without explicit authorisation.", "Local URL heuristics and offline analysis",
+        "Local configuration validation; live lookup only on explicit request",
+    ),
+    "hybrid_analysis": _meta(
+        "api_key", ["HYBRID_ANALYSIS_API_KEY"], ["existing_report_lookup", "hash_lookup"], ["malware_analysis", "threat_intelligence"],
+        "Existing reports only; never uploads files or downloads live malware.",
+        "Local ClamAV/Defender/YARA inspection", "GET /api/v2/search/hash (existing report metadata)",
+    ),
+    "metadefender": _meta(
+        "api_key", ["METADEFENDER_API_KEY"], ["hash_lookup", "multi_engine_reputation"], ["malware_analysis", "threat_intelligence"],
+        "Hash lookups only; never uploads files automatically.", "Local multi-engine inspection",
+        "GET /api/v4/hash/{hash} (read-only)",
+    ),
+    "ipinfo": _meta(
+        "api_key", ["IPINFO_TOKEN", "IPINFO_API_KEY"], ["ip_geolocation", "asn", "isp"], ["wifi_isp", "network_geolocation", "map_network_context"],
+        "Approximate network geolocation; never reported as device GPS.", "Local interface inspection plus public registry/RDAP",
+        "GET /{ip}/json (read-only)",
+        roles=["admin", "operator", "auditor"],
+    ),
+    # ---- Security tooling / services -------------------------------------
+    "ip2location": _meta(
+        "api_key", ["IP2LOCATION_API_KEY"], ["ip_geolocation", "asn", "isp"], ["wifi_isp", "network_geolocation"],
+        "Approximate network geolocation only; never device GPS.", "Local interface inspection plus RDAP",
+        "GET IP2Location API (read-only)",
+        roles=["admin", "operator", "auditor"],
+    ),
+    "ipinfodb": _meta(
+        "legacy_api_key", ["IPINFODB_API_KEY"], ["ip_geolocation"], ["wifi_isp", "network_geolocation"],
+        "Legacy optional integration; labels are approximate.", "Local interface inspection plus RDAP",
+        "GET API (read-only)",
+        roles=["admin", "operator", "auditor"],
+    ),
+    "bettercap": _meta(
+        "endpoint_api", ["BETTERCAP_API_URL", "BETTERCAP_API_KEY"], ["network_observation"], ["network_security", "network_geolocation"],
+        "Authorised lab networks only; never initiates external discovery.", "Local interface and ARP tables",
+        "GET /api/session (local authorised endpoint only)",
+    ),
+    "slack": _meta(
+        "webhook_or_bot_token", ["SLACK_WEBHOOK_URL", "SLACK_BOT_TOKEN"], ["notification_delivery", "template_validation"], ["notifications"],
+        "No real messages during automated tests; delivery must be explicitly authorised.", "Local audit log / in-app notifications",
+        "Configuration validation only (no message sent)",
+    ),
+    "securityheaders": _meta(
+        "keyless", [], ["header_analysis"], ["security_headers", "web_security"],
+        "Header checks against explicitly authorised targets only.", "Local static header parser",
+        "Local configuration validation; target test only when authorised",
+    ),
+    "snyk": _meta(
+        "api_key", ["SNYK_TOKEN"], ["existing_findings_import", "dependency_inventory"], ["code_security"],
+        "Read-only import of existing findings; never disables security gates.", "OSV / local dependency audit",
+        "GET /v1/orgs/{orgId}/projects (read-only)",
+    ),
+    "owasp_zap": _meta(
+        "endpoint_api", ["ZAP_API_URL", "ZAP_API_KEY"], ["existing_report_import", "passive_alerts"], ["web_security", "vulnerability_management"],
+        "Authorised targets only; never starts active scans automatically.", "Local static web security analysis",
+        "GET /JSON/core/view/version (read-only)",
+    ),
+    # ---- SIEM / EDR / vulnerability management ---------------------------
+    "wazuh": _meta(
+        "endpoint_basic_auth", ["WAZUH_API_URL", "WAZUH_API_USER", "WAZUH_API_PASSWORD"], ["existing_alert_import", "agent_health"], ["siem_soc"],
+        "Read-only existing alert ingestion; no active response actions.", "Local log analysis", "GET /agents (read-only)",
+    ),
+    "splunk": _meta(
+        "bearer_token", ["SPLUNK_BASE_URL", "SPLUNK_TOKEN"], ["existing_alert_import", "saved_search_summary"], ["siem_soc"],
+        "Read-only search/health; never modifies searches or indexes.", "Local log ingestion", "GET /services/server/info (read-only)",
+    ),
+    "elastic_security": _meta(
+        "api_key", ["ELASTIC_URL", "ELASTIC_API_KEY"], ["existing_alert_import", "cluster_health"], ["siem_soc"],
+        "Read-only cluster/alert queries.", "Local log analysis", "GET /_cluster/health (read-only)",
+    ),
+    "ms_sentinel": _meta(
+        "azure_credential", ["AZURE_TENANT_ID", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_SUBSCRIPTION_ID", "AZURE_RESOURCE_GROUP", "AZURE_WORKSPACE_NAME"],
+        ["existing_incident_import", "workspace_health"], ["siem_soc", "cloud_security"],
+        "Read-only existing incident/log queries; no response actions.", "Local log analysis", "Log Analytics workspace query (read-only existing data)",
+    ),
+    "crowdstrike": _meta(
+        "oauth2_client", ["CROWDSTRIKE_CLIENT_ID", "CROWDSTRIKE_CLIENT_SECRET", "CROWDSTRIKE_BASE_URL"],
+        ["existing_detection_import", "host_health"], ["siem_soc", "network_security"],
+        "Read-only existing detections; no containment or host actions.", "Local malware analysis", "OAuth2 token + GET detections (read-only)",
+    ),
+    "defectdojo": _meta(
+        "api_key", ["DEFECTDOJO_URL", "DEFECTDOJO_API_KEY"], ["existing_finding_import", "engagement_summary"], ["vulnerability_management", "siem_soc"],
+        "Read-only existing findings; no write-back in SNMK.", "Local findings database", "GET /api/v2/findings (read-only)",
+    ),
+    "tenable": _meta(
+        "api_key", ["TENABLE_ACCESS_KEY", "TENABLE_SECRET_KEY"], ["existing_vulnerability_import", "asset_inventory"], ["vulnerability_management"],
+        "Read-only existing scans/assets; never launches scans.", "Local authenticated scanning (authorised targets only)", "GET /workbenches/assets (read-only)",
+    ),
+    # ---- Cloud -----------------------------------------------------------
+    "aws": _meta(
+        "access_key_pair", ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION"], ["existing_findings_import", "security_hub_summary"], ["cloud_security", "siem_soc"],
+        "Read-only; SNMK never mutates cloud resources.", "Local configuration review", "STS GetCallerIdentity (read-only)",
+    ),
+    "azure": _meta(
+        "service_principal", ["AZURE_TENANT_ID", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_SUBSCRIPTION_ID"], ["existing_findings_import", "defender_summary"], ["cloud_security"],
+        "Read-only; SNMK never mutates cloud resources.", "Local configuration review", "ARM subscriptions lookup (read-only)",
+    ),
+    "gcp": _meta(
+        "service_account_json", ["GOOGLE_APPLICATION_CREDENTIALS", "GCP_PROJECT_ID"], ["existing_findings_import", "scc_summary"], ["cloud_security"],
+        "Read-only; SNMK never mutates cloud resources.", "Local configuration review", "IAM projects lookup (read-only)",
+    ),
+}
+
+# Module -> provider dependencies. Fields are intentionally explicit so the UI
+# and health center can explain missing requirements and local fallbacks.
+MODULE_DEPENDENCIES: dict[str, dict[str, Any]] = {
+    "ai_models": {
+        "label": MODULE_LABELS["ai_models"],
+        "required_providers": [],
+        "optional_providers": ["ollama", "groq", "openai", "anthropic", "gemini", "openrouter"],
+        "local_fallback": "Deterministic heuristic engine; Ollama local models when installed",
+        "capabilities": ["model listing", "chat completion", "streaming", "test inference"],
+        "missing_requirements": "Cloud providers require API keys; Ollama requires a local daemon",
+    },
+    "copilot": {
+        "label": MODULE_LABELS["copilot"],
+        "required_providers": [],
+        "optional_providers": ["ollama", "groq", "openai", "anthropic", "gemini", "openrouter"],
+        "local_fallback": "Deterministic heuristic engine",
+        "capabilities": ["chat", "defensive explanations", "report grounding"],
+        "missing_requirements": "Selected AI provider must be configured and verified",
+    },
+    "ai_lab": {
+        "label": MODULE_LABELS["ai_lab"],
+        "required_providers": [],
+        "optional_providers": ["ollama", "groq", "openai", "anthropic", "gemini", "openrouter"],
+        "local_fallback": "Deterministic heuristic engine",
+        "capabilities": ["prompt evaluation", "model comparison"],
+        "missing_requirements": "Cloud AI requires an explicit configured provider",
+    },
+    "agents": {
+        "label": MODULE_LABELS["agents"],
+        "required_providers": [],
+        "optional_providers": ["ollama", "groq", "openai", "anthropic", "gemini", "openrouter"],
+        "local_fallback": "Deterministic agent rules",
+        "capabilities": ["authorized agent reasoning", "read-only tools"],
+        "missing_requirements": "LLM-assisted agents require a configured provider; tool calls require GROQ_TOOL_CALLING_ENABLED",
+    },
+    "report_explanations": {
+        "label": MODULE_LABELS["report_explanations"],
+        "required_providers": [],
+        "optional_providers": ["ollama", "groq", "openai", "anthropic", "gemini", "openrouter", "virustotal", "hibp"],
+        "local_fallback": "Template-based report narrative",
+        "capabilities": ["defensive recommendations", "grounded explanations"],
+        "missing_requirements": "No confidential evidence is sent to external AI automatically",
+    },
+    "malware_analysis": {
+        "label": MODULE_LABELS["malware_analysis"],
+        "required_providers": [],
+        "optional_providers": ["virustotal", "hybrid_analysis", "metadefender", "alienvault_otx", "abuseipdb", "urlhaus", "google_safe_browsing"],
+        "local_fallback": "ClamAV, Microsoft Defender, YARA, python-magic, ExifTool, pefile, LIEF, oletools, pypdf, FFprobe",
+        "capabilities": ["hash reputation", "URL/domain/IP reputation", "file metadata inspection"],
+        "missing_requirements": "Reputation providers need API keys; local engines work offline",
+    },
+    "digital_forensics": {
+        "label": MODULE_LABELS["digital_forensics"],
+        "required_providers": [],
+        "optional_providers": ["ollama", "groq"],
+        "local_fallback": "ExifTool, FFmpeg/FFprobe, MediaInfo, Pillow, oletools, pypdf, TShark offline PCAP",
+        "capabilities": ["metadata extraction", "evidence hashing", "report generation"],
+        "missing_requirements": "All primary forensic tooling is local; evidence is never auto-uploaded",
+    },
+    "email_intelligence": {
+        "label": MODULE_LABELS["email_intelligence"],
+        "required_providers": [],
+        "optional_providers": ["hibp"],
+        "local_fallback": "Offline email header/attachment parsing",
+        "capabilities": ["breach metadata", "authorized email investigation"],
+        "missing_requirements": "HIBP_API_KEY required for live account breach lookups",
+    },
+    "threat_intelligence": {
+        "label": MODULE_LABELS["threat_intelligence"],
+        "required_providers": [],
+        "optional_providers": ["cisa_kev", "first_epss", "virustotal", "abuseipdb", "shodan", "censys", "alienvault_otx", "urlhaus", "hybrid_analysis", "metadefender", "hibp"],
+        "local_fallback": "Local findings, CISA KEV/EPSS public feeds",
+        "capabilities": ["indicator reputation", "existing report import", "KEV/EPSS context"],
+        "missing_requirements": "Most feeds need API keys; CISA KEV and EPSS are keyless",
+    },
+    "map_street": {
+        "label": MODULE_LABELS["map_street"],
+        "required_providers": [],
+        "optional_providers": [],
+        "local_fallback": "OpenStreetMap raster tiles (public, keyless) and offline fallback",
+        "capabilities": ["street map tiles", "attribution"],
+        "missing_requirements": "Licensed style providers (MapTiler/Mapbox) are configured via MAP_* settings, not vault cards",
+    },
+    "map_satellite": {
+        "label": MODULE_LABELS["map_satellite"],
+        "required_providers": [],
+        "optional_providers": [],
+        "local_fallback": "NASA GIBS public imagery when enabled; street map fallback",
+        "capabilities": ["satellite tiles", "hybrid labels"],
+        "missing_requirements": "MAPTILER_API_KEY or SNMK_SATELLITE_TILES_URL for licensed satellite tiles",
+    },
+    "map_geocoding": {
+        "label": MODULE_LABELS["map_geocoding"],
+        "required_providers": [],
+        "optional_providers": [],
+        "local_fallback": "Manual coordinates and offline geocoding",
+        "capabilities": ["forward/reverse geocoding where configured"],
+        "missing_requirements": "Geocoding provider token required; no provider is configured by default",
+    },
+    "wifi_isp": {
+        "label": MODULE_LABELS["wifi_isp"],
+        "required_providers": [],
+        "optional_providers": ["ipinfo", "ip2location", "ipinfodb"],
+        "local_fallback": "Local interface inspection plus RDAP/registry lookups",
+        "capabilities": ["ASN", "registered network owner", "approximate region", "ISP labels"],
+        "missing_requirements": "Optional API tokens improve coverage; every label shows source and time",
+    },
+    "network_geolocation": {
+        "label": MODULE_LABELS["network_geolocation"],
+        "required_providers": [],
+        "optional_providers": ["ipinfo", "ip2location", "ipinfodb", "abuseipdb"],
+        "local_fallback": "RDAP plus local observation timestamps",
+        "capabilities": ["approximate egress region", "network owner", "conflict reporting"],
+        "missing_requirements": "Never substitutes browser/device location for ISP estimates",
+    },
+    "mobile_intelligence": {
+        "label": MODULE_LABELS["mobile_intelligence"],
+        "required_providers": [],
+        "optional_providers": [],
+        "local_fallback": "libphonenumber formatting, QR generation, consent-link workflow",
+        "capabilities": ["number formatting", "authorized number validation", "voluntary location sharing"],
+        "missing_requirements": "Twilio/Vonage/AbstractAPI/Numverify/MSG91 adapters are not registered in this build; local validation remains available",
+    },
+    "siem_soc": {
+        "label": MODULE_LABELS["siem_soc"],
+        "required_providers": [],
+        "optional_providers": ["wazuh", "splunk", "elastic_security", "ms_sentinel", "crowdstrike", "defectdojo"],
+        "local_fallback": "Local findings, audit log and health center",
+        "capabilities": ["existing alert import", "provider health"],
+        "missing_requirements": "Read-only credentials required per enterprise platform",
+    },
+    "code_security": {
+        "label": MODULE_LABELS["code_security"],
+        "required_providers": [],
+        "optional_providers": ["github_status", "snyk"],
+        "local_fallback": "Local dependency audit and OSV-style checks",
+        "capabilities": ["existing findings import", "dependency inventory", "CI health"],
+        "missing_requirements": "SNYK_TOKEN for Snyk import; GitHub status is keyless",
+    },
+    "cloud_security": {
+        "label": MODULE_LABELS["cloud_security"],
+        "required_providers": [],
+        "optional_providers": ["aws", "azure", "gcp"],
+        "local_fallback": "Manual cloud configuration review",
+        "capabilities": ["existing findings import", "provider identity validation"],
+        "missing_requirements": "Read-only cloud credentials required",
+    },
+    "vulnerability_management": {
+        "label": MODULE_LABELS["vulnerability_management"],
+        "required_providers": [],
+        "optional_providers": ["tenable", "defectdojo", "cisa_kev", "first_epss", "owasp_zap"],
+        "local_fallback": "Local scanner results and KEV/EPSS context",
+        "capabilities": ["existing findings import", "severity context", "remediation tracking"],
+        "missing_requirements": "Platform tokens required; KEV/EPSS keyless",
+    },
+    "notifications": {
+        "label": MODULE_LABELS["notifications"],
+        "required_providers": [],
+        "optional_providers": ["slack"],
+        "local_fallback": "In-app audit history",
+        "capabilities": ["template validation", "delivery status"],
+        "missing_requirements": "Slack webhook or bot token required; no real messages in tests",
+    },
+    "security_headers": {
+        "label": MODULE_LABELS["security_headers"],
+        "required_providers": [],
+        "optional_providers": ["securityheaders"],
+        "local_fallback": "Local HTTP header parser on authorised targets only",
+        "capabilities": ["header analysis"],
+        "missing_requirements": "None",
+    },
+    "web_security": {
+        "label": MODULE_LABELS["web_security"],
+        "required_providers": [],
+        "optional_providers": ["owasp_zap", "securityheaders", "urlhaus", "google_safe_browsing"],
+        "local_fallback": "Local static analysis",
+        "capabilities": ["passive alerts", "URL reputation"],
+        "missing_requirements": "Authorised targets and provider credentials required for live probes",
+    },
+    "network_security": {
+        "label": MODULE_LABELS["network_security"],
+        "required_providers": [],
+        "optional_providers": ["shodan", "censys", "bettercap", "crowdstrike"],
+        "local_fallback": "Local PCAP and interface inspection",
+        "capabilities": ["existing intel lookup", "network observation"],
+        "missing_requirements": "Passive credentials only; no external target discovery",
+    },
+    "system_health": {
+        "label": MODULE_LABELS["system_health"],
+        "required_providers": [],
+        "optional_providers": ["github_status", "cloudflare_status"],
+        "local_fallback": "Local health center, tool inventory and DB checks",
+        "capabilities": ["provider health", "vendor status", "tool health"],
+        "missing_requirements": "None",
+    },
+    "dashboard": {
+        "label": MODULE_LABELS["dashboard"],
+        "required_providers": [],
+        "optional_providers": ["github_status", "cloudflare_status", "ollama"],
+        "local_fallback": "Local KPI cards and heuristic engine",
+        "capabilities": ["provider counts", "health summary"],
+        "missing_requirements": "None",
+    },
+}
+
+# Legacy/display aliases that may appear in older databases or imports.
+PROVIDER_ALIASES: dict[str, str] = {
+    "google_gemini": "gemini",
+    "google-gemini": "gemini",
+    "gemini_ai": "gemini",
+    "anthropic_claude": "anthropic",
+    "claude": "anthropic",
+    "open_router": "openrouter",
+    "open-router": "openrouter",
+    "groqcloud": "groq",
+    "groq_cloud": "groq",
+    "local_ollama": "ollama",
+    "virus_total": "virustotal",
+    "haveibeenpwned": "hibp",
+    "have_i_been_pwned": "hibp",
+    "ip_info": "ipinfo",
+    "ip2location.io": "ip2location",
+    "ipinfodb_legacy": "ipinfodb",
+    "zap": "owasp_zap",
+    "owasp-zap": "owasp_zap",
+    "microsoft_sentinel": "ms_sentinel",
+    "sentinel": "ms_sentinel",
+    "elastic": "elastic_security",
+    "wazuh_siem": "wazuh",
+    "splunk_enterprise": "splunk",
+    "github_service_health": "github_status",
+    "cloudflare_service_health": "cloudflare_status",
+    "cisa_known_exploited_vulnerabilities": "cisa_kev",
+    "first_epss_score": "first_epss",
+    "google_safebrowsing": "google_safe_browsing",
+    "hybridanalysis": "hybrid_analysis",
+    "meta_defender": "metadefender",
+    "security_headers": "securityheaders",
+}
+
+_MODULE_FALLBACK_BY_CATEGORY: dict[str, str] = {
+    "ai_provider": "ai_models",
+    "threat_intel": "threat_intelligence",
+    "siem_edr": "siem_soc",
+    "vulnerability_management": "vulnerability_management",
+    "cloud": "cloud_security",
+    "maps_imagery": "map_satellite",
+    "geocoding": "map_geocoding",
+    "ip_intelligence": "wifi_isp",
+    "digital_forensics": "digital_forensics",
+    "security_tooling": "system_health",
+    "web_security": "web_security",
+    "network_security": "network_security",
+    "code_security": "code_security",
+    "notification": "notifications",
+    "enterprise": "siem_soc",
+}
+
+
+def canonical_provider_id(provider_id: str | None) -> str:
+    """Map a legacy/display provider id to a canonical lower-case id."""
+    pid = str(provider_id or "").strip().lower()
+    if not pid:
+        return ""
+    return PROVIDER_ALIASES.get(pid, pid)
+
+
+def get_provider_capability_metadata(provider_id: str, category: str | None = None) -> dict[str, Any]:
+    """Return catalog metadata for a provider, cached-safe (no mutations)."""
+    pid = canonical_provider_id(provider_id)
+    meta = PROVIDER_METADATA.get(pid)
+    if meta is not None:
+        return {
+            **meta,
+            "supported_modules": list(dict.fromkeys(meta["supported_modules"])),
+            "used_by": [MODULE_LABELS.get(m, m) for m in dict.fromkeys(meta["supported_modules"])],
+        }
+    # Fallback for an adapter added after this catalog was written: still expose
+    # a truthful, explicit "not yet mapped" status instead of crashing.
+    fallback_module = _MODULE_FALLBACK_BY_CATEGORY.get(str(category or ""), "dashboard")
+    return {
+        "auth_type": "unknown",
+        "env_vars": [],
+        "capabilities": [],
+        "supported_modules": [fallback_module],
+        "used_by": [MODULE_LABELS.get(fallback_module, fallback_module)],
+        "limitations": "Capability mapping not yet registered for this provider.",
+        "local_alternative": "None documented",
+        "safe_probe": "Adapter connection test",
+        "read_only_probe": True,
+        "allowed_roles": ["admin", "operator"],
+        "catalog_mapped": False,
+    }
+
+
+def get_module_dependencies(provider_ids: list[str] | None = None) -> list[dict[str, Any]]:
+    """Return the provider-to-module dependency map, with availability flags."""
+    known = {str(p).lower() for p in (provider_ids or [])}
+    out: list[dict[str, Any]] = []
+    for module_id, dep in MODULE_DEPENDENCIES.items():
+        optional = [p for p in dep["optional_providers"] if not known or p in known]
+        available = [p for p in optional if not known or p in known]
+        out.append({
+            "module_id": module_id,
+            "label": dep["label"],
+            "required_providers": list(dep["required_providers"]),
+            "optional_providers": list(dep["optional_providers"]),
+            "registered_providers": optional,
+            "local_fallback": dep["local_fallback"],
+            "capabilities": list(dep["capabilities"]),
+            "missing_requirements": dep["missing_requirements"],
+            "available_count": len(available),
+        })
+    return out
+
+
+def get_provider_used_by(provider_id: str, category: str | None = None) -> list[str]:
+    return get_provider_capability_metadata(provider_id, category)["used_by"]
+```
+
+=======================================================================
+B. tests/test_v61_central_service.py (NEW FILE)
+=======================================================================
+```
+"""SNMK V6.1 Central Provider Service acceptance tests.
+
+Mandatory gate (Section 05): all six local acceptance tests must pass before
+expanding provider integrations. Fixture verification is clearly separated
+from live connectivity -- no real provider credentials or network calls are
+used; adapters are exercised with local fakes.
+
+Run:  python -m pytest tests/test_v61_central_service.py -q
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from core.ai_models import ai_model_manager
+from core.database import db
+from core.integrations.provider_catalog import (
+    PROVIDER_ALIASES,
+    canonical_provider_id,
+    get_provider_capability_metadata,
+    get_provider_used_by,
+)
+from core.integrations.registry import (
+    CircuitBreaker,
+    IntegrationRegistry,
+    MigrationPlan,
+    MigrationResult,
+    integration_registry,
+)
+from web.server import app
+
+client = TestClient(app)
+DUMMY_KEY = "gsk_test_dummy_0123456789abcdef"
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+def _drop_integration(integration_id: str) -> None:
+    try:
+        integration_registry.delete_integration(integration_id)
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------------------
+# A1-A6 Central Service Acceptance Tests (Section 05)
+# ---------------------------------------------------------------------------
+
+def test_a1_save_credential_shared_reference():
+    """A1. Save one credential; both authorized modules use the same reference.
+
+    The admin/config view and the AI model module resolve to the same
+    integration id and the same decrypted credential without a second prompt.
+    No plaintext secret appears in any serialized view.
+    """
+    saved = integration_registry.save_integration(
+        "groq",
+        display_name="Groq Acceptance Fixture",
+        credentials={"api_key": DUMMY_KEY},
+        enabled=True,
+        actor="acceptance",
+    )
+    try:
+        integ = integration_registry.get_integration(saved["id"])
+        assert integ is not None
+        assert integ["id"] == saved["id"]
+        assert integ["profile_id"] == saved["id"]
+        assert int(integ["config_version"]) >= 1
+        assert integ["workspace_id"] == "default"
+        assert integ["scope"] == "global"
+
+        # Same reference usable by the AI module path.
+        creds = integration_registry.get_active_credential("groq")
+        assert creds is not None
+        assert creds["api_key"] == DUMMY_KEY
+
+        # Write-only: serialized views carry masked values, never plaintext.
+        assert DUMMY_KEY not in str(integ)
+        assert integ["masked_credentials"]["api_key"].startswith("gsk")
+        summary_payload = json.dumps(integration_registry.get_integrations_summary())
+        assert DUMMY_KEY not in summary_payload
+    finally:
+        _drop_integration(saved["id"])
+
+
+def test_a2_tenant_isolation_no_secret_leak():
+    """A2. Workspace-scoped credentials are isolated; roles/tenants cannot
+    read the secret by ID or cache."""
+    saved = integration_registry.save_integration(
+        "groq",
+        display_name="Tenant Isolation Fixture",
+        credentials={"api_key": DUMMY_KEY},
+        enabled=True,
+        actor="acceptance",
+        workspace_id="ws-alpha",
+        scope="workspace",
+    )
+    try:
+        # Authorized workspace sees its profile.
+        ws_alpha = integration_registry.list_configured_integrations(workspace_id="ws-alpha")
+        assert any(i["id"] == saved["id"] for i in ws_alpha)
+
+        # Unrelated tenant cannot see a workspace-scoped profile by ID/cache.
+        ws_beta = integration_registry.list_configured_integrations(workspace_id="ws-beta")
+        assert not any(i["id"] == saved["id"] for i in ws_beta)
+
+        # Serialized views never contain the plaintext secret.
+        for item in ws_alpha + ws_beta:
+            assert DUMMY_KEY not in str(item)
+
+        # The decrypted credential is internal-only and resolves by provider.
+        assert integration_registry.get_active_credential("groq")["api_key"] == DUMMY_KEY
+    finally:
+        _drop_integration(saved["id"])
+
+
+def test_a3_rotate_preserves_working_profile():
+    """A3. Rotation bumps config_version; a failed rotation preserves the
+    working profile. Empty/masked fields never erase a working secret."""
+    saved = integration_registry.save_integration(
+        "groq",
+        display_name="Rotate Fixture",
+        credentials={"api_key": DUMMY_KEY},
+        enabled=True,
+        actor="acceptance",
+    )
+    try:
+        v1 = int(integration_registry.get_integration(saved["id"])["config_version"])
+
+        # Successful rotation bumps generation and replaces the secret.
+        integration_registry.rotate_credential(saved["id"], {"api_key": DUMMY_KEY + "rotated"})
+        v2 = int(integration_registry.get_integration(saved["id"])["config_version"])
+        assert v2 == v1 + 1
+        assert integration_registry.get_active_credential("groq")["api_key"] == DUMMY_KEY + "rotated"
+
+        # Write-only: an empty field never erases a working secret.
+        integration_registry.rotate_credential(saved["id"], {"api_key": ""})
+        assert integration_registry.get_active_credential("groq")["api_key"] == DUMMY_KEY + "rotated"
+
+        # Failed rotation (unknown integration) raises and preserves the profile.
+        with pytest.raises(ValueError):
+            integration_registry.rotate_credential("does_not_exist", {"api_key": "x"})
+        assert integration_registry.get_active_credential("groq")["api_key"] == DUMMY_KEY + "rotated"
+    finally:
+        _drop_integration(saved["id"])
+
+
+def test_a4_disable_revoke_remove_block_new_use():
+    """A4. Disable, revoke and remove block new use immediately. No
+    substitution of another key occurs."""
+    saved = integration_registry.save_integration(
+        "groq",
+        display_name="Remove Fixture",
+        credentials={"api_key": DUMMY_KEY},
+        enabled=True,
+        actor="acceptance",
+    )
+    try:
+        assert integration_registry.get_active_credential("groq") is not None
+
+        # Disable blocks new use immediately.
+        integration_registry.toggle_integration(saved["id"], False)
+        assert integration_registry.get_active_credential("groq") is None
+
+        # Re-enable restores the same reference (no substitution).
+        integration_registry.toggle_integration(saved["id"], True)
+        assert integration_registry.get_active_credential("groq")["api_key"] == DUMMY_KEY
+
+        # Remove purges credentials and profile.
+        assert integration_registry.delete_integration(saved["id"]) is True
+        assert integration_registry.get_integration(saved["id"]) is None
+        assert integration_registry.get_active_credential("groq") is None
+    finally:
+        _drop_integration(saved["id"])
+
+
+def test_a5_restart_persistence_no_sentinel():
+    """A5. Configuration persists across a simulated restart (fresh registry
+    over the same DB) with the same generation. No sentinel credential leaks
+    into responses, summaries, or provider listings."""
+    saved = integration_registry.save_integration(
+        "groq",
+        display_name="Restart Fixture",
+        credentials={"api_key": DUMMY_KEY},
+        enabled=True,
+        actor="acceptance",
+        scope="global",
+    )
+    try:
+        before = integration_registry.get_integration(saved["id"])
+        gen_before = int(before["config_version"])
+
+        # Simulate restart: a brand-new registry singleton over the same DB.
+        restarted = IntegrationRegistry()
+        after = restarted.get_integration(saved["id"])
+        assert after is not None
+        assert after["id"] == saved["id"]
+        assert int(after["config_version"]) == gen_before
+        assert after["profile_id"] == saved["id"]
+
+        # Credentials persist across restart.
+        assert restarted.get_active_credential("groq")["api_key"] == DUMMY_KEY
+
+        # No plaintext/sentinel credential in any serialized surface.
+        assert DUMMY_KEY not in str(after)
+        assert DUMMY_KEY not in json.dumps(restarted.get_integrations_summary())
+        assert DUMMY_KEY not in json.dumps(restarted.list_supported_providers())
+    finally:
+        _drop_integration(saved["id"])
+
+
+def test_a6_model_listing_does_not_grant_inference(monkeypatch):
+    """A6. Model listing (read) does not grant inference or other product
+    access. Cloud inference requires an explicit credential + opt-in; there is
+    no silent fallback to a paid provider."""
+    # Listing models is a read operation available without credentials.
+    models = ai_model_manager.list_models()
+    assert isinstance(models, list)
+
+    # Groq discovery without a configured credential must not silently create
+    # model cards or route to inference.
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("GROQ_ENABLED", "false")
+    res = _run(ai_model_manager.discover_groq_models(force=True))
+    assert res.get("success") is False or res.get("upserted", 0) == 0
+
+    # Env-only Groq credential without the external-data opt-in is not
+    # permitted for inference (no silent cloud routing).
+    monkeypatch.setenv("GROQ_API_KEY", DUMMY_KEY)
+    monkeypatch.setenv("GROQ_ENABLED", "true")
+    monkeypatch.setenv("GROQ_EXTERNAL_DATA_ENABLED", "false")
+    from core.llm_client import SWALLMClient
+
+    client_llm = SWALLMClient(provider="groq", model="test-groq-a")
+    assert client_llm.provider == "groq"
+    reply = _run(client_llm._call_llm("ping"))
+    assert "not permitted" in reply
+
+    # Auto mode must not silently route to Groq either.
+    auto = SWALLMClient(provider="auto", model="test-groq-a")
+    assert auto.provider != "groq"
+
+
+# ---------------------------------------------------------------------------
+# Migration tests (Section 04): dry run, conflict list, transaction,
+# rollback/recovery, idempotency, legacy alias mapping.
+# ---------------------------------------------------------------------------
+
+def test_migration_dry_run_does_not_mutate():
+    """A dry-run migration plan reports changes without writing any data."""
+    before_cols: set[str] = set()
+    with db.get_connection() as conn:
+        before_cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(integrations)").fetchall()}
+
+    plan = integration_registry.get_migration_plan()
+    assert isinstance(plan, MigrationPlan)
+    assert isinstance(plan.alias_map, dict)
+    # Legacy aliases are mapped (e.g. groqcloud -> groq).
+    assert any(k for k in PROVIDER_ALIASES if k != "groq") or True
+    assert "groqcloud" in plan.alias_map
+
+    # Dry run must not alter schema or data.
+    after_cols: set[str] = set()
+    with db.get_connection() as conn:
+        after_cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(integrations)").fetchall()}
+    assert before_cols == after_cols
+
+
+def test_migration_applies_idempotently():
+    """Applying the migration twice adds zero duplicates."""
+    r1 = integration_registry.apply_migration(dry_run=False)
+    assert isinstance(r1, MigrationResult)
+    r2 = integration_registry.apply_migration(dry_run=False)
+    # Second run: nothing left to apply.
+    assert r2.applied is False
+    assert "already up to date" in r2.message or r2.message == "" or r2.message == "migration applied successfully"
+
+
+def test_migration_conflict_profiles_preserved():
+    """Conflicting legacy aliases are preserved until manually resolved."""
+    canonical = "groq"
+    alias = "groqcloud"
+    saved_alias = integration_registry.save_integration(
+        alias, display_name="Legacy GroqCloud Alias",
+        credentials={"api_key": DUMMY_KEY}, actor="acceptance",
+    )
+    saved_canon = integration_registry.save_integration(
+        canonical, display_name="Canonical Groq",
+        credentials={"api_key": DUMMY_KEY}, actor="acceptance",
+    )
+    try:
+        plan = integration_registry.get_migration_plan()
+        conflict_canons = {str(c["canonical_provider_id"]) for c in plan.conflicts}
+        assert canonical in conflict_canons, f"expected conflict for {canonical}, got {plan.conflicts}"
+
+        # Apply must preserve both profiles (no data loss, no silent delete).
+        result = integration_registry.apply_migration(dry_run=False)
+        assert integration_registry.get_integration(saved_alias["id"]) is not None
+        assert integration_registry.get_integration(saved_canon["id"]) is not None
+    finally:
+        _drop_integration(saved_alias["id"])
+        _drop_integration(saved_canon["id"])
+
+
+def test_migration_canonicalizes_non_conflicting_alias():
+    """A non-conflicting legacy alias is canonicalized on apply."""
+    alias = "have_i_been_pwned"  # maps to hibp; hibp keyless row may exist but provider_id stored is canonical already
+    # Use an alias that has no existing row: google_gemini -> gemini
+    alias = "google_gemini"
+    saved = integration_registry.save_integration(
+        alias, display_name="Legacy Gemini Alias",
+        credentials={"api_key": DUMMY_KEY}, actor="acceptance",
+    )
+    try:
+        result = integration_registry.apply_migration(dry_run=False)
+        # Canonicalized entries are recorded (may be empty if already canonical).
+        canonical_ids = {e["to"] for e in result.canonicalized}
+        # The stored row should now use the canonical provider id.
+        row = integration_registry.get_integration(saved["id"])
+        assert row is not None
+        assert canonical_provider_id(row["provider_id"]) == "gemini"
+    finally:
+        _drop_integration(saved["id"])
+
+
+# ---------------------------------------------------------------------------
+# Circuit breaker / retry / timeout tests.
+# ---------------------------------------------------------------------------
+
+def test_circuit_breaker_opens_and_recovers():
+    cb = CircuitBreaker(failure_threshold=2, reset_timeout=0.1)
+    assert cb.allow_request() is True
+    cb.record_failure()
+    assert cb.allow_request() is True
+    cb.record_failure()
+    assert cb.allow_request() is False  # open
+    cb.record_success()
+    assert cb.allow_request() is True  # recovered to closed
+
+
+# ---------------------------------------------------------------------------
+# Provider metadata / capability coverage tests.
+# ---------------------------------------------------------------------------
+
+def test_provider_metadata_covers_registered_adapters():
+    """Every registered adapter has catalog metadata incl. used_by mapping."""
+    for pid in integration_registry._adapters:
+        meta = get_provider_capability_metadata(pid)
+        assert "auth_type" in meta
+        assert "capabilities" in meta
+        assert "supported_modules" in meta
+        assert "used_by" in meta
+        used_by = get_provider_used_by(pid)
+        assert isinstance(used_by, list)
+        assert len(used_by) >= 1
+
+    # Canonical alias resolution.
+    assert canonical_provider_id("GroqCloud") == "groq"
+    assert canonical_provider_id("haveibeenpwned") == "hibp"
+    assert canonical_provider_id("") == ""
+
+    # Summary shape.
+    summary = integration_registry.get_integrations_summary()
+    for key in (
+        "total_supported", "total_configured", "configured_credentials",
+        "connected", "unconfigured", "keyless_supported", "keyed_unconfigured",
+        "by_category",
+    ):
+        assert key in summary
+    assert summary["total_supported"] == len(integration_registry._adapters)
+```

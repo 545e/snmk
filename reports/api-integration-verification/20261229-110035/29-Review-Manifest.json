@@ -1,0 +1,42 @@
+{
+  "schema": "SNMK V6.1 Review Manifest",
+  "generated_at_utc": "2026-12-29T05:34:47+00:00",
+  "branch": "feature/snmk-v6-1-universal-api-ecosystem",
+  "baseline_sha": "c5f66363909d3894e3056e3d20cfc1344254165c",
+  "mandatory_gate": "26-Central-Service-Acceptance.json PASS (12 tests, 0 failed)",
+  "artifacts": {
+    "01-API-Provider-Inventory.csv": "Provider inventory with auth type, capabilities, module map",
+    "02-API-Integration-Matrix.csv": "Configured integrations with scope, version, credential source",
+    "18-Missing-Credentials.csv": "Keyed providers without live credentials (honest, not fabricated)",
+    "26-Central-Service-Acceptance.json": "Mandatory central-service acceptance tests (PASS)",
+    "27-Root-Cause-Register.csv": "Root causes and disposition",
+    "28-Provider-Contracts.csv": "Provider contracts (auth, capabilities, modules, probe)",
+    "29-Review-Manifest.json": "This file",
+    "30-Implementation.diff": "Sanitized implementation diff (excludes pre-existing user edits)",
+    "53-Malware-UI-Gallery.html": "Malware UI gallery placeholder",
+    "54-Unresolved-Bugs.csv": "Unresolved bugs register",
+    "55-Fixed-Bugs.csv": "Fixed bugs register",
+    "60-Final-Application-Health.html": "Final application health dashboard"
+  },
+  "test_summary": {
+    "test_v61_central_service": "12 passed",
+    "test_groq_integration": "passed (G01-G50)",
+    "test_feature_preservation": "7 passed",
+    "integration_suite": "93 passed, 0 failed"
+  },
+  "provider_counts": {
+    "total_supported": 38,
+    "total_configured": 6,
+    "configured_credentials": 1,
+    "connected": 5,
+    "unconfigured": 32,
+    "keyless_supported": 5,
+    "keyed_unconfigured": 32
+  },
+  "sanitization": {
+    "no_secrets": true,
+    "no_private_db_records": true,
+    "no_personal_information": true,
+    "no_confidential_evidence": true
+  }
+}
