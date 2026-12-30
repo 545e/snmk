@@ -12,6 +12,7 @@
         lastSync: null,
         bucket: 'all',       // all | verified | attention | unverified | unconfigured
         category: 'all',
+        tier: 'all',
         configuredOnly: false,
         search: '',
         sortBy: 'status',    // status | name | category | latency
@@ -98,6 +99,15 @@
 
     loadLatencyHistory();
 
+    const TIER_LABELS = {
+        free_keyless:      { label: 'Free Keyless', color: '#16e58a' },
+        free_local:        { label: 'Local Free',   color: '#2dd4bf' },
+        free_key_required: { label: 'Free Key',     color: '#38bdf8' },
+        freemium:          { label: 'Freemium',     color: '#a78bfa' },
+        paid:              { label: 'Paid',         color: '#ffb640' },
+        legacy:            { label: 'Legacy',       color: '#94a3b8' },
+    };
+
     const CAT_LABELS = {
         ai_provider: 'AI Models',
         threat_intel: 'Threat Intel',
@@ -183,6 +193,10 @@
                 category: p.category || (integ && integ.category) || 'other',
                 description: p.description || '',
                 documentation_url: p.documentation_url || '',
+                registration_url: p.registration_url || p.documentation_url || '',
+                credential_management_url: p.credential_management_url || p.registration_url || '',
+                free_tier: p.free_tier || (p.keyless ? 'free_keyless' : 'unknown'),
+                subscription_note: p.subscription_note || '',
                 used_by: (integ && Array.isArray(integ.used_by) && integ.used_by.length)
                     ? integ.used_by
                     : (Array.isArray(p.used_by) ? p.used_by : []),
@@ -226,6 +240,7 @@
             if (STATE.configuredOnly && !r.integ) return false;
             if (STATE.bucket !== 'all' && r.statusInfo.bucket !== STATE.bucket) return false;
             if (STATE.category !== 'all' && r.category !== STATE.category) return false;
+            if (STATE.tier !== 'all' && r.free_tier !== STATE.tier) return false;
             if (q) {
                 const hay = `${r.display_name} ${r.provider_id} ${r.category} ${CAT_LABELS[r.category] || ''} ${r.used_by.join(' ')} ${r.credInfo.label}`.toLowerCase();
                 if (!hay.includes(q)) return false;
@@ -349,6 +364,7 @@
                 </div>
                 <div class="v63-header-right">
                     <span id="v63SyncTs" class="v63-sync-ts"></span>
+                    <button type="button" class="v63-btn" id="v63BtnExport" title="Export sanitized health JSON (no secrets)">Export</button>
                     <button type="button" class="v63-btn" id="v63BtnRefresh" title="Refresh providers">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                         Refresh
@@ -374,6 +390,7 @@
                     <select id="v63CategorySelect" class="v63-select" aria-label="Filter by category">
                         <option value="all">All Categories</option>
                     </select>
+                    <select id="v63TierSelect" class="v63-select" aria-label="Filter by pricing tier"><option value="all">All Tiers</option><option value="free_keyless">Free Keyless</option><option value="free_local">Local Free</option><option value="free_key_required">Free Key</option><option value="freemium">Freemium</option><option value="paid">Paid</option></select>
                     <select id="v63SortSelect" class="v63-select" aria-label="Sort providers">
                         <option value="status">Sort: Status</option>
                         <option value="name">Sort: Name</option>
@@ -422,6 +439,20 @@
         }
 
         // Bind static toolbar events once
+        shell.querySelector('#v63BtnExport').addEventListener('click', async () => {
+            try {
+                const fetcher = typeof root.apiFetch === 'function' ? root.apiFetch : fetch;
+                const res = await fetcher('/api/integrations/health-export');
+                if (!res.ok) return;
+                const blob = new Blob([JSON.stringify(await res.json(), null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url;
+                a.download = `snmk-api-health-${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch (_e) {}
+        });
+        shell.querySelector('#v63TierSelect').addEventListener('change', (e) => { STATE.tier = e.target.value || 'all'; renderContent(); });
         shell.querySelector('#v63BtnRefresh').addEventListener('click', () => {
             if (typeof root.loadApiKeysUI === 'function') root.loadApiKeysUI(true);
         });
@@ -760,7 +791,7 @@
             body = `
                 <div class="v63-diag-row"><span>Status</span><span class="v63-badge ${r.statusInfo.cls}"><span class="v63-badge-dot"></span>${esc(r.statusInfo.label)}</span></div>
                 <div class="v63-diag-row"><span>Provider ID</span><code>${esc(r.provider_id)}</code></div>
-                <div class="v63-diag-row"><span>Category</span><strong>${esc(CAT_LABELS[r.category] || r.category)}</strong></div>
+                <div class="v63-diag-row"><span>Category</span><strong>${esc(CAT_LABELS[r.category] || r.category)}</strong></div><div class="v63-diag-row"><span>Pricing Tier</span><strong style="color:${(TIER_LABELS[r.free_tier]||{color:'var(--v63-muted)'}).color};">${esc((TIER_LABELS[r.free_tier]||{label:r.free_tier||'Unknown'}).label)}</strong></div>${r.subscription_note ? `<div class="v63-diag-row"><span>Requirements</span><strong style="max-width:250px;">${esc(r.subscription_note)}</strong></div>` : ''}
                 <div class="v63-diag-row"><span>Credential Source</span><span class="v63-cred-pill ${r.credInfo.cls}">${esc(r.credInfo.label)}</span></div>
                 <div class="v63-diag-row"><span>Endpoint</span><code>${esc((integ && integ.endpoint_url) || 'Provider Default')}</code></div>
                 <div class="v63-diag-row"><span>Scope</span><strong>${esc((integ && integ.scope) || 'global')}</strong></div>
