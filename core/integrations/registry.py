@@ -49,6 +49,13 @@ from core.integrations.security_platforms import (
 )
 from core.integrations.hibp import HIBPAdapter
 from core.integrations.service_status import CloudflareStatusAdapter, GitHubStatusAdapter
+from core.integrations.public_intel import (
+    NVDAdapter,
+    OSVAdapter,
+    CVEOrgAdapter,
+    RIPEstatAdapter,
+    RDAPAdapter,
+)
 from core.integrations.threat_intel import (
     AbuseIPDBAdapter,
     AlienVaultOTXAdapter,
@@ -86,6 +93,11 @@ KEYLESS_PROVIDER_IDS = frozenset({
     "hibp",
     "first_epss",
     "cisa_kev",
+    "nvd",
+    "osv",
+    "cve_org",
+    "ripestat",
+    "rdap",
 })
 
 
@@ -357,6 +369,11 @@ class IntegrationRegistry:
             HIBPAdapter(),
             GitHubStatusAdapter(),
             CloudflareStatusAdapter(),
+            NVDAdapter(),
+            OSVAdapter(),
+            CVEOrgAdapter(),
+            RIPEstatAdapter(),
+            RDAPAdapter(),
             AbuseIPDBAdapter(),
             ShodanAdapter(),
             CensysAdapter(),
