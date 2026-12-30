@@ -5,7 +5,7 @@ rotation workflows, and integration with the SWALLMClient.
 """
 
 from fastapi.testclient import TestClient
-from web.server import app
+from web.server import app, integration_registry
 from core.credentials import mask_secret
 from core.llm_client import SWALLMClient
 
@@ -86,9 +86,12 @@ def test_credential_rotation_endpoint():
         "credentials": {"api_key": "initial-secret-1111"},
         "config": {"scope": "workspace", "workspace_id": "ws_test"}
     }
+    # A caller cannot claim workspace access through profile metadata.
     create_res = client.post("/api/integrations", json=initial_payload)
-    assert create_res.status_code == 200
-    integ_id = create_res.json()["integration"]["id"]
+    assert create_res.status_code == 400
+
+    # Simulate an existing scoped record without granting API access to create one.
+    integ_id = integration_registry.save_integration(**initial_payload)["id"]
 
     try:
         rotate_payload = {
@@ -101,6 +104,7 @@ def test_credential_rotation_endpoint():
         assert data["integration"]["masked_credentials"]["api_key"] == mask_secret("rotated-secret-9999")
         # Config should be preserved
         assert data["integration"]["config"]["scope"] == "workspace"
+        assert data["integration"]["config"]["workspace_id"] == "ws_test"
 
     finally:
         client.delete(f"/api/integrations/{integ_id}")

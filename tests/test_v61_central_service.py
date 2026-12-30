@@ -1,4 +1,4 @@
-"""SNMK V6.1 Central Provider Service acceptance tests.
+﻿"""SNMK V6.1 Central Provider Service acceptance tests.
 
 Mandatory gate (Section 05): all six local acceptance tests must pass before
 expanding provider integrations. Fixture verification is clearly separated
@@ -140,7 +140,9 @@ def test_a3_rotate_preserves_working_profile():
         assert integration_registry.get_active_credential("groq")["api_key"] == DUMMY_KEY + "rotated"
 
         # Write-only: an empty field never erases a working secret.
-        integration_registry.rotate_credential(saved["id"], {"api_key": ""})
+        with pytest.raises(ValueError, match="A new secret is required"):
+            integration_registry.rotate_credential(saved["id"], {"api_key": ""})
+        assert integration_registry.get_integration(saved["id"])["config_version"] == v2
         assert integration_registry.get_active_credential("groq")["api_key"] == DUMMY_KEY + "rotated"
 
         # Failed rotation (unknown integration) raises and preserves the profile.
@@ -300,7 +302,7 @@ def test_migration_conflict_profiles_preserved():
         assert canonical in conflict_canons, f"expected conflict for {canonical}, got {plan.conflicts}"
 
         # Apply must preserve both profiles (no data loss, no silent delete).
-        result = integration_registry.apply_migration(dry_run=False)
+        integration_registry.apply_migration(dry_run=False)
         assert integration_registry.get_integration(saved_alias["id"]) is not None
         assert integration_registry.get_integration(saved_canon["id"]) is not None
     finally:
@@ -310,7 +312,6 @@ def test_migration_conflict_profiles_preserved():
 
 def test_migration_canonicalizes_non_conflicting_alias():
     """A non-conflicting legacy alias is canonicalized on apply."""
-    alias = "have_i_been_pwned"  # maps to hibp; hibp keyless row may exist but provider_id stored is canonical already
     # Use an alias that has no existing row: google_gemini -> gemini
     alias = "google_gemini"
     saved = integration_registry.save_integration(
@@ -320,7 +321,7 @@ def test_migration_canonicalizes_non_conflicting_alias():
     try:
         result = integration_registry.apply_migration(dry_run=False)
         # Canonicalized entries are recorded (may be empty if already canonical).
-        canonical_ids = {e["to"] for e in result.canonicalized}
+        assert all(entry["to"] for entry in result.canonicalized)
         # The stored row should now use the canonical provider id.
         row = integration_registry.get_integration(saved["id"])
         assert row is not None
