@@ -165,7 +165,7 @@
                 ${xTicks.map(i => `<text class="so-chart-axis" x="${xOf(i).toFixed(1)}" y="${H - 4}" text-anchor="${i === 0 ? 'start' : (i === n - 1 ? 'end' : 'middle')}">${esc(series.labels[i])}</text>`).join('')}
                 <path class="so-prev-line" d="${prevD}"/>
                 <path class="so-area" d="${areaPath}" fill="url(#soAreaGrad)"/>
-                <path class="so-cur-line" d="${curD}"/>
+                <path class="so-cur-line" pathLength="100" d="${curD}"/>
                 ${curCoords.map(([x, y], i) => i === lastIdx ? '' : `<circle class="so-pt" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2"/>`).join('')}
                 <line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${(padT + plotH).toFixed(1)}" stroke="var(--so-cyan)" stroke-width="1" stroke-dasharray="2 2" opacity="0.55"/>
                 <circle class="so-pt-pulse" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4.2"/>
