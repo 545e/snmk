@@ -669,6 +669,112 @@
     .v63-expand-grid { grid-template-columns: 1fr; }
     .v63-search { min-width: 100%; }
 }
+/* ---- Dynamic Animated Latency Sparkline ---- */
+.v63-spark-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+.v63-spark-svg {
+    display: block;
+    overflow: visible;
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--v63-spark-color, #16e58a) 45%, transparent));
+}
+.v63-spark-line {
+    fill: none;
+    stroke: var(--v63-spark-color, #16e58a);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 180;
+    stroke-dashoffset: 180;
+    animation: v63SparkDraw 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.v63-spark-area {
+    opacity: 0;
+    animation: v63FadeIn 0.7s ease 0.25s forwards;
+}
+.v63-spark-dot {
+    fill: var(--v63-spark-color, #16e58a);
+}
+.v63-spark-pulse {
+    fill: none;
+    stroke: var(--v63-spark-color, #16e58a);
+    stroke-width: 1.2;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: v63PulseRing 2s ease-out infinite;
+}
+.v63-spark-val {
+    font-family: var(--mono, monospace);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--v63-text);
+    font-variant-numeric: tabular-nums;
+    min-width: 44px;
+    text-align: right;
+}
+.v63-spark-idle {
+    color: var(--v63-muted);
+    font-size: 12px;
+}
+
+.v63-spark-scanning {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--v63-cyan);
+    font-weight: 600;
+}
+.v63-spark-scanbar {
+    width: 46px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--v63-cyan-bg);
+    overflow: hidden;
+    position: relative;
+}
+.v63-spark-scanbar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: var(--v63-cyan);
+    border-radius: 999px;
+    animation: v63ScanSlide 1s ease-in-out infinite;
+}
+
+/* Subtle live pulse on status badge dots */
+.v63-st-verified .v63-badge-dot,
+.v63-st-degraded .v63-badge-dot,
+.v63-st-attention .v63-badge-dot {
+    animation: v63DotPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes v63SparkDraw {
+    to { stroke-dashoffset: 0; }
+}
+@keyframes v63FadeIn {
+    to { opacity: 1; }
+}
+@keyframes v63PulseRing {
+    0%   { transform: scale(1);   opacity: 0.9; }
+    100% { transform: scale(2.8); opacity: 0; }
+}
+@keyframes v63ScanSlide {
+    0%   { transform: translateX(-100%); }
+    100% { transform: translateX(260%); }
+}
+@keyframes v63DotPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.5; transform: scale(0.82); }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .v63-drawer, .v63-stat-card, .v63-btn, .v63-card { transition: none !important; }
+    .v63-spark-line { stroke-dashoffset: 0 !important; animation: none !important; }
+    .v63-spark-area { opacity: 1 !important; animation: none !important; }
+    .v63-spark-pulse, .v63-spark-scanbar::after, .v63-badge-dot { animation: none !important; }
 }

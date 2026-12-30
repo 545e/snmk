@@ -19,9 +19,61 @@
         drawerPid: null,
         drawerTab: 'connection',
         latencyHistory: {},  // provider_id -> real observed ms array
+        testingIds: new Set(),
         lastFocusedEl: null,
         bulkChecking: false,
     };
+
+    const HISTORY_KEY = 'snmk_v63_latency_history_v1';
+
+    function loadLatencyHistory() {
+        try {
+            if (typeof localStorage === 'undefined') return;
+            const raw = localStorage.getItem(HISTORY_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                STATE.latencyHistory = parsed;
+            }
+        } catch (_e) { /* ignore storage errors */ }
+    }
+
+    function saveLatencyHistory() {
+        try {
+            if (typeof localStorage === 'undefined') return;
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(STATE.latencyHistory));
+        } catch (_e) { /* ignore storage errors */ }
+    }
+
+    function recordLatency(pid, ms) {
+        if (!pid || typeof ms !== 'number' || !isFinite(ms) || ms < 0) return;
+        const val = Math.round(ms);
+        if (!Array.isArray(STATE.latencyHistory[pid])) STATE.latencyHistory[pid] = [];
+        STATE.latencyHistory[pid].push(val);
+        if (STATE.latencyHistory[pid].length > 16) {
+            STATE.latencyHistory[pid] = STATE.latencyHistory[pid].slice(-16);
+        }
+        saveLatencyHistory();
+    }
+
+    async function measureIntegrationTest(pid, iid, btn) {
+        if (!iid) return;
+        STATE.testingIds.add(pid);
+        renderContent();
+        const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        try {
+            if (typeof root.testSingleIntegration === 'function') {
+                await root.testSingleIntegration(iid, btn);
+            }
+        } finally {
+            const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+            recordLatency(pid, Math.max(1, t1 - t0));
+            STATE.testingIds.delete(pid);
+            renderAll();
+        }
+    }
+
+    loadLatencyHistory();
 
     const CAT_LABELS = {
         ai_provider: 'AI Models',
@@ -174,21 +226,52 @@
     }
 
     function renderSparkline(pid, latestMs) {
-        const arr = STATE.latencyHistory[pid] ? STATE.latencyHistory[pid].slice(-12) : [];
-        if (typeof latestMs === 'number' && !arr.length) arr.push(latestMs);
-        if (!arr.length) return '<span style="color:var(--v63-muted);">—</span>';
-        const valText = `<span style="font-family:var(--mono,monospace);font-size:11.5px;">${Math.round(arr[arr.length - 1])} ms</span>`;
-        if (arr.length < 2) return valText;
-        const max = Math.max(...arr, 1);
-        const w = 48, h = 16;
-        const pts = arr.map((v, idx) => {
-            const x = ((idx / (arr.length - 1)) * w).toFixed(1);
-            const y = (h - 2 - (v / max) * (h - 4)).toFixed(1);
-            return `${x},${y}`;
-        }).join(' ');
-        return `<span style="display:inline-flex;align-items:center;gap:6px;">`
-            + `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="var(--v63-cyan)" stroke-width="1.5" points="${pts}"/></svg>`
-            + `${valText}</span>`;
+        if (STATE.testingIds.has(pid)) {
+            return `<span class="v63-spark-scanning" title="Measuring live latency..."><span class="v63-spark-scanbar"></span><span>Testing</span></span>`;
+        }
+        const saved = Array.isArray(STATE.latencyHistory[pid]) ? STATE.latencyHistory[pid].slice(-12) : [];
+        const arr = saved.slice();
+        if (typeof latestMs === 'number' && isFinite(latestMs) && arr[arr.length - 1] !== Math.round(latestMs)) {
+            arr.push(Math.round(latestMs));
+        }
+        if (!arr.length) return '<span class="v63-spark-idle">—</span>';
+
+        const last = Math.round(arr[arr.length - 1]);
+        const color = last <= 250 ? '#16e58a' : (last <= 800 ? '#00dfff' : '#ffb640');
+        const w = 64, h = 20;
+        const gradId = `v63g_${String(pid).replace(/[^a-zA-Z0-9]/g, '_')}`;
+
+        // Plot real points (if only 1 sample exists, draw a short flat baseline to that real measurement)
+        const plotArr = arr.length === 1 ? [arr[0], arr[0]] : arr;
+        const min = Math.min(...plotArr);
+        const max = Math.max(...plotArr);
+        const span = Math.max(1, max - min);
+
+        const coords = plotArr.map((v, idx) => {
+            const x = ((idx / (plotArr.length - 1)) * (w - 6) + 2);
+            const y = max === min
+                ? (h / 2)
+                : (h - 4 - ((v - min) / span) * (h - 8));
+            return [x, y];
+        });
+        const linePts = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+        const areaPath = `M ${coords[0][0].toFixed(1)},${h} L `
+            + coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' L ')
+            + ` L ${coords[coords.length - 1][0].toFixed(1)},${h} Z`;
+        const [lx, ly] = coords[coords.length - 1];
+
+        return `<span class="v63-spark-wrap" style="--v63-spark-color:${color};" title="${arr.length} real observation${arr.length === 1 ? '' : 's'} (latest: ${last} ms)">`
+            + `<svg class="v63-spark-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">`
+            + `<defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">`
+            + `<stop offset="0%" stop-color="${color}" stop-opacity="0.32"/>`
+            + `<stop offset="100%" stop-color="${color}" stop-opacity="0"/>`
+            + `</linearGradient></defs>`
+            + `<path class="v63-spark-area" d="${areaPath}" fill="url(#${gradId})"/>`
+            + `<polyline class="v63-spark-line" points="${linePts}"/>`
+            + `<circle class="v63-spark-pulse" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="2.6"/>`
+            + `<circle class="v63-spark-dot" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="2.2"/>`
+            + `</svg>`
+            + `<span class="v63-spark-val">${last} ms</span></span>`;
     }
 
     function ensureShell() {
@@ -533,7 +616,7 @@
                     if (typeof root.openAddApiKeyModal === 'function') root.openAddApiKeyModal(pid);
                 } else if (act === 'test') {
                     const iid = btn.dataset.iid;
-                    if (typeof root.testSingleIntegration === 'function') root.testSingleIntegration(iid, btn);
+                    measureIntegrationTest(pid, iid, btn);
                 }
             });
         });
@@ -660,7 +743,7 @@
         const auditBtn = drawer.querySelector('#v63OpenAuditBtn');
         if (auditBtn) auditBtn.addEventListener('click', () => { closeDrawer(); if (typeof root.navToView === 'function') root.navToView('cyber_audit'); });
         const testBtn = drawer.querySelector('#v63DrawerTest');
-        if (testBtn && integ) testBtn.addEventListener('click', () => { if (typeof root.testSingleIntegration === 'function') root.testSingleIntegration(integ.id, testBtn); });
+        if (testBtn && integ) testBtn.addEventListener('click', () => { measureIntegrationTest(r.provider_id, integ.id, testBtn); });
         const rotBtn = drawer.querySelector('#v63DrawerRotate');
         if (rotBtn && integ) rotBtn.addEventListener('click', () => { closeDrawer(); if (typeof root.openAddApiKeyModal === 'function') root.openAddApiKeyModal(r.provider_id); });
         const addBtn = drawer.querySelector('#v63DrawerAdd');
@@ -688,10 +771,7 @@
         // Record only real observed latency samples
         for (const i of STATE.integrations) {
             if (typeof i.last_latency_ms === 'number' && isFinite(i.last_latency_ms)) {
-                const pid = i.provider_id;
-                if (!STATE.latencyHistory[pid]) STATE.latencyHistory[pid] = [];
-                const arr = STATE.latencyHistory[pid];
-                if (arr[arr.length - 1] !== i.last_latency_ms) arr.push(i.last_latency_ms);
+                recordLatency(i.provider_id, i.last_latency_ms);
             }
         }
         renderAll();
