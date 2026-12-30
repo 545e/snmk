@@ -946,7 +946,7 @@ class IntegrationRegistry:
         connected = sum(1 for i in configured if i.get("status") == "CONNECTED" and i.get("enabled"))
         rate_limited = sum(1 for i in configured if i.get("status") == "RATE_LIMITED" and i.get("enabled"))
         auth_failures = sum(1 for i in configured if i.get("status") == "AUTHENTICATION_FAILED" and i.get("enabled"))
-        unavailable = sum(1 for i in configured if i.get("status") in ("UNREACHABLE", "ERROR", "FAILED") and i.get("enabled"))
+        unavailable = sum(1 for i in configured if i.get("status") in ("UNREACHABLE", "ERROR", "FAILED", "DEGRADED") and i.get("enabled"))
         disabled = sum(1 for i in configured if not i.get("enabled"))
         attention = auth_failures + rate_limited + unavailable
         unconfigured = max(0, total_supported - total_configured)

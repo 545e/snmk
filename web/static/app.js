@@ -18013,6 +18013,9 @@ async function loadApiKeysUI(forceRefresh = false) {
         }
 
         renderApiKeysGrid();
+        if (window.SNMKApiConnectionsV63 && typeof window.SNMKApiConnectionsV63.sync === 'function') {
+            window.SNMKApiConnectionsV63.sync(_apiKeysState);
+        }
     } catch (err) {
         console.error('Failed to load API keys UI:', err);
         if (grid) {
@@ -18170,7 +18173,12 @@ function renderApiKeysInspector() {
     const latency = integ && integ.last_latency_ms != null ? `${integ.last_latency_ms} ms` : '—';
     const lastTested = (integ && integ.last_tested_at) ? integ.last_tested_at.slice(0, 19).replace('T', ' ') : 'Untested';
     const updated = (integ && integ.updated_at) ? integ.updated_at.slice(0, 19).replace('T', ' ') : '—';
-    const credSrc = integ ? (integ.has_credentials ? 'Encrypted Secret Store' : 'Keyless / Public') : 'Not configured';
+    const credSrc = integ ? (
+        integ.credential_source === 'vault' ? 'Encrypted Secret Store'
+        : integ.credential_source === 'environment' ? 'Environment Variable'
+        : integ.credential_source === 'keyless' ? 'Keyless / Public'
+        : (integ.has_credentials ? 'Encrypted Secret Store' : 'Not configured')
+    ) : 'Not configured';
     const tab = _apiKeysState.inspectorTab || 'diagnostics';
     const docsUrl = prov.documentation_url || '';
 

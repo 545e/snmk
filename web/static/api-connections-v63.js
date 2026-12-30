@@ -1,0 +1,719 @@
+/* SNMK V6.3 — Dynamic API Connection Control Center
+ * Upgrades ONLY #viewApiKeys using real backend APIs (/api/integrations/*).
+ * Zero fabricated metrics, zero exposed secrets, full dark + light theme support.
+ */
+(function (root) {
+    'use strict';
+
+    const STATE = {
+        providers: [],
+        integrations: [],
+        summary: null,
+        lastSync: null,
+        bucket: 'all',       // all | verified | attention | unverified | unconfigured
+        category: 'all',
+        search: '',
+        sortBy: 'status',    // status | name | category | latency
+        viewMode: 'table',   // table | grid
+        expanded: new Set(),
+        drawerPid: null,
+        drawerTab: 'connection',
+        latencyHistory: {},  // provider_id -> real observed ms array
+        lastFocusedEl: null,
+        bulkChecking: false,
+    };
+
+    const CAT_LABELS = {
+        ai_provider: 'AI Models',
+        threat_intel: 'Threat Intel',
+        vulnerability_management: 'Vuln Mgmt',
+        siem_edr: 'SIEM / EDR',
+        ip_intelligence: 'Network & ISP',
+        network_security: 'Network Security',
+        web_security: 'Web Security',
+        code_security: 'Code Security',
+        cloud: 'Cloud Security',
+        notification: 'Notifications',
+        security_tooling: 'Service Health',
+        maps_imagery: 'Maps & Satellite',
+        geocoding: 'Geocoding',
+        digital_forensics: 'Digital Forensics',
+    };
+
+    function esc(v) {
+        return String(v ?? '').replace(/[&<>"']/g, function (c) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+    }
+
+    function iconHtml(pid, cat, size, label) {
+        if (root.SNMKProviderIcons && typeof root.SNMKProviderIcons.renderProviderIconHtml === 'function') {
+            return root.SNMKProviderIcons.renderProviderIconHtml(pid, cat, size, label);
+        }
+        return `<span class="v63-prov-icon" style="width:${size}px;height:${size}px;background:#0f263c;"></span>`;
+    }
+
+    // Truthful credential source resolver (fixes GroqCloud falsely showing "Keyless / Public")
+    function resolveCredentialSource(integ) {
+        if (!integ) return { key: 'not_configured', label: 'Not Configured', cls: 'v63-cred-none' };
+        const src = String(integ.credential_source || '').toLowerCase();
+        if (src === 'vault' || (integ.masked_credentials && Object.keys(integ.masked_credentials).length > 0 && src !== 'environment')) {
+            return { key: 'vault', label: 'Encrypted Vault', cls: 'v63-cred-vault' };
+        }
+        if (src === 'environment' || src === 'env') {
+            return { key: 'environment', label: 'Environment Var', cls: 'v63-cred-env' };
+        }
+        if (src === 'keyless') {
+            return { key: 'keyless', label: 'Keyless / Public', cls: 'v63-cred-keyless' };
+        }
+        if (integ.has_credentials === true) {
+            return { key: 'vault', label: 'Encrypted Vault', cls: 'v63-cred-vault' };
+        }
+        return { key: 'not_configured', label: 'Not Configured', cls: 'v63-cred-none' };
+    }
+
+    function classifyRecord(rec) {
+        if (!rec.integ) return { bucket: 'unconfigured', label: 'Not Configured', cls: 'v63-st-none', raw: 'NOT_CONFIGURED' };
+        const st = String(rec.integ.status || 'CONFIGURED').toUpperCase();
+        if (rec.integ.enabled === 0 || rec.integ.enabled === false) {
+            return { bucket: 'unverified', label: 'Disabled', cls: 'v63-st-none', raw: 'DISABLED' };
+        }
+        if (st === 'CONNECTED') {
+            return { bucket: 'verified', label: 'Verified', cls: 'v63-st-verified', raw: st };
+        }
+        if (st === 'AUTHENTICATION_FAILED' || st === 'ERROR' || st === 'FAILED' || st === 'UNREACHABLE') {
+            return { bucket: 'attention', label: st === 'AUTHENTICATION_FAILED' ? 'Auth Failed' : st, cls: 'v63-st-attention', raw: st };
+        }
+        if (st === 'DEGRADED' || st === 'RATE_LIMITED') {
+            return { bucket: 'attention', label: st === 'RATE_LIMITED' ? 'Rate Limited' : 'Degraded', cls: 'v63-st-degraded', raw: st };
+        }
+        return { bucket: 'unverified', label: 'Unverified', cls: 'v63-st-unverified', raw: st };
+    }
+
+    function buildRows() {
+        const integByPid = {};
+        for (const i of (STATE.integrations || [])) {
+            const key = String(i.provider_id || '').toLowerCase();
+            if (!integByPid[key]) integByPid[key] = i;
+        }
+        const seen = new Set();
+        const rows = [];
+        for (const p of (STATE.providers || [])) {
+            const pid = String(p.provider_id || '').toLowerCase();
+            seen.add(pid);
+            const integ = integByPid[pid] || null;
+            const rec = {
+                provider_id: p.provider_id,
+                display_name: (integ && integ.display_name) || p.display_name || p.provider_id,
+                category: p.category || (integ && integ.category) || 'other',
+                description: p.description || '',
+                documentation_url: p.documentation_url || '',
+                used_by: (integ && Array.isArray(integ.used_by) && integ.used_by.length)
+                    ? integ.used_by
+                    : (Array.isArray(p.used_by) ? p.used_by : []),
+                integ,
+            };
+            rec.statusInfo = classifyRecord(rec);
+            rec.credInfo = resolveCredentialSource(integ);
+            rows.push(rec);
+        }
+        // Include any configured integration missing from catalog
+        for (const i of (STATE.integrations || [])) {
+            const pid = String(i.provider_id || '').toLowerCase();
+            if (seen.has(pid)) continue;
+            const rec = {
+                provider_id: i.provider_id,
+                display_name: i.display_name || i.provider_id,
+                category: i.category || 'other',
+                description: '',
+                documentation_url: '',
+                used_by: Array.isArray(i.used_by) ? i.used_by : [],
+                integ: i,
+            };
+            rec.statusInfo = classifyRecord(rec);
+            rec.credInfo = resolveCredentialSource(i);
+            rows.push(rec);
+        }
+        return rows;
+    }
+
+    function computeCounts(rows) {
+        const c = { all: rows.length, verified: 0, attention: 0, unverified: 0, unconfigured: 0 };
+        for (const r of rows) {
+            if (c[r.statusInfo.bucket] !== undefined) c[r.statusInfo.bucket]++;
+        }
+        return c;
+    }
+
+    function filterAndSort(rows) {
+        const q = STATE.search.trim().toLowerCase();
+        const filtered = rows.filter(r => {
+            if (STATE.bucket !== 'all' && r.statusInfo.bucket !== STATE.bucket) return false;
+            if (STATE.category !== 'all' && r.category !== STATE.category) return false;
+            if (q) {
+                const hay = `${r.display_name} ${r.provider_id} ${r.category} ${CAT_LABELS[r.category] || ''} ${r.used_by.join(' ')} ${r.credInfo.label}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        const statusRank = { attention: 0, verified: 1, unverified: 2, unconfigured: 3 };
+        filtered.sort((a, b) => {
+            if (STATE.sortBy === 'name') return a.display_name.localeCompare(b.display_name);
+            if (STATE.sortBy === 'category') return (CAT_LABELS[a.category] || a.category).localeCompare(CAT_LABELS[b.category] || b.category);
+            if (STATE.sortBy === 'latency') {
+                const la = (a.integ && typeof a.integ.last_latency_ms === 'number') ? a.integ.last_latency_ms : 999999;
+                const lb = (b.integ && typeof b.integ.last_latency_ms === 'number') ? b.integ.last_latency_ms : 999999;
+                return la - lb;
+            }
+            const ra = statusRank[a.statusInfo.bucket] ?? 9;
+            const rb = statusRank[b.statusInfo.bucket] ?? 9;
+            return ra !== rb ? ra - rb : a.display_name.localeCompare(b.display_name);
+        });
+        return filtered;
+    }
+
+    function renderSparkline(pid, latestMs) {
+        const arr = STATE.latencyHistory[pid] ? STATE.latencyHistory[pid].slice(-12) : [];
+        if (typeof latestMs === 'number' && !arr.length) arr.push(latestMs);
+        if (!arr.length) return '<span style="color:var(--v63-muted);">—</span>';
+        const valText = `<span style="font-family:var(--mono,monospace);font-size:11.5px;">${Math.round(arr[arr.length - 1])} ms</span>`;
+        if (arr.length < 2) return valText;
+        const max = Math.max(...arr, 1);
+        const w = 48, h = 16;
+        const pts = arr.map((v, idx) => {
+            const x = ((idx / (arr.length - 1)) * w).toFixed(1);
+            const y = (h - 2 - (v / max) * (h - 4)).toFixed(1);
+            return `${x},${y}`;
+        }).join(' ');
+        return `<span style="display:inline-flex;align-items:center;gap:6px;">`
+            + `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="var(--v63-cyan)" stroke-width="1.5" points="${pts}"/></svg>`
+            + `${valText}</span>`;
+    }
+
+    function ensureShell() {
+        const view = document.getElementById('viewApiKeys');
+        if (!view) return null;
+        let shell = document.getElementById('v63ApiCenterShell');
+        if (shell) return shell;
+
+        view.classList.add('v63-mounted');
+        shell = document.createElement('div');
+        shell.id = 'v63ApiCenterShell';
+        shell.className = 'v63-shell';
+        shell.innerHTML = `
+            <div class="v63-header">
+                <div class="v63-header-left">
+                    <div class="v63-vault-icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></svg>
+                    </div>
+                    <div>
+                        <div class="v63-title-row">
+                            <h2 class="v63-title">API Keys &amp; Secrets</h2>
+                            <span class="v63-enc-pill">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                Encrypted at rest
+                            </span>
+                        </div>
+                        <p class="v63-subtitle">Centralized provider registry, live health diagnostics, and module credential synchronization.</p>
+                    </div>
+                </div>
+                <div class="v63-header-right">
+                    <span id="v63SyncTs" class="v63-sync-ts"></span>
+                    <button type="button" class="v63-btn" id="v63BtnRefresh" title="Refresh providers">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                        Refresh
+                    </button>
+                    <button type="button" class="v63-btn" id="v63BtnCheckAll">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        Check Connections
+                    </button>
+                    <button type="button" class="v63-btn v63-btn-primary" id="v63BtnAdd">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Add Provider
+                    </button>
+                </div>
+            </div>
+
+            <div id="v63Overview" class="v63-overview" role="tablist" aria-label="Provider status filter"></div>
+            <div id="v63AlertBanner"></div>
+
+            <div class="v63-toolbar">
+                <div class="v63-toolbar-group">
+                    <input id="v63SearchInput" type="search" class="v63-input v63-search" placeholder="Search provider, module, category..." aria-label="Search providers" />
+                    <select id="v63CategorySelect" class="v63-select" aria-label="Filter by category">
+                        <option value="all">All Categories</option>
+                    </select>
+                    <select id="v63SortSelect" class="v63-select" aria-label="Sort providers">
+                        <option value="status">Sort: Status</option>
+                        <option value="name">Sort: Name</option>
+                        <option value="category">Sort: Category</option>
+                        <option value="latency">Sort: Latency</option>
+                    </select>
+                    <button type="button" class="v63-btn v63-btn-sm" id="v63ClearFilters" style="display:none;">Clear Filters</button>
+                </div>
+                <div class="v63-toolbar-group">
+                    <span id="v63ResultCount" class="v63-result-count"></span>
+                    <div class="v63-view-toggle" role="group" aria-label="View mode">
+                        <button type="button" id="v63ViewTable" class="active">Table</button>
+                        <button type="button" id="v63ViewGrid">Grid</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="v63Content"></div>
+        `;
+        view.insertBefore(shell, view.firstChild);
+
+        // Mount drawer as a body-level portal so it always overlays cleanly across the full viewport
+        if (!document.getElementById('v63DrawerBackdrop')) {
+            const backdrop = document.createElement('div');
+            backdrop.id = 'v63DrawerBackdrop';
+            backdrop.className = 'v63-drawer-backdrop';
+            backdrop.addEventListener('click', closeDrawer);
+            document.body.appendChild(backdrop);
+        }
+        if (!document.getElementById('v63Drawer')) {
+            const drawer = document.createElement('aside');
+            drawer.id = 'v63Drawer';
+            drawer.className = 'v63-drawer';
+            drawer.setAttribute('role', 'dialog');
+            drawer.setAttribute('aria-modal', 'true');
+            drawer.setAttribute('aria-label', 'Provider management drawer');
+            document.body.appendChild(drawer);
+        }
+
+        // Bind static toolbar events once
+        shell.querySelector('#v63BtnRefresh').addEventListener('click', () => {
+            if (typeof root.loadApiKeysUI === 'function') root.loadApiKeysUI(true);
+        });
+        shell.querySelector('#v63BtnCheckAll').addEventListener('click', async () => {
+            if (STATE.bulkChecking) return;
+            STATE.bulkChecking = true;
+            const btn = shell.querySelector('#v63BtnCheckAll');
+            btn.disabled = true;
+            btn.textContent = 'Checking...';
+            try {
+                if (typeof root.testAllIntegrationsUI === 'function') await root.testAllIntegrationsUI();
+            } finally {
+                STATE.bulkChecking = false;
+                btn.disabled = false;
+                btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Check Connections`;
+            }
+        });
+        shell.querySelector('#v63BtnAdd').addEventListener('click', () => {
+            if (typeof root.openAddApiKeyModal === 'function') root.openAddApiKeyModal();
+        });
+        shell.querySelector('#v63SearchInput').addEventListener('input', (e) => {
+            STATE.search = e.target.value || '';
+            renderContent();
+        });
+        shell.querySelector('#v63CategorySelect').addEventListener('change', (e) => {
+            STATE.category = e.target.value || 'all';
+            renderContent();
+        });
+        shell.querySelector('#v63SortSelect').addEventListener('change', (e) => {
+            STATE.sortBy = e.target.value || 'status';
+            renderContent();
+        });
+        shell.querySelector('#v63ClearFilters').addEventListener('click', () => {
+            STATE.bucket = 'all';
+            STATE.category = 'all';
+            STATE.search = '';
+            shell.querySelector('#v63SearchInput').value = '';
+            shell.querySelector('#v63CategorySelect').value = 'all';
+            renderAll();
+        });
+        shell.querySelector('#v63ViewTable').addEventListener('click', () => {
+            STATE.viewMode = 'table';
+            shell.querySelector('#v63ViewTable').classList.add('active');
+            shell.querySelector('#v63ViewGrid').classList.remove('active');
+            renderContent();
+        });
+        shell.querySelector('#v63ViewGrid').addEventListener('click', () => {
+            STATE.viewMode = 'grid';
+            shell.querySelector('#v63ViewGrid').classList.add('active');
+            shell.querySelector('#v63ViewTable').classList.remove('active');
+            renderContent();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && STATE.drawerPid) closeDrawer();
+        });
+
+        return shell;
+    }
+
+    function renderOverview(rows) {
+        const el = document.getElementById('v63Overview');
+        if (!el) return;
+        const c = computeCounts(rows);
+        const cards = [
+            { id: 'all',          label: 'All Providers',  val: c.all,          dot: 'var(--v63-cyan)',  sub: `${STATE.integrations.length} active profiles` },
+            { id: 'verified',     label: 'Verified',       val: c.verified,     dot: 'var(--v63-green)', sub: 'Live endpoint OK' },
+            { id: 'attention',    label: 'Needs Attention',val: c.attention,    dot: 'var(--v63-amber)', sub: 'Degraded / failed' },
+            { id: 'unverified',   label: 'Unverified',     val: c.unverified,   dot: 'var(--v63-blue)',  sub: 'Configured / disabled' },
+            { id: 'unconfigured', label: 'Not Configured', val: c.unconfigured, dot: 'var(--v63-muted)', sub: 'Ready to connect' },
+        ];
+        el.innerHTML = cards.map(k => `
+            <button type="button" class="v63-stat-card${STATE.bucket === k.id ? ' active' : ''}" data-bucket="${k.id}" role="tab" aria-selected="${STATE.bucket === k.id}">
+                <span class="v63-stat-label"><span>${esc(k.label)}</span><span class="v63-stat-dot" style="background:${k.dot};"></span></span>
+                <span class="v63-stat-val">${k.val}</span>
+                <span class="v63-stat-sub">${esc(k.sub)}</span>
+            </button>
+        `).join('');
+        el.querySelectorAll('.v63-stat-card').forEach(btn => {
+            btn.addEventListener('click', () => {
+                STATE.bucket = btn.dataset.bucket;
+                renderAll();
+            });
+        });
+    }
+
+    function renderAlertBanner(rows) {
+        const el = document.getElementById('v63AlertBanner');
+        if (!el) return;
+        const issues = rows.filter(r => r.statusInfo.bucket === 'attention');
+        if (!issues.length) {
+            el.innerHTML = `
+                <div class="v63-alert-banner ok">
+                    <div class="v63-alert-left">
+                        <span class="v63-badge v63-st-verified"><span class="v63-badge-dot"></span>Healthy</span>
+                        <span>No degraded or failed configured providers detected in the current inventory.</span>
+                    </div>
+                </div>`;
+            return;
+        }
+        const first = issues[0];
+        el.innerHTML = `
+            <div class="v63-alert-banner">
+                <div class="v63-alert-left">
+                    <span class="v63-badge v63-st-degraded"><span class="v63-badge-dot"></span>${issues.length} Issue${issues.length === 1 ? '' : 's'}</span>
+                    <span><strong>${esc(first.display_name)}</strong> is reporting <strong>${esc(first.statusInfo.label)}</strong>${issues.length > 1 ? ` (+${issues.length - 1} more)` : ''}.</span>
+                </div>
+                <button type="button" class="v63-btn v63-btn-sm" id="v63ReviewIssueBtn">Review Issue</button>
+            </div>`;
+        el.querySelector('#v63ReviewIssueBtn').addEventListener('click', () => openDrawer(first.provider_id, 'diagnostics'));
+    }
+
+    function populateCategories(rows) {
+        const sel = document.getElementById('v63CategorySelect');
+        if (!sel) return;
+        const cats = [...new Set(rows.map(r => r.category))].sort((a, b) => (CAT_LABELS[a] || a).localeCompare(CAT_LABELS[b] || b));
+        const cur = STATE.category;
+        sel.innerHTML = `<option value="all">All Categories (${rows.length})</option>` + cats.map(cat => {
+            const cnt = rows.filter(r => r.category === cat).length;
+            return `<option value="${esc(cat)}">${esc(CAT_LABELS[cat] || cat)} (${cnt})</option>`;
+        }).join('');
+        sel.value = cats.includes(cur) ? cur : 'all';
+    }
+
+    function renderContent() {
+        const host = document.getElementById('v63Content');
+        if (!host) return;
+        const rows = buildRows();
+        const filtered = filterAndSort(rows);
+
+        const countEl = document.getElementById('v63ResultCount');
+        if (countEl) countEl.textContent = filtered.length === rows.length ? `${rows.length} providers` : `${filtered.length} of ${rows.length} providers`;
+
+        const clearBtn = document.getElementById('v63ClearFilters');
+        if (clearBtn) clearBtn.style.display = (STATE.bucket !== 'all' || STATE.category !== 'all' || STATE.search.trim()) ? '' : 'none';
+
+        if (!filtered.length) {
+            host.innerHTML = `<div class="v63-empty">No providers match your current search or filter criteria.</div>`;
+            return;
+        }
+
+        if (STATE.viewMode === 'grid') {
+            host.innerHTML = `<div class="v63-grid">${filtered.map(r => `
+                <div class="v63-card" data-pid="${esc(r.provider_id)}">
+                    <div class="v63-card-head">
+                        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                            ${iconHtml(r.provider_id, r.category, 36, r.display_name)}
+                            <div style="min-width:0;">
+                                <div class="v63-prov-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.display_name)}</div>
+                                <div class="v63-prov-meta">${esc(CAT_LABELS[r.category] || r.category)}</div>
+                            </div>
+                        </div>
+                        <span class="v63-badge ${r.statusInfo.cls}"><span class="v63-badge-dot"></span>${esc(r.statusInfo.label)}</span>
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;">
+                        <span class="v63-cred-pill ${r.credInfo.cls}">${esc(r.credInfo.label)}</span>
+                        ${renderSparkline(r.provider_id, r.integ && r.integ.last_latency_ms)}
+                    </div>
+                    <div>${(r.used_by.slice(0, 3)).map(u => `<span class="v63-chip">${esc(u)}</span>`).join('')}${r.used_by.length > 3 ? `<span class="v63-chip">+${r.used_by.length - 3}</span>` : ''}</div>
+                    <div class="v63-card-foot">
+                        <button type="button" class="v63-btn v63-btn-sm" data-act="drawer" data-pid="${esc(r.provider_id)}">Manage</button>
+                        ${r.integ
+                            ? `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" data-act="test" data-iid="${esc(r.integ.id)}" data-pid="${esc(r.provider_id)}">Test</button>`
+                            : `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" data-act="add" data-pid="${esc(r.provider_id)}">Configure</button>`}
+                    </div>
+                </div>
+            `).join('')}</div>`;
+        } else {
+            host.innerHTML = `
+                <div class="v63-table-wrap">
+                    <table class="v63-table">
+                        <thead>
+                            <tr>
+                                <th style="width:32px;"></th>
+                                <th>Provider</th>
+                                <th>Used By</th>
+                                <th>Status</th>
+                                <th>Credential Source</th>
+                                <th>Latency</th>
+                                <th style="text-align:right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${filtered.map(r => {
+                                const exp = STATE.expanded.has(r.provider_id);
+                                const chips = r.used_by.slice(0, 3).map(u => `<span class="v63-chip">${esc(u)}</span>`).join('')
+                                    + (r.used_by.length > 3 ? `<span class="v63-chip">+${r.used_by.length - 3}</span>` : '');
+                                const rowHtml = `
+                                    <tr class="v63-row${exp ? ' expanded' : ''}" data-pid="${esc(r.provider_id)}">
+                                        <td><button type="button" class="v63-expand-btn" data-act="expand" data-pid="${esc(r.provider_id)}" aria-expanded="${exp}" aria-label="Toggle details for ${esc(r.display_name)}">${exp ? '▾' : '▸'}</button></td>
+                                        <td>
+                                            <div class="v63-prov-cell">
+                                                ${iconHtml(r.provider_id, r.category, 32, r.display_name)}
+                                                <div>
+                                                    <div class="v63-prov-name">${esc(r.display_name)}</div>
+                                                    <div class="v63-prov-meta">${esc(CAT_LABELS[r.category] || r.category)} · <code>${esc(r.provider_id)}</code></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>${chips || '<span class="v63-prov-meta">—</span>'}</td>
+                                        <td><span class="v63-badge ${r.statusInfo.cls}"><span class="v63-badge-dot"></span>${esc(r.statusInfo.label)}</span></td>
+                                        <td><span class="v63-cred-pill ${r.credInfo.cls}">${esc(r.credInfo.label)}</span></td>
+                                        <td>${renderSparkline(r.provider_id, r.integ && r.integ.last_latency_ms)}</td>
+                                        <td style="text-align:right;">
+                                            <div class="v63-actions-cell" style="justify-content:flex-end;">
+                                                ${r.integ
+                                                    ? `<button type="button" class="v63-btn v63-btn-sm" data-act="test" data-iid="${esc(r.integ.id)}" data-pid="${esc(r.provider_id)}">Test</button>`
+                                                    : `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" data-act="add" data-pid="${esc(r.provider_id)}">Configure</button>`}
+                                                <button type="button" class="v63-btn v63-btn-sm" data-act="drawer" data-pid="${esc(r.provider_id)}">Details</button>
+                                            </div>
+                                        </td>
+                                    </tr>`;
+                                if (!exp) return rowHtml;
+                                const lastTested = (r.integ && r.integ.last_tested_at) ? r.integ.last_tested_at.slice(0, 19).replace('T', ' ') : 'Untested';
+                                const model = (r.integ && r.integ.config && r.integ.config.default_model) || (r.integ && r.integ.model) || '—';
+                                const endpoint = (r.integ && r.integ.endpoint_url) || 'Provider Default';
+                                const msg = (r.integ && (r.integ.last_error || r.integ.last_message)) || (r.description || 'No diagnostics recorded yet.');
+                                return rowHtml + `
+                                    <tr class="v63-expanded-row">
+                                        <td colspan="7">
+                                            <div class="v63-expand-grid">
+                                                <div class="v63-expand-kv"><span class="v63-expand-k">Last Tested</span><span class="v63-expand-v">${esc(lastTested)}</span></div>
+                                                <div class="v63-expand-kv"><span class="v63-expand-k">Active Model / Config</span><span class="v63-expand-v"><code>${esc(model)}</code></span></div>
+                                                <div class="v63-expand-kv"><span class="v63-expand-k">Endpoint</span><span class="v63-expand-v"><code>${esc(endpoint)}</code></span></div>
+                                                <div class="v63-expand-kv"><span class="v63-expand-k">Latest Diagnostic</span><span class="v63-expand-v">${esc(msg)}</span></div>
+                                            </div>
+                                        </td>
+                                    </tr>`;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+        }
+
+        // Delegate clicks
+        host.querySelectorAll('[data-act]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const act = btn.dataset.act;
+                const pid = btn.dataset.pid;
+                if (act === 'expand') {
+                    if (STATE.expanded.has(pid)) STATE.expanded.delete(pid);
+                    else STATE.expanded.add(pid);
+                    renderContent();
+                } else if (act === 'drawer') {
+                    openDrawer(pid, 'connection');
+                } else if (act === 'add') {
+                    if (typeof root.openAddApiKeyModal === 'function') root.openAddApiKeyModal(pid);
+                } else if (act === 'test') {
+                    const iid = btn.dataset.iid;
+                    if (typeof root.testSingleIntegration === 'function') root.testSingleIntegration(iid, btn);
+                }
+            });
+        });
+        host.querySelectorAll('.v63-row, .v63-card').forEach(el => {
+            el.addEventListener('click', () => openDrawer(el.dataset.pid, 'connection'));
+        });
+    }
+
+    function openDrawer(pid, tab) {
+        STATE.lastFocusedEl = document.activeElement;
+        STATE.drawerPid = pid;
+        if (tab) STATE.drawerTab = tab;
+        const backdrop = document.getElementById('v63DrawerBackdrop');
+        const drawer = document.getElementById('v63Drawer');
+        if (backdrop) backdrop.classList.add('open');
+        if (drawer) drawer.classList.add('open');
+        renderDrawer();
+    }
+
+    function closeDrawer() {
+        STATE.drawerPid = null;
+        const backdrop = document.getElementById('v63DrawerBackdrop');
+        const drawer = document.getElementById('v63Drawer');
+        if (backdrop) backdrop.classList.remove('open');
+        if (drawer) drawer.classList.remove('open');
+        if (STATE.lastFocusedEl && typeof STATE.lastFocusedEl.focus === 'function') {
+            STATE.lastFocusedEl.focus();
+        }
+    }
+
+    function renderDrawer() {
+        const drawer = document.getElementById('v63Drawer');
+        if (!drawer || !STATE.drawerPid) return;
+        const rows = buildRows();
+        const r = rows.find(x => x.provider_id === STATE.drawerPid);
+        if (!r) { closeDrawer(); return; }
+        const integ = r.integ;
+        const tabs = [
+            { id: 'connection', label: 'Connection' },
+            { id: 'usage', label: 'Usage' },
+            { id: 'diagnostics', label: 'Diagnostics' },
+            { id: 'security', label: 'Security' },
+            { id: 'used_by', label: 'Used By' },
+            { id: 'audit', label: 'Audit History' },
+        ];
+        let body = '';
+        if (STATE.drawerTab === 'connection') {
+            body = `
+                <div class="v63-diag-row"><span>Status</span><span class="v63-badge ${r.statusInfo.cls}"><span class="v63-badge-dot"></span>${esc(r.statusInfo.label)}</span></div>
+                <div class="v63-diag-row"><span>Provider ID</span><code>${esc(r.provider_id)}</code></div>
+                <div class="v63-diag-row"><span>Category</span><strong>${esc(CAT_LABELS[r.category] || r.category)}</strong></div>
+                <div class="v63-diag-row"><span>Credential Source</span><span class="v63-cred-pill ${r.credInfo.cls}">${esc(r.credInfo.label)}</span></div>
+                <div class="v63-diag-row"><span>Endpoint</span><code>${esc((integ && integ.endpoint_url) || 'Provider Default')}</code></div>
+                <div class="v63-diag-row"><span>Scope</span><strong>${esc((integ && integ.scope) || 'global')}</strong></div>
+            `;
+        } else if (STATE.drawerTab === 'usage') {
+            const model = (integ && integ.config && integ.config.default_model) || (integ && integ.model) || 'Not configured';
+            body = `
+                <div class="v63-diag-row"><span>Active Model</span><code>${esc(model)}</code></div>
+                <div class="v63-diag-row"><span>Latest Latency</span>${renderSparkline(r.provider_id, integ && integ.last_latency_ms)}</div>
+                <div class="v63-diag-row"><span>Quota / Billing</span><strong>Not reported by provider API</strong></div>
+            `;
+        } else if (STATE.drawerTab === 'diagnostics') {
+            const lastTested = (integ && integ.last_tested_at) ? integ.last_tested_at.slice(0, 19).replace('T', ' ') : 'Untested';
+            body = `
+                <div class="v63-diag-row"><span>Raw State</span><code>${esc(r.statusInfo.raw)}</code></div>
+                <div class="v63-diag-row"><span>Last Tested</span><strong>${esc(lastTested)}</strong></div>
+                <div class="v63-diag-row"><span>Message</span><strong>${esc((integ && (integ.last_error || integ.last_message)) || 'No error recorded')}</strong></div>
+                <div class="v63-diag-row"><span>Config Version</span><strong>v${(integ && integ.config_version) || 1}</strong></div>
+            `;
+        } else if (STATE.drawerTab === 'security') {
+            const masked = (integ && integ.masked_credentials) ? Object.entries(integ.masked_credentials) : [];
+            body = `
+                <div class="v63-diag-row"><span>Storage</span><strong>${esc(r.credInfo.label)}</strong></div>
+                <div class="v63-diag-row"><span>At-Rest Protection</span><strong>PBKDF2HMAC + Fernet (AES-128-CBC)</strong></div>
+                ${masked.length ? masked.map(([k, v]) => `<div class="v63-diag-row"><span>${esc(k)}</span><code>${esc(v)}</code></div>`).join('') : '<div class="v63-diag-row"><span>Credentials</span><strong>None stored</strong></div>'}
+                <div class="v63-diag-row"><span>Last Updated</span><strong>${esc((integ && integ.updated_at) ? integ.updated_at.slice(0, 19).replace('T', ' ') : '—')}</strong></div>
+            `;
+        } else if (STATE.drawerTab === 'used_by') {
+            body = r.used_by.length
+                ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${r.used_by.map(u => `<span class="v63-chip" style="padding:4px 9px;font-size:12px;">${esc(u)}</span>`).join('')}</div>`
+                : `<div class="v63-prov-meta">No module dependencies listed for this provider.</div>`;
+        } else {
+            body = `
+                <div class="v63-prov-meta">Open the Audit Logs workspace to inspect full signed events for <code>${esc(r.provider_id)}</code>.</div>
+                <button type="button" class="v63-btn v63-btn-sm" id="v63OpenAuditBtn" style="align-self:flex-start;">View Audit Logs</button>
+            `;
+        }
+
+        drawer.innerHTML = `
+            <div class="v63-drawer-head">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    ${iconHtml(r.provider_id, r.category, 38, r.display_name)}
+                    <div style="min-width:0;">
+                        <div style="font-size:15px;font-weight:800;color:var(--v63-text);">${esc(r.display_name)}</div>
+                        <div class="v63-prov-meta">${esc(CAT_LABELS[r.category] || r.category)} · ${esc(r.statusInfo.label)}</div>
+                    </div>
+                </div>
+                <button type="button" class="v63-btn v63-btn-sm" id="v63DrawerClose" aria-label="Close drawer">✕</button>
+            </div>
+            <div class="v63-drawer-tabs" role="tablist">
+                ${tabs.map(t => `<button type="button" class="v63-drawer-tab${STATE.drawerTab === t.id ? ' active' : ''}" data-tab="${t.id}" role="tab" aria-selected="${STATE.drawerTab === t.id}">${t.label}</button>`).join('')}
+            </div>
+            <div class="v63-drawer-body">${body}</div>
+            <div class="v63-drawer-foot">
+                <div>
+                    ${r.documentation_url ? `<a href="${esc(r.documentation_url)}" target="_blank" rel="noopener" style="color:var(--v63-cyan);font-size:12px;text-decoration:none;font-weight:600;">API Docs ↗</a>` : ''}
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    ${integ ? `<button type="button" class="v63-btn v63-btn-sm" id="v63DrawerRotate">Rotate Key</button>` : ''}
+                    ${integ
+                        ? `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" id="v63DrawerTest">Test Connection</button>`
+                        : `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" id="v63DrawerAdd">Configure</button>`}
+                </div>
+            </div>
+        `;
+        drawer.querySelector('#v63DrawerClose').addEventListener('click', closeDrawer);
+        drawer.querySelectorAll('.v63-drawer-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                STATE.drawerTab = btn.dataset.tab;
+                renderDrawer();
+            });
+        });
+        const auditBtn = drawer.querySelector('#v63OpenAuditBtn');
+        if (auditBtn) auditBtn.addEventListener('click', () => { closeDrawer(); if (typeof root.navToView === 'function') root.navToView('cyber_audit'); });
+        const testBtn = drawer.querySelector('#v63DrawerTest');
+        if (testBtn && integ) testBtn.addEventListener('click', () => { if (typeof root.testSingleIntegration === 'function') root.testSingleIntegration(integ.id, testBtn); });
+        const rotBtn = drawer.querySelector('#v63DrawerRotate');
+        if (rotBtn && integ) rotBtn.addEventListener('click', () => { closeDrawer(); if (typeof root.openAddApiKeyModal === 'function') root.openAddApiKeyModal(r.provider_id); });
+        const addBtn = drawer.querySelector('#v63DrawerAdd');
+        if (addBtn) addBtn.addEventListener('click', () => { closeDrawer(); if (typeof root.openAddApiKeyModal === 'function') root.openAddApiKeyModal(r.provider_id); });
+    }
+
+    function renderAll() {
+        if (!ensureShell()) return;
+        const rows = buildRows();
+        const tsEl = document.getElementById('v63SyncTs');
+        if (tsEl && STATE.lastSync) tsEl.textContent = `Synced ${STATE.lastSync.toLocaleTimeString()}`;
+        renderOverview(rows);
+        renderAlertBanner(rows);
+        populateCategories(rows);
+        renderContent();
+        if (STATE.drawerPid) renderDrawer();
+    }
+
+    function sync(apiKeysState) {
+        if (!apiKeysState) return;
+        STATE.providers = Array.isArray(apiKeysState.providers) ? apiKeysState.providers : [];
+        STATE.integrations = Array.isArray(apiKeysState.integrations) ? apiKeysState.integrations : [];
+        STATE.summary = apiKeysState.summary || null;
+        STATE.lastSync = new Date();
+        // Record only real observed latency samples
+        for (const i of STATE.integrations) {
+            if (typeof i.last_latency_ms === 'number' && isFinite(i.last_latency_ms)) {
+                const pid = i.provider_id;
+                if (!STATE.latencyHistory[pid]) STATE.latencyHistory[pid] = [];
+                const arr = STATE.latencyHistory[pid];
+                if (arr[arr.length - 1] !== i.last_latency_ms) arr.push(i.last_latency_ms);
+            }
+        }
+        renderAll();
+    }
+
+    const api = {
+        sync,
+        renderAll,
+        openDrawer,
+        closeDrawer,
+        resolveCredentialSource,
+        classifyRecord,
+        buildRows,
+        computeCounts,
+        filterAndSort,
+        _state: STATE,
+    };
+
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = api;
+    }
+    if (root) {
+        root.SNMKApiConnectionsV63 = api;
+    }
+})(typeof window !== 'undefined' ? window : globalThis);
