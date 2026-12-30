@@ -652,11 +652,43 @@ class IntegrationRegistry:
             cred_index: dict[str, dict[str, str]] = {}
             for c in cred_rows:
                 cred_index.setdefault(c["integration_id"], {})[c["field_key"]] = c["masked_value"]
+
+            # Grouped lookup of recent real latency observations from local SQLite
+            latency_index: dict[str, list[int]] = {}
+            try:
+                lat_rows = conn.execute(
+                    """
+                    SELECT integration_id, latency_ms
+                    FROM provider_usage_events
+                    WHERE latency_ms IS NOT NULL AND latency_ms >= 0
+                    ORDER BY occurred_at DESC
+                    LIMIT 600
+                    """
+                ).fetchall()
+                for lr in lat_rows:
+                    iid = lr["integration_id"]
+                    if not iid:
+                        continue
+                    bucket = latency_index.setdefault(iid, [])
+                    if len(bucket) < 16:
+                        try:
+                            bucket.append(int(round(float(lr["latency_ms"]))))
+                        except (TypeError, ValueError):
+                            pass
+                for iid in latency_index:
+                    latency_index[iid].reverse()
+            except Exception:
+                logging.getLogger(__name__).debug("Suppressed latency history lookup", exc_info=True)
+
             results = []
             for r in rows:
                 row_dict = dict(r)
                 row_dict["masked_credentials"] = cred_index.get(row_dict["id"], {})
                 hydrated = self._hydrate_integration(row_dict)
+                hist = latency_index.get(row_dict["id"], [])
+                hydrated["latency_history"] = hist
+                if hist:
+                    hydrated["last_latency_ms"] = hist[-1]
                 if workspace_id is not None:
                     ws = (hydrated.get("workspace_id") or "default").lower()
                     if hydrated.get("scope") != "global" and ws != workspace_id.lower():
