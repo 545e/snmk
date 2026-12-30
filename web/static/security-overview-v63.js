@@ -64,26 +64,25 @@
                     if (!fixed) continue;
                     const fdt = parseDate(f.last_status_change) || dt;
                     const fts = fdt.getTime();
-                    if (fts >= dStart && fts < dEnd) cCount++;
-                    if (fts >= pStart && fts < pEnd) pCount++;
+                    if (fts < dEnd) cCount++;
+                    if (fts < pEnd) pCount++;
                 } else if (tab === 'overdue') {
                     if (fixed) continue;
-                    // Count open findings aged > 14 days as of each bucket day
                     if (ts < dEnd - days * DAY_MS) cCount++;
                     if (ts < pEnd - days * DAY_MS) pCount++;
                 } else {
-                    // Open findings created inside each day window (rolling cumulative count of open findings in 14d window? Use daily active window so curve reflects real motion)
+                    // Real cumulative open backlog as of each day (produces a meaningful, continuous trend line)
                     if (fixed) continue;
-                    if (ts >= dStart && ts < dEnd) cCount++;
-                    if (ts >= pStart && ts < pEnd) pCount++;
+                    if (ts < dEnd) cCount++;
+                    if (ts < pEnd) pCount++;
                 }
             }
             cur.push(cCount);
             prev.push(pCount);
         }
 
-        const totalCur = tab === 'overdue' ? cur[cur.length - 1] : cur.reduce((a, b) => a + b, 0);
-        const totalPrev = tab === 'overdue' ? prev[prev.length - 1] : prev.reduce((a, b) => a + b, 0);
+        const totalCur = cur[cur.length - 1] || 0;
+        const totalPrev = prev[prev.length - 1] || 0;
         return { cur, prev, labels, totalCur, totalPrev };
     }
 
@@ -127,9 +126,13 @@
         const maxShow = replayIdx !== null ? Math.max(1, Math.min(n, replayIdx + 1)) : n;
 
         const maxVal = Math.max(4, ...series.cur, ...series.prev);
-        const niceMax = Math.ceil(maxVal / 5) * 5 || 5;
+        const minVal = Math.min(...series.cur, ...series.prev);
+        const useTightScale = maxVal > 20 && (maxVal - minVal) < maxVal * 0.65;
+        const yMin = useTightScale ? Math.max(0, Math.floor((minVal - (maxVal - minVal) * 0.25) / 10) * 10) : 0;
+        const niceMax = Math.ceil(maxVal / (useTightScale ? 10 : 5)) * (useTightScale ? 10 : 5) || 5;
+        const ySpan = Math.max(1, niceMax - yMin);
         const xOf = idx => padL + (idx / Math.max(1, n - 1)) * plotW;
-        const yOf = val => padT + plotH - Math.max(0, val / niceMax) * plotH;
+        const yOf = val => padT + plotH - Math.max(0, Math.min(1, (val - yMin) / ySpan)) * plotH;
 
         const prevCoords = series.prev.map((v, i) => [xOf(i), yOf(v)]);
         const prevD = smoothPath(prevCoords);
@@ -144,7 +147,7 @@
         const lastIdx = curCoords.length - 1;
         const [lx, ly] = curCoords[lastIdx] || [padL, padT + plotH];
 
-        const yTicks = [0, Math.round(niceMax / 2), niceMax];
+        const yTicks = [yMin, Math.round((yMin + niceMax) / 2), niceMax];
         const xTicks = [0, Math.floor((n - 1) / 3), Math.floor(((n - 1) * 2) / 3), n - 1];
         const bandW = plotW / Math.max(1, n - 1);
 
@@ -186,16 +189,14 @@
 
         const series = buildSeries(STATE.findings, STATE.tab);
         const kpiVal = STATE.replayIdx !== null
-            ? (STATE.tab === 'overdue'
-                ? series.cur[Math.min(STATE.replayIdx, series.cur.length - 1)]
-                : series.cur.slice(0, STATE.replayIdx + 1).reduce((a, b) => a + b, 0))
+            ? series.cur[Math.min(STATE.replayIdx, series.cur.length - 1)]
             : series.totalCur;
 
         const delta = series.totalCur - series.totalPrev;
         const deltaGood = STATE.tab === 'fixed' ? delta >= 0 : delta <= 0;
         const deltaCls = delta === 0 ? 'flat' : (deltaGood ? 'good' : 'bad');
         const deltaArrow = delta === 0 ? '•' : (delta < 0 ? '↓' : '↑');
-        const kpiLabel = STATE.tab === 'fixed' ? 'FIXED FINDINGS' : (STATE.tab === 'overdue' ? 'OVERDUE (>14D)' : 'OPEN FINDINGS (14D)');
+        const kpiLabel = STATE.tab === 'fixed' ? 'FIXED FINDINGS' : (STATE.tab === 'overdue' ? 'OVERDUE (>14D)' : 'OPEN FINDINGS');
         const compText = `${series.labels[0]}–${series.labels[series.labels.length - 1]}`;
 
         const top = pickPriorityFinding(STATE.findings);
