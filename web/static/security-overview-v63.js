@@ -100,26 +100,45 @@
         return open[0];
     }
 
+    // Smooth Catmull-Rom / monotone cubic path generator for fluid area charts
+    function smoothPath(coords) {
+        if (!coords.length) return '';
+        if (coords.length === 1) return `M ${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+        let d = `M ${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+        for (let i = 0; i < coords.length - 1; i++) {
+            const p0 = coords[Math.max(0, i - 1)];
+            const p1 = coords[i];
+            const p2 = coords[i + 1];
+            const p3 = coords[Math.min(coords.length - 1, i + 2)];
+            const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
+            const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+            const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
+            const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+            d += ` C ${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+        }
+        return d;
+    }
+
     function buildChartSvg(series, replayIdx) {
-        const W = 320, H = 92, padL = 24, padR = 8, padT = 8, padB = 18;
+        const W = 340, H = 112, padL = 26, padR = 10, padT = 10, padB = 20;
         const plotW = W - padL - padR;
         const plotH = H - padT - padB;
         const n = series.cur.length;
         const maxShow = replayIdx !== null ? Math.max(1, Math.min(n, replayIdx + 1)) : n;
 
-        const maxVal = Math.max(3, ...series.cur, ...series.prev);
+        const maxVal = Math.max(4, ...series.cur, ...series.prev);
         const niceMax = Math.ceil(maxVal / 5) * 5 || 5;
         const xOf = idx => padL + (idx / Math.max(1, n - 1)) * plotW;
-        const yOf = val => padT + plotH - (val / niceMax) * plotH;
+        const yOf = val => padT + plotH - Math.max(0, val / niceMax) * plotH;
 
-        const prevPts = series.prev.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+        const prevCoords = series.prev.map((v, i) => [xOf(i), yOf(v)]);
+        const prevD = smoothPath(prevCoords);
+
         const curSlice = series.cur.slice(0, maxShow);
         const curCoords = curSlice.map((v, i) => [xOf(i), yOf(v)]);
-        const curPts = curCoords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+        const curD = smoothPath(curCoords);
         const areaPath = curCoords.length
-            ? `M ${curCoords[0][0].toFixed(1)},${(padT + plotH).toFixed(1)} L `
-              + curCoords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' L ')
-              + ` L ${curCoords[curCoords.length - 1][0].toFixed(1)},${(padT + plotH).toFixed(1)} Z`
+            ? `${curD} L ${curCoords[curCoords.length - 1][0].toFixed(1)},${(padT + plotH).toFixed(1)} L ${curCoords[0][0].toFixed(1)},${(padT + plotH).toFixed(1)} Z`
             : '';
 
         const lastIdx = curCoords.length - 1;
@@ -127,28 +146,31 @@
 
         const yTicks = [0, Math.round(niceMax / 2), niceMax];
         const xTicks = [0, Math.floor((n - 1) / 3), Math.floor(((n - 1) * 2) / 3), n - 1];
+        const bandW = plotW / Math.max(1, n - 1);
 
         return `
+            <div class="so-tooltip" id="soTooltip" aria-hidden="true"></div>
             <svg class="so-chart-svg" viewBox="0 0 ${W} ${H}" aria-label="14-day security trend chart">
                 <defs>
                     <linearGradient id="soAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="var(--so-cyan)" stop-opacity="0.34"/>
-                        <stop offset="100%" stop-color="var(--so-cyan)" stop-opacity="0"/>
+                        <stop offset="0%" stop-color="var(--so-cyan)" stop-opacity="0.38"/>
+                        <stop offset="100%" stop-color="var(--so-cyan)" stop-opacity="0.02"/>
                     </linearGradient>
                 </defs>
                 ${yTicks.map(t => {
                     const y = yOf(t).toFixed(1);
                     return `<line class="so-grid-line" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}"/>`
-                         + `<text class="so-chart-axis" x="${padL - 5}" y="${Number(y) + 3}" text-anchor="end">${t}</text>`;
+                         + `<text class="so-chart-axis" x="${padL - 6}" y="${Number(y) + 3}" text-anchor="end">${t}</text>`;
                 }).join('')}
-                ${xTicks.map(i => `<text class="so-chart-axis" x="${xOf(i).toFixed(1)}" y="${H - 3}" text-anchor="${i === 0 ? 'start' : (i === n - 1 ? 'end' : 'middle')}">${esc(series.labels[i])}</text>`).join('')}
-                <polyline class="so-prev-line" points="${prevPts}"/>
+                ${xTicks.map(i => `<text class="so-chart-axis" x="${xOf(i).toFixed(1)}" y="${H - 4}" text-anchor="${i === 0 ? 'start' : (i === n - 1 ? 'end' : 'middle')}">${esc(series.labels[i])}</text>`).join('')}
+                <path class="so-prev-line" d="${prevD}"/>
                 <path class="so-area" d="${areaPath}" fill="url(#soAreaGrad)"/>
-                <polyline class="so-cur-line" points="${curPts}"/>
+                <path class="so-cur-line" d="${curD}"/>
                 ${curCoords.map(([x, y], i) => i === lastIdx ? '' : `<circle class="so-pt" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2"/>`).join('')}
-                <line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${(padT + plotH).toFixed(1)}" stroke="var(--so-cyan)" stroke-width="1" stroke-dasharray="2 2" opacity="0.5"/>
-                <circle class="so-pt-pulse" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4"/>
-                <circle class="so-pt-live" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.4"/>
+                <line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${(padT + plotH).toFixed(1)}" stroke="var(--so-cyan)" stroke-width="1" stroke-dasharray="2 2" opacity="0.55"/>
+                <circle class="so-pt-pulse" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4.2"/>
+                <circle class="so-pt-live" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5"/>
+                ${series.labels.map((lbl, i) => `<rect class="so-hit-band" data-so-idx="${i}" x="${(xOf(i) - bandW / 2).toFixed(1)}" y="${padT}" width="${bandW.toFixed(1)}" height="${plotH}"/>`).join('')}
             </svg>
         `;
     }
@@ -174,7 +196,7 @@
         const deltaCls = delta === 0 ? 'flat' : (deltaGood ? 'good' : 'bad');
         const deltaArrow = delta === 0 ? '•' : (delta < 0 ? '↓' : '↑');
         const kpiLabel = STATE.tab === 'fixed' ? 'FIXED FINDINGS' : (STATE.tab === 'overdue' ? 'OVERDUE (>14D)' : 'OPEN FINDINGS (14D)');
-        const compText = `${series.labels[0]}–${series.labels[series.labels.length - 1]} vs prior 14d`;
+        const compText = `${series.labels[0]}–${series.labels[series.labels.length - 1]}`;
 
         const top = pickPriorityFinding(STATE.findings);
         let alertHtml = '';
@@ -249,7 +271,7 @@
 
             <div class="so-foot">
                 <button type="button" class="so-replay-btn" id="soReplayBtn">
-                    <span>${STATE.replayTimer ? '■ Stop replay' : '▷ Replay 14 days'}</span>
+                    <span>${STATE.replayTimer ? `■ Replaying day ${Math.min(14, (STATE.replayIdx || 0) + 1)}/14` : '▷ Replay 14 days'}</span>
                 </button>
                 <div class="so-foot-right">
                     <button type="button" class="so-btn" id="soMapBtn">Asset map</button>
@@ -273,6 +295,22 @@
         if (mapBtn) mapBtn.addEventListener('click', () => { if (typeof root.navToView === 'function') root.navToView('map'); });
         const repBtn = host.querySelector('#soReportBtn');
         if (repBtn) repBtn.addEventListener('click', () => { if (typeof root.navToView === 'function') root.navToView('reports'); });
+
+        // Interactive hover tooltip across all 14 days
+        const tip = host.querySelector('#soTooltip');
+        const chartWrap = host.querySelector('.so-chart-wrap');
+        if (tip && chartWrap) {
+            host.querySelectorAll('.so-hit-band').forEach(band => {
+                band.addEventListener('mouseenter', () => {
+                    const i = Number(band.dataset.soIdx);
+                    const pct = (i / Math.max(1, series.labels.length - 1)) * 78 + 14;
+                    tip.style.left = `${pct}%`;
+                    tip.innerHTML = `<strong>${esc(series.labels[i])}</strong> · Cur: <b>${series.cur[i]}</b> · Prior: ${series.prev[i]}`;
+                    tip.classList.add('show');
+                });
+                band.addEventListener('mouseleave', () => tip.classList.remove('show'));
+            });
+        }
     }
 
     function stopReplay() {
