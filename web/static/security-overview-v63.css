@@ -20,8 +20,14 @@
     --so-blue-btn: linear-gradient(135deg, #2584ff, #1f6feb);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 11px;
     min-width: 0;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: linear-gradient(155deg, rgba(10, 26, 48, 0.85), rgba(6, 16, 30, 0.92));
+    border: 1px solid rgba(45, 92, 130, 0.42);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
 /* Keep crisp dark-surface tokens inside .v6-hero-banner in both dark & light themes
@@ -102,8 +108,8 @@
 /* Main KPI + 14-day Trend Chart */
 .so-body {
     display: grid;
-    grid-template-columns: 112px minmax(0, 1fr);
-    gap: 12px;
+    grid-template-columns: 118px minmax(0, 1fr);
+    gap: 14px;
     align-items: center;
 }
 .so-kpi {
@@ -179,9 +185,36 @@
 }
 .so-chart-svg {
     width: 100%;
-    height: 92px;
+    height: 112px;
     display: block;
     overflow: visible;
+    cursor: crosshair;
+}
+.so-chart-wrap {
+    position: relative;
+}
+.so-tooltip {
+    position: absolute;
+    top: 18px;
+    pointer-events: none;
+    background: rgba(7, 19, 36, 0.96);
+    border: 1px solid rgba(45, 226, 255, 0.5);
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 10.5px;
+    color: var(--so-text);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+    z-index: 20;
+    opacity: 0;
+    transform: translate(-50%, 0);
+    transition: opacity 0.12s ease;
+}
+.so-tooltip.show { opacity: 1; }
+.so-tooltip strong { color: var(--so-cyan); }
+.so-hit-band {
+    fill: transparent;
+    cursor: crosshair;
 }
 .so-chart-axis {
     font-size: 9px;
@@ -279,13 +312,23 @@
     text-overflow: ellipsis;
 }
 .so-alert-sev {
-    font-size: 10px;
+    display: inline-block;
+    font-size: 9.5px;
     font-weight: 800;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     color: var(--so-amber);
-    margin-right: 5px;
+    background: rgba(255, 159, 67, 0.16);
+    border: 1px solid rgba(255, 159, 67, 0.35);
+    border-radius: 4px;
+    padding: 1px 5px;
+    margin-right: 7px;
+    vertical-align: 1px;
 }
-.so-alert.is-critical .so-alert-sev { color: var(--so-critical); }
+.so-alert.is-critical .so-alert-sev {
+    color: var(--so-critical);
+    background: rgba(255, 69, 100, 0.16);
+    border-color: rgba(255, 69, 100, 0.4);
+}
 .so-alert-meta {
     font-size: 10.5px;
     color: var(--so-muted);
@@ -355,10 +398,10 @@
 }
 .so-btn-primary:hover { filter: brightness(1.08); }
 
-/* Keep hero banner harmonious with trend card on left + Live Monitor on right */
+/* Keep hero banner balanced 48/52 between Security overview panel + Live Monitor */
 .v6-hero-banner.has-live-monitor {
-    grid-template-columns: minmax(0, 44%) minmax(0, 56%) !important;
-    gap: 18px !important;
+    grid-template-columns: minmax(0, 48%) minmax(0, 52%) !important;
+    gap: 16px !important;
     align-items: stretch !important;
 }
 
