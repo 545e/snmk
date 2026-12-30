@@ -309,9 +309,31 @@
         shell.innerHTML = `
             <div class="v63-header">
                 <div class="v63-header-left">
-                    <div class="v63-vault-icon" aria-hidden="true">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></svg>
-                    </div>
+                    <svg class="v63-vault-3d" viewBox="0 0 114 94" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="v63Ice" x2=".9" y2="1">
+                                <stop stop-color="#c2ffff"/>
+                                <stop offset=".36" stop-color="#00aaff"/>
+                                <stop offset="1" stop-color="#4634ce"/>
+                            </linearGradient>
+                            <g id="v63Disk">
+                                <path d="M9 38l48-21 48 21v8L57 68 9 46Z" fill="#113777" stroke="#56deff"/>
+                                <path d="M57 60v8l48-22v-8" fill="#1458b9"/>
+                                <path d="M9 38l48-21 48 21-48 22Z" fill="url(#v63Ice)" stroke="#acfaff"/>
+                                <path d="M17 38l40-17 40 17-40 18Z" fill="#073a75"/>
+                                <path d="M19 47l16 7" stroke="#55fcff" stroke-width="2"/>
+                            </g>
+                        </defs>
+                        <use href="#v63Disk" y="20"/>
+                        <use href="#v63Disk" y="8"/>
+                        <g class="v63-vault-float">
+                            <use href="#v63Disk" y="-6"/>
+                            <path d="M57 5L78 12V29Q77 43 57 52Q37 43 36 29V12Z" fill="#052451" stroke="url(#v63Ice)" stroke-width="4"/>
+                            <path d="M50 23v-4a7 7 0 0 1 14 0v4" stroke="#afffff" stroke-width="3" fill="none"/>
+                            <rect x="46" y="22" width="22" height="16" rx="4" fill="#68ffff"/>
+                            <path d="M57 27v6" stroke="#122775" stroke-width="3"/>
+                        </g>
+                    </svg>
                     <div>
                         <div class="v63-title-row">
                             <h2 class="v63-title">API Keys &amp; Secrets</h2>
@@ -320,7 +342,7 @@
                                 Encrypted at rest
                             </span>
                         </div>
-                        <p class="v63-subtitle">Centralized provider registry, live health diagnostics, and module credential synchronization.</p>
+                        <p class="v63-subtitle" id="v63HeroLiveText">Connection health · Live SQLite vault &amp; provider telemetry</p>
                     </div>
                 </div>
                 <div class="v63-header-right">
@@ -329,15 +351,16 @@
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                         Refresh
                     </button>
-                    <button type="button" class="v63-btn" id="v63BtnCheckAll">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                        Check Connections
+                    <button type="button" class="v63-btn v63-btn-primary" id="v63BtnCheckAll">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        Check connections
                     </button>
-                    <button type="button" class="v63-btn v63-btn-primary" id="v63BtnAdd">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        Add Provider
+                    <button type="button" class="v63-btn" id="v63BtnAdd">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Add provider
                     </button>
                 </div>
+                <div id="v63HeroProgress" class="v63-hero-progress"></div>
             </div>
 
             <div id="v63Overview" class="v63-overview" role="tablist" aria-label="Provider status filter"></div>
@@ -395,15 +418,28 @@
         shell.querySelector('#v63BtnCheckAll').addEventListener('click', async () => {
             if (STATE.bulkChecking) return;
             STATE.bulkChecking = true;
+            shell.classList.add('v63-running');
             const btn = shell.querySelector('#v63BtnCheckAll');
+            const prog = shell.querySelector('#v63HeroProgress');
+            const liveText = shell.querySelector('#v63HeroLiveText');
             btn.disabled = true;
-            btn.textContent = 'Checking...';
+            btn.textContent = 'Checking…';
+            const targets = (STATE.integrations || []).filter(i => i.enabled !== 0 && i.enabled !== false);
+            let done = 0;
             try {
-                if (typeof root.testAllIntegrationsUI === 'function') await root.testAllIntegrationsUI();
+                for (const integ of targets) {
+                    if (liveText) liveText.textContent = `Checking ${integ.display_name || integ.provider_id} · ${done + 1} of ${targets.length}`;
+                    await measureIntegrationTest(integ.provider_id, integ.id, btn);
+                    done++;
+                    if (prog) prog.style.width = `${Math.round((done / Math.max(1, targets.length)) * 100)}%`;
+                }
             } finally {
                 STATE.bulkChecking = false;
+                shell.classList.remove('v63-running');
                 btn.disabled = false;
-                btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Check Connections`;
+                btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Check connections`;
+                setTimeout(() => { if (prog) prog.style.width = '0%'; }, 1400);
+                renderAll();
             }
         });
         shell.querySelector('#v63BtnAdd').addEventListener('click', () => {
@@ -452,18 +488,32 @@
         const el = document.getElementById('v63Overview');
         if (!el) return;
         const c = computeCounts(rows);
+        const total = Math.max(1, c.all);
+        const pctOf = (n) => Math.round((n / total) * 100);
+        const hexIcons = {
+            all:          'M13 19l11-5 11 5-11 5zM13 24l11 5 11-5M13 29l11 5 11-5',
+            verified:     'M24 13l10 4q0 13-10 18-10-5-10-18zM19 23l4 4 6-7',
+            attention:    'M24 13L36 33H12ZM24 21v5M24 29v.5',
+            unverified:   'M14 14h20M14 34h20M17 14q0 7 7 10-7 4-7 10M31 14q0 7-7 10 7 4 7 10',
+            unconfigured: 'M15 21h18v6a9 9 0 0 1-18 0ZM19 21v-7M29 21v-7M24 36v2',
+        };
         const cards = [
-            { id: 'all',          label: 'All Providers',  val: c.all,          dot: 'var(--v63-cyan)',  sub: `${STATE.integrations.length} active profiles` },
-            { id: 'verified',     label: 'Verified',       val: c.verified,     dot: 'var(--v63-green)', sub: 'Live endpoint OK' },
-            { id: 'attention',    label: 'Needs Attention',val: c.attention,    dot: 'var(--v63-amber)', sub: 'Degraded / failed' },
-            { id: 'unverified',   label: 'Unverified',     val: c.unverified,   dot: 'var(--v63-blue)',  sub: 'Configured / disabled' },
-            { id: 'unconfigured', label: 'Not Configured', val: c.unconfigured, dot: 'var(--v63-muted)', sub: 'Ready to connect' },
+            { id: 'all',          label: 'All providers',  val: c.all,          sub: `${STATE.integrations.length} active · ${pctOf(c.all)}%` },
+            { id: 'verified',     label: 'Verified',       val: c.verified,     sub: `Checks passed · ${pctOf(c.verified)}%` },
+            { id: 'attention',    label: 'Needs attention',val: c.attention,    sub: `Degraded / limited · ${pctOf(c.attention)}%` },
+            { id: 'unverified',   label: 'Unverified',     val: c.unverified,   sub: `Awaiting test · ${pctOf(c.unverified)}%` },
+            { id: 'unconfigured', label: 'Not configured', val: c.unconfigured, sub: `Ready to connect · ${pctOf(c.unconfigured)}%` },
         ];
         el.innerHTML = cards.map(k => `
             <button type="button" class="v63-stat-card${STATE.bucket === k.id ? ' active' : ''}" data-bucket="${k.id}" role="tab" aria-selected="${STATE.bucket === k.id}">
-                <span class="v63-stat-label"><span>${esc(k.label)}</span><span class="v63-stat-dot" style="background:${k.dot};"></span></span>
+                <span class="v63-stat-label">${esc(k.label)}</span>
                 <span class="v63-stat-val">${k.val}</span>
                 <span class="v63-stat-sub">${esc(k.sub)}</span>
+                <svg class="v63-stat-hex" viewBox="0 0 48 48" fill="none" stroke="var(--v63-card-accent)" stroke-width="2" aria-hidden="true">
+                    <path d="M24 2L44 13V35L24 46L4 35V13Z" fill="var(--v63-card-accent)" opacity=".15"/>
+                    <path d="M24 3L43 14V34L24 45L5 34V14Z" opacity=".68"/>
+                    <path stroke-linejoin="round" stroke-linecap="round" d="${hexIcons[k.id]}"/>
+                </svg>
             </button>
         `).join('');
         el.querySelectorAll('.v63-stat-card').forEach(btn => {
@@ -472,6 +522,11 @@
                 renderAll();
             });
         });
+
+        const liveText = document.getElementById('v63HeroLiveText');
+        if (liveText && !STATE.bulkChecking) {
+            liveText.textContent = `Connection health · ${STATE.integrations.length} active profiles · ${c.verified} verified · ${c.attention} issue${c.attention === 1 ? '' : 's'}`;
+        }
     }
 
     function renderAlertBanner(rows) {
