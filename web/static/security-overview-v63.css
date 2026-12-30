@@ -240,9 +240,9 @@
     stroke-linecap: round;
     stroke-linejoin: round;
     filter: drop-shadow(0 0 5px color-mix(in srgb, var(--so-cyan) 50%, transparent));
-    stroke-dasharray: 520;
-    stroke-dashoffset: 520;
-    animation: soDrawLine 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation: soDrawLine 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 @keyframes soDrawLine { to { stroke-dashoffset: 0; } }
 .so-area {
