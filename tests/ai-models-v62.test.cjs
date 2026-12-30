@@ -27,7 +27,6 @@ function loadAIModules() {
   ctx.window.document = ctx.document;
   vm.createContext(ctx);
   vm.runInContext(iconsCode, ctx);
-  ctx.window.AIModelIcons = ctx.window.AIModelIcons;
   vm.runInContext(uiCode, ctx);
   return { icons: ctx.window.AIModelIcons, ui: ctx.window.AIModelsV62, elements };
 }
@@ -68,4 +67,24 @@ test('search, provider, and deployment filters return accurate subsets', () => {
   assert.equal(elements.get('amCountBadge').textContent, '4 models');
   assert.equal(ui.applyFilters(sample).length, 4);
   assert.equal(ui.applyFilters(sample)[0].id, '3'); // default first
+});
+
+test('model cards and details keep model data out of markup and handlers', () => {
+  const { ui, elements } = loadAIModules();
+  const model = { id: "O'Reilly", display_name: 'A & B', model_id: 'demo',
+    provider: 'custom', temperature: '<value> & 0' };
+  ui.render([model]);
+  ui.openDetails(model.id);
+  for (const key of ['aiModelsGrid', 'amDetailsDrawer']) {
+    const html = elements.get(key).innerHTML;
+    assert.ok(html.includes('&lt;value&gt; &amp; 0'), key);
+    assert.ok(html.includes('A &amp; B'), key);
+  }
+  const card = elements.get('aiModelsGrid').innerHTML;
+  assert.ok(card.includes('data-model-id="O&#39;Reilly"'));
+  assert.doesNotMatch(card, /onclick="[^"]*O&#39;Reilly/);
+  ui.render([{ ...model, temperature: 0 }]);
+  ui.openDetails(model.id);
+  assert.match(elements.get('aiModelsGrid').innerHTML, /Temp: <strong>0<\/strong>/);
+  assert.match(elements.get('amDetailsDrawer').innerHTML, /Temperature<\/span><span>0<\/span>/);
 });
