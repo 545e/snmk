@@ -57,12 +57,21 @@
     --v63-drawer-shadow: -10px 0 32px rgba(15, 23, 42, 0.16);
 }
 
-/* Hide legacy V6.1 clutter elements inside #viewApiKeys when V6.3 shell is mounted */
+/* Keep the fallback controls available until the connection center mounts. */
 #viewApiKeys.v63-mounted > .swa-view-header,
 #viewApiKeys.v63-mounted > .swa-summary-grid,
 #viewApiKeys.v63-mounted > #apiKeysHealthBar,
+#viewApiKeys.v63-mounted > #apiKeysLegacyFilters,
 #viewApiKeys.v63-mounted > .v61-apikeys-split {
     display: none !important;
+}
+
+.v63-shell #activeAiReasonerBanner {
+    margin-bottom: 0 !important;
+    overflow-wrap: anywhere;
+}
+.v63-shell #activeAiReasonerBanner > div:first-child > div:last-child > div:first-child {
+    flex-wrap: wrap;
 }
 
 .v63-shell {
@@ -407,6 +416,19 @@
     font-size: 11.5px;
     color: var(--v63-muted);
     font-variant-numeric: tabular-nums;
+}
+.v63-configured-only {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--v63-text-2);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.v63-configured-only input {
+    accent-color: var(--v63-cyan);
+    margin: 0;
 }
 
 /* ---- Provider Icon Badge (3D glass look) ---- */

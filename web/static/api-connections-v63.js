@@ -12,6 +12,7 @@
         lastSync: null,
         bucket: 'all',       // all | verified | attention | unverified | unconfigured
         category: 'all',
+        configuredOnly: false,
         search: '',
         sortBy: 'status',    // status | name | category | latency
         viewMode: 'table',   // table | grid
@@ -222,6 +223,7 @@
     function filterAndSort(rows) {
         const q = STATE.search.trim().toLowerCase();
         const filtered = rows.filter(r => {
+            if (STATE.configuredOnly && !r.integ) return false;
             if (STATE.bucket !== 'all' && r.statusInfo.bucket !== STATE.bucket) return false;
             if (STATE.category !== 'all' && r.category !== STATE.category) return false;
             if (q) {
@@ -378,6 +380,7 @@
                         <option value="category">Sort: Category</option>
                         <option value="latency">Sort: Latency</option>
                     </select>
+                    <label class="v63-configured-only"><input type="checkbox" id="v63ConfiguredOnly"> Configured only</label>
                     <button type="button" class="v63-btn v63-btn-sm" id="v63ClearFilters" style="display:none;">Clear Filters</button>
                 </div>
                 <div class="v63-toolbar-group">
@@ -392,6 +395,8 @@
             <div id="v63Content"></div>
         `;
         view.insertBefore(shell, view.firstChild);
+        const aiBanner = view.querySelector('#activeAiReasonerBanner');
+        if (aiBanner) shell.insertBefore(aiBanner, shell.querySelector('.v63-toolbar'));
 
         // Mount drawer as a body-level portal so it always overlays cleanly across the full viewport
         if (!document.getElementById('v63DrawerBackdrop')) {
@@ -457,7 +462,13 @@
             STATE.sortBy = e.target.value || 'status';
             renderContent();
         });
+        shell.querySelector('#v63ConfiguredOnly').addEventListener('change', (e) => {
+            STATE.configuredOnly = e.target.checked;
+            renderContent();
+        });
         shell.querySelector('#v63ClearFilters').addEventListener('click', () => {
+            STATE.configuredOnly = false;
+            shell.querySelector('#v63ConfiguredOnly').checked = false;
             STATE.bucket = 'all';
             STATE.category = 'all';
             STATE.search = '';
@@ -577,7 +588,7 @@
         if (countEl) countEl.textContent = filtered.length === rows.length ? `${rows.length} providers` : `${filtered.length} of ${rows.length} providers`;
 
         const clearBtn = document.getElementById('v63ClearFilters');
-        if (clearBtn) clearBtn.style.display = (STATE.bucket !== 'all' || STATE.category !== 'all' || STATE.search.trim()) ? '' : 'none';
+        if (clearBtn) clearBtn.style.display = (STATE.configuredOnly || STATE.bucket !== 'all' || STATE.category !== 'all' || STATE.search.trim()) ? '' : 'none';
 
         if (!filtered.length) {
             host.innerHTML = `<div class="v63-empty">No providers match your current search or filter criteria.</div>`;
