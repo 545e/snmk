@@ -145,10 +145,12 @@ PROVIDER_OFFICIAL_META: dict[str, dict[str, Any]] = {
         "subscription_note": "Free starter plan available",
     },
     "ipinfodb": {
-        "registration_url": "https://www.ip2location.io/",
+        "registration_url": "https://www.ip2location.io/sign-up",
         "credential_management_url": "https://www.ip2location.io/dashboard",
         "free_tier": "legacy",
-        "subscription_note": "Legacy service; prefer IP2Location.io",
+        "deprecated": True,
+        "recommended_replacement": "ip2location",
+        "subscription_note": "Legacy service; prefer IP2Location.io for new registrations",
     },
     "bettercap": {
         "registration_url": "https://www.bettercap.org/installation/",
@@ -182,10 +184,12 @@ PROVIDER_OFFICIAL_META: dict[str, dict[str, Any]] = {
         "subscription_note": "Free open-source local scanner API key",
     },
     "securityheaders": {
-        "registration_url": "https://securityheaders.com/",
-        "credential_management_url": "https://securityheaders.com/",
-        "free_tier": "free_keyless",
-        "subscription_note": "Public web security header analysis service",
+        "registration_url": "https://securityheaders.com/api/",
+        "credential_management_url": "https://securityheaders.com/api/",
+        "free_tier": "legacy",
+        "deprecated": True,
+        "discontinued": True,
+        "subscription_note": "Discontinued subscription API; use local header checks in SNMK instead",
     },
     # --- Cloud Security ---
     "aws": {
@@ -256,4 +260,8 @@ def enrich_provider_dict(p: dict[str, Any]) -> dict[str, Any]:
     out["credential_management_url"] = meta.get("credential_management_url") or out["registration_url"]
     out["free_tier"] = meta.get("free_tier") or ("free_keyless" if out.get("keyless") else "unknown")
     out["subscription_note"] = meta.get("subscription_note") or ""
+    out["deprecated"] = bool(meta.get("deprecated", False))
+    out["discontinued"] = bool(meta.get("discontinued", False))
+    out["recommended_replacement"] = meta.get("recommended_replacement") or ""
+    out["docs_checked_at"] = "2026-12-30"
     return out
