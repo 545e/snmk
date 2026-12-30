@@ -397,6 +397,11 @@
         view.insertBefore(shell, view.firstChild);
         const aiBanner = view.querySelector('#activeAiReasonerBanner');
         if (aiBanner) shell.insertBefore(aiBanner, shell.querySelector('.v63-toolbar'));
+        const providerCenterBtn = view.querySelector('#showProviderCenter');
+        if (providerCenterBtn) {
+            providerCenterBtn.classList.add('v63-btn');
+            shell.querySelector('.v63-header-right').appendChild(providerCenterBtn);
+        }
 
         // Mount drawer as a body-level portal so it always overlays cleanly across the full viewport
         if (!document.getElementById('v63DrawerBackdrop')) {
