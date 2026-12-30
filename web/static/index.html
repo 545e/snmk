@@ -56,7 +56,7 @@
     <script src="map-v5.js?v=5.0.0"></script>
 
     <link rel="manifest" href="/static/manifest.json">
-    <link rel="stylesheet" href="snmk-v6.css?v=6.0.0">
+    <link rel="stylesheet" href="snmk-v6.css?v=6.1">
     <link rel="stylesheet" href="forensics-v6.css?v=6.0.0">
     <link rel="stylesheet" href="snmk-live-monitor.css?v=6.2.0">
     <link rel="stylesheet" href="ai-models-v62.css?v=6.2.3">
@@ -6278,6 +6278,8 @@ Content-Type: application/json
 
 <!-- DEDICATED VIEW: API Keys & Secrets Management Center -->
 <div id="viewApiKeys" class="swa-view">
+    <snmk-provider-center hidden></snmk-provider-center>
+    <button type="button" class="btn btn-secondary" id="showProviderCenter" hidden>Open Provider Center</button>
     <div class="swa-view-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
         <div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -9666,7 +9668,8 @@ Content-Type: application/json
 
 
 
-    <script src="app.js?v=3.6.6"></script>
+    <script src="provider-center.js?v=6.1"></script>
+<script src="app.js?v=6.1"></script>
     <script src="map-v4.js?v=5.0.0"></script>
     <script src="map-v4-panels.js?v=5.0.0"></script>
     <script src="map-v5.js?v=5.0.0"></script>
@@ -9923,7 +9926,7 @@ Content-Type: application/json
 <script src="ai-model-icons.js?v=6.2.3"></script>
 <script src="ai-models-v62.js?v=6.2.0"></script>
 <script src="api-provider-icons.js?v=6.3.0"></script>
-<script src="api-connections-v63.js?v=6.3.7"></script>
+<script src="api-connections-v63.js?v=6.3.8"></script>
 <script src="security-overview-v63.js?v=6.3.3"></script>
 </body>
 
