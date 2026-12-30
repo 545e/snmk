@@ -56,18 +56,40 @@
         saveLatencyHistory();
     }
 
-    async function measureIntegrationTest(pid, iid, btn) {
+    async function measureIntegrationTest(pid, iid, _btn) {
         if (!iid) return;
         STATE.testingIds.add(pid);
         renderContent();
         const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         try {
-            if (typeof root.testSingleIntegration === 'function') {
-                await root.testSingleIntegration(iid, btn);
-            }
-        } finally {
+            const fetcher = typeof root.apiFetch === 'function' ? root.apiFetch : fetch;
+            const res = await fetcher(`/api/integrations/${encodeURIComponent(iid)}/test`, { method: 'POST' });
             const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-            recordLatency(pid, Math.max(1, t1 - t0));
+            const rtt = Math.max(1, Math.round(t1 - t0));
+            let data = {};
+            try { data = await res.json(); } catch (_e) { data = {}; }
+            const measured = (typeof data.latency_ms === 'number' && isFinite(data.latency_ms) && data.latency_ms > 0)
+                ? Math.round(data.latency_ms)
+                : rtt;
+
+            // Remove stale 1ms placeholder observations from before the endpoint fix
+            if (Array.isArray(STATE.latencyHistory[pid]) && STATE.latencyHistory[pid].every(v => v <= 1)) {
+                STATE.latencyHistory[pid] = [];
+            }
+            recordLatency(pid, measured);
+
+            // Update local integration record from real backend response
+            const integ = (STATE.integrations || []).find(i => i.id === iid || i.provider_id === pid);
+            if (integ) {
+                if (data.status) integ.status = data.status;
+                if (data.error || data.message) integ.last_message = data.error || data.message;
+                integ.last_latency_ms = measured;
+                integ.last_tested_at = new Date().toISOString();
+            }
+            STATE.lastSync = new Date();
+        } catch (err) {
+            console.error('Integration test failed:', err);
+        } finally {
             STATE.testingIds.delete(pid);
             renderAll();
         }
