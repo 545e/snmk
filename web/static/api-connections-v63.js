@@ -790,10 +790,17 @@
         STATE.integrations = Array.isArray(apiKeysState.integrations) ? apiKeysState.integrations : [];
         STATE.summary = apiKeysState.summary || null;
         STATE.lastSync = new Date();
-        // Record only real observed latency samples
+        // Sync real latency history straight from SNMK's local SQLite database
         for (const i of STATE.integrations) {
-            if (typeof i.last_latency_ms === 'number' && isFinite(i.last_latency_ms)) {
-                recordLatency(i.provider_id, i.last_latency_ms);
+            const pid = i.provider_id;
+            if (Array.isArray(i.latency_history) && i.latency_history.length) {
+                STATE.latencyHistory[pid] = i.latency_history
+                    .filter(v => typeof v === 'number' && isFinite(v) && v >= 0)
+                    .map(v => Math.round(v))
+                    .slice(-16);
+                saveLatencyHistory();
+            } else if (typeof i.last_latency_ms === 'number' && isFinite(i.last_latency_ms)) {
+                recordLatency(pid, i.last_latency_ms);
             }
         }
         renderAll();
