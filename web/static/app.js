@@ -18016,6 +18016,21 @@ async function loadApiKeysUI(forceRefresh = false) {
         if (window.SNMKApiConnectionsV63 && typeof window.SNMKApiConnectionsV63.sync === 'function') {
             window.SNMKApiConnectionsV63.sync(_apiKeysState);
         }
+        const center = document.querySelector('#viewApiKeys snmk-provider-center');
+        const launcher = document.getElementById('showProviderCenter');
+        if (center && launcher && typeof center.update === 'function') {
+            if (provRes.value?.ok && integRes.value?.ok) {
+                center.update(_apiKeysState.providers, _apiKeysState.integrations);
+                launcher.onclick = () => {
+                    if (window.SNMKApiConnectionsV63 && typeof window.SNMKApiConnectionsV63.closeDrawer === 'function') {
+                        window.SNMKApiConnectionsV63.closeDrawer();
+                    }
+                    center.style.removeProperty('display');
+                    center.hidden = false;
+                };
+                launcher.hidden = false;
+            }
+        }
     } catch (err) {
         console.error('Failed to load API keys UI:', err);
         if (grid) {
