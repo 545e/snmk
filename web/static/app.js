@@ -18247,7 +18247,7 @@ function renderApiKeysGrid() {
     const grid = document.getElementById('apiKeysGrid');
     if (!grid) return;
 
-    const { providers, integrations, activeCategory, activeStatus, searchQuery } = _apiKeysState;
+    const { providers, integrations, activeCategory, searchQuery } = _apiKeysState;
     const enterpriseCats = new Set(['siem_edr', 'code_security', 'security_tooling', 'web_security', 'network_security', 'notification', 'enterprise']);
 
     const matchesCategory = (cat) => {
