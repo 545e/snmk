@@ -630,7 +630,21 @@ body.hc-page-hidden .hc-shield-body {
 .hc-check-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; font-size: 11px; color: var(--hc-text-2); }
 .hc-check-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
-/* ---- Side-by-Side Bottom Panels: Needs Attention + Activity Log (Matches Image 3) ---- */
+/* ---- Lower Section: 65% Left (Diagnostic Components) / 35% Right (Needs Attention + Activity Log) ---- */
+.hc-main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.86fr) minmax(300px, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.hc-right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
 .hc-bottom-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -718,6 +732,10 @@ button.hc-sec-pill:hover, button.hc-sec-pill.active { border-color: var(--hc-cya
     --hc-bg: #F1F5F9; --hc-panel: #FFFFFF; --hc-table: #FFFFFF; --hc-elevated: #F8FAFC;
     --hc-text: #0F172A; --hc-text-2: #475569; --hc-border: #CBD5E1; --hc-border-strong: #94A3B8;
     --hc-cyan: #0284C7; --hc-green: #059669; --hc-amber: #B45309; --hc-red: #DC2626;
+}
+
+@media (max-width: 1180px) {
+    .hc-main-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 1020px) {
