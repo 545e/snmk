@@ -53,7 +53,6 @@
     <script src="/static/vendor/leaflet/leaflet.js"></script>
     <script src="/static/map-basemap.js?v=1"></script>
     <script src="map.js?v=2.2.3"></script>
-    <script src="map-v5.js?v=5.0.0"></script>
 
     <link rel="manifest" href="/static/manifest.json">
     <link rel="stylesheet" href="snmk-v6.css?v=6.1">
@@ -62,6 +61,211 @@
     <link rel="stylesheet" href="ai-models-v62.css?v=6.2.3">
     <link rel="stylesheet" href="api-connections-v63.css?v=6.3.7">
     <link rel="stylesheet" href="security-overview-v63.css?v=6.3.4">
+    <link rel="stylesheet" href="health-center-v74.css?v=7.4.1">
+
+    <!-- V7.3 Premium 3D Glass Provider Icons – centralized icon renderer -->
+    <script src="api-provider-icons.js?v=7.3.0"></script>
+    <script src="health-center-icons.js?v=7.4.0"></script>
+
+    <!-- Premium glass icon CSS – approved SNMK-Glass material -->
+    <style id="v73-glass-icon-css">
+        :root {
+            --v73-glass-top: #203245;
+            --v73-glass-bottom: #08101D;
+            --v73-glass-border: #374D65;
+            --v73-glass-glow: #52E3FF;
+            --v73-glass-emerald: #42E4BA;
+            --v73-glass-amber: #FFBD64;
+            --v73-glass-red: #DC5761;
+            --v73-glass-purple: #BD9CFF;
+            --v73-glass-slate: #ACBDD3;
+            --v73-bg-main: #070E1B;
+            --v73-text-main: #EEF6FF;
+            --v73-text-muted: #93A8C2;
+        }
+
+        /* Premium 3D Glass Icon Container */
+        .v73-prov-icon, .v73-prov-icon-glyph {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: var(--v73-glass-bottom);
+            border-radius: 8px;
+            border: 1px solid var(--v73-glass-border);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4),
+                        inset 0 2px 4px rgba(255,255,255,0.08),
+                        inset 0 -4px 8px rgba(0,0,0,0.4);
+            overflow: hidden;
+            transition: transform 220ms ease, box-shadow 220ms ease,
+                        border-color 220ms ease, background 220ms ease;
+            transform-origin: center bottom;
+            will-change: transform;
+            color: var(--v73-text-main);
+            font-size: 12px;
+            line-height: 1;
+            vertical-align: middle;
+        }
+
+        .v73-prov-icon img,
+        .v73-prov-icon-glyph img,
+        .v73-prov-icon-glyph svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+
+        /* Upper edge reflection (white highlight) */
+        .v73-prov-icon::before,
+        .v73-prov-icon-glyph::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0.06) 0%,
+                rgba(255,255,255,0.02) 35%,
+                transparent 60%
+            );
+            border-radius: 8px;
+            opacity: 0;
+            transition: opacity 300ms ease;
+        }
+
+        /* Lower edge metallic bevel */
+        .v73-prov-icon::after,
+        .v73-prov-icon-glyph::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(
+                to bottom,
+                transparent 70%,
+                rgba(0,0,0,0.45) 100%
+            );
+            border-radius: 8px;
+            opacity: 1;
+        }
+
+        /* State indicators (small dot for connection states) */
+        .v73-state-indicator {
+            position: absolute;
+            right: 6px;
+            top: 6px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            opacity: 0;
+            transition: opacity 200ms ease;
+            box-shadow: 0 0 4px currentColor;
+        }
+
+        /* Hover / focus lift effect */
+        .v73-prov-icon:hover,
+        .v73-prov-icon-glyph:hover,
+        .v73-prov-icon:focus-visible,
+        .v73-prov-icon-glyph:focus-visible {
+            transform: translateY(-2px) perspective(80px) rotateX(3deg);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5),
+                        inset 0 2px 4px rgba(255,255,255,0.18),
+                        inset 0 -4px 8px rgba(0,0,0,0.45);
+            border-color: var(--v73-glass-glow);
+            z-index: 2;
+        }
+        .v73-prov-icon:hover::before,
+        .v73-prov-icon-glyph:hover::before,
+        .v73-prov-icon:focus-visible::before,
+        .v73-prov-icon-glyph:focus-visible::before {
+            opacity: 0.55;
+        }
+
+        /* Connection-state glow classes */
+        .v73-checking {
+            border-color: var(--v73-glass-glow);
+        }
+        .v73-checking-glow {
+            box-shadow: 0 0 14px rgba(82, 227, 255, 0.35),
+                        0 4px 12px rgba(0,0,0,0.4);
+            border-color: var(--v73-glass-glow);
+        }
+        .v73-verified {
+            border-color: var(--v73-glass-emerald);
+        }
+        .v73-verified-glow {
+            box-shadow: 0 0 14px rgba(66, 228, 186, 0.35),
+                        0 4px 12px rgba(0,0,0,0.4);
+            border-color: var(--v73-glass-emerald);
+        }
+        .v73-degraded {
+            border-color: var(--v73-glass-amber);
+        }
+        .v73-degraded-glow {
+            box-shadow: 0 0 14px rgba(255, 189, 100, 0.35),
+                        0 4px 12px rgba(0,0,0,0.4);
+            border-color: var(--v73-glass-amber);
+        }
+        .v73-auth-failed {
+            border-color: var(--v73-glass-red);
+        }
+        .v73-auth-failed-glow {
+            box-shadow: 0 0 14px rgba(220, 87, 97, 0.35),
+                        0 4px 12px rgba(0,0,0,0.4);
+            border-color: var(--v73-glass-red);
+        }
+        .v73-unverified {
+            border-color: var(--v73-glass-purple);
+        }
+        .v73-unverified-glow {
+            box-shadow: 0 0 14px rgba(189, 156, 255, 0.3),
+                        0 4px 12px rgba(0,0,0,0.4);
+            border-color: var(--v73-glass-purple);
+        }
+        .v73-not-configured {
+            border-color: var(--v73-glass-border);
+            opacity: 0.85;
+        }
+        .v73-disabled {
+            border-color: #334155;
+            opacity: 0.55;
+            filter: grayscale(0.45);
+        }
+
+        /* Mono brand icon filter (white lock to accent color) */
+        .v73-prov-icon-mono img {
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+        }
+
+        /* Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            .v73-prov-icon,
+            .v73-prov-icon-glyph {
+                transition: none !important;
+                animation: none !important;
+            }
+            .v73-prov-icon:hover,
+            .v73-prov-icon:focus-visible,
+            .v73-prov-icon-glyph:hover,
+            .v73-prov-icon-glyph:focus-visible {
+                transform: none !important;
+            }
+            .v73-checking-glow, .v73-verified-glow,
+            .v73-degraded-glow, .v73-auth-failed-glow,
+            .v73-unverified-glow {
+                animation: none !important;
+            }
+        }
+
+        .v73-provider-icon-cell {
+            width: 44px;
+            text-align: center;
+            vertical-align: middle;
+            padding: 0;
+        }
+    </style>
 
 </head>
 
@@ -378,6 +582,10 @@
             <button class="swa-sidebar-link soc-nav-item" id="navItemApiKeys" onclick="navToView('api_keys')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-2-2l2 2m-6 6l-3.5 3.5a2.12 2.12 0 0 1-3 0l-1-1a2.12 2.12 0 0 1 0-3L13 6"></path></svg>
                 <span>API Keys & Secrets</span>
+            </button>
+            <button class="swa-sidebar-link soc-nav-item" id="navItemApplicationHealth" onclick="navToView('application_health')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#28DFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l7.5 3.4v5.7c0 4.9-3.2 9.1-7.5 10.4-4.3-1.3-7.5-5.5-7.5-10.4V5.9L12 2.5z"/><polyline points="7.5 12.2 9.9 12.2 11.2 9.2 13 15.2 14.4 11.4 16.5 12.2"/></svg>
+                <span>Application Health</span>
             </button>
             <button class="swa-sidebar-link soc-nav-item" id="navItemSystemSettings" onclick="navToView('system_settings')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
@@ -2726,7 +2934,16 @@
                 <div class="mi-table-wrap">
                     <table class="custom-table">
                         <thead><tr><th>Provider</th><th>Configured</th><th>Health</th><th>Capabilities</th><th>Cost / lookup</th><th>Action</th></tr></thead>
-                        <tbody id="miProvidersBody"><tr><td colspan="6" class="mi-muted">Loading providers...</td></tr></tbody>
+                        <tbody id="miProvidersBody">
+                            <tr>
+                                <td class="v73-provider-icon-cell"><span class="v73-prov-icon" style="width:34px;height:34px;"></span></td>
+                                <td><span class="mi-muted">Loading providers...</span></td>
+                                <td><span class="mi-muted">—</span></td>
+                                <td><span class="mi-muted">—</span></td>
+                                <td><span class="mi-muted">—</span></td>
+                                <td></td>
+                            </tr>
+                        </tbody>
                     </table>
                 </div>
             </div>
@@ -6429,6 +6646,8 @@ Content-Type: application/json
     </div>
 </div><!-- /viewApiKeys -->
 
+<div id="viewApplicationHealth" class="swa-view" aria-label="Application Health Center"></div>
+
 <div id="viewSettings" class="swa-view">
     <div class="swa-view-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
         <div>
@@ -9669,7 +9888,7 @@ Content-Type: application/json
 
 
     <script src="provider-center.js?v=6.1"></script>
-<script src="app.js?v=6.1"></script>
+<script src="app.js?v=7.1.1"></script>
     <script src="map-v4.js?v=5.0.0"></script>
     <script src="map-v4-panels.js?v=5.0.0"></script>
     <script src="map-v5.js?v=5.0.0"></script>
@@ -9858,6 +10077,7 @@ Content-Type: application/json
                 ⚡ Install All Missing
             </button>
             <div style="display: flex; gap: 10px; align-items: center;">
+                <button type="button" class="link-btn" onclick="closeToolHealthPopover(); navToView('application_health');" style="font-size: 12px; color: #28DFFF; text-decoration: none; font-weight: 600;">Application Health Center &rarr;</button>
                 <button type="button" class="link-btn" onclick="closeToolHealthPopover(); navToView('tools');" style="font-size: 12px; color: #818cf8; text-decoration: none; font-weight: 600;">Open Tool Dependency Center &rarr;</button>
             </div>
         </div>
@@ -9925,9 +10145,10 @@ Content-Type: application/json
 <script src="snmk-live-monitor.js?v=6.2.0"></script>
 <script src="ai-model-icons.js?v=6.2.3"></script>
 <script src="ai-models-v62.js?v=6.2.0"></script>
-<script src="api-provider-icons.js?v=6.3.0"></script>
 <script src="api-connections-v63.js?v=7.2.0"></script>
 <script src="security-overview-v63.js?v=6.3.4"></script>
+<script src="health-center-v74.js?v=7.4.1"></script>
+<!-- V7.3 glass icon module loaded in <head>; duplicate v6.3.0 reference removed -->
 </body>
 
 </html>
