@@ -256,6 +256,15 @@ async def on_startup():
 
     asyncio.create_task(_warm_tool_caches())
 
+    async def _run_startup_health_center():
+        try:
+            from core.health_center_v74.engine import health_center_engine
+            await health_center_engine.run_startup_diagnostics_once()
+        except Exception as exc:
+            logger.debug("V7.4 startup diagnostics failed cleanly: %s", safe_log_text(exc))
+
+    asyncio.create_task(_run_startup_health_center())
+
     global _scheduler_task
     if os.environ.get("SNMK_AUTOMATION_SCHEDULER", "0").strip().lower() in ("1", "true", "yes"):
         async def _scheduler_loop():
@@ -7860,6 +7869,10 @@ app.include_router(email_security_router)
 # Include SNMK V5.5 Defensive Malware Analysis Router
 from web.malware_api import malware_router
 app.include_router(malware_router)
+
+# Include SNMK V7.4 Self-Diagnostics & Application Health Center Router
+from web.health_center_api import health_center_router
+app.include_router(health_center_router)
 
 
 
