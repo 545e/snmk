@@ -1920,6 +1920,7 @@ const VIEW_CONTAINER_MAP = {
     'integrations': 'viewIntegrations',
     'plugins': 'viewPlugins',
     'api_keys': 'viewApiKeys',
+    'application_health': 'viewApplicationHealth',
     'settings': 'viewSettings',
     'docs': 'viewDocs',
     'about': 'viewAbout',
@@ -1999,6 +2000,7 @@ const BREADCRUMB_MAP = {
     'all_tools': 'Security Tools / All Tools & Multi-Tool Integration',
     'siem': 'Platform / Audit Logs & SIEM Telemetry',
     'api_keys': 'Platform / API Keys & Secrets',
+    'application_health': 'Platform / Application Health Center',
     'ai_models': 'Platform / AI Models',
     'copilot': 'Intelligence / AI Security Copilot',
     'map_v5': 'MAP / MAP Intelligence V5',
@@ -2059,6 +2061,7 @@ function navToView(view, updateHash = true) {
     // Highlight matching sidebar nav button
     let btnId = 'navItem' + cleanView.charAt(0).toUpperCase() + cleanView.slice(1);
     if (cleanView === 'all_tools') btnId = 'navItemAllTools';
+    if (cleanView === 'application_health') btnId = 'navItemApplicationHealth';
     const directBtn = document.getElementById(btnId);
     if (directBtn) {
         directBtn.classList.add('active');
@@ -2212,6 +2215,8 @@ function navToView(view, updateHash = true) {
         switchSettingsTab('ai_models');
     } else if (cleanView === 'api_keys' || cleanView === 'integrations' || cleanView === 'integrations_mgmt') {
         loadApiKeysUI();
+    } else if (cleanView === 'application_health') {
+        if (typeof window.initHealthCenterV74 === 'function') window.initHealthCenterV74();
     } else if (cleanView === 'system_settings' && typeof switchSettingsTab === 'function') {
         switchSettingsTab('scope');
     }
@@ -18612,7 +18617,8 @@ async function openAddApiKeyModal(defaultProvider = null) {
             groups[cat].push(p);
         }
 
-        const catOrder = ['ai_provider', 'threat_intel', 'siem_edr', 'vulnerability_management', 'cloud'];
+        const preferredOrder = ['ai_provider', 'threat_intel', 'siem_edr', 'vulnerability_management', 'cloud'];
+        const catOrder = [...preferredOrder.filter(c => groups[c]), ...Object.keys(groups).filter(c => !preferredOrder.includes(c)).sort()];
         for (const cat of catOrder) {
             if (!groups[cat]) continue;
             const optgroup = document.createElement('optgroup');
