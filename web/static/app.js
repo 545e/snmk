@@ -786,6 +786,9 @@ async function selectScan(scanId) {
     if (!scanId) return;
     suppressScanAutoSelect = false;
     currentScanId = scanId;
+    if (document.getElementById('viewVulnerabilities')?.classList.contains('active')) {
+        loadRiskHeatmap();
+    }
     let scan = scansData[scanId];
 
     if (!scan || !scan.recon_data) {
@@ -2267,21 +2270,47 @@ let vfSelectedFindingIds = new Set();
 let vfCurrentDrawerFinding = null;
 
 // Global Finding Data Loader
+let vfRequestId = 0;
+let vfAssessmentId = null;
+function findingMetricsUrl(scanId) {
+    return scanId ? '/api/findings/metrics?scan_id=' + encodeURIComponent(scanId) : '/api/findings/metrics';
+}
+
 async function loadFindings(scanId) {
+    scanId = scanId || currentScanId || '';
+    if (currentScanId && scanId !== currentScanId) return;
+    const requestId = ++vfRequestId;
+    const selectedAtStart = currentScanId;
+    const stale = () => requestId !== vfRequestId || currentScanId !== selectedAtStart;
+    if (vfAssessmentId !== scanId) {
+        vfAssessmentId = scanId;
+        vfCurrentPage = 1;
+        vfSelectedFindingIds.clear();
+        activeFindings = [];
+        document.getElementById('vfTableBody')?.replaceChildren();
+        const badge = document.getElementById('vfHeaderCountBadge');
+        if (badge) badge.textContent = 'Loading…';
+        updateVulnMetricsUI({severity_distribution: [], status_distribution: []});
+        document.querySelectorAll('#viewVulnerabilities .vuln-stat-value').forEach(el => { el.textContent = '—'; });
+        document.querySelectorAll('#viewVulnerabilities .vuln-dist-segment').forEach(el => { el.style.width = '0%'; });
+    }
     const countBadge = document.getElementById("findingsCountBadge");
     const tableBody = document.getElementById("vfTableBody");
 
     // 1. Fetch Metrics & Update 10 Summary Cards + Distribution Bars
     try {
-        const mRes = await apiFetch('/api/findings/metrics');
+        const mRes = await apiFetch(findingMetricsUrl(scanId));
+        if (stale()) return;
         if (mRes.ok) {
             const metrics = await mRes.json();
+            if (stale()) return;
             updateVulnMetricsUI(metrics);
         }
     } catch (e) {
         console.debug('Failed to fetch finding metrics:', e);
     }
 
+    if (stale()) return;
     // 2. Fetch Paged & Filtered Findings
     try {
         const search = document.getElementById('vfSearchInput')?.value?.trim() || '';
@@ -2302,6 +2331,7 @@ async function loadFindings(scanId) {
         const res = await apiFetch(url);
         if (res.ok) {
             const pagedData = await res.json();
+            if (stale()) return;
             const items = Array.isArray(pagedData.items) ? pagedData.items : (Array.isArray(pagedData) ? pagedData : []);
             vfTotalCount = pagedData.total !== undefined ? pagedData.total : items.length;
             activeFindings = items;
@@ -2327,6 +2357,7 @@ async function loadFindings(scanId) {
             if (headerBadge) headerBadge.textContent = `${vfTotalCount} Detections`;
         }
     } catch (e) {
+        if (stale()) return;
         console.warn('Could not load findings:', e);
         if (tableBody) {
             tableBody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: var(--crit); padding: 30px;">Telemetry offline: ${escapeHtml(e.message || 'Network error')}</td></tr>`;
@@ -2340,11 +2371,12 @@ async function loadFindings(scanId) {
  */
 async function syncWorkspaceTabBadges() {
     try {
-        const metricsRes = await apiFetch('/api/findings/metrics');
+        const badgeScan = currentScanId;
+        const metricsRes = await apiFetch(findingMetricsUrl(badgeScan));
         if (metricsRes.ok) {
             const metrics = await metricsRes.json();
             const badge = document.getElementById('findingsCountBadge');
-            if (badge) badge.textContent = metrics.total_findings ?? 0;
+            if (badge && badgeScan === currentScanId) badge.textContent = metrics.total_findings ?? 0;
         }
     } catch (e) {
         console.debug('Findings badge sync failed:', e);
@@ -2400,7 +2432,9 @@ function updateVulnMetricsUI(m) {
     if (Array.isArray(m.severity_distribution)) {
         let summaryParts = [];
         m.severity_distribution.forEach(sd => {
-            const segEl = document.getElementById(`vfBar${sd.severity.charAt(0) + sd.severity.slice(1).toLowerCase()}`);
+            const suffix = {CRITICAL: 'Crit', MEDIUM: 'Med', UNCLASSIFIED: 'Unclass'}[sd.severity]
+                || sd.severity.charAt(0) + sd.severity.slice(1).toLowerCase();
+            const segEl = document.getElementById('vfBar' + suffix);
             if (segEl) {
                 segEl.style.width = `${sd.percentage}%`;
                 segEl.title = `${sd.severity}: ${sd.count} (${sd.percentage}%)`;
@@ -2410,7 +2444,7 @@ function updateVulnMetricsUI(m) {
             }
         });
         const sevSummary = document.getElementById('vfSevBarSummary');
-        if (sevSummary && summaryParts.length > 0) {
+        if (sevSummary) {
             sevSummary.textContent = summaryParts.join(' • ');
         }
     }
@@ -2431,7 +2465,7 @@ function updateVulnMetricsUI(m) {
         }
         const activeStatuses = m.status_distribution.filter(st => st.count > 0);
         const stSummary = document.getElementById('vfLifecycleBarSummary');
-        if (stSummary && activeStatuses.length > 0) {
+        if (stSummary) {
             stSummary.textContent = activeStatuses.map(st => `${st.count} ${st.label} (${st.percentage}%)`).join(' • ');
         }
     }
@@ -2665,7 +2699,10 @@ function resetVulnFilters() {
 
 function quickFilterVulns(filterType) {
     resetVulnFilters();
-    if (filterType === 'SEV_CRITICAL') {
+    if (filterType === 'OPEN_VULNS') {
+        const el = document.getElementById('vfFilterRemediation');
+        if (el) el.value = 'OPEN';
+    } else if (filterType === 'SEV_CRITICAL') {
         const el = document.getElementById('vfFilterSeverity');
         if (el) el.value = 'CRITICAL';
     } else if (filterType === 'SEV_HIGH') {
@@ -4882,17 +4919,23 @@ const RISK_CELL_COLORS = {
     Low: 'rgba(59, 130, 246, 0.20)'
 };
 
+let heatmapRequestId = 0;
 async function loadRiskHeatmap() {
+    const request = ++heatmapRequestId;
+    const selected = currentScanId;
     const grid = document.getElementById('riskHeatmapGrid');
     const summaryEl = document.getElementById('riskHeatmapSummary');
     const detailEl = document.getElementById('riskHeatmapDetail');
     if (!grid) return;
     grid.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">Loading heatmap...</div>';
     try {
-        const scanParam = currentScanId ? `&scan_id=${encodeURIComponent(currentScanId)}` : '';
+        if (summaryEl) summaryEl.replaceChildren();
+        if (detailEl) detailEl.replaceChildren();
+        const scanParam = selected ? `&scan_id=${encodeURIComponent(selected)}` : '';
         const res = await apiFetch(`/api/reports/risk-heatmap?limit=5000${scanParam}`, { timeout: 120000 });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+        if (request !== heatmapRequestId || selected !== currentScanId) return;
         window._riskHeatmapData = data;
 
         const counts = data.risk_counts || {};
@@ -4918,6 +4961,7 @@ async function loadRiskHeatmap() {
         grid.innerHTML = html;
         if (detailEl) detailEl.textContent = 'Select a cell to list its findings.';
     } catch (e) {
+        if (request !== heatmapRequestId || selected !== currentScanId) return;
         grid.innerHTML = `<div style="color: var(--crit); font-size: 12.5px;">Failed to load heatmap: ${escapeHtml(e.message)}</div>`;
     }
 }
@@ -18252,7 +18296,7 @@ function renderApiKeysGrid() {
     const grid = document.getElementById('apiKeysGrid');
     if (!grid) return;
 
-    const { providers, integrations, activeCategory, activeStatus, searchQuery } = _apiKeysState;
+    const { providers, integrations, activeCategory, searchQuery } = _apiKeysState;
     const enterpriseCats = new Set(['siem_edr', 'code_security', 'security_tooling', 'web_security', 'network_security', 'notification', 'enterprise']);
 
     const matchesCategory = (cat) => {

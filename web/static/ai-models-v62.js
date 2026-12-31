@@ -122,7 +122,7 @@
       <div class="am-drawer-kv"><span>Default</span><span>${m.is_default ? 'Yes' : 'No'}</span></div>
       <div class="am-drawer-kv"><span>Context Window</span><span>${m.context_window ? Number(m.context_window).toLocaleString() : 'Not reported'}</span></div>
       <div class="am-drawer-kv"><span>Max Output Tokens</span><span>${m.max_tokens ? Number(m.max_tokens).toLocaleString() : 'Not reported'}</span></div>
-      <div class="am-drawer-kv"><span>Temperature</span><span>${m.temperature ?? 'Not reported'}</span></div>
+      <div class="am-drawer-kv"><span>Temperature</span><span>${esc(m.temperature ?? 'Not reported')}</span></div>
       <div class="am-drawer-kv"><span>Last Tested</span><span>${esc(m.last_tested_at || 'Not reported')}</span></div>
       <div class="am-drawer-kv"><span>Last Error</span><span>${esc(m.last_error || 'None')}</span></div>
       ${m.description ? `<p style="font-size:12px;color:#A9BDD5;line-height:1.5;margin-top:14px;">${esc(m.description)}</p>` : ''}
@@ -175,7 +175,7 @@
         <article class="am-card${isDef ? ' is-default' : ''}" data-model-id="${safeId}">
           <div>
             <div class="am-card-top">
-              <button type="button" class="am-icon-btn" onclick="window.AIModelsV62.openDetails('${safeId}')" title="View details for ${esc(m.display_name)}" aria-label="Details for ${esc(m.display_name)}">${ico.svg}</button>
+              <button type="button" class="am-icon-btn" onclick="window.AIModelsV62.openDetails(this.closest('.am-card').dataset.modelId)" title="View details for ${esc(m.display_name)}" aria-label="Details for ${esc(m.display_name)}">${ico.svg}</button>
               <div class="am-top-meta">
                 <div class="am-provider-row">
                   <span class="am-provider-label">${esc(m.provider)}</span>
@@ -188,7 +188,7 @@
               </div>
             </div>
             <div style="margin-top:10px;">
-              <button type="button" class="am-card-title" onclick="window.AIModelsV62.openDetails('${safeId}')" title="${esc(m.display_name)}">${esc(m.display_name)}</button>
+              <button type="button" class="am-card-title" onclick="window.AIModelsV62.openDetails(this.closest('.am-card').dataset.modelId)" title="${esc(m.display_name)}">${esc(m.display_name)}</button>
               <div class="am-model-id" title="${esc(m.model_id)}">${esc(m.model_id)}</div>
               <span class="am-cap-pill">${esc(cap)}</span>
             </div>
@@ -196,12 +196,12 @@
           <div>
             <div class="am-meta-grid">
               <div>Max: <strong>${m.max_tokens ? Number(m.max_tokens) : '—'}</strong></div>
-              <div>Temp: <strong>${m.temperature ?? '—'}</strong></div>
+              <div>Temp: <strong>${esc(m.temperature ?? '—')}</strong></div>
             </div>
             <div class="am-card-actions" style="margin-top:8px;">
-              <button type="button" class="am-btn" onclick="testAIModelAction('${safeId}')">Test</button>
-              <button type="button" class="am-btn" onclick="setDefaultAIModelAction('${safeId}')"${isDef ? ' disabled' : ''}>${isDef ? 'Default' : 'Set Default'}</button>
-              <button type="button" class="am-btn am-btn-del" onclick="deleteAIModelAction('${safeId}')" title="Remove model profile" aria-label="Remove ${esc(m.display_name)}">&#128465;</button>
+              <button type="button" class="am-btn" onclick="testAIModelAction(this.closest('.am-card').dataset.modelId)">Test</button>
+              <button type="button" class="am-btn" onclick="setDefaultAIModelAction(this.closest('.am-card').dataset.modelId)"${isDef ? ' disabled' : ''}>${isDef ? 'Default' : 'Set Default'}</button>
+              <button type="button" class="am-btn am-btn-del" onclick="deleteAIModelAction(this.closest('.am-card').dataset.modelId)" title="Remove model profile" aria-label="Remove ${esc(m.display_name)}">&#128465;</button>
             </div>
           </div>
         </article>

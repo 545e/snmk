@@ -49,13 +49,6 @@ from core.integrations.security_platforms import (
 )
 from core.integrations.hibp import HIBPAdapter
 from core.integrations.service_status import CloudflareStatusAdapter, GitHubStatusAdapter
-from core.integrations.public_intel import (
-    NVDAdapter,
-    OSVAdapter,
-    CVEOrgAdapter,
-    RIPEstatAdapter,
-    RDAPAdapter,
-)
 from core.integrations.threat_intel import (
     AbuseIPDBAdapter,
     AlienVaultOTXAdapter,
@@ -93,11 +86,6 @@ KEYLESS_PROVIDER_IDS = frozenset({
     "hibp",
     "first_epss",
     "cisa_kev",
-    "nvd",
-    "osv",
-    "cve_org",
-    "ripestat",
-    "rdap",
 })
 
 
@@ -112,102 +100,6 @@ def _secret_input(value: str) -> bool:
 
 # Audited low-impact checks only. Other adapters may submit paid requests.
 READINESS_PROVIDERS = frozenset({"github_status", "cloudflare_status", "openai", "openrouter", "ollama", "groq"})
-
-
-class CircuitBreaker:
-    """Bounded circuit breaker for provider connection tests.
-
-    States:
-      closed  - requests flow normally; failures increment the counter.
-      open    - requests are short-circuited without calling the adapter.
-      half-open - a single trial request is allowed to probe recovery.
-    """
-
-    def __init__(self, failure_threshold: int = 3, reset_timeout: float = 30.0):
-        self.failure_threshold = max(1, int(failure_threshold))
-        self.reset_timeout = max(1.0, float(reset_timeout))
-        self._failures = 0
-        self._state = "closed"
-        self._opened_at: float | None = None
-        self._lock = threading.Lock()
-
-    @property
-    def state(self) -> str:
-        with self._lock:
-            if self._state == "open" and self._opened_at is not None:
-                if time.monotonic() - self._opened_at >= self.reset_timeout:
-                    self._state = "half-open"
-            return self._state
-
-    def record_success(self) -> None:
-        with self._lock:
-            self._failures = 0
-            self._state = "closed"
-            self._opened_at = None
-
-    def record_failure(self) -> None:
-        with self._lock:
-            self._failures += 1
-            if self._state != "open" and self._failures >= self.failure_threshold:
-                self._state = "open"
-                self._opened_at = time.monotonic()
-
-    def allow_request(self) -> bool:
-        """Return True if a request may be attempted right now."""
-        state = self.state
-        if state == "closed":
-            return True
-        if state == "half-open":
-            return True
-        return False
-
-
-@dataclass
-class ProviderConfig:
-    """Typed representation of a provider configuration profile."""
-
-    provider_id: str
-    display_name: str
-    category: str
-    profile_id: str
-    workspace_id: str
-    scope: str
-    config_version: int
-    management_source: str
-    enabled: bool
-    status: str
-    effective_status: str
-    credential_source: str
-    capabilities: list[str] = field(default_factory=list)
-    supported_modules: list[str] = field(default_factory=list)
-    used_by: list[str] = field(default_factory=list)
-    env_vars_configured: list[str] = field(default_factory=list)
-    last_success_at: str | None = None
-    last_failure_at: str | None = None
-    last_latency_ms: int | None = None
-
-
-@dataclass
-class MigrationPlan:
-    """Dry-run result describing what a migration would change."""
-
-    alias_map: dict[str, str] = field(default_factory=dict)
-    canonicalizations: list[dict[str, str]] = field(default_factory=list)
-    conflicts: list[dict[str, Any]] = field(default_factory=list)
-    schema_columns_added: list[str] = field(default_factory=list)
-    would_change_count: int = 0
-
-
-@dataclass
-class MigrationResult:
-    """Outcome of an applied migration."""
-
-    applied: bool = False
-    alias_map: dict[str, str] = field(default_factory=dict)
-    canonicalized: list[dict[str, str]] = field(default_factory=list)
-    conflicts_preserved: list[dict[str, Any]] = field(default_factory=list)
-    schema_columns_added: list[str] = field(default_factory=list)
-    message: str = ""
 
 
 class CircuitBreaker:
@@ -369,11 +261,6 @@ class IntegrationRegistry:
             HIBPAdapter(),
             GitHubStatusAdapter(),
             CloudflareStatusAdapter(),
-            NVDAdapter(),
-            OSVAdapter(),
-            CVEOrgAdapter(),
-            RIPEstatAdapter(),
-            RDAPAdapter(),
             AbuseIPDBAdapter(),
             ShodanAdapter(),
             CensysAdapter(),
@@ -804,8 +691,9 @@ class IntegrationRegistry:
                     if len(bucket) < 16:
                         try:
                             bucket.append(int(round(float(lr["latency_ms"]))))
-                        except (TypeError, ValueError):
-                            pass
+                        except (TypeError, ValueError, OverflowError):
+                            # Skip invalid latency samples without losing the remaining history.
+                            continue
                 for iid in latency_index:
                     latency_index[iid].reverse()
             except Exception:

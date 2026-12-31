@@ -1936,11 +1936,11 @@ class FalsePositiveReviewRequest(BaseModel):
 
 @app.get("/api/findings/metrics")
 
-async def get_findings_metrics():
+async def get_findings_metrics(scan_id: str | None = None):
 
     """Returns 10-card summary counts, severity distribution, and status lifecycle counts."""
 
-    return db.get_finding_metrics()
+    return db.get_finding_metrics(scan_id=scan_id)
 
 
 

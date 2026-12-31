@@ -112,7 +112,7 @@
         panel(){
             const x=this.active,p=this.q('.panel');
             p.hidden=!x;
-            if(!x){this.q('.layout').classList.remove('detail');return}
+            if(!x){this.q('.layout').classList.remove('detail');return;}
             const [color,label]=status(x),disabled=this.demo||this.running;
             const btn=(a,t,off=false,cls='link')=>'<button class="'+cls+'" data-action="'+a+'" '+(off?'disabled':'')+'>'+t+'</button>';
             const enabled=!!x.enabled;
@@ -152,7 +152,7 @@
                   '<button data-action="close">Close</button>';
                 dialog.showModal();return;
             }
-            if(nav){this.running?.abort();this.q('nav').classList.remove('open');if(nav==='copilot'){this.classic();openAiCopilotDrawer()}else navToView(nav);return}
+            if(nav){this.running?.abort();this.q('nav').classList.remove('open');if(nav==='copilot'){this.classic();openAiCopilotDrawer();}else navToView(nav);return;}
             if(card!=null){
                 this.active=this.items[+card];this.tab=0;
                 this.q('.layout').classList.add('detail');this.render();
@@ -160,7 +160,7 @@
                 if(matchMedia('(max-width:980px)').matches)this.q('.panel').scrollIntoView();
                 return;
             }
-            if(tab!=null){this.tab=+tab;this.panel();this.q('[aria-selected=true]').focus();return}
+            if(tab!=null){this.tab=+tab;this.panel();this.q('[aria-selected=true]').focus();return;}
             const x=this.active;
             switch(action){
                 case 'home':this.q('nav').classList.remove('open');this.back();break;
@@ -169,11 +169,11 @@
                 case 'back':this.back();break;
                 case 'audit':navToView('audit');break;
                 case 'reset':this.q('input').value='';this.q('[type=checkbox]').checked=false;this.q('#category').value=this.q('#status').value='';this.render();break;
-                case 'configure':if(!this.demo){if(x.id)openEditApiKeyModal(x.id);else openAddApiKeyModal(x.provider_id)}break;
+                case 'configure':if(!this.demo){if(x.id)openEditApiKeyModal(x.id);else openAddApiKeyModal(x.provider_id);}break;
                 case 'rotate':if(!this.demo)openRotateKeyModal(x.id,x.name);break;
                 case 'remove':if(!this.demo)await deleteIntegrationKey(x.id,x.name);break;
                 case 'toggle':if(!this.demo)await toggleIntegrationKey(x.id,!x.enabled);break;
-                case 'refresh':if(!this.running){this.progress='';await loadApiKeysUI(true)}break;
+                case 'refresh':if(!this.running){this.progress='';await loadApiKeysUI(true);}break;
                 case 'one':case 'all':await this.run(action==='all');break;
             }
         }
