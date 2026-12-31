@@ -62,6 +62,11 @@
     async function measureIntegrationTest(pid, iid, _btn) {
         if (!iid) return;
         STATE.testingIds.add(pid);
+        // Trigger checking animation on the provider icon
+        const iconEl = document.querySelector(`[data-pid="${pid}"] .v73-prov-icon`);
+        if (iconEl && root.SNMKProviderIcons && typeof root.SNMKProviderIcons.startConnectionAnimation === 'function') {
+            root.SNMKProviderIcons.startConnectionAnimation(iconEl, 'checking');
+        }
         renderContent();
         const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         try {
@@ -90,8 +95,18 @@
                 integ.last_tested_at = new Date().toISOString();
             }
             STATE.lastSync = new Date();
+
+            // Trigger result animation on the provider icon
+            if (iconEl && root.SNMKProviderIcons && typeof root.SNMKProviderIcons.startConnectionAnimation === 'function') {
+                const connState = mapStatusToConnState(data.status || integ ? integ.status : '');
+                root.SNMKProviderIcons.startConnectionAnimation(iconEl, connState);
+            }
         } catch (err) {
             console.error('Integration test failed:', err);
+            // Trigger failed animation on the provider icon
+            if (iconEl && root.SNMKProviderIcons && typeof root.SNMKProviderIcons.startConnectionAnimation === 'function') {
+                root.SNMKProviderIcons.startConnectionAnimation(iconEl, 'auth_failed');
+            }
         } finally {
             STATE.testingIds.delete(pid);
             renderAll();
@@ -132,11 +147,22 @@
         });
     }
 
-    function iconHtml(pid, cat, size, label) {
+    function iconHtml(pid, cat, size, label, statusRaw) {
         if (root.SNMKProviderIcons && typeof root.SNMKProviderIcons.renderProviderIconHtml === 'function') {
-            return root.SNMKProviderIcons.renderProviderIconHtml(pid, cat, size, label);
+            const connState = mapStatusToConnState(statusRaw);
+            return root.SNMKProviderIcons.renderProviderIconHtml(pid, cat, size, label, connState);
         }
         return `<span class="v63-prov-icon" style="width:${size}px;height:${size}px;background:#0f263c;"></span>`;
+    }
+
+    function mapStatusToConnState(raw) {
+        const s = String(raw || '').toUpperCase();
+        if (s === 'CONNECTED') return 'verified';
+        if (s === 'DISABLED') return 'disabled';
+        if (s === 'DEGRADED' || s === 'RATE_LIMITED') return 'degraded';
+        if (s === 'AUTHENTICATION_FAILED' || s === 'ERROR' || s === 'FAILED' || s === 'UNREACHABLE') return 'auth_failed';
+        if (s === 'NOT_CONFIGURED') return 'not_configured';
+        return 'unverified';
     }
 
     // Truthful credential source resolver (fixes GroqCloud falsely showing "Keyless / Public")
@@ -666,7 +692,7 @@
                 <div class="v63-card" data-pid="${esc(r.provider_id)}">
                     <div class="v63-card-head">
                         <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                            ${iconHtml(r.provider_id, r.category, 36, r.display_name)}
+                            ${iconHtml(r.provider_id, r.category, 36, r.display_name, r.statusInfo.raw)}
                             <div style="min-width:0;">
                                 <div class="v63-prov-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.display_name)}</div>
                                 <div class="v63-prov-meta">${esc(CAT_LABELS[r.category] || r.category)}</div>
@@ -712,7 +738,7 @@
                                         <td><button type="button" class="v63-expand-btn" data-act="expand" data-pid="${esc(r.provider_id)}" aria-expanded="${exp}" aria-label="Toggle details for ${esc(r.display_name)}">${exp ? '▾' : '▸'}</button></td>
                                         <td>
                                             <div class="v63-prov-cell">
-                                                ${iconHtml(r.provider_id, r.category, 32, r.display_name)}
+                                                ${iconHtml(r.provider_id, r.category, 32, r.display_name, r.statusInfo.raw)}
                                                 <div>
                                                     <div class="v63-prov-name">${esc(r.display_name)}</div>
                                                     <div class="v63-prov-meta">${esc(CAT_LABELS[r.category] || r.category)} · <code>${esc(r.provider_id)}</code> ${(() => { const tm = TIER_LABELS[r.free_tier] || { label: r.free_tier || "—", color: "#94a3b8" }; const tag = r.discontinued ? "Discontinued" : (r.deprecated ? "Legacy" : tm.label); return `<span style="display:inline-block;margin-left:4px;padding:0 5px;border-radius:4px;font-size:9.5px;font-weight:700;color:${tm.color};border:1px solid color-mix(in srgb, ${tm.color} 38%, transparent);">${esc(tag)}</span>`; })()}</div>
@@ -907,7 +933,7 @@
         drawer.innerHTML = `
             <div class="v63-drawer-head">
                 <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    ${iconHtml(r.provider_id, r.category, 38, r.display_name)}
+                    ${iconHtml(r.provider_id, r.category, 38, r.display_name, r.statusInfo.raw)}
                     <div style="min-width:0;">
                         <div style="font-size:15px;font-weight:800;color:var(--v63-text);">${esc(r.display_name)}</div>
                         <div class="v63-prov-meta">${esc(CAT_LABELS[r.category] || r.category)} · ${esc(r.statusInfo.label)}</div>
