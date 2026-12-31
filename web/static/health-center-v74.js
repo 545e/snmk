@@ -818,7 +818,7 @@
             <div style="color:#DCEAF8;">${esc(ev.description)}</div>
         </div>`).join('') : `<div class="hc-empty-muted">No diagnostic activity events recorded yet.</div>`;
 
-        return `<div style="display:flex;flex-direction:column;gap:14px;">
+        return `<div class="hc-main-grid">
             <section class="hc-panel" aria-label="Diagnostic components and checks">
                 <div class="hc-panel-head">
                     <h2 class="hc-panel-title">Diagnostic Components (${comps.length} shown · ${visibleChecksCount} checks)</h2>
@@ -846,7 +846,7 @@
                 </div>
                 <div class="hc-comp-list">${rowsHtml}</div>
             </section>
-            <div class="hc-bottom-grid">
+            <aside class="hc-right-col">
                 <section class="hc-panel" id="hcNeedsAttentionPanel" aria-label="Needs attention issues">
                     <div class="hc-panel-head">
                         <h2 class="hc-panel-title">Needs Attention (${STATE.issues.length})</h2>
@@ -861,7 +861,7 @@
                     </div>
                     <div class="hc-list-scroll">${actHtml}</div>
                 </section>
-            </div>
+            </aside>
         </div>`;
     }
 
