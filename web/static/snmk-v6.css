@@ -313,6 +313,8 @@ body.snmk-v6-shell .swa-card:hover {
     .v61-inspector-card {
         position: static;
     }
+}
+
 /* Prevent a retained transform from clipping the fixed provider workspace. */
 #viewApiKeys.active:has(snmk-provider-center:not([hidden])) {
     animation: none !important;
