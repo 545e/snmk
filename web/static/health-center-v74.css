@@ -336,21 +336,42 @@ body.hc-page-hidden .hc-shield-body {
 .hc-kpi-val { font-size: 28px; font-weight: 800; line-height: 1.12; margin-top: 4px; font-variant-numeric: tabular-nums; color: var(--kpi-color); }
 .hc-kpi-sub { font-size: 11px; color: var(--hc-text-2); margin-top: 3px; }
 
-/* ---- Full-Width System Health Hero Banner (Matches Image 1) ---- */
+/* ---- Side-by-Side Overview Split: Response Time Chart + System Health Banner ---- */
+.hc-overview-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+}
+
+.hc-overview-split > .hc-banner,
+.hc-overview-split > .hc-chart-card {
+    height: 100%;
+    min-width: 0;
+}
+
+/* ---- System Health Hero Banner ---- */
 .hc-banner {
     position: relative;
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    justify-content: space-between;
     gap: 14px;
-    padding: 18px 22px 15px;
+    padding: 16px 18px 14px;
     border-radius: 14px;
     border: 1px solid #224466;
     background:
-        radial-gradient(ellipse 320px 180px at 86% 48%, rgba(40, 223, 255, 0.16), transparent),
+        radial-gradient(ellipse 280px 180px at 88% 45%, rgba(40, 223, 255, 0.16), transparent),
         radial-gradient(rgba(40, 223, 255, 0.12) 1px, transparent 1px) 0 0 / 16px 16px,
         linear-gradient(112deg, #0A182B 0%, #0E223B 55%, #091729 100%);
     box-shadow: var(--hc-shadow);
+}
+
+.hc-banner-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
 .hc-banner-top {
@@ -736,6 +757,7 @@ button.hc-sec-pill:hover, button.hc-sec-pill.active { border-color: var(--hc-cya
 
 @media (max-width: 1180px) {
     .hc-main-grid { grid-template-columns: 1fr; }
+    .hc-overview-split { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 1020px) {
