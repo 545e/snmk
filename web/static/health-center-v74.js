@@ -49,6 +49,7 @@
         chartRange: 'last20',  // current | last20 | last60 | previous
         chartView: 'bars',     // bars | table
         selectedBarIdx: -1,
+        toolsSummary: null,
     };
 
     const STATUS_ORDER = { failed: 0, blocked: 1, unavailable: 2, warning: 3, running: 4, paused: 5, pending: 6, skipped: 7, cancelled: 8, idle: 9, passed: 10 };
@@ -689,6 +690,15 @@
     function renderError(msg) {
         const host = document.getElementById('viewApplicationHealth');
         if (!host) return;
+        const tSum = STATE.toolsSummary || (root.toolHealthState && root.toolHealthState.summary) || null;
+        const toolsPillText = (tSum && Number.isInteger(tSum.healthy) && Number.isInteger(tSum.total_monitored))
+            ? (tSum.nav_text || `${tSum.healthy}/${tSum.total_monitored} Tools Healthy`)
+            : '';
+        const toolsPillColor = (tSum && tSum.overall_status === 'HEALTHY') ? '#24E1B1' : ((tSum && tSum.overall_status === 'DEGRADED') ? '#FFB84D' : '#8FB7E8');
+        const toolsPillHtml = toolsPillText
+            ? `<button type="button" class="hc-sec-pill" id="hcToolsHealthPill" style="margin-left:auto;border-color:color-mix(in srgb, ${toolsPillColor} 42%, transparent);color:${toolsPillColor};" title="Open Security Tools Health &amp; Diagnostics">🔧 ${esc(toolsPillText)}</button>`
+            : '';
+
         host.innerHTML = `<div class="snmk-health-center"><div class="hc-panel" style="padding:24px;">
             <h2 style="margin:0 0 8px;color:#FF526D;">Application Health Center Unavailable</h2>
             <p style="color:#9FB4CC;margin:0 0 12px;">${esc(msg)}</p>
@@ -1051,6 +1061,15 @@
         else if (!isRunning && !isPaused && rc.warnings > 0) bannerHeadline = `${rc.warnings} check${rc.warnings === 1 ? '' : 's'} need${rc.warnings === 1 ? 's' : ''} attention`;
         else if (!isRunning && !isPaused && run) bannerHeadline = 'All systems healthy';
 
+        const tSum = STATE.toolsSummary || (root.toolHealthState && root.toolHealthState.summary) || null;
+        const toolsPillText = (tSum && Number.isInteger(tSum.healthy) && Number.isInteger(tSum.total_monitored))
+            ? (tSum.nav_text || `${tSum.healthy}/${tSum.total_monitored} Tools Healthy`)
+            : '';
+        const toolsPillColor = (tSum && tSum.overall_status === 'HEALTHY') ? '#24E1B1' : ((tSum && tSum.overall_status === 'DEGRADED') ? '#FFB84D' : '#8FB7E8');
+        const toolsPillHtml = toolsPillText
+            ? `<button type="button" class="hc-sec-pill" id="hcToolsHealthPill" style="margin-left:auto;border-color:color-mix(in srgb, ${toolsPillColor} 42%, transparent);color:${toolsPillColor};" title="Open Security Tools Health &amp; Diagnostics">🔧 ${esc(toolsPillText)}</button>`
+            : '';
+
         host.innerHTML = `<div class="snmk-health-center">
             <div class="hc-hero">
                 <div class="hc-hero-left">
@@ -1156,6 +1175,7 @@
                 <button type="button" class="hc-sec-pill${secFilter === 'skipped' ? ' active' : ''}" data-sec-filter="skipped">Skipped: ${rc.skipped}</button>
                 <button type="button" class="hc-sec-pill${secFilter === 'cancelled' ? ' active' : ''}" data-sec-filter="cancelled">Cancelled: ${rc.cancelled}</button>
                 <button type="button" class="hc-sec-pill${secFilter === 'unavailable' ? ' active' : ''}" data-sec-filter="unavailable">Unavailable: ${rc.unavailable}</button>
+                ${toolsPillHtml}
             </div>
 
             <nav class="hc-tabs" role="tablist" aria-label="Health Center sections">
@@ -1187,6 +1207,9 @@
     function bindEvents(host, chartSamples) {
         const on = (sel, ev, fn) => { const el = host.querySelector(sel); if (el) el.addEventListener(ev, fn); };
         on('#hcBtnRefresh', 'click', () => refreshAll(false));
+        on('#hcToolsHealthPill', 'click', (e) => {
+            if (typeof root.toggleToolHealthPopover === 'function') root.toggleToolHealthPopover(e);
+        });
         on('#hcBtnReset', 'click', resetView);
         on('#hcBtnExport', 'click', (e) => { e.stopPropagation(); STATE.exportMenuOpen = !STATE.exportMenuOpen; render(); });
         on('#hcBtnComplete', 'click', () => startDiagnosticRun('complete'));
@@ -1357,11 +1380,20 @@
         }
     });
 
+    function syncToolsSummary(data) {
+        STATE.toolsSummary = data || null;
+        if (STATE.mounted) {
+            const view = document.getElementById('viewApplicationHealth');
+            if (view && view.classList.contains('active')) render();
+        }
+    }
+
     function initHealthCenterV74() {
         STATE.mounted = true;
         refreshAll(false);
     }
 
     root.initHealthCenterV74 = initHealthCenterV74;
-    root.SNMKHealthCenterV74 = { refreshAll, startDiagnosticRun, pauseRun, resumeRun, cancelRun, resetView, STATE };
+    root.SNMKHealthCenterV74 = { refreshAll, startDiagnosticRun, pauseRun, resumeRun, cancelRun, resetView, syncToolsSummary, STATE };
+    root.SNMKHealthCenter = root.SNMKHealthCenterV74;
 })(window);

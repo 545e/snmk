@@ -1143,9 +1143,14 @@ def _chk_tools_inventory(ctx: dict[str, Any]) -> CheckOutcome:
     )
 
 
-def _chk_tools_dep_manager(ctx: dict[str, Any]) -> CheckOutcome:
+async def _chk_tools_dep_manager(ctx: dict[str, Any]) -> CheckOutcome:
     from core.tool_dependency_manager import tool_dependency_manager
     cached = getattr(tool_dependency_manager, "_last_summary", None) or getattr(getattr(tool_dependency_manager, "health_engine", None), "_cached_summary", None)
+    if cached is None:
+        try:
+            cached = await tool_dependency_manager.get_health_summary(force_refresh=False)
+        except Exception:
+            cached = None
     if cached is None:
         return CheckOutcome(
             CheckStatus.PASSED,
@@ -1155,11 +1160,17 @@ def _chk_tools_dep_manager(ctx: dict[str, Any]) -> CheckOutcome:
             details={"initialized": True, "has_cached_summary": False},
         )
     data = cached.model_dump() if hasattr(cached, "model_dump") else dict(cached)
+    nav_text = str(data.get("nav_text") or f"{data.get('healthy', 0)}/{data.get('total_monitored', 0)} Tools Healthy")
+    healthy = int(data.get("healthy") or 0)
+    total = int(data.get("total_monitored") or 0)
+    unavail = int(data.get("unavailable") or 0)
+    degraded = int(data.get("degraded") or 0)
+    status = CheckStatus.PASSED if (total == 0 or healthy > 0) else CheckStatus.WARNING
     return CheckOutcome(
-        CheckStatus.PASSED,
-        f"Tool Dependency Manager cached status: {data.get('nav_text', 'ready')}.",
-        expected="Cached health summary available",
-        observed=str(data.get("nav_text") or data.get("overall_status")),
+        status,
+        f"Topbar indicator synced: {nav_text} (degraded={degraded}, unavailable={unavail}).",
+        expected="Tool Dependency Manager live summary synced with Application Health",
+        observed=f"{nav_text} · overall={data.get('overall_status', 'UNKNOWN')}",
         details=redact_dict(data),
     )
 
