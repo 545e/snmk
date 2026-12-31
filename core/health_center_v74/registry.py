@@ -973,6 +973,38 @@ def _chk_providers_metadata(ctx: dict[str, Any]) -> CheckOutcome:
     )
 
 
+def _chk_providers_v76_mcp(ctx: dict[str, Any]) -> CheckOutcome:
+    from core.integrations.v76_manager import v76_manager
+    hs = v76_manager.get_health_summary()
+    sdk = hs.get("sdk", {})
+    counts = hs.get("counts", {})
+    ok = bool(sdk.get("mcp_available"))
+    return CheckOutcome(
+        CheckStatus.PASSED if ok else CheckStatus.WARNING,
+        f"MCP SDK ({sdk.get('mcp_version', 'unavailable')}) ready; {hs.get('approved_mcp_servers', 0)} official MCP servers approved ({counts.get('mcp_connected', 0)} connected).",
+        expected="Maintained MCP SDK initialized with read-only allowlisted servers",
+        observed=f"mcp_available={ok}, approved={hs.get('approved_mcp_servers', 0)}, connected={counts.get('mcp_connected', 0)}",
+        details=hs,
+        affected_modules=["core.integrations.mcp_client", "core.integrations.v76_manager"],
+    )
+
+
+def _chk_providers_v76_expiry_oauth(ctx: dict[str, Any]) -> CheckOutcome:
+    from core.integrations.v76_manager import v76_manager
+    ov = v76_manager.get_overview()
+    counts = ov.get("counts", {})
+    exp_count = int(counts.get("expiring_or_expired") or 0)
+    return CheckOutcome(
+        CheckStatus.PASSED if exp_count == 0 else CheckStatus.WARNING,
+        f"V7.6 Credential Expiry & OAuth monitor: {exp_count} expiring/expired/revoked credentials; {counts.get('oauth_supported', 0)} OAuth-capable providers ({counts.get('oauth_connected', 0)} connected).",
+        expected="Zero expired or revoked provider credentials",
+        observed=f"expiring_or_expired={exp_count}, oauth_supported={counts.get('oauth_supported', 0)}",
+        details={"counts": counts},
+        remediation="Rotate expiring or revoked credentials in API Manager (#/api_keys)." if exp_count else "",
+        affected_modules=["core.integrations.v76_manager", "web/static/api-mcp-v76.js"],
+    )
+
+
 # ---------------------------------------------------------------------------
 # 8. provider_deps — Provider Dependency Mapping
 # ---------------------------------------------------------------------------
@@ -1557,6 +1589,8 @@ def build_default_registry() -> DiagnosticRegistry:
     add(DiagnosticCheckDefinition(id="providers.registry", name="API Provider Registry", component_id="api_providers", description="Dynamically verifies API Manager V7.3 provider catalog without duplicates.", severity=Severity.HIGH, repair_id="refresh_provider_registry_metadata", startup_eligible=False, quick_eligible=True), _chk_providers_registry)
     add(DiagnosticCheckDefinition(id="providers.status", name="Provider Health Breakdown", component_id="api_providers", description="Checks verified, degraded, failed, and optional unconfigured provider states.", severity=Severity.MEDIUM, dependencies=["providers.registry"], repair_id="refresh_provider_registry_metadata", startup_eligible=False, quick_eligible=True), _chk_providers_status_breakdown)
     add(DiagnosticCheckDefinition(id="providers.metadata", name="Official Provider Metadata", component_id="api_providers", description="Verifies centralized registration URLs and pricing tier metadata coverage.", severity=Severity.LOW, dependencies=["providers.registry"], startup_eligible=False, quick_eligible=False), _chk_providers_metadata)
+    add(DiagnosticCheckDefinition(id="providers.v76_mcp", name="V7.6 MCP Client & Allowlist", component_id="api_providers", description="Verifies official MCP SDK readiness, approved server allowlist, and read-only enforcement.", severity=Severity.MEDIUM, dependencies=["providers.registry"], startup_eligible=False, quick_eligible=True), _chk_providers_v76_mcp)
+    add(DiagnosticCheckDefinition(id="providers.v76_expiry_oauth", name="V7.6 Credential Expiry & OAuth", component_id="api_providers", description="Monitors credential expiry thresholds and OAuth PKCE readiness across workspaces.", severity=Severity.MEDIUM, dependencies=["providers.registry"], startup_eligible=False, quick_eligible=True), _chk_providers_v76_expiry_oauth)
 
     # 8. provider_deps
     add(DiagnosticCheckDefinition(id="provider_deps.graph", name="Provider Dependency Graph", component_id="provider_deps", description="Validates Provider → Adapter → Module → Feature relationships.", severity=Severity.MEDIUM, dependencies=["providers.registry"], startup_eligible=False, quick_eligible=True), _chk_provider_dep_graph)

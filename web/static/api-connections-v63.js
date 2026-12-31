@@ -95,6 +95,9 @@
         } finally {
             STATE.testingIds.delete(pid);
             renderAll();
+        if (root.SNMKApiMcpV76 && typeof root.SNMKApiMcpV76.loadOverview === 'function') {
+            root.SNMKApiMcpV76.loadOverview().then(() => { if (STATE.drawerPid) renderDrawer(); });
+        }
         }
     }
 
@@ -497,6 +500,9 @@
                 btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Check connections`;
                 setTimeout(() => { if (prog) prog.style.width = '0%'; }, 1400);
                 renderAll();
+        if (root.SNMKApiMcpV76 && typeof root.SNMKApiMcpV76.loadOverview === 'function') {
+            root.SNMKApiMcpV76.loadOverview().then(() => { if (STATE.drawerPid) renderDrawer(); });
+        }
             }
         });
         shell.querySelector('#v63BtnAdd').addEventListener('click', () => {
@@ -531,6 +537,9 @@
             shell.querySelector('#v63TierSelect').value = 'all';
             shell.querySelector('#v63AuthSelect').value = 'all';
             renderAll();
+        if (root.SNMKApiMcpV76 && typeof root.SNMKApiMcpV76.loadOverview === 'function') {
+            root.SNMKApiMcpV76.loadOverview().then(() => { if (STATE.drawerPid) renderDrawer(); });
+        }
         });
         shell.querySelector('#v63ViewTable').addEventListener('click', () => {
             STATE.viewMode = 'table';
@@ -587,6 +596,9 @@
             btn.addEventListener('click', () => {
                 STATE.bucket = btn.dataset.bucket;
                 renderAll();
+        if (root.SNMKApiMcpV76 && typeof root.SNMKApiMcpV76.loadOverview === 'function') {
+            root.SNMKApiMcpV76.loadOverview().then(() => { if (STATE.drawerPid) renderDrawer(); });
+        }
             });
         });
 
@@ -808,16 +820,22 @@
         const r = rows.find(x => x.provider_id === STATE.drawerPid);
         if (!r) { closeDrawer(); return; }
         const integ = r.integ;
+        const v76 = (root.SNMKApiMcpV76 && root.SNMKApiMcpV76.getProvider(r.provider_id)) || null;
         const tabs = [
             { id: 'connection', label: 'Connection' },
             { id: 'guide', label: 'Setup Guide' },
+        ];
+        if (v76 && v76.oauth) tabs.push({ id: 'oauth', label: 'OAuth' });
+        if (v76 && v76.mcp) tabs.push({ id: 'mcp', label: 'MCP' });
+        tabs.push(
+            { id: 'expiry_quota', label: 'Expiry & Quota' },
             { id: 'usage', label: 'Usage' },
             { id: 'diagnostics', label: 'Diagnostics' },
             { id: 'security', label: 'Security' },
             { id: 'used_by', label: 'Used By' },
             { id: 'documentation', label: 'Documentation' },
             { id: 'audit', label: 'Audit History' },
-        ];
+        );
         let body = '';
         if (STATE.drawerTab === 'connection') {
             body = `
@@ -831,11 +849,14 @@
             `;
         } else if (STATE.drawerTab === 'guide') {
             const tm = TIER_LABELS[r.free_tier] || { label: r.free_tier || 'Unknown', color: 'var(--v63-muted)' };
-            const steps = r.free_tier === 'free_keyless'
+            const steps = (v76 && v76.registration && Array.isArray(v76.registration.steps) && v76.registration.steps.length)
+                ? v76.registration.steps
+                : (r.free_tier === 'free_keyless'
                 ? ['No API key required — public read-only endpoint.', 'Click Test Connection to verify live reachability.', 'Use dependent modules directly with zero extra setup.']
                 : r.free_tier === 'free_local'
                 ? ['Install the local open-source service on this host.', 'Verify the local endpoint URL (e.g. 127.0.0.1).', 'Save configuration with no paid key required.', 'Click Test Connection to verify availability.']
-                : ['1. Create or sign in via the official Get API Key link below.', '2. Verify your account & review plan eligibility.', '3. Generate a minimal-scope API key or token.', '4. Click Configure / Rotate Key in SNMK and paste the secret.', '5. Save to the encrypted vault (PBKDF2HMAC + Fernet).', '6. Click Test Connection to verify live authentication.'];
+                : ['1. Create or sign in via the official Get API Key link below.', '2. Verify your account & review plan eligibility.', '3. Generate a minimal-scope API key or token.', '4. Click Configure / Rotate Key in SNMK and paste the secret.', '5. Save to the encrypted vault (PBKDF2HMAC + Fernet).', '6. Click Test Connection to verify live authentication.']);
+            const ctaText = (v76 && v76.registration && v76.registration.cta_label) || 'Get API Key';
             body = `
                 ${r.discontinued ? '<div class="v63-diag-row" style="border:1px solid rgba(255,69,100,.4);padding:8px;border-radius:7px;background:rgba(255,69,100,.1);"><strong style="color:#ff4564;text-align:left;">Discontinued API — prefer SNMK local checks.</strong></div>' : ''}
                 ${r.deprecated && !r.discontinued ? `<div class="v63-diag-row" style="border:1px solid rgba(255,182,64,.4);padding:8px;border-radius:7px;background:rgba(255,182,64,.1);"><strong style="color:#ffb640;text-align:left;">Legacy provider — prefer ${esc(r.recommended_replacement || 'replacement')}.</strong></div>` : ''}
@@ -845,11 +866,17 @@
                     ${steps.map(s => `<div style="font-size:12px;color:var(--v63-text-2);background:var(--v63-surface-2);padding:7px 10px;border-radius:7px;border:1px solid var(--v63-border);">${esc(s)}</div>`).join('')}
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-                    ${r.registration_url ? `<a href="${esc(r.registration_url)}" target="_blank" rel="noopener" class="v63-btn v63-btn-sm v63-btn-primary" style="text-decoration:none;">Get API Key ↗</a>` : ''}
+                    ${r.registration_url ? `<a href="${esc(r.registration_url)}" target="_blank" rel="noopener" class="v63-btn v63-btn-sm v63-btn-primary" style="text-decoration:none;">${esc(ctaText)} ↗</a>` : ''}
                     ${r.credential_management_url ? `<a href="${esc(r.credential_management_url)}" target="_blank" rel="noopener" class="v63-btn v63-btn-sm" style="text-decoration:none;">Manage Keys ↗</a>` : ''}
                     ${r.documentation_url ? `<a href="${esc(r.documentation_url)}" target="_blank" rel="noopener" class="v63-btn v63-btn-sm" style="text-decoration:none;">Official Docs ↗</a>` : ''}
                 </div>
             `;
+        } else if (STATE.drawerTab === 'oauth' && root.SNMKApiMcpV76) {
+            body = root.SNMKApiMcpV76.renderOAuthTab(r.provider_id, v76);
+        } else if (STATE.drawerTab === 'mcp' && root.SNMKApiMcpV76) {
+            body = root.SNMKApiMcpV76.renderMCPTab(r.provider_id, v76);
+        } else if (STATE.drawerTab === 'expiry_quota' && root.SNMKApiMcpV76) {
+            body = root.SNMKApiMcpV76.renderExpiryQuotaTab(r.provider_id, v76);
         } else if (STATE.drawerTab === 'usage') {
             const model = (integ && integ.config && integ.config.default_model) || (integ && integ.model) || 'Not configured';
             body = `
@@ -911,6 +938,7 @@
                     <div style="min-width:0;">
                         <div style="font-size:15px;font-weight:800;color:var(--v63-text);">${esc(r.display_name)}</div>
                         <div class="v63-prov-meta">${esc(CAT_LABELS[r.category] || r.category)} · ${esc(r.statusInfo.label)}</div>
+                        ${v76 && root.SNMKApiMcpV76 ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${root.SNMKApiMcpV76.renderMethodAndSubBadges(v76)}</div>` : ''}
                     </div>
                 </div>
                 <button type="button" class="v63-btn v63-btn-sm" id="v63DrawerClose" aria-label="Close drawer">✕</button>
@@ -947,6 +975,7 @@
         if (rotBtn && integ) rotBtn.addEventListener('click', () => { closeDrawer(); if (typeof root.openAddApiKeyModal === 'function') root.openAddApiKeyModal(r.provider_id); });
         const addBtn = drawer.querySelector('#v63DrawerAdd');
         if (addBtn) addBtn.addEventListener('click', () => { closeDrawer(); if (typeof root.openAddApiKeyModal === 'function') root.openAddApiKeyModal(r.provider_id); });
+        if (root.SNMKApiMcpV76) root.SNMKApiMcpV76.bindDrawerTabEvents(drawer, r.provider_id, renderDrawer);
     }
 
     function renderAll() {
@@ -981,6 +1010,9 @@
             }
         }
         renderAll();
+        if (root.SNMKApiMcpV76 && typeof root.SNMKApiMcpV76.loadOverview === 'function') {
+            root.SNMKApiMcpV76.loadOverview().then(() => { if (STATE.drawerPid) renderDrawer(); });
+        }
     }
 
     const api = {
