@@ -620,11 +620,12 @@ class IntegrationRegistry:
 
     def list_supported_providers(self) -> list[dict[str, Any]]:
         """Returns metadata for all available integrations with setup guides, capabilities and module map."""
+        from core.integrations.provider_metadata import enrich_provider_dict
         out = []
         for p_id, adapter in sorted(self._adapters.items(), key=lambda x: (x[1].category, x[1].display_name)):
             meta = get_provider_capability_metadata(adapter.provider_id, adapter.category)
             env_configured = bool(self._env_vars_configured(adapter.provider_id, adapter.category))
-            out.append({
+            out.append(enrich_provider_dict({
                 "provider_id": adapter.provider_id,
                 "display_name": adapter.display_name,
                 "category": adapter.category,
@@ -649,7 +650,7 @@ class IntegrationRegistry:
                 "safe_probe": meta.get("safe_probe"),
                 "read_only_probe": bool(meta.get("read_only_probe", True)),
                 "safe_readiness": adapter.provider_id in READINESS_PROVIDERS,
-            })
+            }))
         return out
 
     def list_configured_integrations(self, workspace_id: str | None = None) -> list[dict[str, Any]]:

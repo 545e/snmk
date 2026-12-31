@@ -8894,6 +8894,45 @@ async def get_integration_health_center():
     return await collect_integration_health()
 
 
+@app.get("/api/integrations/health-export")
+async def export_integrations_health():
+    """Export sanitized provider inventory and health summary with zero secret values."""
+    from datetime import datetime, timezone
+    summary = integration_registry.get_integrations_summary()
+    providers = integration_registry.list_supported_providers()
+    configured = integration_registry.list_configured_integrations()
+    by_pid = {str(i.get("provider_id") or "").lower(): i for i in configured}
+    exported = []
+    for p in providers:
+        pid = str(p.get("provider_id") or "").lower()
+        integ = by_pid.get(pid)
+        exported.append({
+            "provider_id": p.get("provider_id"),
+            "display_name": p.get("display_name"),
+            "category": p.get("category"),
+            "auth_type": p.get("auth_type"),
+            "free_tier": p.get("free_tier"),
+            "keyless": bool(p.get("keyless")),
+            "subscription_note": p.get("subscription_note"),
+            "documentation_url": p.get("documentation_url"),
+            "registration_url": p.get("registration_url"),
+            "credential_management_url": p.get("credential_management_url"),
+            "used_by": p.get("used_by") or [],
+            "configured": bool(integ),
+            "status": (integ.get("status") if integ else "NOT_CONFIGURED"),
+            "credential_source": (integ.get("credential_source") if integ else p.get("credential_source")),
+            "last_tested_at": (integ.get("last_tested_at") if integ else None),
+            "last_latency_ms": (integ.get("last_latency_ms") if integ else None),
+            "latency_samples": len((integ.get("latency_history") if integ else None) or []),
+        })
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "sanitized": True,
+        "summary": summary,
+        "providers": exported,
+    }
+
+
 @app.get("/api/integrations/{integration_id}")
 
 async def get_integration_detail(integration_id: str):
