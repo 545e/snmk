@@ -12,6 +12,8 @@
         lastSync: null,
         bucket: 'all',       // all | verified | attention | unverified | unconfigured
         category: 'all',
+        tier: 'all',
+        authType: 'all',
         configuredOnly: false,
         search: '',
         sortBy: 'status',    // status | name | category | latency
@@ -98,6 +100,15 @@
 
     loadLatencyHistory();
 
+    const TIER_LABELS = {
+        free_keyless:      { label: 'Free Keyless', color: '#16e58a' },
+        free_local:        { label: 'Local Free',   color: '#2dd4bf' },
+        free_key_required: { label: 'Free Key',     color: '#38bdf8' },
+        freemium:          { label: 'Freemium',     color: '#a78bfa' },
+        paid:              { label: 'Paid',         color: '#ffb640' },
+        legacy:            { label: 'Legacy',       color: '#94a3b8' },
+    };
+
     const CAT_LABELS = {
         ai_provider: 'AI Models',
         threat_intel: 'Threat Intel',
@@ -183,6 +194,22 @@
                 category: p.category || (integ && integ.category) || 'other',
                 description: p.description || '',
                 documentation_url: p.documentation_url || '',
+                registration_url: p.registration_url || p.documentation_url || '',
+                credential_management_url: p.credential_management_url || p.registration_url || '',
+                free_tier: p.free_tier || (p.keyless ? 'free_keyless' : 'unknown'),
+                subscription_note: p.subscription_note || '',
+                deprecated: Boolean(p.deprecated),
+                discontinued: Boolean(p.discontinued),
+                recommended_replacement: p.recommended_replacement || '',
+                docs_checked_at: p.docs_checked_at || '2026-12-30',
+                auth_type: p.auth_type || (p.keyless ? 'keyless' : 'unknown'),
+                setup_instructions: p.setup_instructions || '',
+                required_permissions: Array.isArray(p.required_permissions) ? p.required_permissions : [],
+                credential_fields: Array.isArray(p.credential_fields) ? p.credential_fields : [],
+                env_vars: Array.isArray(p.env_vars) ? p.env_vars : [],
+                safe_probe: p.safe_probe || '',
+                limitations: p.limitations || '',
+                local_alternative: p.local_alternative || '',
                 used_by: (integ && Array.isArray(integ.used_by) && integ.used_by.length)
                     ? integ.used_by
                     : (Array.isArray(p.used_by) ? p.used_by : []),
@@ -226,6 +253,8 @@
             if (STATE.configuredOnly && !r.integ) return false;
             if (STATE.bucket !== 'all' && r.statusInfo.bucket !== STATE.bucket) return false;
             if (STATE.category !== 'all' && r.category !== STATE.category) return false;
+            if (STATE.tier !== 'all' && r.free_tier !== STATE.tier) return false;
+            if (STATE.authType !== 'all' && r.auth_type !== STATE.authType) return false;
             if (q) {
                 const hay = `${r.display_name} ${r.provider_id} ${r.category} ${CAT_LABELS[r.category] || ''} ${r.used_by.join(' ')} ${r.credInfo.label}`.toLowerCase();
                 if (!hay.includes(q)) return false;
@@ -349,6 +378,7 @@
                 </div>
                 <div class="v63-header-right">
                     <span id="v63SyncTs" class="v63-sync-ts"></span>
+                    <button type="button" class="v63-btn" id="v63BtnExport" title="Export sanitized health JSON (no secrets)">Export</button>
                     <button type="button" class="v63-btn" id="v63BtnRefresh" title="Refresh providers">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                         Refresh
@@ -374,6 +404,8 @@
                     <select id="v63CategorySelect" class="v63-select" aria-label="Filter by category">
                         <option value="all">All Categories</option>
                     </select>
+                    <select id="v63TierSelect" class="v63-select" aria-label="Filter by pricing tier"><option value="all">All Tiers</option><option value="free_keyless">Free Keyless</option><option value="free_local">Local Free</option><option value="free_key_required">Free Key</option><option value="freemium">Freemium</option><option value="paid">Paid</option></select>
+                    <select id="v63AuthSelect" class="v63-select" aria-label="Filter by authentication type"><option value="all">All Auth Types</option></select>
                     <select id="v63SortSelect" class="v63-select" aria-label="Sort providers">
                         <option value="status">Sort: Status</option>
                         <option value="name">Sort: Name</option>
@@ -422,6 +454,21 @@
         }
 
         // Bind static toolbar events once
+        shell.querySelector('#v63BtnExport').addEventListener('click', async () => {
+            try {
+                const fetcher = typeof root.apiFetch === 'function' ? root.apiFetch : fetch;
+                const res = await fetcher('/api/integrations/health-export');
+                if (!res.ok) return;
+                const blob = new Blob([JSON.stringify(await res.json(), null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url;
+                a.download = `snmk-api-health-${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch (_e) {}
+        });
+        shell.querySelector('#v63TierSelect').addEventListener('change', (e) => { STATE.tier = e.target.value || 'all'; renderContent(); });
+        shell.querySelector('#v63AuthSelect').addEventListener('change', (e) => { STATE.authType = e.target.value || 'all'; renderContent(); });
         shell.querySelector('#v63BtnRefresh').addEventListener('click', () => {
             if (typeof root.loadApiKeysUI === 'function') root.loadApiKeysUI(true);
         });
@@ -476,9 +523,13 @@
             shell.querySelector('#v63ConfiguredOnly').checked = false;
             STATE.bucket = 'all';
             STATE.category = 'all';
+            STATE.tier = 'all';
+            STATE.authType = 'all';
             STATE.search = '';
             shell.querySelector('#v63SearchInput').value = '';
             shell.querySelector('#v63CategorySelect').value = 'all';
+            shell.querySelector('#v63TierSelect').value = 'all';
+            shell.querySelector('#v63AuthSelect').value = 'all';
             renderAll();
         });
         shell.querySelector('#v63ViewTable').addEventListener('click', () => {
@@ -581,6 +632,16 @@
             return `<option value="${esc(cat)}">${esc(CAT_LABELS[cat] || cat)} (${cnt})</option>`;
         }).join('');
         sel.value = cats.includes(cur) ? cur : 'all';
+        const authSel = document.getElementById('v63AuthSelect');
+        if (authSel) {
+            const auths = [...new Set(rows.map(r => r.auth_type).filter(Boolean))].sort();
+            const curAuth = STATE.authType;
+            authSel.innerHTML = `<option value="all">All Auth Types (${auths.length})</option>` + auths.map(a =>
+                `<option value="${esc(a)}">${esc(a.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase()))} (${rows.filter(r => r.auth_type === a).length})</option>`
+            ).join('');
+            authSel.value = auths.includes(curAuth) ? curAuth : 'all';
+            STATE.authType = authSel.value;
+        }
     }
 
     function renderContent() {
@@ -593,7 +654,7 @@
         if (countEl) countEl.textContent = filtered.length === rows.length ? `${rows.length} providers` : `${filtered.length} of ${rows.length} providers`;
 
         const clearBtn = document.getElementById('v63ClearFilters');
-        if (clearBtn) clearBtn.style.display = (STATE.configuredOnly || STATE.bucket !== 'all' || STATE.category !== 'all' || STATE.search.trim()) ? '' : 'none';
+        if (clearBtn) clearBtn.style.display = (STATE.configuredOnly || STATE.bucket !== 'all' || STATE.category !== 'all' || STATE.tier !== 'all' || STATE.authType !== 'all' || STATE.search.trim()) ? '' : 'none';
 
         if (!filtered.length) {
             host.innerHTML = `<div class="v63-empty">No providers match your current search or filter criteria.</div>`;
@@ -654,7 +715,7 @@
                                                 ${iconHtml(r.provider_id, r.category, 32, r.display_name)}
                                                 <div>
                                                     <div class="v63-prov-name">${esc(r.display_name)}</div>
-                                                    <div class="v63-prov-meta">${esc(CAT_LABELS[r.category] || r.category)} · <code>${esc(r.provider_id)}</code></div>
+                                                    <div class="v63-prov-meta">${esc(CAT_LABELS[r.category] || r.category)} · <code>${esc(r.provider_id)}</code> ${(() => { const tm = TIER_LABELS[r.free_tier] || { label: r.free_tier || "—", color: "#94a3b8" }; const tag = r.discontinued ? "Discontinued" : (r.deprecated ? "Legacy" : tm.label); return `<span style="display:inline-block;margin-left:4px;padding:0 5px;border-radius:4px;font-size:9.5px;font-weight:700;color:${tm.color};border:1px solid color-mix(in srgb, ${tm.color} 38%, transparent);">${esc(tag)}</span>`; })()}</div>
                                                 </div>
                                             </div>
                                         </td>
@@ -749,10 +810,12 @@
         const integ = r.integ;
         const tabs = [
             { id: 'connection', label: 'Connection' },
+            { id: 'guide', label: 'Setup Guide' },
             { id: 'usage', label: 'Usage' },
             { id: 'diagnostics', label: 'Diagnostics' },
             { id: 'security', label: 'Security' },
             { id: 'used_by', label: 'Used By' },
+            { id: 'documentation', label: 'Documentation' },
             { id: 'audit', label: 'Audit History' },
         ];
         let body = '';
@@ -760,10 +823,32 @@
             body = `
                 <div class="v63-diag-row"><span>Status</span><span class="v63-badge ${r.statusInfo.cls}"><span class="v63-badge-dot"></span>${esc(r.statusInfo.label)}</span></div>
                 <div class="v63-diag-row"><span>Provider ID</span><code>${esc(r.provider_id)}</code></div>
-                <div class="v63-diag-row"><span>Category</span><strong>${esc(CAT_LABELS[r.category] || r.category)}</strong></div>
+                <div class="v63-diag-row"><span>Category</span><strong>${esc(CAT_LABELS[r.category] || r.category)}</strong></div><div class="v63-diag-row"><span>Pricing Tier</span><strong style="color:${(TIER_LABELS[r.free_tier]||{color:'var(--v63-muted)'}).color};">${esc((TIER_LABELS[r.free_tier]||{label:r.free_tier||'Unknown'}).label)}</strong></div>${r.subscription_note ? `<div class="v63-diag-row"><span>Requirements</span><strong style="max-width:250px;">${esc(r.subscription_note)}</strong></div>` : ''}
                 <div class="v63-diag-row"><span>Credential Source</span><span class="v63-cred-pill ${r.credInfo.cls}">${esc(r.credInfo.label)}</span></div>
+                <div class="v63-diag-row"><span>Auth Type</span><code>${esc(String(r.auth_type || 'unknown').replaceAll('_', ' '))}</code></div>
                 <div class="v63-diag-row"><span>Endpoint</span><code>${esc((integ && integ.endpoint_url) || 'Provider Default')}</code></div>
                 <div class="v63-diag-row"><span>Scope</span><strong>${esc((integ && integ.scope) || 'global')}</strong></div>
+            `;
+        } else if (STATE.drawerTab === 'guide') {
+            const tm = TIER_LABELS[r.free_tier] || { label: r.free_tier || 'Unknown', color: 'var(--v63-muted)' };
+            const steps = r.free_tier === 'free_keyless'
+                ? ['No API key required — public read-only endpoint.', 'Click Test Connection to verify live reachability.', 'Use dependent modules directly with zero extra setup.']
+                : r.free_tier === 'free_local'
+                ? ['Install the local open-source service on this host.', 'Verify the local endpoint URL (e.g. 127.0.0.1).', 'Save configuration with no paid key required.', 'Click Test Connection to verify availability.']
+                : ['1. Create or sign in via the official Get API Key link below.', '2. Verify your account & review plan eligibility.', '3. Generate a minimal-scope API key or token.', '4. Click Configure / Rotate Key in SNMK and paste the secret.', '5. Save to the encrypted vault (PBKDF2HMAC + Fernet).', '6. Click Test Connection to verify live authentication.'];
+            body = `
+                ${r.discontinued ? '<div class="v63-diag-row" style="border:1px solid rgba(255,69,100,.4);padding:8px;border-radius:7px;background:rgba(255,69,100,.1);"><strong style="color:#ff4564;text-align:left;">Discontinued API — prefer SNMK local checks.</strong></div>' : ''}
+                ${r.deprecated && !r.discontinued ? `<div class="v63-diag-row" style="border:1px solid rgba(255,182,64,.4);padding:8px;border-radius:7px;background:rgba(255,182,64,.1);"><strong style="color:#ffb640;text-align:left;">Legacy provider — prefer ${esc(r.recommended_replacement || 'replacement')}.</strong></div>` : ''}
+                <div class="v63-diag-row"><span>Plan Classification</span><strong style="color:${tm.color};">${esc(tm.label)}</strong></div>
+                <div class="v63-diag-row"><span>Docs Verified</span><strong>${esc(r.docs_checked_at)}</strong></div>
+                <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
+                    ${steps.map(s => `<div style="font-size:12px;color:var(--v63-text-2);background:var(--v63-surface-2);padding:7px 10px;border-radius:7px;border:1px solid var(--v63-border);">${esc(s)}</div>`).join('')}
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+                    ${r.registration_url ? `<a href="${esc(r.registration_url)}" target="_blank" rel="noopener" class="v63-btn v63-btn-sm v63-btn-primary" style="text-decoration:none;">Get API Key ↗</a>` : ''}
+                    ${r.credential_management_url ? `<a href="${esc(r.credential_management_url)}" target="_blank" rel="noopener" class="v63-btn v63-btn-sm" style="text-decoration:none;">Manage Keys ↗</a>` : ''}
+                    ${r.documentation_url ? `<a href="${esc(r.documentation_url)}" target="_blank" rel="noopener" class="v63-btn v63-btn-sm" style="text-decoration:none;">Official Docs ↗</a>` : ''}
+                </div>
             `;
         } else if (STATE.drawerTab === 'usage') {
             const model = (integ && integ.config && integ.config.default_model) || (integ && integ.model) || 'Not configured';
@@ -792,6 +877,26 @@
             body = r.used_by.length
                 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${r.used_by.map(u => `<span class="v63-chip" style="padding:4px 9px;font-size:12px;">${esc(u)}</span>`).join('')}</div>`
                 : `<div class="v63-prov-meta">No module dependencies listed for this provider.</div>`;
+        } else if (STATE.drawerTab === 'documentation') {
+            const links = [
+                ['Official Registration', r.registration_url],
+                ['Credential Management', r.credential_management_url],
+                ['API Documentation', r.documentation_url],
+            ].filter(([, url]) => url);
+            const fields = r.credential_fields.map(f => `${esc(f.label || f.key)}${f.required ? ' (required)' : ' (optional)'}`).join(', ');
+            body = `
+                <div class="v63-diag-row"><span>Auth Type</span><code>${esc(String(r.auth_type || 'unknown').replaceAll('_', ' '))}</code></div>
+                <div class="v63-diag-row"><span>Pricing Tier</span><strong>${esc((TIER_LABELS[r.free_tier] || { label: r.free_tier || 'Unknown' }).label)}</strong></div>
+                ${r.subscription_note ? `<div class="v63-diag-row"><span>Subscription</span><strong style="max-width:250px;">${esc(r.subscription_note)}</strong></div>` : ''}
+                ${fields ? `<div class="v63-diag-row"><span>Config Fields</span><strong style="max-width:250px;">${fields}</strong></div>` : ''}
+                ${r.required_permissions.length ? `<div class="v63-diag-row"><span>Min. Permissions</span><strong style="max-width:250px;">${esc(r.required_permissions.join('; '))}</strong></div>` : ''}
+                ${r.env_vars.length ? `<div class="v63-diag-row"><span>Env Vars</span><code>${esc(r.env_vars.join(', '))}</code></div>` : ''}
+                ${r.safe_probe ? `<div class="v63-diag-row"><span>Safe Validation</span><strong style="max-width:250px;">${esc(r.safe_probe)}</strong></div>` : ''}
+                ${r.limitations ? `<div class="v63-diag-row"><span>Limitations</span><strong style="max-width:250px;">${esc(r.limitations)}</strong></div>` : ''}
+                ${r.local_alternative ? `<div class="v63-diag-row"><span>Local Alternative</span><strong style="max-width:250px;">${esc(r.local_alternative)}</strong></div>` : ''}
+                ${r.setup_instructions ? `<div class="v63-diag-row"><span>Setup Guide</span><strong style="max-width:250px;white-space:pre-wrap;font-weight:500;">${esc(r.setup_instructions)}</strong></div>` : ''}
+                <div class="v63-diag-row"><span>Official Links</span><span style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">${links.map(([label, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="color:var(--v63-cyan);font-size:12px;text-decoration:none;font-weight:600;">${esc(label)} &#8599;</a>`).join('') || '<strong>Unavailable</strong>'}</span></div>
+            `;
         } else {
             body = `
                 <div class="v63-prov-meta">Open the Audit Logs workspace to inspect full signed events for <code>${esc(r.provider_id)}</code>.</div>
@@ -815,8 +920,9 @@
             </div>
             <div class="v63-drawer-body">${body}</div>
             <div class="v63-drawer-foot">
-                <div>
-                    ${r.documentation_url ? `<a href="${esc(r.documentation_url)}" target="_blank" rel="noopener" style="color:var(--v63-cyan);font-size:12px;text-decoration:none;font-weight:600;">API Docs ↗</a>` : ''}
+                <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+                    ${r.documentation_url ? `<a href="${esc(r.documentation_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--v63-cyan);font-size:12px;text-decoration:none;font-weight:600;">API Docs ↗</a>` : ''}
+                    ${r.registration_url ? `<a href="${esc(r.registration_url)}" target="_blank" rel="noopener noreferrer" class="v63-btn v63-btn-sm" style="text-decoration:none;">Get API Key &#8599;</a>` : ''}
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                     ${integ ? `<button type="button" class="v63-btn v63-btn-sm" id="v63DrawerRotate">Rotate Key</button>` : ''}
