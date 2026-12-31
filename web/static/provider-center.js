@@ -55,7 +55,7 @@
             <div class="row"><button class="action" data-action="refresh">&#x21bb; &nbsp; Refresh All</button><button class="action primary" data-action="all">${icon('M6 3L20 12 6 21Z')} Test All Connections</button></div></div>
             <div class="health" role="status"></div>
             <div class="layout"><section class="list"><div class="tools"><input type="search" placeholder="⌕  Search providers" aria-label="Search providers"><select aria-label="Category" id="category"></select>
-            <select aria-label="Status" id="status"><option value="">Status</option><option>Connected</option><option>Failed</option><option>Untested</option><option>Skipped</option><option>Disabled</option><option>Stale</option><option>Missing credentials</option><option>Local</option><option>Cloud</option></select>
+            <select aria-label="Status" id="status"><option value="">Status / Capability</option><option>Connected</option><option>Failed</option><option>Untested</option><option>Skipped</option><option>Disabled</option><option>Stale</option><option>Missing credentials</option><option>Local</option><option>Cloud</option><option>OAuth Supported</option><option>MCP Supported</option><option>Free Keyless</option><option>Free API Key</option><option>Freemium</option><option>Paid</option><option>Expiring Credentials</option><option>Subscription Required</option></select>
             <label><input type="checkbox"> Configured only</label></div><div class="grid"></div></section>
             <section class="panel" aria-label="Provider details"></section></div></main></div></div><dialog></dialog>`;
             this.q=s=>root.querySelector(s);
@@ -95,7 +95,7 @@
             const filter=this.q('#status').value,cat=this.q('#category').value,search=this.q('[type=search]').value.trim().toLowerCase();
             const visible=this.items.filter(x=>(!this.q('[type=checkbox]').checked||x.id)&&(!cat||cat===x.category)
                 && [x.name,x.provider_id,x.category].join(' ').toLowerCase().includes(search)
-                && (!filter||(filter==='Missing credentials'?!x.id:filter==='Local'?x.local:filter==='Cloud'?!x.local:status(x)[1].toLowerCase().includes(filter.toLowerCase()))));
+                && (!filter||(filter==='Missing credentials'?!x.id:filter==='Local'?x.local:filter==='Cloud'?!x.local:filter==='OAuth Supported'?Boolean(window.SNMKApiMcpV76?.getProvider(x.provider_id)?.oauth):filter==='MCP Supported'?Boolean(window.SNMKApiMcpV76?.getProvider(x.provider_id)?.mcp):filter==='Free Keyless'?(x.free_tier==='free_keyless'):filter==='Free API Key'?(x.free_tier==='free_key_required'):filter==='Freemium'?(x.free_tier==='freemium'):filter==='Paid'?(x.free_tier==='paid'):filter==='Expiring Credentials'?['expiring_soon','expired','revoked'].includes(window.SNMKApiMcpV76?.getProvider(x.provider_id)?.expiry?.status):filter==='Subscription Required'?Boolean(window.SNMKApiMcpV76?.getProvider(x.provider_id)?.quota_cost?.billing_required):status(x)[1].toLowerCase().includes(filter.toLowerCase()))));
             if(!visible.includes(this.active))this.active=visible.find(x=>x.provider_id===this.selected)||visible[0];
             this.selected=this.active?.provider_id;
             const count=key=>this.items.filter(x=>status(x)[0]===key).length;
