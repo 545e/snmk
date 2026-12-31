@@ -690,15 +690,6 @@
     function renderError(msg) {
         const host = document.getElementById('viewApplicationHealth');
         if (!host) return;
-        const tSum = STATE.toolsSummary || (root.toolHealthState && root.toolHealthState.summary) || null;
-        const toolsPillText = (tSum && Number.isInteger(tSum.healthy) && Number.isInteger(tSum.total_monitored))
-            ? (tSum.nav_text || `${tSum.healthy}/${tSum.total_monitored} Tools Healthy`)
-            : '';
-        const toolsPillColor = (tSum && tSum.overall_status === 'HEALTHY') ? '#24E1B1' : ((tSum && tSum.overall_status === 'DEGRADED') ? '#FFB84D' : '#8FB7E8');
-        const toolsPillHtml = toolsPillText
-            ? `<button type="button" class="hc-sec-pill" id="hcToolsHealthPill" style="margin-left:auto;border-color:color-mix(in srgb, ${toolsPillColor} 42%, transparent);color:${toolsPillColor};" title="Open Security Tools Health &amp; Diagnostics">🔧 ${esc(toolsPillText)}</button>`
-            : '';
-
         host.innerHTML = `<div class="snmk-health-center"><div class="hc-panel" style="padding:24px;">
             <h2 style="margin:0 0 8px;color:#FF526D;">Application Health Center Unavailable</h2>
             <p style="color:#9FB4CC;margin:0 0 12px;">${esc(msg)}</p>
@@ -1015,7 +1006,6 @@
         const isPaused = STATE.runStatus === 'paused';
         const isCompleted = Boolean(run && !isRunning && !isPaused);
         const progPct = rc.total ? Math.round((rc.completed / rc.total) * 100) : 0;
-        const condPillCls = isRunning ? 'running' : (isPaused ? 'paused' : (rc.failed > 0 ? 'failed' : (rc.warnings > 0 ? 'warning' : (run ? 'passed' : 'idle'))));
         const progFillCls = isRunning ? ' is-running' : (rc.failed > 0 ? ' has-fail' : (rc.warnings > 0 ? ' has-warn' : ''));
         const lastRunTs = run ? fmtLocalTime(run.finished_at || run.started_at) : 'Awaiting first diagnostic';
         const shieldStatus = isRunning ? 'running' : (isPaused ? 'paused' : (rc.failed > 0 ? 'failed' : (rc.warnings > 0 ? 'warning' : (run ? 'passed' : 'idle'))));

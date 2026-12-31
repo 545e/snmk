@@ -82,11 +82,12 @@
     }
 
     /* Realistic 3D Floating Shield on Layered Metallic Pedestal (matches SNMK V7.5 Combined reference) */
+    let shieldSequence = 0;
     function renderFloatingShield(status, size) {
         const px = Number(size) || 148;
         const st = String(status || 'idle').toLowerCase();
         const accent = STATUS_COLORS[st] || STATUS_COLORS.all;
-        const uid = 'hcfs' + Math.random().toString(36).slice(2, 7);
+        const uid = 'hcfs' + (++shieldSequence).toString(36);
         return `<div class="hc-float-shield-wrap hc-st-${escapeAttr(st)}" role="button" tabindex="0" aria-label="Inspect 3D security shield status" title="Click to inspect 3D security shield">
             <div class="hc-float-shield hc-has-flash" style="width:${px}px;height:${Math.round(px * 0.94)}px;--hc-accent:${accent};">
                 <svg width="${px}" height="${Math.round(px * 0.94)}" viewBox="0 0 180 168" fill="none">

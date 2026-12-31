@@ -10,7 +10,6 @@ no external security scans, and duplicate check IDs are strictly rejected.
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import importlib
 import importlib.util
@@ -26,7 +25,6 @@ from typing import Any
 
 from core.health_center_v74.models import (
     PROJECT_ROOT,
-    REGISTRY_VERSION,
     CheckCallable,
     CheckStatus,
     CostClass,
@@ -1348,7 +1346,7 @@ def _chk_sec_password_hashing(ctx: dict[str, Any]) -> CheckOutcome:
 
 
 def _chk_sec_redaction_and_traversal(ctx: dict[str, Any]) -> CheckOutcome:
-    from core.app_security import redact_sensitive_evidence, safe_resolve_path, sanitize_untrusted_input_for_llm
+    from core.app_security import safe_resolve_path, sanitize_untrusted_input_for_llm
     from core.health_center_v74.models import redact_text
     synth_key = "sk-" + "A" * 28
     red = redact_text(f"Authorization: Bearer abcdef1234567890 api_key={synth_key}")

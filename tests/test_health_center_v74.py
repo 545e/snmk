@@ -23,7 +23,6 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
-import tempfile
 import time
 from pathlib import Path
 
@@ -34,7 +33,6 @@ from core.health_center_v74.engine import HealthCenterEngine, RunConflictError
 from core.health_center_v74.models import (
     CheckStatus,
     DiagnosticCheckDefinition,
-    DiagnosticComponentMeta,
     Severity,
     redact_dict,
     redact_text,
