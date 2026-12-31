@@ -1097,6 +1097,25 @@
             </section>
 
             <div class="hc-overview-split">
+                <section class="hc-banner" aria-label="System health overview">
+                    <div class="hc-banner-top">
+                        <div class="hc-banner-info">
+                            <div class="hc-banner-kicker"><span class="dot"></span> SYSTEM HEALTH &nbsp;/&nbsp; ${esc((run && run.mode ? run.mode.toUpperCase() : 'LIVE') + ' SNAPSHOT')}</div>
+                            <h2 class="hc-banner-headline">${esc(bannerHeadline)}</h2>
+                            <div class="hc-banner-counts">${rc.passed} passed · ${rc.warnings} warnings · ${rc.failed} failed · ${rc.pending} pending · ${rc.skipped} skipped${rc.blocked ? ` · ${rc.blocked} blocked` : ''}</div>
+                            <div class="hc-banner-actions">${toolbarButtons}</div>
+                        </div>
+                        ${floatingShield(shieldStatus)}
+                    </div>
+                    <div class="hc-banner-bottom">
+                        <div class="hc-progress-track"><div class="hc-progress-fill${progFillCls}" style="width:${progPct}%;"></div></div>
+                        <div class="hc-banner-foot">
+                            <span>${rc.completed} of ${rc.total} checks complete · Elapsed <strong id="hcElapsedVal">${isRunning || isPaused ? fmtElapsed(Date.now() - STATE.runStartMs) : fmtElapsed(run ? run.duration_ms : 0)}</strong></span>
+                            <span>Last verified: ${esc(fmtShortTime(sum.last_successful_check_at))}${sum.startup_run ? ` · Startup: ${esc(sum.startup_run.startup_condition || sum.startup_run.status)}` : ''}</span>
+                        </div>
+                    </div>
+                </section>
+
                 <section class="hc-chart-card" aria-label="Response time latency column chart">
                     <div class="hc-chart-head">
                         <span class="hc-chart-title">Response time</span>
@@ -1126,25 +1145,6 @@
                             <span>Median: <strong>${Math.round(chartStats.median)} ms</strong></span>
                             <span>P95: <strong>${Math.round(chartStats.p95)} ms</strong></span>
                             <span>Peak: <strong style="color:#FFB84D;">${Math.round(chartStats.peak)} ms</strong></span>
-                        </div>
-                    </div>
-                </section>
-
-                <section class="hc-banner" aria-label="System health overview">
-                    <div class="hc-banner-top">
-                        <div class="hc-banner-info">
-                            <div class="hc-banner-kicker"><span class="dot"></span> SYSTEM HEALTH &nbsp;/&nbsp; ${esc((run && run.mode ? run.mode.toUpperCase() : 'LIVE') + ' SNAPSHOT')}</div>
-                            <h2 class="hc-banner-headline">${esc(bannerHeadline)}</h2>
-                            <div class="hc-banner-counts">${rc.passed} passed · ${rc.warnings} warnings · ${rc.failed} failed · ${rc.pending} pending · ${rc.skipped} skipped${rc.blocked ? ` · ${rc.blocked} blocked` : ''}</div>
-                            <div class="hc-banner-actions">${toolbarButtons}</div>
-                        </div>
-                        ${floatingShield(shieldStatus)}
-                    </div>
-                    <div class="hc-banner-bottom">
-                        <div class="hc-progress-track"><div class="hc-progress-fill${progFillCls}" style="width:${progPct}%;"></div></div>
-                        <div class="hc-banner-foot">
-                            <span>${rc.completed} of ${rc.total} checks complete · Elapsed <strong id="hcElapsedVal">${isRunning || isPaused ? fmtElapsed(Date.now() - STATE.runStartMs) : fmtElapsed(run ? run.duration_ms : 0)}</strong></span>
-                            <span>Last verified: ${esc(fmtShortTime(sum.last_successful_check_at))}${sum.startup_run ? ` · Startup: ${esc(sum.startup_run.startup_condition || sum.startup_run.status)}` : ''}</span>
                         </div>
                     </div>
                 </section>

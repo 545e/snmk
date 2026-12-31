@@ -336,10 +336,10 @@ body.hc-page-hidden .hc-shield-body {
 .hc-kpi-val { font-size: 28px; font-weight: 800; line-height: 1.12; margin-top: 4px; font-variant-numeric: tabular-nums; color: var(--kpi-color); }
 .hc-kpi-sub { font-size: 11px; color: var(--hc-text-2); margin-top: 3px; }
 
-/* ---- Side-by-Side Overview Split: Response Time Chart + System Health Banner ---- */
+/* ---- Side-by-Side Overview Split: System Health Banner (Left) + Response Time Chart (Right) ---- */
 .hc-overview-split {
     display: grid;
-    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
     gap: 12px;
     align-items: stretch;
 }
