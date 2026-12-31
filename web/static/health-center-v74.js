@@ -1052,7 +1052,7 @@
         else if (!isRunning && !isPaused && run) bannerHeadline = 'All systems healthy';
 
         host.innerHTML = `<div class="snmk-health-center">
-            <header class="hc-hero">
+            <div class="hc-hero">
                 <div class="hc-hero-left">
                     ${heroShield()}
                     <div style="min-width:0;">
@@ -1075,7 +1075,7 @@
                         </div>
                     </div>
                 </div>
-            </header>
+            </div>
 
             <section class="hc-kpi-grid" aria-label="Diagnostic summary cards">
                 <div class="hc-kpi-card${STATE.cardFilter === 'all' ? ' active' : ''}" style="--kpi-color:#28DFFF;" role="button" tabindex="0" data-card="all" aria-pressed="${STATE.cardFilter === 'all'}">
