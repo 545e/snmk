@@ -10327,7 +10327,9 @@ class Database:
 
                 # Normalize lifecycle status for 13 standardized codes
 
-                norm_status = l_status
+                norm_status = l_status.upper()
+                v_status = v_status.upper()
+                r_status = r_status.upper()
 
                 if norm_status == "DISCOVERED":
 
@@ -10363,7 +10365,7 @@ class Database:
 
                     suspected_fps += 1
 
-                if v_status == "FALSE_POSITIVE" or norm_status == "FALSE_POSITIVE" or verified == 0:
+                if v_status == "FALSE_POSITIVE" or norm_status == "FALSE_POSITIVE":
 
                     confirmed_fps += 1
 
@@ -10371,7 +10373,8 @@ class Database:
 
                     critical_count += 1
 
-                if r_status == "OPEN":
+                if (r_status == "OPEN" and v_status != "FALSE_POSITIVE"
+                        and norm_status not in ("FALSE_POSITIVE", "DUPLICATE", "RESOLVED_VERIFIED", "ACCEPTED_RISK")):
 
                     open_remediation += 1
 
@@ -10574,6 +10577,12 @@ class Database:
                 conditions.append(f"upper(coalesce(remediation_status, 'OPEN')) IN ({placeholders})")
 
                 params.extend(r_statuses)
+                if r_statuses == ["OPEN"]:
+                    conditions.append("upper(coalesce(verification_status, '')) != 'FALSE_POSITIVE'")
+                    conditions.append(
+                        "upper(coalesce(lifecycle_status, 'NEW')) NOT IN "
+                        "('FALSE_POSITIVE', 'DUPLICATE', 'RESOLVED_VERIFIED', 'ACCEPTED_RISK')"
+                    )
 
 
 

@@ -42,10 +42,8 @@ def _run(coro):
 
 
 def _drop_integration(integration_id: str) -> None:
-    try:
-        integration_registry.delete_integration(integration_id)
-    except Exception:
-        pass
+    # Deleting a missing row is safe. Database errors must fail the test.
+    integration_registry.delete_integration(integration_id)
 
 
 # ---------------------------------------------------------------------------
