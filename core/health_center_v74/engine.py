@@ -25,7 +25,6 @@ from collections import Counter
 from typing import Any, AsyncIterator
 
 from core.health_center_v74.models import (
-    REGISTRY_VERSION,
     CheckStatus,
     DiagnosticCheckDefinition,
     DiagnosticResult,
@@ -139,7 +138,7 @@ class HealthCenterEngine:
         try:
             lst.remove(q)
         except ValueError:
-            pass
+            return  # Already unsubscribed.
         if not lst:
             self._subscribers.pop(run_id, None)
 
@@ -152,8 +151,8 @@ class HealthCenterEngine:
                 try:
                     q.get_nowait()
                     q.put_nowait(msg)
-                except Exception:
-                    pass
+                except (asyncio.QueueEmpty, asyncio.QueueFull):
+                    logger.debug("Health event queue changed during replacement")
 
     # ---- Startup recovery & lightweight startup diagnostics ----
 
@@ -432,7 +431,6 @@ class HealthCenterEngine:
                         )
                         results[rem.id] = c_res
                         self.store.save_result(c_res, run.workspace_id)
-                    remaining = []
                     break
 
                 # Pick ready wave: checks whose selected dependencies are completed
@@ -494,7 +492,6 @@ class HealthCenterEngine:
                         )
                         results[rem.id] = s_res
                         self.store.save_result(s_res, run.workspace_id)
-                    remaining = []
                     break
 
                 if wave:

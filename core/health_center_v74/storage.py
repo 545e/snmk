@@ -50,7 +50,8 @@ class HealthCenterStore:
             conn.execute("PRAGMA busy_timeout = 10000")
             conn.execute("PRAGMA foreign_keys = ON")
         except sqlite3.Error:
-            pass
+            conn.close()
+            raise
         return conn
 
     def ensure_tables(self) -> dict[str, Any]:
