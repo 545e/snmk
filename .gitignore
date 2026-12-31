@@ -113,6 +113,11 @@ sonar-project-local.properties
 # Downloaded & Sandboxed Security Tool Binaries
 tools/bin/*
 !tools/bin/.gitkeep
+tools/clamav/
+tools/nikto/
+tools/perl/
+tools/wazuh/
+tools/wireshark/
 native/bin/
 *.exe
 *.o
