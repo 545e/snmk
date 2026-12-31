@@ -1923,6 +1923,7 @@ const VIEW_CONTAINER_MAP = {
     'integrations': 'viewIntegrations',
     'plugins': 'viewPlugins',
     'api_keys': 'viewApiKeys',
+    'application_health': 'viewApplicationHealth',
     'settings': 'viewSettings',
     'docs': 'viewDocs',
     'about': 'viewAbout',
@@ -2002,6 +2003,7 @@ const BREADCRUMB_MAP = {
     'all_tools': 'Security Tools / All Tools & Multi-Tool Integration',
     'siem': 'Platform / Audit Logs & SIEM Telemetry',
     'api_keys': 'Platform / API Keys & Secrets',
+    'application_health': 'Platform / Application Health Center',
     'ai_models': 'Platform / AI Models',
     'copilot': 'Intelligence / AI Security Copilot',
     'map_v5': 'MAP / MAP Intelligence V5',
@@ -2062,6 +2064,7 @@ function navToView(view, updateHash = true) {
     // Highlight matching sidebar nav button
     let btnId = 'navItem' + cleanView.charAt(0).toUpperCase() + cleanView.slice(1);
     if (cleanView === 'all_tools') btnId = 'navItemAllTools';
+    if (cleanView === 'application_health') btnId = 'navItemApplicationHealth';
     const directBtn = document.getElementById(btnId);
     if (directBtn) {
         directBtn.classList.add('active');
@@ -2215,6 +2218,8 @@ function navToView(view, updateHash = true) {
         switchSettingsTab('ai_models');
     } else if (cleanView === 'api_keys' || cleanView === 'integrations' || cleanView === 'integrations_mgmt') {
         loadApiKeysUI();
+    } else if (cleanView === 'application_health') {
+        if (typeof window.initHealthCenterV74 === 'function') window.initHealthCenterV74();
     } else if (cleanView === 'system_settings' && typeof switchSettingsTab === 'function') {
         switchSettingsTab('scope');
     }
@@ -18656,7 +18661,8 @@ async function openAddApiKeyModal(defaultProvider = null) {
             groups[cat].push(p);
         }
 
-        const catOrder = ['ai_provider', 'threat_intel', 'siem_edr', 'vulnerability_management', 'cloud'];
+        const preferredOrder = ['ai_provider', 'threat_intel', 'siem_edr', 'vulnerability_management', 'cloud'];
+        const catOrder = [...preferredOrder.filter(c => groups[c]), ...Object.keys(groups).filter(c => !preferredOrder.includes(c)).sort()];
         for (const cat of catOrder) {
             if (!groups[cat]) continue;
             const optgroup = document.createElement('optgroup');
@@ -19464,7 +19470,7 @@ function updateToolHealthIndicators(data) {
     const breakdown = ['healthy', 'degraded', 'unavailable', 'misconfigured', 'disabled', 'checking', 'unknown']
         .filter(key => Number.isInteger(data[key]) && data[key] > 0)
         .map(key => `${data[key]} ${key}`).join(' · ') || 'No current tool health data';
-    if (btn) btn.title = breakdown + ' — Open diagnostics';
+    if (btn) btn.title = breakdown + ' — Open diagnostics & Application Health Center';
     const label = typeof data.nav_text === 'string' && data.nav_text.trim()
         ? data.nav_text.trim() : `${data.healthy}/${data.total_monitored} Tools Healthy`;
     if (textEl) textEl.textContent = label;
@@ -19489,6 +19495,9 @@ function updateToolHealthIndicators(data) {
     if (popoverBadge) {
         popoverBadge.className = 'tool-status-badge ' + (isHealthy ? 'status-badge-healthy' : (isDegraded ? 'status-badge-degraded' : 'status-badge-unavailable'));
         popoverBadge.textContent = data.overall_status || 'UNKNOWN';
+    }
+    if (window.SNMKHealthCenter && typeof window.SNMKHealthCenter.syncToolsSummary === 'function') {
+        window.SNMKHealthCenter.syncToolsSummary(data);
     }
 }
 
@@ -19530,13 +19539,29 @@ async function loadToolHealthPopoverData() {
         container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 30px;">Loading tool diagnostics...</div>';
     }
     try {
-        const res = await apiFetch('/api/tools/health');
+        const [res, hcRes] = await Promise.all([
+            apiFetch('/api/tools/health'),
+            apiFetch('/api/health-center/summary').catch(() => null),
+        ]);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         window.toolHealthState.tools = data.tools || [];
         window.toolHealthState.summary = data.summary || {};
         updateToolHealthIndicators(data.summary);
-        
+
+        const appStrip = document.getElementById('popoverAppHealthStrip');
+        if (appStrip) {
+            if (hcRes && hcRes.ok) {
+                const hc = await hcRes.json();
+                const rc = hc.run_counts || {};
+                const cond = escapeHtml(hc.condition || 'Ready');
+                const pillColor = (rc.failed || 0) > 0 ? '#FF526D' : ((rc.warnings || 0) > 0 ? '#FFB84D' : '#24E1B1');
+                appStrip.innerHTML = `<span><strong style="color:${pillColor};">App Health: ${cond}</strong> · ${rc.passed || 0} passed · ${rc.warnings || 0} warnings · ${rc.failed || 0} failed (${hc.registered_checks || 0} checks)</span><button type="button" class="link-btn" onclick="closeToolHealthPopover(); navToView('application_health');" style="font-size:11.5px;color:#28DFFF;font-weight:700;white-space:nowrap;">Open Health Center &rarr;</button>`;
+            } else {
+                appStrip.innerHTML = `<span>Application Health Center connected</span><button type="button" class="link-btn" onclick="closeToolHealthPopover(); navToView('application_health');" style="font-size:11.5px;color:#28DFFF;font-weight:700;">Open Health Center &rarr;</button>`;
+            }
+        }
+
         const lastRefEl = document.getElementById('popoverLastRefresh');
         if (lastRefEl && data.timestamp) {
             const dateStr = new Date(data.timestamp).toLocaleTimeString();
