@@ -176,14 +176,19 @@ body.hc-page-hidden .hc-shield-body {
     animation-play-state: paused !important;
 }
 
-/* ---- Clean Top Header (Matches Image 1) ---- */
-.hc-hero {
+/* ---- Clean Top Header (Matches Image 1 — never sticky!) ---- */
+.snmk-health-center .hc-hero {
+    position: static;
+    top: auto;
+    z-index: auto;
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
     gap: 12px;
     padding: 4px 2px 2px;
+    background: transparent;
+    border: 0;
 }
 
 .hc-hero-left {
