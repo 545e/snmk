@@ -1048,7 +1048,7 @@
 
         let bannerHeadline = sum.condition || 'Awaiting first diagnostic';
         if (!isRunning && !isPaused && rc.failed > 0) bannerHeadline = `${rc.failed} check${rc.failed === 1 ? '' : 's'} failed`;
-        else if (!isRunning && !isPaused && rc.warnings > 0) bannerHeadline = `${rc.warnings} check${rc.warnings === 1 ? '' : 's'} need attention`;
+        else if (!isRunning && !isPaused && rc.warnings > 0) bannerHeadline = `${rc.warnings} check${rc.warnings === 1 ? '' : 's'} need${rc.warnings === 1 ? 's' : ''} attention`;
         else if (!isRunning && !isPaused && run) bannerHeadline = 'All systems healthy';
 
         host.innerHTML = `<div class="snmk-health-center">
@@ -1096,55 +1096,59 @@
                 </div>
             </section>
 
-            <section class="hc-banner" aria-label="System health overview">
-                <div class="hc-banner-top">
-                    <div class="hc-banner-info">
-                        <div class="hc-banner-kicker"><span class="dot"></span> SYSTEM HEALTH &nbsp;/&nbsp; ${esc((run && run.mode ? run.mode.toUpperCase() : 'LIVE') + ' SNAPSHOT')}</div>
-                        <h2 class="hc-banner-headline">${esc(bannerHeadline)}</h2>
-                        <div class="hc-banner-counts">${rc.passed} passed · ${rc.warnings} warnings · ${rc.failed} failed · ${rc.pending} pending · ${rc.skipped} skipped${rc.blocked ? ` · ${rc.blocked} blocked` : ''}</div>
-                        <div class="hc-banner-actions">${toolbarButtons}</div>
+            <div class="hc-overview-split">
+                <section class="hc-chart-card" aria-label="Response time latency column chart">
+                    <div class="hc-chart-head">
+                        <span class="hc-chart-title">Response time</span>
+                        <div class="hc-chart-controls">
+                            <select class="hc-select" id="hcChartRangeSel" style="padding:4px 9px;font-size:11.5px;" aria-label="Chart sample range">
+                                <option value="last20"${STATE.chartRange === 'last20' ? ' selected' : ''}>20 samples</option>
+                                <option value="last60"${STATE.chartRange === 'last60' ? ' selected' : ''}>60 samples</option>
+                                <option value="current"${STATE.chartRange === 'current' ? ' selected' : ''}>Current run</option>
+                                <option value="previous"${STATE.chartRange === 'previous' ? ' selected' : ''}>Previous window</option>
+                            </select>
+                            <select class="hc-select" id="hcChartScaleSel" style="padding:4px 9px;font-size:11.5px;" aria-label="Chart range scale">
+                                <option value="typical"${STATE.chartScale === 'typical' ? ' selected' : ''}>Typical range</option>
+                                <option value="full"${STATE.chartScale === 'full' ? ' selected' : ''}>Full range</option>
+                            </select>
+                            <button type="button" class="hc-btn hc-btn-sm" id="hcChartTableToggle">${STATE.chartView === 'table' ? 'Chart view' : 'Table view'}</button>
+                        </div>
                     </div>
-                    ${floatingShield(shieldStatus)}
-                </div>
-                <div class="hc-progress-track"><div class="hc-progress-fill${progFillCls}" style="width:${progPct}%;"></div></div>
-                <div class="hc-banner-foot">
-                    <span>${rc.completed} of ${rc.total} checks complete · Elapsed <strong id="hcElapsedVal">${isRunning || isPaused ? fmtElapsed(Date.now() - STATE.runStartMs) : fmtElapsed(run ? run.duration_ms : 0)}</strong></span>
-                    <span>Last verified: ${esc(fmtShortTime(sum.last_successful_check_at))}${sum.startup_run ? ` · Startup: ${esc(sum.startup_run.startup_condition || sum.startup_run.status)}` : ''}</span>
-                </div>
-            </section>
+                    <div class="hc-chart-box" id="hcChartBox">${renderLatencyColumnChart(chartSamples, chartStats)}</div>
+                    <div class="hc-chart-foot">
+                        <div class="hc-legend">
+                            <span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#28DFFF;"></i> Response time (ms)</span>
+                            <span><i style="display:inline-block;width:14px;border-top:2px dashed #24E1B1;"></i> Median</span>
+                            <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#FFB84D;"></i> Peak</span>
+                        </div>
+                        <div class="hc-chart-stats">
+                            <span>Latest: <strong>${Math.round(chartStats.latest)} ms</strong></span>
+                            <span>Median: <strong>${Math.round(chartStats.median)} ms</strong></span>
+                            <span>P95: <strong>${Math.round(chartStats.p95)} ms</strong></span>
+                            <span>Peak: <strong style="color:#FFB84D;">${Math.round(chartStats.peak)} ms</strong></span>
+                        </div>
+                    </div>
+                </section>
 
-            <section class="hc-chart-card" aria-label="Response time latency column chart">
-                <div class="hc-chart-head">
-                    <span class="hc-chart-title">Response time</span>
-                    <div class="hc-chart-controls">
-                        <select class="hc-select" id="hcChartRangeSel" style="padding:4px 9px;font-size:11.5px;" aria-label="Chart sample range">
-                            <option value="last20"${STATE.chartRange === 'last20' ? ' selected' : ''}>20 samples</option>
-                            <option value="last60"${STATE.chartRange === 'last60' ? ' selected' : ''}>60 samples</option>
-                            <option value="current"${STATE.chartRange === 'current' ? ' selected' : ''}>Current run</option>
-                            <option value="previous"${STATE.chartRange === 'previous' ? ' selected' : ''}>Previous window</option>
-                        </select>
-                        <select class="hc-select" id="hcChartScaleSel" style="padding:4px 9px;font-size:11.5px;" aria-label="Chart range scale">
-                            <option value="typical"${STATE.chartScale === 'typical' ? ' selected' : ''}>Typical range</option>
-                            <option value="full"${STATE.chartScale === 'full' ? ' selected' : ''}>Full range</option>
-                        </select>
-                        <button type="button" class="hc-btn hc-btn-sm" id="hcChartTableToggle">${STATE.chartView === 'table' ? 'Chart view' : 'Table view'}</button>
+                <section class="hc-banner" aria-label="System health overview">
+                    <div class="hc-banner-top">
+                        <div class="hc-banner-info">
+                            <div class="hc-banner-kicker"><span class="dot"></span> SYSTEM HEALTH &nbsp;/&nbsp; ${esc((run && run.mode ? run.mode.toUpperCase() : 'LIVE') + ' SNAPSHOT')}</div>
+                            <h2 class="hc-banner-headline">${esc(bannerHeadline)}</h2>
+                            <div class="hc-banner-counts">${rc.passed} passed · ${rc.warnings} warnings · ${rc.failed} failed · ${rc.pending} pending · ${rc.skipped} skipped${rc.blocked ? ` · ${rc.blocked} blocked` : ''}</div>
+                            <div class="hc-banner-actions">${toolbarButtons}</div>
+                        </div>
+                        ${floatingShield(shieldStatus)}
                     </div>
-                </div>
-                <div class="hc-chart-box" id="hcChartBox">${renderLatencyColumnChart(chartSamples, chartStats)}</div>
-                <div class="hc-chart-foot">
-                    <div class="hc-legend">
-                        <span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#28DFFF;"></i> Response time (ms)</span>
-                        <span><i style="display:inline-block;width:14px;border-top:2px dashed #24E1B1;"></i> Median</span>
-                        <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#FFB84D;"></i> Peak</span>
+                    <div class="hc-banner-bottom">
+                        <div class="hc-progress-track"><div class="hc-progress-fill${progFillCls}" style="width:${progPct}%;"></div></div>
+                        <div class="hc-banner-foot">
+                            <span>${rc.completed} of ${rc.total} checks complete · Elapsed <strong id="hcElapsedVal">${isRunning || isPaused ? fmtElapsed(Date.now() - STATE.runStartMs) : fmtElapsed(run ? run.duration_ms : 0)}</strong></span>
+                            <span>Last verified: ${esc(fmtShortTime(sum.last_successful_check_at))}${sum.startup_run ? ` · Startup: ${esc(sum.startup_run.startup_condition || sum.startup_run.status)}` : ''}</span>
+                        </div>
                     </div>
-                    <div class="hc-chart-stats">
-                        <span>Latest: <strong>${Math.round(chartStats.latest)} ms</strong></span>
-                        <span>Median: <strong>${Math.round(chartStats.median)} ms</strong></span>
-                        <span>P95: <strong>${Math.round(chartStats.p95)} ms</strong></span>
-                        <span>Peak: <strong style="color:#FFB84D;">${Math.round(chartStats.peak)} ms</strong></span>
-                    </div>
-                </div>
-            </section>
+                </section>
+            </div>
 
             <div class="hc-secondary-counts" aria-label="Secondary diagnostic state counts">
                 <button type="button" class="hc-sec-pill${secFilter === 'pending' ? ' active' : ''}" data-sec-filter="pending">Pending: ${rc.pending}</button>
