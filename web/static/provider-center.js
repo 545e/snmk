@@ -34,6 +34,11 @@
     }
     function tile(x){
         const id=x.provider_id;
+        const cat=x.category||'';
+        const size=34;
+        if (typeof root !== 'undefined' && root.SNMKProviderIcons && typeof root.SNMKProviderIcons.renderProviderIconHtml === 'function') {
+            return root.SNMKProviderIcons.renderProviderIconHtml(id, cat, size, x.name || x.provider_id, x.status);
+        }
         return '<div class="logo '+(Object.hasOwn(symbols,id)?id:'')+'">'+esc(Object.hasOwn(symbols,id)?symbols[id]:x.name.slice(0,2).toUpperCase())+'</div>';
     }
     class ProviderCenter extends HTMLElement {

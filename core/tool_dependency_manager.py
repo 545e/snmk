@@ -1097,6 +1097,9 @@ class ToolHealthEngine:
                 r"C:\Program Files (x86)\ossec-agent\wazuh-agent.exe",
                 r"C:\Program Files\ZAP\Zed Attack Proxy\zap.bat",
                 r"C:\Program Files (x86)\ZAP\Zed Attack Proxy\zap.bat",
+                os.path.join(TOOLS_DIR, "wireshark", "SourceDir", "PFiles64", "Wireshark", "tshark.exe"),
+                os.path.join(TOOLS_DIR, "clamav", "SourceDir", "ClamAV", "clamscan.exe"),
+                os.path.join(TOOLS_DIR, "wazuh", "SourceDir", "PFiles", "ossec-agent", "wazuh-agent.exe"),
             ]
             for kp in known_paths:
                 if os.path.basename(kp).lower() == target_name.lower() and os.path.isfile(kp):
@@ -1287,7 +1290,7 @@ class ToolHealthEngine:
             "trivy": ["version"],
             "gitleaks": ["version"],
             "clamav": ["--version"],
-            "wazuh": ["-V"],
+            "wazuh": ["help"] if sys.platform == "win32" else ["-V"],
             "rea": ["--version"],
             "snmk_fast_scan": ["--version"]
         }
