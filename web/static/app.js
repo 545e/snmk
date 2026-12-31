@@ -542,6 +542,9 @@ function pollScanStatus(scanId) {
             if (tasksText) {
                 tasksText.textContent = `(Findings: ${scan.findings_count || 0})`;
             }
+            if (window.SNMKLiveMonitor && typeof window.SNMKLiveMonitor.updateFromScan === 'function') {
+                window.SNMKLiveMonitor.updateFromScan(scan);
+            }
 
             if (scan.recon_data) {
                 if (Array.isArray(scan.recon_data.subdomains) && scan.recon_data.subdomains.length > 0) {
@@ -829,8 +832,17 @@ async function selectScan(scanId) {
 
     const bar = document.getElementById('activeScanProgressBar');
     const pctText = document.getElementById('activeScanProgressText');
-    if (bar) bar.style.width = (scan.status === 'COMPLETED' ? '100%' : '50%');
-    if (pctText) pctText.textContent = (scan.status === 'COMPLETED' ? '100%' : '50%');
+    let selPct = null;
+    if (typeof scan.progress_percent === 'number' && Number.isFinite(scan.progress_percent)) {
+        selPct = Math.max(0, Math.min(100, scan.progress_percent));
+    } else if (scan.status === 'COMPLETED') {
+        selPct = 100;
+    }
+    if (bar) bar.style.width = (selPct === null ? 0 : selPct) + '%';
+    if (pctText) pctText.textContent = selPct === null ? 'unknown' : selPct + '%';
+    if (window.SNMKLiveMonitor && typeof window.SNMKLiveMonitor.updateFromScan === 'function') {
+        window.SNMKLiveMonitor.updateFromScan(scan);
+    }
 
     // Update Subheader Authorized Target & Status
     const ctxTargetEl = document.getElementById('ctxTargetText');
@@ -2292,6 +2304,9 @@ async function loadFindings(scanId) {
             // Render Table
             renderVulnTable(items);
             updateVulnPaginationUI();
+            if (scanId && window.SNMKLiveMonitor && typeof window.SNMKLiveMonitor.updateFindings === 'function') {
+                window.SNMKLiveMonitor.updateFindings(items, scanId);
+            }
 
             // Also render container for active assessment dashboard and legacy compatibility
             renderFindings(items);
@@ -13848,6 +13863,10 @@ async function renderGroqOllamaComparison(models) {
 }
 
 function renderAIModelsGrid(models) {
+    if (window.AIModelsV62 && typeof window.AIModelsV62.render === 'function') {
+        window.AIModelsV62.render(models);
+        return;
+    }
     const grid = document.getElementById('aiModelsGrid');
     if (!grid) return;
     if (!models || models.length === 0) {
@@ -15861,6 +15880,9 @@ function resetVaptAssessmentDisplay() {
     if (_lifecycleAbortCtrl) {
         try { _lifecycleAbortCtrl.abort(); } catch (_) {}
     }
+    if (window.SNMKLiveMonitor && typeof window.SNMKLiveMonitor.reset === 'function') {
+        window.SNMKLiveMonitor.reset();
+    }
     const profEl = document.getElementById('vaptAssessmentProfile');
     if (profEl) profEl.textContent = 'No assessment selected';
     const lastEl = document.getElementById('vaptLastAssessment');
@@ -15932,6 +15954,9 @@ function syncAssessmentLifecycle(scanId) {
                 evEl.textContent = `${data.evidence_summary.text} · ${data.report_summary.text}`;
             }
             renderVaptLifecyclePhases(data.phases);
+            if (window.SNMKLiveMonitor && typeof window.SNMKLiveMonitor.updateFromLifecycle === 'function') {
+                window.SNMKLiveMonitor.updateFromLifecycle(data);
+            }
         })
         .catch(err => {
             if (err && err.name === 'AbortError') return;
@@ -17988,18 +18013,22 @@ async function loadApiKeysUI(forceRefresh = false) {
         }
 
         renderApiKeysGrid();
+        if (window.SNMKApiConnectionsV63 && typeof window.SNMKApiConnectionsV63.sync === 'function') {
+            window.SNMKApiConnectionsV63.sync(_apiKeysState);
+        }
         const center = document.querySelector('#viewApiKeys snmk-provider-center');
         const launcher = document.getElementById('showProviderCenter');
         if (center && launcher && typeof center.update === 'function') {
-            center.hidden = launcher.hidden = true;
             if (provRes.value?.ok && integRes.value?.ok) {
                 center.update(_apiKeysState.providers, _apiKeysState.integrations);
                 launcher.onclick = () => {
+                    if (window.SNMKApiConnectionsV63 && typeof window.SNMKApiConnectionsV63.closeDrawer === 'function') {
+                        window.SNMKApiConnectionsV63.closeDrawer();
+                    }
                     center.style.removeProperty('display');
                     center.hidden = false;
                 };
                 launcher.hidden = false;
-                if (!center.style.display) center.hidden = false;
             }
         }
     } catch (err) {
@@ -18159,7 +18188,12 @@ function renderApiKeysInspector() {
     const latency = integ && integ.last_latency_ms != null ? `${integ.last_latency_ms} ms` : '—';
     const lastTested = (integ && integ.last_tested_at) ? integ.last_tested_at.slice(0, 19).replace('T', ' ') : 'Untested';
     const updated = (integ && integ.updated_at) ? integ.updated_at.slice(0, 19).replace('T', ' ') : '—';
-    const credSrc = integ ? (integ.has_credentials ? 'Encrypted Secret Store' : 'Keyless / Public') : 'Not configured';
+    const credSrc = integ ? (
+        integ.credential_source === 'vault' ? 'Encrypted Secret Store'
+        : integ.credential_source === 'environment' ? 'Environment Variable'
+        : integ.credential_source === 'keyless' ? 'Keyless / Public'
+        : (integ.has_credentials ? 'Encrypted Secret Store' : 'Not configured')
+    ) : 'Not configured';
     const tab = _apiKeysState.inspectorTab || 'diagnostics';
     const docsUrl = prov.documentation_url || '';
 

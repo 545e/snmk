@@ -669,11 +669,44 @@ class IntegrationRegistry:
             cred_index: dict[str, dict[str, str]] = {}
             for c in cred_rows:
                 cred_index.setdefault(c["integration_id"], {})[c["field_key"]] = c["masked_value"]
+
+            # Grouped lookup of recent real latency observations from local SQLite
+            latency_index: dict[str, list[int]] = {}
+            try:
+                lat_rows = conn.execute(
+                    """
+                    SELECT integration_id, latency_ms
+                    FROM provider_usage_events
+                    WHERE latency_ms IS NOT NULL AND latency_ms >= 0
+                    ORDER BY occurred_at DESC
+                    LIMIT 600
+                    """
+                ).fetchall()
+                for lr in lat_rows:
+                    iid = lr["integration_id"]
+                    if not iid:
+                        continue
+                    bucket = latency_index.setdefault(iid, [])
+                    if len(bucket) < 16:
+                        try:
+                            bucket.append(int(round(float(lr["latency_ms"]))))
+                        except (TypeError, ValueError, OverflowError):
+                            # Skip invalid latency samples without losing the remaining history.
+                            continue
+                for iid in latency_index:
+                    latency_index[iid].reverse()
+            except Exception:
+                logging.getLogger(__name__).debug("Suppressed latency history lookup", exc_info=True)
+
             results = []
             for r in rows:
                 row_dict = dict(r)
                 row_dict["masked_credentials"] = cred_index.get(row_dict["id"], {})
                 hydrated = self._hydrate_integration(row_dict)
+                hist = latency_index.get(row_dict["id"], [])
+                hydrated["latency_history"] = hist
+                if hist:
+                    hydrated["last_latency_ms"] = hist[-1]
                 if workspace_id is not None:
                     ws = (hydrated.get("workspace_id") or "default").lower()
                     if hydrated.get("scope") != "global" and ws != workspace_id.lower():
@@ -813,7 +846,7 @@ class IntegrationRegistry:
 
             if existing:
                 conn.execute("UPDATE integration_verification SET latency_ms=NULL WHERE profile_id=?", (iid,))
-            # Store credentials encrypted
+            # Store credentials encrypted; empty/masked values never reach here.
             for k, val in credentials.items():
                 if not _secret_input(val):
                     continue  # preserve existing if empty during edit
@@ -992,7 +1025,7 @@ class IntegrationRegistry:
         connected = sum(1 for i in configured if i.get("status") == "CONNECTED" and i.get("enabled"))
         rate_limited = sum(1 for i in configured if i.get("status") == "RATE_LIMITED" and i.get("enabled"))
         auth_failures = sum(1 for i in configured if i.get("status") == "AUTHENTICATION_FAILED" and i.get("enabled"))
-        unavailable = sum(1 for i in configured if i.get("status") in ("UNREACHABLE", "ERROR", "FAILED") and i.get("enabled"))
+        unavailable = sum(1 for i in configured if i.get("status") in ("UNREACHABLE", "ERROR", "FAILED", "DEGRADED") and i.get("enabled"))
         disabled = sum(1 for i in configured if not i.get("enabled"))
         attention = auth_failures + rate_limited + unavailable
         unconfigured = max(0, total_supported - total_configured)

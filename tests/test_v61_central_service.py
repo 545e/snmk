@@ -1,4 +1,4 @@
-"""SNMK V6.1 Central Provider Service acceptance tests.
+﻿"""SNMK V6.1 Central Provider Service acceptance tests.
 
 Mandatory gate (Section 05): all six local acceptance tests must pass before
 expanding provider integrations. Fixture verification is clearly separated
@@ -42,6 +42,7 @@ def _run(coro):
 
 
 def _drop_integration(integration_id: str) -> None:
+    # Deleting a missing row is safe. Database errors must fail the test.
     integration_registry.delete_integration(integration_id)
 
 
