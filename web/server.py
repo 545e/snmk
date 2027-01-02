@@ -10162,6 +10162,12 @@ try:
 except Exception as _mod_err:
     logger.warning("Failed mounting modular api_router: %s", _mod_err)
 
+try:
+    from web.integrations_v76_api import integrations_v76_router as _integrations_v76_r
+    app.include_router(_integrations_v76_r)
+except Exception as _v76_err:
+    logger.warning("Failed mounting integrations_v76_router: %s", _v76_err)
+
 # Mount static web UI files (both /static/* and / root SPA paths)
 
 if os.path.exists(STATIC_DIR):
