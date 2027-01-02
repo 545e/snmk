@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 from core.models import ScanJob, VulnerabilityFinding, Severity
 from core.time_utils import format_dual_timestamp
 from core.app_security import redact_sensitive_evidence
+from reports.assessment_quality import inspect_records, quality_html, report_inputs, summary as quality_summary
 from reports.discovery import NOTE, discovery_summary, discovery_tables, report_url
 
 _SNMK_SHIELD_SVG = (
@@ -27,12 +28,13 @@ _SNMK_SHIELD_SVG = (
 
 class ReportGenerator:
     def __init__(self, scan: ScanJob, findings: List[VulnerabilityFinding]):
-        self.scan = scan
+        self.scan, self.findings, foreign, hosts = report_inputs(scan, list(findings))
         # Reports must show every detection the platform made.  A finding that
         # is not PoC-verified is still a real observation and is labelled as
         # such in the report; dropping it made an exported report claim "zero
         # vulnerabilities" while the dashboard listed ten.
-        self.findings = list(findings)
+        self.quality = inspect_records(self.scan, self.findings, foreign, hosts)
+        self._http_failed = False
 
         # Autonomous Zero False Positive heuristic:
         # HTTP 401/403 on an "exposed file" style finding is usually access
@@ -158,6 +160,7 @@ class ReportGenerator:
             "started_at": self.scan.started_at,
             "completed_at": self.scan.completed_at,
             "duration_seconds": self.scan.duration_seconds,
+            "assessment_quality": self.quality,
             "security_posture": posture,
             "summary": {
                 "total": len(self.findings),
@@ -317,6 +320,7 @@ class ReportGenerator:
         ]
 
         tables = discovery_tables(s.recon_data)
+        lines.extend([quality_summary(self.quality), ""])
         lines.extend(["## Discovery summary", "", discovery_summary(tables), "", NOTE, ""])
         if not show_details:
             return "\n".join(lines)
@@ -375,8 +379,10 @@ class ReportGenerator:
         try:
             from core.database import db as _db
 
+            self._http_failed = False
             return _db.list_http_transactions(scan_id=self.scan.id, limit=1000)
         except Exception:  # noqa: BLE001
+            self._http_failed = True
             return []
 
     @staticmethod
@@ -407,6 +413,8 @@ class ReportGenerator:
 
     def _http_analysis_html(self) -> str:
         observations = self._http_observations()
+        if self._http_failed:
+            return "<h2>HTTP Response Analysis</h2><p>Transaction lookup failed. Coverage unknown.</p>"
         if not observations:
             return """
             <div class="report-section">
@@ -977,6 +985,7 @@ class ReportGenerator:
 
         {exec_html}
 
+        {quality_html(self.quality, [finding_ids[str(f.id)] for f in self.findings], show_details)}
         {self._http_analysis_html()}
 
         {recon_html}
@@ -1139,7 +1148,9 @@ class ReportGenerator:
         # HTTP Response Analysis: actual observed status codes.
         observations = self._http_observations()
         doc.add_heading("HTTP Response Analysis", level=1)
-        if not observations:
+        if self._http_failed:
+            doc.add_paragraph("Transaction lookup failed. Coverage unknown.")
+        elif not observations:
             doc.add_paragraph("No HTTP observations were recorded for this assessment.")
         else:
             dist = self._http_distribution(observations)
@@ -1164,6 +1175,7 @@ class ReportGenerator:
 
         tables = discovery_tables(s.recon_data)
         doc.add_heading("Discovery summary", level=1)
+        doc.add_paragraph(quality_summary(self.quality))
         doc.add_paragraph(discovery_summary(tables))
         doc.add_paragraph(NOTE)
         if show_details:
@@ -1424,9 +1436,12 @@ class ReportGenerator:
         story.append(Spacer(1, 14))
 
         # 2b. HTTP Response Analysis: actual observed status codes.
+        story.append(Paragraph(quality_summary(self.quality), body_style))
         story.append(Paragraph("HTTP Response Analysis", h1_style))
         observations = self._http_observations()
-        if not observations:
+        if self._http_failed:
+            story.append(Paragraph("Transaction lookup failed. Coverage unknown.", body_style))
+        elif not observations:
             story.append(Paragraph("No separate HTTP transaction records are available. Discovery responses are listed independently.", body_style))
         else:
             from xml.sax.saxutils import escape as _xml_escape
