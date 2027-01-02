@@ -1905,7 +1905,6 @@ const VIEW_CONTAINER_MAP = {
     'map': 'viewMapV4',
     'map_v4': 'viewMapV4',
     'map_legacy': 'viewMap',
-    'map-v5': 'viewMapV5',
     'mobile_intel': 'viewMobileIntel',
     'web_security_headers': 'viewWebSecurityHeaders',
     'compliance': 'viewCompliance',
@@ -2006,7 +2005,6 @@ const BREADCRUMB_MAP = {
     'application_health': 'Platform / Application Health Center',
     'ai_models': 'Platform / AI Models',
     'copilot': 'Intelligence / AI Security Copilot',
-    'map_v5': 'MAP / MAP Intelligence V5',
     'dfir': 'Operations / PCAP & Digital Forensics',
     'crypto': 'Operations / Crypto Workbench',
     'cyber_test': 'Cyber Operations / Test Results',
@@ -2050,6 +2048,9 @@ function addDataSourceModal(caseId) {
 function navToView(view, updateHash = true) {
     document.title = 'SNMK — Autonomous Cybersecurity Platform';
     if (!view) view = 'dashboard';
+    if (/^map[-_]?v5$/i.test(view)) view = 'map';
+    const secureTools = document.getElementById('secureMapTools');
+    if (secureTools?.open) secureTools.close();
     // Historical bookmark compatibility: ?mapTab=file#/map -> independent #/forensics
     const _curParams = new URLSearchParams(window.location.search);
     if ((view === 'map' || view === 'map_v4') && _curParams.get('mapTab') === 'file') {
@@ -2144,8 +2145,19 @@ function navToView(view, updateHash = true) {
         if (typeof initMapView === 'function') if (typeof window.initMapView === 'function') window.initMapView();
     } else if (targetContainerId === 'viewMapV4') {
         if (typeof window.initMapV4 === 'function') window.initMapV4();
-    } else if (targetContainerId === 'viewMapV5') {
-        if (typeof window.initMapV5 === 'function') window.initMapV5();
+        const toolbar = document.querySelector('#viewMapV4 .v4-map-toolbar');
+        if (toolbar && secureTools && !toolbar.querySelector('#openSecureMap')) {
+            const button = document.createElement('button');
+            button.id = 'openSecureMap';
+            button.className = 'v4-tool';
+            button.type = 'button';
+            button.textContent = 'Secure tools';
+            button.onclick = () => {
+                secureTools.showModal();
+                window.openSecureMapTools();
+            };
+            toolbar.prepend(button);
+        }
     } else if (targetContainerId === 'viewDashboard') {
         loadScans();
         loadRecentActivity();
