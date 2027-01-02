@@ -255,6 +255,45 @@
         });
     }
 
+    async function runSafeTestAll() {
+        return v76Fetch('/test-safe-all', { method: 'POST' });
+    }
+
+    async function openApprovalCenterModal() {
+        const existing = document.getElementById('v77ApprovalModal');
+        if (existing) existing.remove();
+        const modal = document.createElement('div');
+        modal.id = 'v77ApprovalModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(2,7,15,0.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:16000;';
+        modal.innerHTML = `<div style="background:#0B1B30;border:1px solid #2C4E73;border-radius:14px;max-width:960px;width:100%;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;color:#EFF7FF;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid #213951;background:#0F233C;">
+                <div><h3 style="margin:0;font-size:15px;">User Login &amp; Approval Center</h3><div style="font-size:12px;color:#9FB4CC;">Classifications A–I · Official registration links &amp; required owner approvals</div></div>
+                <button type="button" id="v77AppClose" class="v63-btn v63-btn-sm">✕</button>
+            </div>
+            <div id="v77AppBody" style="padding:14px 18px;overflow:auto;font-size:12.5px;">Loading approval queue…</div>
+        </div>`;
+        document.body.appendChild(modal);
+        modal.querySelector('#v77AppClose').addEventListener('click', () => modal.remove());
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+        try {
+            const q = await v76Fetch('/approval-queue');
+            const rows = (q.items || []).map(it => `<tr>
+                <td><strong>${esc(it.name)}</strong><br><code>${esc(it.provider_id)}</code></td>
+                <td><span class="v63-chip">${esc(it.classification_code)}: ${esc(it.classification_label)}</span></td>
+                <td>${esc(it.free_or_paid)}</td>
+                <td>${it.approval_required ? '<strong style="color:#FFB84D;">Yes</strong>' : 'No'}</td>
+                <td>${esc(it.required_user_action)}</td>
+                <td>${it.registration_url ? `<a href="${esc(it.registration_url)}" target="_blank" rel="noopener noreferrer" style="color:#28DFFF;">Register ↗</a>` : '—'}</td>
+            </tr>`).join('');
+            modal.querySelector('#v77AppBody').innerHTML = `
+                <div style="margin-bottom:10px;color:#9FB4CC;">Total: <strong>${q.total}</strong> · Approval required: <strong style="color:#FFB84D;">${q.approval_required_count}</strong></div>
+                <div style="overflow:auto;"><table class="v63-table" style="width:100%;"><thead><tr><th>Provider</th><th>Class</th><th>Tier</th><th>Approval</th><th>Action</th><th>Portal</th></tr></thead><tbody>${rows}</tbody></table></div>
+            `;
+        } catch (err) {
+            modal.querySelector('#v77AppBody').textContent = 'Failed to load approval queue: ' + err.message;
+        }
+    }
+
     root.SNMKApiMcpV76 = {
         loadOverview,
         getProvider,
@@ -263,6 +302,8 @@
         renderMCPTab,
         renderExpiryQuotaTab,
         bindDrawerTabEvents,
+        openApprovalCenterModal,
+        runSafeTestAll,
         CACHE,
     };
 })(window);

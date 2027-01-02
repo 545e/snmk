@@ -955,5 +955,155 @@ class V76IntegrationManager:
             "approved_mcp_servers": len(APPROVED_MCP_SERVERS),
         }
 
+    def get_approval_queue(self, workspace_id: str = "ws_default") -> dict[str, Any]:
+        """Classify all registered providers into Section 12 Login & Approval Center categories (A-I)."""
+        ov = self.get_overview(workspace_id)
+        queue: list[dict[str, Any]] = []
+        by_class: dict[str, int] = {}
+
+        for p in ov["providers"]:
+            pid = p["provider_id"]
+            at = p["auth_type"]
+            ft = p["free_tier"]
+            cfg_st = p["dimensions"]["configuration"]
+            conn_st = p["dimensions"]["connection"]
+
+            if ft in {"legacy"} or pid in {"ipinfodb", "securityheaders"}:
+                cls_code, cls_label = "H", "Unsupported or discontinued"
+                reason = "Legacy/deprecated endpoint; prefer modern keyless or built-in checks."
+                action = "Optional legacy review"
+                approval_req = False
+                login_req = False
+            elif at == "keyless":
+                cls_code, cls_label = "A", "Automatically configurable"
+                reason = "Official public keyless API requiring no credentials."
+                action = "Auto-configured; retest if vendor degraded" if conn_st != "verified" else "Operational"
+                approval_req = False
+                login_req = False
+            elif cfg_st == "configured":
+                cls_code, cls_label = "A", "Automatically configurable"
+                reason = "Authorized credential/local endpoint already configured."
+                action = "Operational" if conn_st in {"verified", "connected"} else "Retest connection"
+                approval_req = False
+                login_req = False
+            elif at in {"service_principal", "azure_credential", "service_account_json"} or pid in {"aws", "gcp", "azure", "ms_sentinel", "elastic_security", "splunk", "crowdstrike"}:
+                cls_code, cls_label = "E", "Administrator approval required"
+                reason = "Enterprise/cloud IAM or SIEM tenant authorization required."
+                action = "Administrator project/tenant consent & read-only role assignment"
+                approval_req = True
+                login_req = True
+            elif at in {"oauth2_client", "oauth"}:
+                cls_code, cls_label = "D", "OAuth login required"
+                reason = "Official OAuth 2.0/PKCE login required in vendor portal."
+                action = "Sign in and authorize read-only OAuth scopes"
+                approval_req = True
+                login_req = True
+            elif at in {"local_endpoint", "endpoint_api"}:
+                cls_code, cls_label = "F", "Local installation required"
+                reason = "Local service binary or daemon must be running on localhost."
+                action = "Install/start local service and save endpoint"
+                approval_req = False
+                login_req = False
+            elif ft == "paid":
+                cls_code, cls_label = "G", "Paid subscription required"
+                reason = p.get("subscription_note") or "Paid API plan required by vendor."
+                action = "Explicit owner subscription approval & API key"
+                approval_req = True
+                login_req = True
+            elif ft == "free_key_required":
+                cls_code, cls_label = "B", "Free account required"
+                reason = p.get("subscription_note") or "Free vendor registration required for Auth-Key."
+                action = "Create free vendor account & paste API key"
+                approval_req = False
+                login_req = True
+            else:
+                cls_code, cls_label = "C", "API key required"
+                reason = p.get("subscription_note") or "Freemium developer API key required."
+                action = "Generate API key in official developer portal"
+                approval_req = False
+                login_req = True
+
+            by_class[cls_code] = by_class.get(cls_code, 0) + 1
+            queue.append({
+                "provider_id": pid,
+                "name": p["name"],
+                "category": p["category"],
+                "classification_code": cls_code,
+                "classification_label": cls_label,
+                "registration_url": p["registration"]["registration_url"],
+                "credential_type": at,
+                "free_or_paid": p["subscription_badge"],
+                "required_permissions": "Read-only / query metadata",
+                "reason": reason,
+                "required_user_action": action,
+                "login_required": login_req,
+                "approval_required": approval_req,
+                "current_status": conn_st,
+                "mcp_supported": p["mcp"] is not None,
+                "oauth_supported": p["oauth"] is not None,
+            })
+
+        return {
+            "workspace_id": workspace_id,
+            "total": len(queue),
+            "approval_required_count": sum(1 for item in queue if item["approval_required"]),
+            "by_classification": by_class,
+            "items": queue,
+        }
+
+    async def test_safe_connections(self, workspace_id: str = "ws_default", *, max_concurrency: int = 3) -> dict[str, Any]:
+        """Run bounded (concurrency=3), non-billable, read-only health checks across configured safe integrations."""
+        import asyncio
+
+        configured = integration_registry.list_configured_integrations()
+        eligible = [
+            i for i in configured
+            if i.get("enabled", True)
+            and str(i.get("provider_id") or "").lower() not in {"openai", "anthropic"}
+        ]
+        sem = asyncio.Semaphore(max(1, min(max_concurrency, 3)))
+        results: list[dict[str, Any]] = []
+
+        async def _probe(integ: dict[str, Any]) -> dict[str, Any]:
+            pid = str(integ.get("provider_id") or "").lower()
+            iid = str(integ.get("id") or "")
+            async with sem:
+                try:
+                    res = await integration_registry.test_integration(iid)
+                    return {
+                        "provider_id": pid,
+                        "integration_id": iid,
+                        "status": res.get("status", "UNKNOWN"),
+                        "latency_ms": res.get("latency_ms"),
+                        "message": sanitize_mcp_text(res.get("message") or res.get("error") or "", 200),
+                    }
+                except Exception as exc:
+                    return {
+                        "provider_id": pid,
+                        "integration_id": iid,
+                        "status": "ERROR",
+                        "latency_ms": None,
+                        "message": sanitize_mcp_text(exc, 200),
+                    }
+
+        if eligible:
+            results = await asyncio.gather(*(_probe(i) for i in eligible))
+
+        self.record_audit(
+            workspace_id=workspace_id,
+            provider_id="all_safe",
+            method="health_test",
+            action="safe_bounded_test_all",
+            outcome="completed",
+            details={"tested": len(results), "skipped_billable": len(configured) - len(eligible)},
+        )
+        return {
+            "workspace_id": workspace_id,
+            "concurrency_limit": 3,
+            "tested_count": len(results),
+            "skipped_billable_count": len(configured) - len(eligible),
+            "results": results,
+        }
+
 
 v76_manager = V76IntegrationManager()

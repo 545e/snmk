@@ -47,6 +47,13 @@ from core.integrations.security_platforms import (
     TenableAdapter,
     WazuhAdapter,
 )
+from core.integrations.public_intel import (
+    CVEOrgAdapter,
+    NVDAdapter,
+    OSVAdapter,
+    RDAPAdapter,
+    RIPEstatAdapter,
+)
 from core.integrations.hibp import HIBPAdapter
 from core.integrations.service_status import CloudflareStatusAdapter, GitHubStatusAdapter
 from core.integrations.threat_intel import (
@@ -268,6 +275,11 @@ class IntegrationRegistry:
             URLhausAdapter(),
             CisaKevAdapter(),
             FirstEpssAdapter(),
+            NVDAdapter(),
+            OSVAdapter(),
+            CVEOrgAdapter(),
+            RIPEstatAdapter(),
+            RDAPAdapter(),
             GoogleSafeBrowsingAdapter(),
             HybridAnalysisAdapter(),
             MetaDefenderAdapter(),

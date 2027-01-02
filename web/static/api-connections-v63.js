@@ -390,6 +390,9 @@
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
                         Check connections
                     </button>
+                    <button type="button" class="v63-btn" id="v77ApprovalBtn" title="User Login &amp; Approval Center">
+                        Approval Center
+                    </button>
                     <button type="button" class="v63-btn" id="v63BtnAdd">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                         Add provider
@@ -505,6 +508,14 @@
         }
             }
         });
+        const appBtn = shell.querySelector('#v77ApprovalBtn');
+        if (appBtn) {
+            appBtn.addEventListener('click', () => {
+                if (root.SNMKApiMcpV76 && typeof root.SNMKApiMcpV76.openApprovalCenterModal === 'function') {
+                    root.SNMKApiMcpV76.openApprovalCenterModal();
+                }
+            });
+        }
         shell.querySelector('#v63BtnAdd').addEventListener('click', () => {
             if (typeof root.openAddApiKeyModal === 'function') root.openAddApiKeyModal();
         });

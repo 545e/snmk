@@ -60,6 +60,16 @@ async def get_v76_health_summary(ws: str = Depends(_ws)) -> dict[str, Any]:
     return v76_manager.get_health_summary(workspace_id=ws)
 
 
+@integrations_v76_router.get("/approval-queue")
+async def get_v77_approval_queue(ws: str = Depends(_ws)) -> dict[str, Any]:
+    return v76_manager.get_approval_queue(workspace_id=ws)
+
+
+@integrations_v76_router.post("/test-safe-all", dependencies=[Depends(require_role(["admin", "operator"]))])
+async def run_v77_safe_tests(ws: str = Depends(_ws)) -> dict[str, Any]:
+    return await v76_manager.test_safe_connections(workspace_id=ws, max_concurrency=3)
+
+
 @integrations_v76_router.get("/mcp/servers")
 async def list_v76_mcp_servers() -> dict[str, Any]:
     return {"servers": mcp_client_manager.list_approved_servers()}

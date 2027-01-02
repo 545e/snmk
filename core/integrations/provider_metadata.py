@@ -248,6 +248,37 @@ PROVIDER_OFFICIAL_META: dict[str, dict[str, Any]] = {
         "free_tier": "freemium",
         "subscription_note": "Free Slack workspace app / incoming webhook supported",
     },
+    # --- Public Keyless Vulnerability & Network Intelligence (Restored 5 -> 43 total) ---
+    "nvd": {
+        "registration_url": "https://nvd.nist.gov/developers/request-an-api-key",
+        "credential_management_url": "https://nvd.nist.gov/developers/",
+        "free_tier": "free_keyless",
+        "subscription_note": "Public keyless NIST CVE/CVSS API (optional free key raises rate limit)",
+    },
+    "osv": {
+        "registration_url": "https://google.github.io/osv.dev/api/",
+        "credential_management_url": "https://osv.dev/",
+        "free_tier": "free_keyless",
+        "subscription_note": "Public keyless Google Open Source Vulnerabilities API",
+    },
+    "cve_org": {
+        "registration_url": "https://cveawg.mitre.org/api-docs/",
+        "credential_management_url": "https://www.cve.org/",
+        "free_tier": "free_keyless",
+        "subscription_note": "Public keyless official CVE Program Services API",
+    },
+    "ripestat": {
+        "registration_url": "https://stat.ripe.net/docs/02.data-api/",
+        "credential_management_url": "https://stat.ripe.net/",
+        "free_tier": "free_keyless",
+        "subscription_note": "Public keyless RIPE NCC ASN/prefix/routing API",
+    },
+    "rdap": {
+        "registration_url": "https://www.icann.org/rdap",
+        "credential_management_url": "https://lookup.icann.org/",
+        "free_tier": "free_keyless",
+        "subscription_note": "Public keyless ICANN Registration Data Access Protocol",
+    },
 }
 
 

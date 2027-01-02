@@ -143,3 +143,11 @@ def test_fastapi_v76_endpoints_and_health_center_integration():
     reg = build_default_registry()
     assert reg.get_check("providers.v76_mcp") is not None
     assert reg.get_check("providers.v76_expiry_oauth") is not None
+
+    # V7.7 43-provider restoration + Approval Queue
+    assert data["counts"]["total_providers"] == 43
+    r_aq = client.get("/api/integrations/v76/approval-queue")
+    assert r_aq.status_code == 200
+    aq = r_aq.json()
+    assert aq["total"] == 43
+    assert aq["approval_required_count"] > 0
