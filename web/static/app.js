@@ -1905,7 +1905,10 @@ const VIEW_CONTAINER_MAP = {
     'map': 'viewMapV4',
     'map_v4': 'viewMapV4',
     'map_legacy': 'viewMap',
-    'map-v5': 'viewMapV5',
+    // Legacy MAP Intelligence V5 bookmarks redirect cleanly to original MAP (NET-AI)
+    'map-v5': 'viewMapV4',
+    'map_v5': 'viewMapV4',
+    'mapv5': 'viewMapV4',
     'mobile_intel': 'viewMobileIntel',
     'web_security_headers': 'viewWebSecurityHeaders',
     'compliance': 'viewCompliance',
@@ -2006,7 +2009,6 @@ const BREADCRUMB_MAP = {
     'application_health': 'Platform / Application Health Center',
     'ai_models': 'Platform / AI Models',
     'copilot': 'Intelligence / AI Security Copilot',
-    'map_v5': 'MAP / MAP Intelligence V5',
     'dfir': 'Operations / PCAP & Digital Forensics',
     'crypto': 'Operations / Crypto Workbench',
     'cyber_test': 'Cyber Operations / Test Results',
@@ -2050,6 +2052,14 @@ function addDataSourceModal(caseId) {
 function navToView(view, updateHash = true) {
     document.title = 'SNMK — Autonomous Cybersecurity Platform';
     if (!view) view = 'dashboard';
+    // Redirect removed duplicate MAP Intelligence V5 bookmarks cleanly to original MAP (NET-AI)
+    const _vLower = String(view).toLowerCase().replace(/\//g, '');
+    if (_vLower === 'mapv5' || _vLower === 'map-v5' || _vLower === 'map_v5') {
+        view = 'map';
+        if (typeof window !== 'undefined' && window.history && window.location && window.location.hash !== '#/map') {
+            window.history.replaceState(null, '', '#/map');
+        }
+    }
     // Historical bookmark compatibility: ?mapTab=file#/map -> independent #/forensics
     const _curParams = new URLSearchParams(window.location.search);
     if ((view === 'map' || view === 'map_v4') && _curParams.get('mapTab') === 'file') {
@@ -2144,8 +2154,6 @@ function navToView(view, updateHash = true) {
         if (typeof initMapView === 'function') if (typeof window.initMapView === 'function') window.initMapView();
     } else if (targetContainerId === 'viewMapV4') {
         if (typeof window.initMapV4 === 'function') window.initMapV4();
-    } else if (targetContainerId === 'viewMapV5') {
-        if (typeof window.initMapV5 === 'function') window.initMapV5();
     } else if (targetContainerId === 'viewDashboard') {
         loadScans();
         loadRecentActivity();
