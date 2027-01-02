@@ -7,6 +7,7 @@ Never fabricates MCP server availability or executes arbitrary commands.
 """
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import time
@@ -157,8 +158,8 @@ def is_mcp_sdk_available() -> tuple[bool, str]:
         import mcp  # noqa: F401
         from mcp import ClientSession  # noqa: F401
         return True, getattr(mcp, "__version__", "installed")
-    except Exception as exc:
-        return False, str(exc)
+    except Exception:
+        return False, "Unable to validate the configured endpoint."
 
 
 @dataclass
@@ -284,7 +285,22 @@ class SNMKMCPClientManager:
                 latency_ms=(time.perf_counter() - t0) * 1000.0,
             )
 
-        endpoint = (custom_endpoint or spec.get("endpoint_url") or "").strip()
+        # Request data may select a registered destination, never supply the URL to HTTPX.
+        allowed = {
+            "cloudflare_status": ("https://docs.mcp.cloudflare.com/mcp",),
+            "github_status": ("https://api.githubcopilot.com/mcp/",),
+            "ollama": ("http://127.0.0.1:11434", "http://127.0.0.1:11435"),
+            "elastic_security": (os.getenv("SNMK_ELASTIC_MCP_URL", "").strip(),),
+        }.get(pid, ())
+        requested = (custom_endpoint or spec.get("endpoint_url") or "").strip()
+        endpoint = next((url for url in allowed if url and url == requested), "")
+        if requested and not endpoint:
+            return MCPConnectionOutcome(
+                ok=False, status="test_blocked",
+                summary="Endpoint is not approved by the server administrator.",
+                latency_ms=(time.perf_counter() - t0) * 1000.0,
+                error="invalid_endpoint",
+            )
         if not endpoint:
             return MCPConnectionOutcome(
                 ok=False,
@@ -382,11 +398,11 @@ class SNMKMCPClientManager:
                 discovered_tools=tools,
                 latency_ms=(time.perf_counter() - t0) * 1000.0,
             )
-        except Exception as exc:
+        except Exception:
             return MCPConnectionOutcome(
                 ok=False,
                 status="provider_unavailable" if pid != "ollama" else "local_service_offline",
-                summary=f"{spec['server_name']} unreachable: {sanitize_mcp_text(exc, 180)}",
+                summary=f"{spec['server_name']} unreachable.",
                 latency_ms=(time.perf_counter() - t0) * 1000.0,
                 error="connection_error",
             )

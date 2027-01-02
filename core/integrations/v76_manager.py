@@ -845,7 +845,6 @@ class V76IntegrationManager:
 
         auth_type = str(p.get("auth_type") or "api_key").lower()
         is_keyless = auth_type == "keyless"
-        is_local = auth_type == "local_endpoint"
         has_integ = integ is not None
         raw_status = str((integ or {}).get("status") or ("keyless" if is_keyless else "not_configured")).lower()
 
