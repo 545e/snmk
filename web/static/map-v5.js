@@ -1,6 +1,6 @@
 /* ==========================================================================
    SNMK MAP V5 — Secure Geographic Investigation & Mobile Intelligence
-   Frontend application. Scoped to #viewMapV5.
+   Frontend application. Scoped to #secureMapTools.
    ========================================================================== */
 
 (function () {
@@ -93,7 +93,6 @@
 
   // ------------------------------------------------------------------ Init
   function init() {
-    renderLockScreen();
     bindLockEvents();
     bindWorkspaceEvents();
     bindInspectorTabs();
@@ -124,7 +123,7 @@
         showWorkspace(false);
         return;
       }
-      await res.json();
+      const data = await res.json();
       state.setupRequired = data.setup_required === true;
       state.unlocked = data.map_unlocked === true;
       state.expiresAt = data.expiresAt;
@@ -212,7 +211,7 @@
         credentials: "same-origin",
         body: JSON.stringify({ passcode }),
       });
-      await res.json();
+      const data = await res.json();
       if (res.ok) {
         state.unlocked = true;
         state.expiresAt = data.expiresAt;
@@ -416,7 +415,7 @@
         credentials: "same-origin",
         body: JSON.stringify({ country, number }),
       });
-      await res.json();
+      const data = await res.json();
       if (res.ok && data.success) {
         renderNumberResult(data);
       } else {
@@ -674,7 +673,7 @@
         credentials: "same-origin",
       });
       if (!res.ok) return;
-      await res.json();
+      const data = await res.json();
       const total = data.total || 0;
       const healthy = data.healthy || 0;
       providerStatus.textContent = `Providers: ${healthy}/${total} healthy`;
@@ -769,12 +768,11 @@
       .replace(/'/g, "&#39;");
   }
 
-  window.initMapV5 = function () {
-    if (workspace.style.display === "flex" || lockScreen.style.display === "flex") {
-      if (state.map) state.map.invalidateSize();
-      return;
-    }
-    renderLockScreen();
+  window.openSecureMapTools = async function () {
+    showWorkspace(false);
+    lockPasscode.value = "";
+    await renderLockScreen();
+    if (state.map) state.map.invalidateSize();
   };
 
   if (document.readyState === "loading") {
