@@ -314,11 +314,7 @@
                 <span>MAP</span>
                 <span class="nav-badge" style="background: rgba(6, 182, 212, 0.2); color: #06b6d4; font-size: 9px; padding: 1px 5px; border-radius: 4px; margin-left: auto; font-weight:700;">NET-AI</span>
             </button>
-            <button class="swa-sidebar-link soc-nav-item" id="navItemMapV5" onclick="navToView('map-v5')">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
-                <span>MAP Intelligence</span>
-                <span class="nav-badge" style="background: rgba(168, 121, 255, 0.2); color: #A879FF; font-size: 9px; padding: 1px 5px; border-radius: 4px; margin-left: auto; font-weight:700;">V5</span>
-            </button>
+
 
             </div>
             <div class="nav-sec" style="--sec:#3b82f6">
@@ -1890,17 +1886,9 @@
         <div id="viewMapV4" class="swa-view">
         </div>
 
-        <!-- ==========================================================
-             MAP V5 — SECURE GEOGRAPHIC INVESTIGATION & MOBILE INTELLIGENCE
-             Protected by server-side MAP passcode. Opens the lock screen
-             when locked, otherwise the map + inspector workspace.
-             ========================================================== -->
-        <!-- ==========================================================
-             MAP V5 — SECURE GEOGRAPHIC INVESTIGATION & MOBILE INTELLIGENCE
-             Protected by server-side MAP passcode. Opens the lock screen
-             when locked, otherwise the map + inspector workspace.
-             ========================================================== -->
-        <div id="viewMapV5" class="swa-view snmk-map-v5">
+        <dialog id="secureMapTools" aria-label="Secure MAP tools" style="padding:0;border:0;width:96vw;background:#071426;color:white">
+          <form method="dialog" style="text-align:right"><button class="mv5-btn">Close secure tools</button></form>
+          <div class="snmk-map-v5" style="height:auto">
           <!-- Lock screen -->
           <div id="mv5-lock-screen" class="mv5-lock">
             <div class="mv5-lock-card">
@@ -2066,6 +2054,8 @@
             </div>
           </div>
         </div>
+
+        </dialog>
 
         <!-- ==========================================================
              MAP — ENTERPRISE AI-POWERED NETWORK INTELLIGENCE & FORENSICS WORKSPACE
@@ -9888,10 +9878,10 @@ Content-Type: application/json
 
 
     <script src="provider-center.js?v=6.1"></script>
-<script src="app.js?v=7.1.1"></script>
+<script src="app.js?v=7.1.1-map1"></script>
     <script src="map-v4.js?v=5.0.0"></script>
     <script src="map-v4-panels.js?v=5.0.0"></script>
-    <script src="map-v5.js?v=5.0.0"></script>
+    <script src="map-v5.js?v=5.0.0-panel1"></script>
     <script src="plugins.js?v=1.0.0"></script>
     <script src="digital_forensics.js"></script>
 <script src="security_modules.js?v=1.0.0"></script>
