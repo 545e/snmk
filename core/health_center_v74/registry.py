@@ -1638,4 +1638,35 @@ def build_default_registry() -> DiagnosticRegistry:
     add(DiagnosticCheckDefinition(id="reports.audit_store", name="Audit & Activity Log Store", component_id="reporting_audit", description="Confirms audit module and hc_activity_log persistence are ready.", severity=Severity.HIGH, dependencies=["db.schema_tables"], startup_eligible=False, quick_eligible=True), _chk_rep_audit_store)
     add(DiagnosticCheckDefinition(id="reports.export_safety", name="Report Export Sanitization", component_id="reporting_audit", description="Verifies CSV formula-injection neutralization and supported export formats.", severity=Severity.HIGH, safety_class=SafetyClass.SYNTHETIC_FIXTURE, startup_eligible=False, quick_eligible=False), _chk_rep_export_safety)
 
+    # 18. assessment_integrity (V7.8)
+    async def _chk_v78_db_integrity(_ctx):
+        from core.assessment_integrity import audit_database_integrity
+        from core.database import db
+        with db.get_connection() as conn:
+            res = audit_database_integrity(conn)
+        ok = bool(res.get("healthy"))
+        return {
+            "status": CheckStatus.HEALTHY if ok else CheckStatus.DEGRADED,
+            "summary": f"SQLite={res['sqlite_integrity']}, orphaned_findings={res['orphaned_findings']}, missing_target={res['scans_missing_target']}",
+            "details": res,
+        }
+
+    async def _chk_v78_scope_and_reconciliation(_ctx):
+        from core.assessment_integrity import classify_scope, deduplicate_findings
+        sc_in = classify_scope("http://localhost/DVWA/vulnerabilities/xss_s/", "http://localhost/DVWA/login.php")
+        sc_oos = classify_scope("http://localhost/DVWA/vulnerabilities/xss_s/", "http://localhost/linkedin/login.php")
+        dedup = deduplicate_findings([
+            {"id": "1", "endpoint": "http://localhost/server-status", "title": "Apache Server-Status Exposure", "cvss_score": 5.0},
+            {"id": "2", "endpoint": "http://localhost/server-status", "title": "Exposed Asset Confirmed: Apache Server Status (/server-status)", "cvss_score": 5.3},
+        ])
+        ok = sc_in["scope_status"] == "IN_SCOPE" and sc_oos["scope_status"] == "OUT_OF_SCOPE" and dedup["unique_count"] == 1
+        return {
+            "status": CheckStatus.HEALTHY if ok else CheckStatus.FAILED,
+            "summary": "Scope enforcement and conservative deduplication checks passed." if ok else "Scope or deduplication self-check failed.",
+            "details": {"in_scope": sc_in, "out_of_scope": sc_oos, "dedup_unique": dedup["unique_count"]},
+        }
+
+    add(DiagnosticCheckDefinition(id="integrity.db_relations", name="Assessment Database Integrity", component_id="database_health", description="Checks assessment foreign-key consistency and orphaned findings.", severity=Severity.HIGH, dependencies=["db.connectivity"], startup_eligible=False, quick_eligible=True), _chk_v78_db_integrity)
+    add(DiagnosticCheckDefinition(id="integrity.scope_dedup", name="Scope & Deduplication Engine", component_id="reporting_audit", description="Verifies V7.8 path-scope isolation and conservative finding deduplication.", severity=Severity.HIGH, safety_class=SafetyClass.SYNTHETIC_FIXTURE, startup_eligible=False, quick_eligible=True), _chk_v78_scope_and_reconciliation)
+
     return reg

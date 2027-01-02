@@ -93,22 +93,32 @@
 
   // ------------------------------------------------------------------ Init
   function init() {
-    renderLockScreen();
-    bindLockEvents();
-    bindWorkspaceEvents();
-    bindInspectorTabs();
-    bindInspectorResize();
-    bindPhoneInput();
-    bindGPS();
-    initMap();
+    // MAP V5 markup is only fully present on the MAP V5 view. On other SPA
+    // views, bind only the elements that exist instead of dereferencing null.
+    const hasWorkspace = Boolean(countrySelect && mapDiv && workspace && lockScreen && lockPasscode);
+    if (hasWorkspace) {
+      renderLockScreen();
+      bindLockEvents();
+      bindWorkspaceEvents();
+      bindInspectorTabs();
+      bindInspectorResize();
+      bindPhoneInput();
+      bindGPS();
+      initMap();
 
-    // Tab keyboard handling
-    tabs.forEach((t) => {
-      t.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowRight") focusNextTab(e.target);
-        if (e.key === "ArrowLeft") focusPrevTab(e.target);
+      // Tab keyboard handling
+      tabs.forEach((t) => {
+        t.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowRight") focusNextTab(e.target);
+          if (e.key === "ArrowLeft") focusPrevTab(e.target);
+        });
       });
-    });
+    } else if (lockPasscode && lockToggle && lockError && lockLoading) {
+      bindLockEvents();
+      return;
+    } else {
+      return;
+    }
 
     // Hide URL bar on mobile
     if (typeof window.scrollTo === "function") {
@@ -124,7 +134,7 @@
         showWorkspace(false);
         return;
       }
-      await res.json();
+      const data = await res.json();
       state.setupRequired = data.setup_required === true;
       state.unlocked = data.map_unlocked === true;
       state.expiresAt = data.expiresAt;

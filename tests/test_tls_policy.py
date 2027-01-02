@@ -123,7 +123,7 @@ class TestTLSVerificationPolicy(unittest.TestCase):
 
         for path in root.rglob("*.py"):
             if any(
-                part in (".venv", "venv", ".git", "__pycache__", "node_modules")
+                part in (".venv", "venv", ".git", "__pycache__", "node_modules", "SNMK_Archive", "site-packages")
                 for part in path.parts
             ):
                 continue
@@ -132,7 +132,8 @@ class TestTLSVerificationPolicy(unittest.TestCase):
 
             try:
                 tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-            except SyntaxError:
+            except (SyntaxError, PermissionError, OSError):
+                # Unreadable archived/backup copies are not live source modules.
                 continue
 
             relative = str(path.relative_to(root))

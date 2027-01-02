@@ -122,20 +122,83 @@ class AIModelManager:
                 )
             conn.commit()
 
+    @staticmethod
+    def classify_model_capability(provider: str, model_id: str, description: str = "") -> str:
+        """Authoritative capability classification for chat vs specialty models."""
+        mid = str(model_id or "").lower().replace("_", "-")
+        desc = str(description or "").lower()
+        if not mid:
+            return "Unknown"
+        if any(t in mid for t in ("whisper", "transcribe", "stt")):
+            return "Speech-to-Text"
+        if any(t in mid for t in ("orpheus", "playai", "-tts", "tts-")):
+            return "Text-to-Speech"
+        if "embed" in mid or "bge-" in mid or "nomic-embed" in mid:
+            return "Embeddings"
+        if any(t in mid for t in ("prompt-guard", "llama-guard", "safeguard")):
+            return "Safety Classification"
+        if "moderation" in mid:
+            return "Moderation"
+        if "type=audio" in desc or "type=tts" in desc or "type=stt" in desc:
+            return "Speech-to-Text" if "stt" in desc or "whisper" in mid else "Text-to-Speech"
+        if "type=guard" in desc or "type=safety" in desc:
+            return "Safety Classification"
+        if any(t in mid for t in ("o1", "o3", "r1", "reasoner", "thinking")):
+            return "Reasoning"
+        if any(t in mid for t in ("vision", "llava", "pixtral", "4o", "gemini-1.5", "gemini-2")):
+            return "Vision"
+        if "type=chat" in desc or any(
+            t in mid for t in (
+                "gpt", "claude", "gemini", "llama", "ministral", "mistral", "qwen",
+                "mixtral", "gemma", "deepseek", "kimi", "compound", "oss-20b", "oss-120b",
+                "demo-chat", "command", "sonnet", "opus", "haiku",
+            )
+        ):
+            return "Chat"
+        return "Unknown"
+
+    @classmethod
+    def evaluate_copilot_eligibility(cls, row: dict[str, Any] | sqlite3.Row) -> tuple[bool, str]:
+        """Single shared backend eligibility decision for Copilot default & dispatch."""
+        d = dict(row) if not isinstance(row, dict) else row
+        if not d.get("enabled", 1):
+            return False, "Model is disabled."
+        st = str(d.get("status") or "").upper()
+        if st == "NON_CHAT":
+            return False, "Specialty non-chat model cannot be set as the default Copilot model."
+        if st in {"RETIRED", "DISABLED", "UNAVAILABLE"}:
+            return False, f"Model is {st.lower()} and cannot be selected as default."
+        cap = cls.classify_model_capability(d.get("provider", ""), d.get("model_id", ""), d.get("description", ""))
+        if cap in {"Speech-to-Text", "Text-to-Speech", "Embeddings", "Safety Classification", "Moderation"}:
+            return False, f"Specialty non-chat model ({cap}) cannot be set as the default Copilot model."
+        if cap == "Unknown":
+            return False, "Model capability is unknown and cannot become the default Copilot model."
+        return True, ""
+
+    @classmethod
+    def _can_default(cls, row) -> bool:
+        ok, _ = cls.evaluate_copilot_eligibility(row)
+        return ok
+
+    def _eligible_default(self, conn):
+        rows = conn.execute(
+            """SELECT * FROM ai_models WHERE enabled = 1 ORDER BY is_default DESC,
+               CASE WHEN status = 'INFERENCE_VERIFIED' THEN 0
+                    WHEN status IN ('CONNECTED','MODEL_INSTALLED','SERVER_REACHABLE') THEN 1
+                    WHEN id = 'gpt-4o' THEN 2 ELSE 3 END, provider, display_name"""
+        )
+        return next((row for row in rows if self._can_default(row)), None)
+
     def _ensure_one_default_conn(self, conn: sqlite3.Connection) -> None:
-        """Guarantee at least one enabled model holds is_default = 1 when models exist."""
-        has_def = conn.execute("SELECT id FROM ai_models WHERE is_default = 1 AND enabled = 1 LIMIT 1").fetchone()
-        if has_def:
+        conn.row_factory = sqlite3.Row
+        selected = self._eligible_default(conn)
+        if selected and selected["is_default"]:
             return
-        fallback = conn.execute(
-            """SELECT id FROM ai_models WHERE enabled = 1 ORDER BY
-               CASE WHEN status IN ('INFERENCE_VERIFIED', 'CONNECTED', 'MODEL_INSTALLED', 'SERVER_REACHABLE') THEN 0
-                    WHEN id = 'gpt-4o' THEN 1 ELSE 2 END,
-               provider, display_name LIMIT 1"""
-        ).fetchone()
-        if fallback:
-            conn.execute("UPDATE ai_models SET is_default = 1, updated_at = ? WHERE id = ?", (_utc_now(), fallback[0]))
-            conn.commit()
+        conn.execute("UPDATE ai_models SET is_default = 0 WHERE is_default = 1")
+        if selected:
+            conn.execute("UPDATE ai_models SET is_default = 1, updated_at = ? WHERE id = ?",
+                         (_utc_now(), selected["id"]))
+        conn.commit()
 
     _PROVIDER_ENV_KEYS = {
         "openai": ["OPENAI_API_KEY", "SWA_AI_API_KEY", "LLM_API_KEY"],
@@ -165,22 +228,24 @@ class AIModelManager:
         return False
 
     def _reconcile_status(self, row: dict[str, Any]) -> dict[str, Any]:
-        """A stored NOT_CONFIGURED is stale once a key exists for the provider
-        (e.g. gpt-4o stayed NOT_CONFIGURED after an OpenAI key was added, while
-        gpt-4-turbo showed CONNECTED). Display CONFIGURED — never CONNECTED,
-        which is reserved for a successful live test — and clear the stale error.
-        Read-only: listing never grants inference."""
+        """A stored NOT_CONFIGURED is stale once a key exists for the provider.
+        Also attaches unified capability and Copilot eligibility metadata.
+        Read-only: listing never writes to the database."""
+        row = dict(row)
         if str(row.get("status", "")).upper() == "NOT_CONFIGURED" and \
                 self._has_configured_credentials(row.get("provider", "")):
-            row = dict(row)
             row["status"] = "CONFIGURED"
             row["last_error"] = ""
+        cap = self.classify_model_capability(row.get("provider", ""), row.get("model_id", ""), row.get("description", ""))
+        eligible, reason = self.evaluate_copilot_eligibility(row)
+        row["capability"] = cap
+        row["copilot_eligible"] = eligible
+        row["copilot_ineligible_reason"] = reason
         return row
 
     def list_models(self) -> list[dict[str, Any]]:
         with db.get_connection() as conn:
             conn.row_factory = sqlite3.Row
-            self._ensure_one_default_conn(conn)
             rows = conn.execute("SELECT * FROM ai_models ORDER BY is_default DESC, provider, display_name").fetchall()
             return [self._reconcile_status(dict(r)) for r in rows]
 
@@ -193,9 +258,7 @@ class AIModelManager:
     def get_default_model(self) -> dict[str, Any] | None:
         with db.get_connection() as conn:
             conn.row_factory = sqlite3.Row
-            r = conn.execute("SELECT * FROM ai_models WHERE is_default = 1 AND enabled = 1 LIMIT 1").fetchone()
-            if not r:
-                r = conn.execute("SELECT * FROM ai_models WHERE enabled = 1 LIMIT 1").fetchone()
+            r = self._eligible_default(conn)
             return dict(r) if r else None
 
     def save_model(
@@ -216,6 +279,11 @@ class AIModelManager:
         pk = model_pk or f"mod_{uuid.uuid4().hex[:10]}"
         with db.get_connection() as conn:
             if is_default:
+                prior = conn.execute("SELECT status FROM ai_models WHERE id = ? AND provider = ? AND model_id = ?",
+                                     (pk, provider, model_id)).fetchone()
+                if not self._can_default({"enabled": enabled, "model_id": model_id,
+                                          "status": prior[0] if prior else None}):
+                    raise ValueError("Model cannot be a Copilot default")
                 conn.execute("UPDATE ai_models SET is_default = 0")
 
             existing = conn.execute("SELECT id FROM ai_models WHERE id = ?", (pk,)).fetchone()
@@ -255,12 +323,28 @@ class AIModelManager:
                 self._ensure_one_default_conn(conn)
             return deleted
 
-    def set_default(self, model_pk: str) -> dict[str, Any] | None:
+    def set_default_checked(self, model_pk: str) -> tuple[dict[str, Any] | None, str, int]:
+        """Validate eligibility atomically and return (model_or_None, reason, http_status)."""
         with db.get_connection() as conn:
+            conn.row_factory = sqlite3.Row
+            if not conn.in_transaction:
+                conn.execute("BEGIN IMMEDIATE")
+            candidate = conn.execute("SELECT * FROM ai_models WHERE id = ?", (model_pk,)).fetchone()
+            if not candidate:
+                conn.rollback()
+                return None, "AI Model not found.", 404
+            eligible, reason = self.evaluate_copilot_eligibility(candidate)
+            if not eligible:
+                conn.rollback()
+                return None, reason or "Model cannot be a Copilot default.", 422
             conn.execute("UPDATE ai_models SET is_default = 0")
             conn.execute("UPDATE ai_models SET is_default = 1, updated_at = ? WHERE id = ?", (_utc_now(), model_pk))
             conn.commit()
-        return self.get_model(model_pk)
+        return self.get_model(model_pk), "", 200
+
+    def set_default(self, model_pk: str) -> dict[str, Any] | None:
+        updated, _reason, _code = self.set_default_checked(model_pk)
+        return updated
 
     async def test_model_availability(self, model_pk: str) -> dict[str, Any]:
         """Runs a live reachability test for the specified model."""
@@ -385,8 +469,10 @@ class AIModelManager:
                 )
                 if existing:
                     conn.execute(
-                        "UPDATE ai_models SET display_name = ?, description = ?, status = ?, updated_at = ? WHERE id = ?",
-                        (m["id"], description, status, now, existing["id"]),
+                        "UPDATE ai_models SET display_name = ?, description = ?, "
+                        "status = CASE WHEN status = 'INFERENCE_VERIFIED' AND ? = 'AVAILABLE' "
+                        "THEN status ELSE ? END, updated_at = ? WHERE id = ?",
+                        (m["id"], description, status, status, now, existing["id"]),
                     )
                 else:
                     conn.execute(

@@ -221,10 +221,18 @@ PROVIDER_METADATA: dict[str, dict[str, Any]] = {
         "No real messages during automated tests; delivery must be explicitly authorised.", "Local audit log / in-app notifications",
         "Configuration validation only (no message sent)",
     ),
+    "local_security_headers": _meta(
+        "keyless", [], ["manual_header_analysis", "secret_redaction", "remediation_guidance"],
+        ["security_headers", "web_security"],
+        "Offline manual HTTP response header analyzer (no live external scans; redacts sensitive cookies/tokens).",
+        "Built-in local static header analyzer",
+        "Local self-check on sample headers (zero external network calls)",
+    ),
     "securityheaders": _meta(
-        "keyless", [], ["header_analysis"], ["security_headers", "web_security"],
-        "Header checks against explicitly authorised targets only.", "Local static header parser",
-        "Local configuration validation; target test only when authorised",
+        "discontinued", ["SECURITYHEADERS_API_KEY"], ["header_analysis"], ["security_headers", "web_security"],
+        "DISCONTINUED external API (securityheaders.com). Use SNMK Local Security Headers Analyzer instead.",
+        "SNMK Local Security Headers Analyzer (Free Keyless)",
+        "Discontinued — no external probe performed",
     ),
     "snyk": _meta(
         "api_key", ["SNYK_TOKEN"], ["existing_findings_import", "dependency_inventory"], ["code_security"],
@@ -448,7 +456,7 @@ MODULE_DEPENDENCIES: dict[str, dict[str, Any]] = {
     "security_headers": {
         "label": MODULE_LABELS["security_headers"],
         "required_providers": [],
-        "optional_providers": ["securityheaders"],
+        "optional_providers": ["local_security_headers"],
         "local_fallback": "Local HTTP header parser on authorised targets only",
         "capabilities": ["header analysis"],
         "missing_requirements": "None",
@@ -456,7 +464,7 @@ MODULE_DEPENDENCIES: dict[str, dict[str, Any]] = {
     "web_security": {
         "label": MODULE_LABELS["web_security"],
         "required_providers": [],
-        "optional_providers": ["owasp_zap", "securityheaders", "urlhaus", "google_safe_browsing"],
+        "optional_providers": ["owasp_zap", "local_security_headers", "urlhaus", "google_safe_browsing"],
         "local_fallback": "Local static analysis",
         "capabilities": ["passive alerts", "URL reputation"],
         "missing_requirements": "Authorised targets and provider credentials required for live probes",

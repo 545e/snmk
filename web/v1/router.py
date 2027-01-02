@@ -23,8 +23,6 @@ from core.app_security import (
     create_login_session,
     is_auth_required,
     require_role,
-    SWA_AUTH_ENABLED,
-    SWA_MASTER_API_KEY,
 )
 from core.database import db
 from core.scope_policy import scope_policy
@@ -261,7 +259,7 @@ async def v1_auth_session(request: Request):
         "authenticated": ctx.authenticated,
         "identity": ctx.identity,
         "role": ctx.role,
-        "auth_enabled": SWA_AUTH_ENABLED or bool(SWA_MASTER_API_KEY),
+        "auth_enabled": is_auth_required(),
     })
 
 @v1_router.get("/auth/status")

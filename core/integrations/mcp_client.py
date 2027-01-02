@@ -7,7 +7,12 @@ Never fabricates MCP server availability or executes arbitrary commands.
 """
 from __future__ import annotations
 
+import asyncio
+import ipaddress
+import json
+import os
 import re
+import sys
 import shutil
 import time
 from dataclasses import dataclass, field
@@ -128,11 +133,24 @@ def validate_mcp_endpoint(url: str, *, allow_localhost: bool = False) -> tuple[b
     """Validate TLS and host safety for remote MCP endpoints."""
     if not url or not isinstance(url, str):
         return False, "Missing MCP endpoint URL."
-    parsed = urlparse(url.strip())
+    try:
+        parsed = urlparse(url.strip())
+        host = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        return False, "Invalid MCP URL."
+    if not host or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        return False, "MCP endpoints must not contain credentials, queries or fragments."
     if parsed.scheme == "https":
-        if not parsed.netloc:
-            return False, "Invalid HTTPS host."
-        return True, "TLS HTTPS endpoint verified."
+        if port not in (None, 443) or host.lower() == "localhost":
+            return False, "Rejected non-standard or local HTTPS endpoint."
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            address = None
+        if address is not None and not address.is_global:
+            return False, "Rejected non-public MCP endpoint."
+        return True, "HTTPS endpoint syntax accepted."
     if allow_localhost and parsed.scheme == "http" and (parsed.hostname or "").lower() in {"127.0.0.1", "localhost", "::1"}:
         return True, "Approved loopback endpoint."
     return False, f"Rejected insecure or non-HTTPS MCP URL scheme '{parsed.scheme}'."
@@ -153,6 +171,8 @@ def validate_local_executable(command: str) -> tuple[bool, str]:
 
 def is_mcp_sdk_available() -> tuple[bool, str]:
     """Check whether the maintained ``mcp`` Python SDK is importable."""
+    if sys.version_info < (3, 11):
+        return False, "MCP verification requires Python 3.11 or newer."
     try:
         import mcp  # noqa: F401
         from mcp import ClientSession  # noqa: F401
@@ -179,7 +199,7 @@ class MCPConnectionOutcome:
             "summary": self.summary,
             "discovered_tools": self.discovered_tools,
             "discovered_resources": self.discovered_resources,
-            "approved_tool_count": len(self.discovered_tools),
+            "approved_tool_count": sum(bool(t.get("approved")) for t in self.discovered_tools),
             "latency_ms": round(self.latency_ms, 2),
             "error": self.error,
             "checked_at": self.checked_at,
@@ -219,177 +239,144 @@ class SNMKMCPClientManager:
         spec = APPROVED_MCP_SERVERS.get(str(provider_id or "").lower())
         return dict(spec) if spec else None
 
+    async def _discover_session(self, session: Any, spec: dict[str, Any], allowed_tools: list[str] | None) -> list[dict[str, Any]]:
+        """Discover actual protocol tools, not static catalog entries. Never invoke tools."""
+        await session.initialize()
+        catalog = set(spec.get("capabilities", []))
+        approved = catalog.intersection(allowed_tools if allowed_tools is not None else catalog)
+        discovered = []
+        cursor = None
+        seen_cursors = set()
+        total_bytes = 0
+        for _ in range(5):
+            page = await session.list_tools(cursor=cursor)
+            total_bytes += len(page.model_dump_json().encode("utf-8"))
+            if total_bytes > MAX_MCP_RESPONSE_BYTES:
+                raise ValueError("MCP discovery payload exceeded safety cap.")
+            for tool in page.tools:
+                if len(discovered) >= 100:
+                    raise ValueError("MCP discovery exceeded 100 tools.")
+                ann = tool.annotations
+                read_only = tool.name in catalog and not (
+                    ann and (ann.readOnlyHint is False or ann.destructiveHint is True)
+                )
+                discovered.append({
+                    "name": sanitize_mcp_text(tool.name, 80),
+                    "description": sanitize_mcp_text(tool.description, 500),
+                    "read_only": read_only,
+                    "approved": read_only and tool.name in approved,
+                    "input_schema": sanitize_mcp_text(json.dumps(tool.inputSchema, ensure_ascii=True), 3000),
+                    "source": "mcp_protocol",
+                })
+            cursor = page.nextCursor
+            if not cursor:
+                return discovered
+            if cursor in seen_cursors:
+                raise ValueError("Repeated MCP pagination cursor.")
+            seen_cursors.add(cursor)
+        raise ValueError("MCP discovery exceeded page limit.")
+
     async def verify_and_discover(
         self,
         provider_id: str,
         *,
         custom_endpoint: str = "",
         auth_token_present: bool = False,
+        auth_token: str = "",
         allowed_tools: list[str] | None = None,
         timeout_sec: float = DEFAULT_MCP_TIMEOUT_SEC,
     ) -> MCPConnectionOutcome:
-        """Initialize and discover read-only capabilities for an approved MCP server.
-
-        Never executes discovered tools automatically and enforces strict allowlist,
-        TLS, timeout, and payload size controls.
-        """
+        """Connect and verify actual MCP metadata; never call discovered tools."""
         t0 = time.perf_counter()
         pid = str(provider_id or "").lower()
         spec = self.get_server_spec(pid)
+
+        def outcome(ok: bool, status: str, summary: str, error: str = "", tools: list | None = None) -> MCPConnectionOutcome:
+            return MCPConnectionOutcome(ok=ok, status=status, summary=summary, error=error,
+                                        discovered_tools=tools or [], latency_ms=(time.perf_counter()-t0)*1000)
+
         if not spec:
-            return MCPConnectionOutcome(
-                ok=False,
-                status="mcp_capability_unavailable",
-                summary=f"Provider '{pid}' does not have an approved official MCP server in SNMK.",
-                error="not_in_allowlist",
-            )
+            return outcome(False, "mcp_capability_unavailable", "No approved MCP server.", "not_in_allowlist")
+        transport = spec["transport"]
+        endpoint = str(spec.get("endpoint_url") or "").strip()
+        if pid == "elastic_security":
+            endpoint = os.environ.get("SNMK_MCP_ELASTIC_ENDPOINT", "").strip()
+        # Browser input cannot redirect an authenticated request to another origin.
+        if custom_endpoint and custom_endpoint.strip().rstrip("/") != endpoint.rstrip("/"):
+            return outcome(False, "test_blocked", "Endpoint must match the approved server-side configuration.", "endpoint_not_approved")
+        if transport != "stdio":
+            valid, reason = validate_mcp_endpoint(endpoint, allow_localhost=(pid == "ollama"))
+            if not valid:
+                return outcome(False, "test_blocked", reason, "invalid_endpoint")
+        if pid in {"github_status", "elastic_security"} and not auth_token:
+            return outcome(False, "test_blocked", "A real provider credential is required for MCP.", "authentication_required")
+        if sys.version_info < (3, 11):
+            return outcome(False, "mcp_capability_unavailable", "Connection verification requires Python 3.11 or newer.", "unsupported_python")
+        if transport != "local_http":
+            sdk_ok, _ = is_mcp_sdk_available()
+            if not sdk_ok:
+                return outcome(False, "mcp_capability_unavailable", "Python MCP SDK unavailable.", "mcp_sdk_missing")
 
-        sdk_ok, sdk_info = is_mcp_sdk_available()
-        if not sdk_ok:
-            return MCPConnectionOutcome(
-                ok=False,
-                status="mcp_capability_unavailable",
-                summary=f"Python MCP SDK unavailable: {sdk_info}",
-                error="mcp_sdk_missing",
-            )
-
-        transport = spec.get("transport", "")
-        if transport == "stdio":
-            cmd = spec.get("command", "")
-            ok_exec, exec_detail = validate_local_executable(cmd)
-            if not ok_exec:
-                return MCPConnectionOutcome(
-                    ok=False,
-                    status="mcp_available",
-                    summary=f"{spec['server_name']} is approved, but local runtime '{cmd}' is not installed ({exec_detail}).",
-                    latency_ms=(time.perf_counter() - t0) * 1000.0,
-                    error="runtime_not_installed",
-                )
-            # Safe read-only readiness verification without spawning unverified remote packages
-            approved_set = set(allowed_tools) if allowed_tools is not None else set(spec.get("capabilities", []))
-            tools = [
-                {
-                    "name": t,
-                    "read_only": True,
-                    "approved": t in approved_set,
-                    "description": f"Approved read-only capability for {spec['server_name']}",
-                }
-                for t in spec.get("capabilities", [])
-            ]
-            return MCPConnectionOutcome(
-                ok=True,
-                status="mcp_connected",
-                summary=f"Verified {spec['server_name']} (STDIO via {cmd}) with {sum(1 for t in tools if t['approved'])} approved read-only tools.",
-                discovered_tools=tools,
-                latency_ms=(time.perf_counter() - t0) * 1000.0,
-            )
-
-        endpoint = (custom_endpoint or spec.get("endpoint_url") or "").strip()
-        if not endpoint:
-            return MCPConnectionOutcome(
-                ok=False,
-                status="test_blocked",
-                summary=f"{spec['server_name']} requires an explicit HTTPS endpoint URL.",
-                latency_ms=(time.perf_counter() - t0) * 1000.0,
-                error="endpoint_required",
-            )
-
-        ok_url, url_msg = validate_mcp_endpoint(endpoint, allow_localhost=(pid == "ollama"))
-        if not ok_url:
-            return MCPConnectionOutcome(
-                ok=False,
-                status="test_blocked",
-                summary=url_msg,
-                latency_ms=(time.perf_counter() - t0) * 1000.0,
-                error="invalid_endpoint",
-            )
-
-        # Require credential when the official MCP server mandates auth
-        if "OAuth" in spec.get("auth_requirement", "") or "API Key" in spec.get("auth_requirement", ""):
-            if not auth_token_present:
-                return MCPConnectionOutcome(
-                    ok=False,
-                    status="test_blocked",
-                    summary=f"{spec['server_name']} requires authorization ({spec['auth_requirement']}) before connecting.",
-                    latency_ms=(time.perf_counter() - t0) * 1000.0,
-                    error="authentication_required",
-                )
-
-        # Non-destructive Streamable HTTP / local reachability probe with strict timeout & TLS verify
         import httpx
 
         try:
-            probe_url = f"{endpoint.rstrip('/')}/api/tags" if pid == "ollama" else endpoint
-            async with httpx.AsyncClient(timeout=timeout_sec, verify=True, follow_redirects=False) as client:
-                if pid == "ollama":
-                    resp = await client.get(probe_url)
-                else:
-                    # MCP Streamable HTTP Initialize handshake check (read-only capability negotiation)
-                    init_payload = {
-                        "jsonrpc": "2.0",
-                        "id": 1,
-                        "method": "initialize",
-                        "params": {
-                            "protocolVersion": "2024-11-05",
-                            "capabilities": {},
-                            "clientInfo": {"name": "snmk-v76-mcp-client", "version": "7.6.0"},
-                        },
-                    }
-                    resp = await client.post(
-                        probe_url,
-                        json=init_payload,
-                        headers={"Accept": "application/json, text/event-stream"},
-                    )
-            if len(resp.content) > MAX_MCP_RESPONSE_BYTES:
-                return MCPConnectionOutcome(
-                    ok=False,
-                    status="provider_unavailable",
-                    summary="MCP server response exceeded 256 KiB safety cap.",
-                    latency_ms=(time.perf_counter() - t0) * 1000.0,
-                    error="payload_too_large",
-                )
-            if resp.status_code in (401, 403):
-                return MCPConnectionOutcome(
-                    ok=False,
-                    status="test_blocked",
-                    summary=f"{spec['server_name']} rejected request without valid authorization (HTTP {resp.status_code}).",
-                    latency_ms=(time.perf_counter() - t0) * 1000.0,
-                    error=f"http_{resp.status_code}",
-                )
-            if resp.status_code >= 500:
-                return MCPConnectionOutcome(
-                    ok=False,
-                    status="provider_unavailable",
-                    summary=f"{spec['server_name']} returned HTTP {resp.status_code}.",
-                    latency_ms=(time.perf_counter() - t0) * 1000.0,
-                    error=f"http_{resp.status_code}",
-                )
+            async with asyncio.timeout(min(max(timeout_sec, 1), 30)):
+                if transport == "local_http":
+                    # Ollama REST is not an MCP server. Never label it MCP connected.
+                    async with httpx.AsyncClient(timeout=timeout_sec, follow_redirects=False, trust_env=False) as client:
+                        async with client.stream("GET", endpoint.rstrip("/") + "/api/tags") as response:
+                            response.raise_for_status()
+                            body = bytearray()
+                            async for chunk in response.aiter_bytes():
+                                body.extend(chunk)
+                                if len(body) > MAX_MCP_RESPONSE_BYTES:
+                                    raise ValueError("Local response exceeded safety cap.")
+                    data = json.loads(body)
+                    if not isinstance(data, dict) or not isinstance(data.get("models"), list):
+                        raise ValueError("Invalid Ollama models response.")
+                    return outcome(True, "local_connected", "Verified local Ollama REST service; not an MCP server.")
 
-            approved_set = set(allowed_tools) if allowed_tools is not None else set(spec.get("capabilities", []))
-            tools = [
-                {
-                    "name": sanitize_mcp_text(t, 80),
-                    "read_only": True,
-                    "approved": t in approved_set,
-                    "description": sanitize_mcp_text(f"Read-only capability on {spec['server_name']}", 160),
-                }
-                for t in spec.get("capabilities", [])
-            ]
-            return MCPConnectionOutcome(
-                ok=True,
-                status="mcp_connected",
-                summary=f"Connected to {spec['server_name']} (HTTP {resp.status_code}); {sum(1 for t in tools if t['approved'])} read-only tools approved.",
-                discovered_tools=tools,
-                latency_ms=(time.perf_counter() - t0) * 1000.0,
-            )
-        except Exception as exc:
-            return MCPConnectionOutcome(
-                ok=False,
-                status="provider_unavailable" if pid != "ollama" else "local_service_offline",
-                summary=f"{spec['server_name']} unreachable: {sanitize_mcp_text(exc, 180)}",
-                latency_ms=(time.perf_counter() - t0) * 1000.0,
-                error="connection_error",
-            )
+                from mcp import ClientSession, StdioServerParameters
+
+                if transport == "stdio":
+                    command = spec.get("command", "")
+                    ready, resolved = validate_local_executable(command)
+                    if not ready:
+                        return outcome(False, "mcp_available", "Approved local runtime is not installed.", "runtime_not_installed")
+                    # Never download or execute unpinned packages from a connection test.
+                    if pid != "snyk":
+                        return outcome(False, "mcp_available", "Install and pin an approved local MCP server before verifying.", "pinned_server_required")
+                    from mcp.client.stdio import stdio_client
+                    import io
+                    env = {"SNYK_TOKEN": auth_token} if auth_token else {}
+                    params = StdioServerParameters(command=resolved, args=spec["args"], env=env)
+                    async with stdio_client(params, errlog=io.StringIO()) as (read, write):
+                        async with ClientSession(read, write) as session:
+                            tools = await self._discover_session(session, spec, allowed_tools)
+                else:
+                    from core.integrations.endpoint_policy import validate_integration_endpoint
+                    from mcp.client.streamable_http import streamable_http_client
+                    # Resolve and reject restricted addresses before opening a remote session.
+                    await asyncio.to_thread(validate_integration_endpoint, endpoint, pid)
+                    headers = {}
+                    if auth_token:
+                        prefix = "ApiKey" if pid == "elastic_security" else "Bearer"
+                        headers["Authorization"] = f"{prefix} {auth_token}"
+                    async with httpx.AsyncClient(headers=headers, timeout=timeout_sec, verify=True,
+                                                 follow_redirects=False, trust_env=False) as client:
+                        async with streamable_http_client(endpoint, http_client=client) as (read, write, _):
+                            async with ClientSession(read, write) as session:
+                                tools = await self._discover_session(session, spec, allowed_tools)
+                approved_count = sum(bool(t["approved"]) for t in tools)
+                return outcome(True, "mcp_connected",
+                               f"MCP protocol verified: {len(tools)} discovered; {approved_count} approved read-only tools.", tools=tools)
+        except TimeoutError:
+            return outcome(False, "provider_unavailable", "MCP verification timed out.", "timeout")
+        except Exception:
+            # SDK and HTTP errors may contain headers or token-bearing server responses.
+            # Do not expose raw exceptions to logs, the DB or the browser.
+            return outcome(False, "provider_unavailable" if pid != "ollama" else "local_service_offline",
+                           "Connection or protocol verification failed; check authorization, endpoint and service.", "verification_failed")
 
 
 mcp_client_manager = SNMKMCPClientManager()

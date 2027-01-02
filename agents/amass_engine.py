@@ -328,6 +328,8 @@ class AmassSubdomainEngine:
             d = parsed.hostname or d
         # Remove port if present
         d = d.split(":")[0].rstrip(".")
+        if not d or d in ("localhost", "127.0.0.1") or d.endswith((".local", ".internal", ".localhost")) or re.match(r"^\d{1,3}(?:\.\d{1,3}){3}$", d):
+            return ""
 
         # Try tldextract if available for perfect public suffix list matching
         try:
@@ -350,8 +352,10 @@ class AmassSubdomainEngine:
             res = d
 
         clean_d = re.sub(r"[^a-zA-Z0-9.-]", "", res)
+        if clean_d in ("localhost", "127.0.0.1") or clean_d.endswith((".local", ".internal", ".localhost")):
+            return ""
         if not re.match(r"^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$", clean_d):
-            return "example.com"
+            return ""
         return clean_d
 
     def _locate_amass_binary(self) -> str | None:
@@ -517,9 +521,14 @@ class AmassSubdomainEngine:
         """
         import time as _pytime
         self.start_time = _pytime.time()
-        # If raw IP address, skip subdomain enumeration
-        if re.match(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$", self.base_domain):
-            await self.log("Target is a raw IP address; skipping subdomain asset mapping.", "INFO")
+        # Skip subdomain enumeration for loopback/local/non-public targets or raw IP addresses
+        if (
+            not self.base_domain
+            or self.base_domain in ("localhost", "127.0.0.1", "::1")
+            or self.base_domain.endswith((".local", ".internal", ".localhost"))
+            or re.match(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$", self.base_domain)
+        ):
+            await self.log("Target is a local/loopback host or raw IP address; skipping public subdomain asset mapping.", "INFO")
             return [], []
 
         await self.log(f"Launching Layered Autonomous Subdomain Engine for apex zone: {self.base_domain}", "INFO")

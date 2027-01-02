@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/Agents-94%20Operational-8b5cf6?style=for-the-badge" alt="Agents">
   <img src="https://img.shields.io/badge/API-v1%20Standardized-0284c7?style=for-the-badge" alt="API v1">
-  <img src="https://img.shields.io/badge/Integrations-23%20Providers-6366f1?style=for-the-badge" alt="Integrations">
+  <img src="https://img.shields.io/badge/Integrations-44%20Providers-6366f1?style=for-the-badge" alt="Integrations">
   <img src="https://img.shields.io/badge/Tests-100%25%20Passing-10b981?style=for-the-badge" alt="Tests">
   <img src="https://img.shields.io/badge/License-MIT-purple?style=for-the-badge" alt="License">
 </p>
@@ -290,13 +290,18 @@ External services and AI models can be configured directly through the UI withou
 
 1. Open **Settings → API Keys & Integrations**.
 2. Click **+ Add Integration**.
-3. Select your provider:
-   - **AI Providers**: OpenAI, Anthropic, Google Gemini, OpenRouter, Local/Ollama.
-   - **Threat Intelligence**: VirusTotal, AbuseIPDB, Shodan, Censys, AlienVault OTX, URLhaus.
+3. Select your provider (44 registered providers across all categories):
+   - **AI Providers**: OpenAI, Anthropic, Google Gemini, GroqCloud, OpenRouter, Local/Ollama (including Ministral/Ollama).
+   - **Threat Intelligence**: VirusTotal, AbuseIPDB, Shodan, Censys, AlienVault OTX, URLhaus, HIBP, MetaDefender, Google Safe Browsing, Hybrid Analysis, NVD, CISA KEV, CVE.org, FIRST EPSS.
+   - **Network & Code Security**: IPinfo, IP2Location.io, legacy IPInfoDB, RDAP, RIPEstat, OSV, Snyk, Bettercap Lab Sensor.
+   - **Web Security & Headers**: **SNMK Local Security Headers Analyzer** (*Free Keyless* — offline manual HTTP header analysis with automatic secret redaction and an **Open Analyzer** shortcut), OWASP ZAP. *(Note: `SecurityHeaders.com` is marked **Discontinued** and new configuration is disabled.)*
    - **SIEM / EDR**: Wazuh, Splunk, Elastic Security, Microsoft Sentinel, CrowdStrike Falcon.
-   - **Vulnerability Management**: DefectDojo, Tenable.io.
-   - **Cloud Providers**: AWS (Security Hub/STS), Microsoft Azure, Google Cloud Platform (SCC).
-4. Enter credentials. Keys are encrypted at rest using Fernet authenticated encryption and masked in the UI (`sk-***-1234`).
+   - **Vulnerability Management & Notifications**: DefectDojo, Tenable, Slack.
+   - **Cloud & Service Health**: AWS, Microsoft Azure, Google Cloud Platform, GitHub Status, Cloudflare Status.
+4. Pricing tiers and live verification statuses:
+   - Tiers: **Free Keyless**, **Free Key**, **Local Free**, **Freemium**, **Paid**, **Legacy**, and **Discontinued**.
+   - Statuses: **Not Configured**, **Verified**, **Unavailable**, **Expired**, **Rate Limited**, **Auth Failed**, **Error**, and **Unverified** (saving a credential never marks a provider Verified until a live/local probe succeeds).
+   - Credentials are encrypted at rest using Fernet authenticated encryption and masked in the UI (`sk-***-1234`), supporting secure entry, rotation, and deletion without ever exposing secrets in responses or logs.
    - **Local Ollama**: No API key is required. Set your local server URL (e.g., `http://127.0.0.1:11434` or `http://127.0.0.1:11435`), populate installed models from `/api/tags` (or enter an exact model ID such as `ministral-3:3b`), and optionally configure `SNMK_OLLAMA_TIMEOUT_SECONDS` (default `90`, bounded `5–300`s) for CPU inference.
 5. Click **Test** to verify reachability/model installation (`SERVER_REACHABLE` / `MODEL_INSTALLED`), and **Test Inference** to verify actual generation (`INFERENCE_VERIFIED`).
 
@@ -509,3 +514,20 @@ hash-only threat intelligence and case evidence with custody).
 - Screenshot gallery: `reports/v4-after/index.html`
 - Isolated review runs on `http://127.0.0.1:8010` with its own database and
   evidence root; the main installation keeps its own data on port 8000.
+
+
+## Offline Local Tools (No External API Keys Required)
+
+SNMK works defensively even when external API keys are unavailable. Under **API Keys & Secrets → All Tiers → Local Tools**, you can open built-in offline alternatives:
+
+| Local Tool | Route / Endpoint | Replaces (Reduced Coverage) |
+|---|---|---|
+| **Security Headers Analyzer** | `#/web_security_headers` · `POST /api/v1/security-headers/manual-analyze` | Discontinued `SecurityHeaders.com` API (manual import, full secret redaction) |
+| **File Forensics** | `#/forensics` | Static hashes, metadata, file-type ID (no execution, no cloud AV) |
+| **Log Analyzer** | `#/forensics` · `POST /api/v1/local-tools/logs/analyze` | Single-file offline defensive summary (no live SIEM correlation) |
+| **Cloud Configuration Review** | `POST /api/v1/local-tools/cloud/review` | Exported AWS/Azure/GCP JSON snapshot review with secret redaction |
+| **Threat Intelligence Viewer** | `POST /api/v1/local-tools/threat-intel/organize` | Organizes previously obtained reports by source, date, confidence |
+| **IP Information Viewer** | `#/map` | Approximate network metadata only (never claims precise device GPS) |
+| **Local AI Assistant (Ollama)** | `#/ai_models` | Local Ollama/Ministral explanations on sanitized evidence |
+
+> **Known limitations:** Offline tools never emulate proprietary cloud feeds, never initiate external scans, and never execute uploaded files. External services such as VirusTotal, Shodan, Censys, AbuseIPDB, AlienVault OTX, cloud CSPMs, and frontier AI models still require their respective official API keys.

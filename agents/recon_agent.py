@@ -145,8 +145,16 @@ class ReconAgent:
             await self.log(f"DNS resolution notice: {e!s}", "WARN")
 
     async def enumerate_subdomains(self, recon: ReconResult):
-        # Do not enumerate if target is an IP address
-        if re.match(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$", self.domain):
+        # Do not enumerate public subdomains if target is an IP address or local/loopback host
+        dom = (self.domain or "").strip().lower()
+        if (
+            not dom
+            or dom in ("localhost", "127.0.0.1", "::1")
+            or dom.endswith((".local", ".internal", ".localhost"))
+            or ":" in dom
+            or re.match(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$", dom)
+        ):
+            await self.log(f"Skipping public subdomain enumeration for local/IP target '{dom}'.", "INFO")
             return
 
         from agents.amass_engine import AmassSubdomainEngine

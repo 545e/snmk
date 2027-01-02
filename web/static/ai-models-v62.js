@@ -166,6 +166,11 @@
     const icons = window.AIModelIcons;
     grid.innerHTML = filtered.map(m => {
       const isDef = Boolean(m.is_default);
+      const regexBlocked = m.enabled === false || m.enabled === 0 || m.status === 'NON_CHAT' ||
+        /whisper|orpheus|playai|prompt-guard|safeguard|llama-guard|embed|tts|transcribe|moderation/i.test(
+          String(m.model_id || '').replace(/_/g, '-'));
+      const blocked = m.copilot_eligible === false || regexBlocked;
+      const blockedReason = m.copilot_ineligible_reason || (blocked ? 'Specialty or disabled model cannot be set as the default Copilot model.' : '');
       const st = String(m.status || 'CONFIGURED').toUpperCase();
       const ico = icons ? icons.resolveIcon(m) : { family: 'AI Model', svg: '' };
       const cap = icons ? icons.inferCapability(m) : 'Chat';
@@ -200,7 +205,7 @@
             </div>
             <div class="am-card-actions" style="margin-top:8px;">
               <button type="button" class="am-btn" onclick="testAIModelAction(this.closest('.am-card').dataset.modelId)">Test</button>
-              <button type="button" class="am-btn" onclick="setDefaultAIModelAction(this.closest('.am-card').dataset.modelId)"${isDef ? ' disabled' : ''}>${isDef ? 'Default' : 'Set Default'}</button>
+              <button type="button" class="am-btn" onclick="setDefaultAIModelAction(this.closest('.am-card').dataset.modelId)"${isDef || blocked ? ' disabled' : ''}${blockedReason ? ` title="${esc(blockedReason)}" aria-label="${esc(blockedReason)}"` : ''}>${isDef ? 'Default' : 'Set Default'}</button>
               <button type="button" class="am-btn am-btn-del" onclick="deleteAIModelAction(this.closest('.am-card').dataset.modelId)" title="Remove model profile" aria-label="Remove ${esc(m.display_name)}">&#128465;</button>
             </div>
           </div>

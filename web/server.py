@@ -7850,6 +7850,8 @@ app.include_router(v5_map_router)
 
 # Include Web Security Headers analysis and Clickjacking assessment (v1 API)
 from web.web_security_api import router as websec_router
+from web.local_tools_api import router as local_tools_router
+app.include_router(local_tools_router)
 
 app.include_router(websec_router)
 
@@ -7873,6 +7875,10 @@ app.include_router(malware_router)
 # Include SNMK V7.4 Self-Diagnostics & Application Health Center Router
 from web.health_center_api import health_center_router
 app.include_router(health_center_router)
+
+# Include SNMK V7.8 Assessment Integrity, Scope, Dedup & Review Router
+from web.integrity_api import router as integrity_router
+app.include_router(integrity_router)
 
 
 
@@ -9231,31 +9237,22 @@ async def save_ai_model(req: AIModelCreateRequest):
 
     """Configure or update an AI model."""
 
-    saved = ai_model_manager.save_model(
-
-        provider=req.provider,
-
-        model_id=req.model_id,
-
-        display_name=req.display_name,
-
-        description=req.description,
-
-        max_tokens=req.max_tokens,
-
-        temperature=req.temperature,
-
-        timeout_seconds=req.timeout_seconds,
-
-        is_default=req.is_default,
-
-        fallback_model_id=req.fallback_model_id,
-
-        enabled=req.enabled,
-
-        model_pk=req.model_pk
-
-    )
+    try:
+        saved = ai_model_manager.save_model(
+            provider=req.provider,
+            model_id=req.model_id,
+            display_name=req.display_name,
+            description=req.description,
+            max_tokens=req.max_tokens,
+            temperature=req.temperature,
+            timeout_seconds=req.timeout_seconds,
+            is_default=req.is_default,
+            fallback_model_id=req.fallback_model_id,
+            enabled=req.enabled,
+            model_pk=req.model_pk
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
     audit.record("ai_model.save", req.model_id, "SUCCESS", f"Configured model {req.display_name}")
 
@@ -9308,17 +9305,11 @@ async def discover_groq_models(force: bool = False):
 
 
 @app.post("/api/ai/models/{model_id}/default")
-
 async def set_default_ai_model(model_id: str):
-
     """Designate the specified model as the default for all autonomous agents."""
-
-    updated = ai_model_manager.set_default(model_id)
-
+    updated, reason, code = ai_model_manager.set_default_checked(model_id)
     if not updated:
-
-        raise HTTPException(status_code=404, detail="Model not found")
-
+        raise HTTPException(status_code=code, detail=reason or "Model not found")
     return {"status": "SUCCESS", "default_model": updated}
 
 

@@ -80,7 +80,22 @@ class AttackSurfaceAgent:
 
                 async with sem:
                     try:
+                        import time as _t
+                        _t0 = _t.monotonic()
                         resp = await client.get(current_url)
+                        try:
+                            from core.http_transactions import from_http_response
+                            txn = from_http_response(
+                                scan_id=self.scan_id,
+                                url=current_url,
+                                method="GET",
+                                response=resp,
+                                duration_ms=round((_t.monotonic() - _t0) * 1000, 2),
+                                scanner_name="AttackSurfaceAgent",
+                            )
+                            db.save_http_transaction(txn)
+                        except Exception:
+                            logging.getLogger(__name__).debug("HTTP transaction save skipped", exc_info=True)
                         content_type = resp.headers.get("content-type", "")
                         title = ""
                         params = list(parse_qs(urlparse(current_url).query).keys())
@@ -117,13 +132,18 @@ class AttackSurfaceAgent:
                                 )
 
                             if depth < self.max_depth:
+                                from core.assessment_integrity import classify_scope
                                 for a in soup.find_all("a", href=True):
                                     href = a["href"].split("#")[0].strip()
                                     if not href or href.startswith(("javascript:", "mailto:", "tel:")):
                                         continue
                                     full_link = urljoin(current_url, href)
                                     link_parsed = urlparse(full_link)
-                                    if link_parsed.netloc == self.parsed_base.netloc and full_link not in self.visited_urls:
+                                    if (
+                                        link_parsed.netloc == self.parsed_base.netloc
+                                        and full_link not in self.visited_urls
+                                        and classify_scope(self.base_url, full_link)["scope_status"] == "IN_SCOPE"
+                                    ):
                                         next_links.append(full_link)
 
                         elif "application/json" in content_type:

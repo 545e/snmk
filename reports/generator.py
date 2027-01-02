@@ -60,6 +60,12 @@ class ReportGenerator:
             "risk": posture["risk"],
         }
 
+    def _compute_integrity_review(self) -> Dict[str, Any]:
+        """Compute V7.8 scope, deduplication, confidence, and reconciled score summary."""
+        from core.assessment_integrity import build_integrity_review
+
+        return build_integrity_review(self.scan, self.findings)
+
     REPORT_SCHEMA_VERSION = "1.1"
     REPORT_VERSION = "1.1.0"
 

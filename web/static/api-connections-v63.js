@@ -110,6 +110,15 @@
         freemium:          { label: 'Freemium',     color: '#a78bfa' },
         paid:              { label: 'Paid',         color: '#ffb640' },
         legacy:            { label: 'Legacy',       color: '#94a3b8' },
+        discontinued:      { label: 'Discontinued', color: '#ff4564' },
+    };
+
+    const LOCAL_TOOL_ROUTES = {
+        local_security_headers: 'web_security_headers',
+        securityheaders: 'web_security_headers',
+        ollama: 'ai_models',
+        owasp_zap: 'web_security',
+        defectdojo: 'vulnerabilities',
     };
 
     const CAT_LABELS = {
@@ -162,16 +171,31 @@
     }
 
     function classifyRecord(rec) {
+        if (rec.discontinued && !rec.integ) {
+            return { bucket: 'unconfigured', label: 'Discontinued', cls: 'v63-st-attention', raw: 'DISCONTINUED' };
+        }
         if (!rec.integ) return { bucket: 'unconfigured', label: 'Not Configured', cls: 'v63-st-none', raw: 'NOT_CONFIGURED' };
         const st = String(rec.integ.status || 'CONFIGURED').toUpperCase();
         if (rec.integ.enabled === 0 || rec.integ.enabled === false) {
             return { bucket: 'unverified', label: 'Disabled', cls: 'v63-st-none', raw: 'DISABLED' };
         }
+        if (st === 'DISCONTINUED') {
+            return { bucket: 'attention', label: 'Discontinued', cls: 'v63-st-attention', raw: st };
+        }
         if (st === 'CONNECTED') {
             return { bucket: 'verified', label: 'Verified', cls: 'v63-st-verified', raw: st };
         }
-        if (st === 'AUTHENTICATION_FAILED' || st === 'ERROR' || st === 'FAILED' || st === 'UNREACHABLE') {
-            return { bucket: 'attention', label: st === 'AUTHENTICATION_FAILED' ? 'Auth Failed' : st, cls: 'v63-st-attention', raw: st };
+        if (st === 'EXPIRED' || st === 'TOKEN_EXPIRED') {
+            return { bucket: 'attention', label: 'Expired', cls: 'v63-st-attention', raw: st };
+        }
+        if (st === 'UNREACHABLE' || st === 'UNAVAILABLE' || st === 'BLOCKED') {
+            return { bucket: 'attention', label: 'Unavailable', cls: 'v63-st-attention', raw: st };
+        }
+        if (st === 'AUTHENTICATION_FAILED') {
+            return { bucket: 'attention', label: 'Auth Failed', cls: 'v63-st-attention', raw: st };
+        }
+        if (st === 'ERROR' || st === 'FAILED') {
+            return { bucket: 'attention', label: 'Error', cls: 'v63-st-attention', raw: st };
         }
         if (st === 'DEGRADED' || st === 'RATE_LIMITED') {
             return { bucket: 'attention', label: st === 'RATE_LIMITED' ? 'Rate Limited' : 'Degraded', cls: 'v63-st-degraded', raw: st };
@@ -256,7 +280,17 @@
             if (STATE.configuredOnly && !r.integ) return false;
             if (STATE.bucket !== 'all' && r.statusInfo.bucket !== STATE.bucket) return false;
             if (STATE.category !== 'all' && r.category !== STATE.category) return false;
-            if (STATE.tier !== 'all' && r.free_tier !== STATE.tier) return false;
+            if (STATE.tier !== 'all') {
+                if (STATE.tier === 'discontinued') {
+                    if (!r.discontinued && r.free_tier !== 'discontinued') return false;
+                } else if (STATE.tier === 'legacy') {
+                    if ((!r.deprecated || r.discontinued) && r.free_tier !== 'legacy') return false;
+                } else if (STATE.tier === 'local_tools') {
+                    if (!LOCAL_TOOL_ROUTES[r.provider_id] && r.free_tier !== 'free_local') return false;
+                } else if (r.free_tier !== STATE.tier) {
+                    return false;
+                }
+            }
             if (STATE.authType !== 'all' && r.auth_type !== STATE.authType) return false;
             if (q) {
                 const hay = `${r.display_name} ${r.provider_id} ${r.category} ${CAT_LABELS[r.category] || ''} ${r.used_by.join(' ')} ${r.credInfo.label}`.toLowerCase();
@@ -410,7 +444,7 @@
                     <select id="v63CategorySelect" class="v63-select" aria-label="Filter by category">
                         <option value="all">All Categories</option>
                     </select>
-                    <select id="v63TierSelect" class="v63-select" aria-label="Filter by pricing tier"><option value="all">All Tiers</option><option value="free_keyless">Free Keyless</option><option value="free_local">Local Free</option><option value="free_key_required">Free Key</option><option value="freemium">Freemium</option><option value="paid">Paid</option></select>
+                    <select id="v63TierSelect" class="v63-select" aria-label="Filter by pricing tier"><option value="all">All Tiers</option><option value="free_keyless">Free Keyless</option><option value="free_local">Local Free</option><option value="local_tools">Local Tools</option><option value="free_key_required">Free Key</option><option value="freemium">Freemium</option><option value="paid">Paid</option><option value="legacy">Legacy</option><option value="discontinued">Discontinued</option></select>
                     <select id="v63AuthSelect" class="v63-select" aria-label="Filter by authentication type"><option value="all">All Auth Types</option></select>
                     <select id="v63SortSelect" class="v63-select" aria-label="Sort providers">
                         <option value="status">Sort: Status</option>
@@ -704,9 +738,14 @@
                     <div>${(r.used_by.slice(0, 3)).map(u => `<span class="v63-chip">${esc(u)}</span>`).join('')}${r.used_by.length > 3 ? `<span class="v63-chip">+${r.used_by.length - 3}</span>` : ''}</div>
                     <div class="v63-card-foot">
                         <button type="button" class="v63-btn v63-btn-sm" data-act="drawer" data-pid="${esc(r.provider_id)}">Manage</button>
-                        ${r.integ
-                            ? `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" data-act="test" data-iid="${esc(r.integ.id)}" data-pid="${esc(r.provider_id)}">Test</button>`
-                            : `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" data-act="add" data-pid="${esc(r.provider_id)}">Configure</button>`}
+                        ${r.provider_id === 'local_security_headers'
+                            ? `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" data-act="open_analyzer" data-pid="${esc(r.provider_id)}">Open Analyzer</button>`
+                            : r.discontinued
+                                ? `<button type="button" class="v63-btn v63-btn-sm" disabled title="Discontinued API — use Local Security Headers Analyzer">Discontinued</button>`
+                                : r.integ
+                                    ? `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" data-act="test" data-iid="${esc(r.integ.id)}" data-pid="${esc(r.provider_id)}">Test</button>`
+                                    : (r.discontinued ? `<button type="button" class="v63-btn v63-btn-sm" disabled title="Discontinued API — new key setup disabled">Unavailable</button>` : `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" data-act="add" data-pid="${esc(r.provider_id)}">Configure</button>`)}
+                                                ${LOCAL_TOOL_ROUTES[r.provider_id] ? `<button type="button" class="v63-btn v63-btn-sm" data-act="local" data-route="${esc(LOCAL_TOOL_ROUTES[r.provider_id])}" title="Open built-in offline SNMK Local Tool">Open Local Tool</button>` : ''}
                     </div>
                 </div>
             `).join('')}</div>`;
@@ -748,9 +787,14 @@
                                         <td>${renderSparkline(r.provider_id, r.integ && r.integ.last_latency_ms)}</td>
                                         <td style="text-align:right;">
                                             <div class="v63-actions-cell" style="justify-content:flex-end;">
-                                                ${r.integ
-                                                    ? `<button type="button" class="v63-btn v63-btn-sm" data-act="test" data-iid="${esc(r.integ.id)}" data-pid="${esc(r.provider_id)}">Test</button>`
-                                                    : `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" data-act="add" data-pid="${esc(r.provider_id)}">Configure</button>`}
+                                                ${r.provider_id === 'local_security_headers'
+                                                    ? `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" data-act="open_analyzer" data-pid="${esc(r.provider_id)}">Open Analyzer</button>`
+                                                    : ''}
+                                                ${r.discontinued
+                                                    ? `<button type="button" class="v63-btn v63-btn-sm" disabled title="Discontinued API — new configuration disabled">Discontinued</button>`
+                                                    : r.integ
+                                                        ? `<button type="button" class="v63-btn v63-btn-sm" data-act="test" data-iid="${esc(r.integ.id)}" data-pid="${esc(r.provider_id)}">Test</button>`
+                                                        : `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" data-act="add" data-pid="${esc(r.provider_id)}">Configure</button>`}
                                                 <button type="button" class="v63-btn v63-btn-sm" data-act="drawer" data-pid="${esc(r.provider_id)}">Details</button>
                                             </div>
                                         </td>
@@ -789,7 +833,10 @@
                     renderContent();
                 } else if (act === 'drawer') {
                     openDrawer(pid, 'connection');
-                } else if (act === 'add') {
+                } else if (act === 'open_analyzer') {
+                    closeDrawer();
+                    if (typeof root.navToView === 'function') root.navToView('web_security_headers');
+                } else if (act === 'local') { const rt = btn.dataset.route; if (rt && typeof root.navToView === 'function') root.navToView(rt); } else if (act === 'add') {
                     if (typeof root.openAddApiKeyModal === 'function') root.openAddApiKeyModal(pid);
                 } else if (act === 'test') {
                     const iid = btn.dataset.iid;
@@ -964,10 +1011,13 @@
                     ${r.registration_url ? `<a href="${esc(r.registration_url)}" target="_blank" rel="noopener noreferrer" class="v63-btn v63-btn-sm" style="text-decoration:none;">Get API Key &#8599;</a>` : ''}
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    ${integ ? `<button type="button" class="v63-btn v63-btn-sm" id="v63DrawerRotate">Rotate Key</button>` : ''}
-                    ${integ
-                        ? `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" id="v63DrawerTest">Test Connection</button>`
-                        : `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" id="v63DrawerAdd">Configure</button>`}
+                    ${r.provider_id === 'local_security_headers' ? `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" id="v63DrawerOpenAnalyzer">Open Analyzer</button>` : ''}
+                    ${integ && !r.discontinued ? `<button type="button" class="v63-btn v63-btn-sm" id="v63DrawerRotate">Rotate Key</button>` : ''}
+                    ${r.discontinued
+                        ? `<button type="button" class="v63-btn v63-btn-sm" disabled title="Discontinued API — new configuration disabled">Discontinued</button>`
+                        : integ
+                            ? `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" id="v63DrawerTest">Test Connection</button>`
+                            : `<button type="button" class="v63-btn v63-btn-sm v63-btn-primary" id="v63DrawerAdd">Configure</button>`}
                 </div>
             </div>
         `;
@@ -978,6 +1028,8 @@
                 renderDrawer();
             });
         });
+        const analyzerBtn = drawer.querySelector('#v63DrawerOpenAnalyzer');
+        if (analyzerBtn) analyzerBtn.addEventListener('click', () => { closeDrawer(); if (typeof root.navToView === 'function') root.navToView('web_security_headers'); });
         const auditBtn = drawer.querySelector('#v63OpenAuditBtn');
         if (auditBtn) auditBtn.addEventListener('click', () => { closeDrawer(); if (typeof root.navToView === 'function') root.navToView('cyber_audit'); });
         const testBtn = drawer.querySelector('#v63DrawerTest');

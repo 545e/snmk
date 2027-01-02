@@ -883,3 +883,14 @@
     .v63-spark-area { opacity: 1 !important; animation: none !important; }
     .v63-spark-pulse, .v63-spark-scanbar::after, .v63-badge-dot, .v63-vault-float, .v63-stat-hex { animation: none !important; }
 }
+
+@media (max-width: 640px) {
+    .v63-header { padding: 12px; }
+    .v63-toolbar { flex-direction: column; align-items: stretch; }
+    .v63-toolbar-group { width: 100%; flex-wrap: wrap; }
+    .v63-search, .v63-select { width: 100%; min-width: 0; }
+    .v63-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .v63-grid { grid-template-columns: 1fr; }
+    .v63-drawer { width: 100vw; max-width: 100vw; }
+    .v63-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}

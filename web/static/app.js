@@ -2049,6 +2049,7 @@ function addDataSourceModal(caseId) {
   }
 }
 
+let _lastHistoryNavKey = null;
 function navToView(view, updateHash = true) {
     document.title = 'SNMK — Autonomous Cybersecurity Platform';
     if (!view) view = 'dashboard';
@@ -2066,6 +2067,7 @@ function navToView(view, updateHash = true) {
         view = 'forensics';
     }
     const cleanView = view.toLowerCase().replace(/\//g, '_').replace(/[^a-z0-9_]/g, '');
+    _lastHistoryNavKey = cleanView + '|' + window.location.search;
     const targetContainerId = VIEW_CONTAINER_MAP[cleanView] || 'viewDashboard';
 
     // 1. Update active states on sidebar items and buttons
@@ -2099,6 +2101,7 @@ function navToView(view, updateHash = true) {
 
     // 3. View switching: remove .active from all views, add .active to target
     const wasMalwareActive = document.getElementById('viewMalwareAnalysis')?.classList.contains('active');
+    const viewAlreadyActive = document.getElementById(targetContainerId)?.classList.contains('active');
     const allViews = document.querySelectorAll('.swa-view');
     allViews.forEach(v => {
         v.classList.remove('active');
@@ -2146,7 +2149,9 @@ function navToView(view, updateHash = true) {
         viewport.scrollTo({ top: 0, behavior: 'instant' });
     }
 
-    // 6. Trigger live data loaders for the active view
+    // 6. Trigger live data loaders for the active view (skip duplicate
+    //    back/forward / hashchange events for a view that is already active).
+    if (!(viewAlreadyActive && !updateHash)) {
     if (targetContainerId === 'viewUniversalScanner') {
         if (typeof loadUniversalMetrics === 'function') loadUniversalMetrics();
         if (typeof loadUniversalHistory === 'function') loadUniversalHistory();
@@ -2230,6 +2235,7 @@ function navToView(view, updateHash = true) {
         if (typeof window.initHealthCenterV74 === 'function') window.initHealthCenterV74();
     } else if (cleanView === 'system_settings' && typeof switchSettingsTab === 'function') {
         switchSettingsTab('scope');
+    }
     }
 
     // Sync Top Horizontal Strip
@@ -3840,19 +3846,16 @@ async function loadReportsList() {
 }
 
 // Hash Routing & Browser History Handlers
-window.addEventListener('hashchange', () => {
+// hashchange and popstate can both fire for one history navigation; dedupe them.
+function _handleHistoryNavigation() {
     const hash = window.location.hash.replace(/^#\/?/, '').trim();
-    if (hash) {
-        navToView(hash, false);
-    }
-});
-
-window.addEventListener('popstate', () => {
-    const hash = window.location.hash.replace(/^#\/?/, '').trim();
-    if (hash) {
-        navToView(hash, false);
-    }
-});
+    const key = hash + '|' + window.location.search;
+    if (key === _lastHistoryNavKey) return;
+    _lastHistoryNavKey = key;
+    navToView(hash || 'dashboard', false);
+}
+window.addEventListener('hashchange', _handleHistoryNavigation);
+window.addEventListener('popstate', _handleHistoryNavigation);
 
 // Workspace & Project Handlers
 function switchWorkspace(ws) {
@@ -13080,113 +13083,130 @@ async function loadDriftHistory() {
 }
 
 // Generation 2 Dashboard Telemetry & Health Loaders (§16.4)
+// Bounded timeouts, stale-response guards and truthful error/retry states.
+let _recentActivitySeq = 0;
+let _toolsHealthSeq = 0;
+
+function _snmkReplaceChildren(el, nodes) {
+    if (typeof el.replaceChildren === 'function') {
+        el.replaceChildren(...nodes);
+    } else {
+        while (el.firstChild) el.removeChild(el.firstChild);
+        nodes.forEach(n => el.appendChild(n));
+    }
+}
+
+function _snmkLoaderErrorBox(message, retryFn) {
+    const box = document.createElement('div');
+    box.style.cssText = 'padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px;';
+    const text = document.createElement('div');
+    text.style.cssText = 'margin-bottom: 8px;';
+    text.textContent = message;
+    box.appendChild(text);
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn btn-xs btn-secondary';
+    retry.textContent = 'Retry';
+    retry.addEventListener('click', function () {
+        retry.disabled = true;
+        try { retryFn(); } finally { retry.disabled = false; }
+    }, { once: true });
+    box.appendChild(retry);
+    return box;
+}
+
 async function loadRecentActivity() {
     const listEl = document.getElementById("recentActivityList");
     if (!listEl) return;
+    const seq = ++_recentActivitySeq;
+    const paint = (...nodes) => {
+        if (seq !== _recentActivitySeq || !listEl.isConnected) return;
+        _snmkReplaceChildren(listEl, nodes);
+    };
     try {
-        const res = await apiFetch("/api/cyber/audit/logs?limit=8");
-        if (res.ok) {
-            const logs = await res.json();
-            if (Array.isArray(logs) && logs.length > 0) {
-                const items = logs.map(l => {
-                    const row = document.createElement('div');
-                    row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; background: rgba(255,255,255,0.02); border-radius: 4px; border-left: 2px solid var(--brand); margin-bottom: 4px;';
-                    
-                    const left = document.createElement('div');
-                    const act = document.createElement('span');
-                    act.style.cssText = 'font-weight: 600; color: var(--text-title);';
-                    act.textContent = l.action || 'SECURITY_EVENT';
-                    
-                    const actor = document.createElement('span');
-                    actor.style.cssText = 'color: var(--text-muted); margin-left: 6px;';
-                    actor.textContent = l.actor || 'System';
+        const res = await apiFetch("/api/cyber/audit/logs?limit=8", { timeout: 8000, retries: 1, cache: 'no-store' });
+        if (seq !== _recentActivitySeq) return;
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const logs = await res.json();
+        if (seq !== _recentActivitySeq) return;
+        if (Array.isArray(logs) && logs.length > 0) {
+            const items = logs.map(l => {
+                const row = document.createElement('div');
+                row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; background: rgba(255,255,255,0.02); border-radius: 4px; border-left: 2px solid var(--brand); margin-bottom: 4px;';
 
-                    left.appendChild(act);
-                    left.appendChild(actor);
+                const left = document.createElement('div');
+                const act = document.createElement('span');
+                act.style.cssText = 'font-weight: 600; color: var(--text-title);';
+                act.textContent = l.action || 'SECURITY_EVENT';
 
-                    const timeSpan = document.createElement('span');
-                    timeSpan.style.cssText = 'font-family: var(--mono); font-size: 10.5px; color: var(--text-muted);';
-                    timeSpan.textContent = l.timestamp ? new Date(l.timestamp).toLocaleTimeString() : '';
+                const actor = document.createElement('span');
+                actor.style.cssText = 'color: var(--text-muted); margin-left: 6px;';
+                actor.textContent = l.actor || 'System';
 
-                    row.appendChild(left);
-                    row.appendChild(timeSpan);
-                    return row;
-                });
-                listEl.replaceChildren(...items);
-                return;
-            }
+                left.appendChild(act);
+                left.appendChild(actor);
+
+                const timeSpan = document.createElement('span');
+                timeSpan.style.cssText = 'font-family: var(--mono); font-size: 10.5px; color: var(--text-muted);';
+                timeSpan.textContent = l.timestamp ? new Date(l.timestamp).toLocaleTimeString() : '';
+
+                row.appendChild(left);
+                row.appendChild(timeSpan);
+                return row;
+            });
+            paint(...items);
+            return;
         }
         const empty = document.createElement('div');
         empty.style.cssText = 'padding: 12px; text-align: center; color: var(--text-muted);';
         empty.textContent = 'No recent security audit logs recorded yet.';
-        listEl.replaceChildren(empty);
+        paint(empty);
     } catch (e) {
-        const fallback = document.createElement('div');
-        fallback.style.cssText = 'padding: 12px; text-align: center; color: var(--text-muted);';
-        fallback.textContent = 'Platform audit feed active.';
-        listEl.replaceChildren(fallback);
+        if (seq !== _recentActivitySeq) return;
+        const reason = e && e.isTimeout ? 'request timed out' : (e && e.message ? e.message : 'request failed');
+        paint(_snmkLoaderErrorBox('Could not load platform activity (' + reason + ').', loadRecentActivity));
     }
 }
 
 async function loadToolsHealth() {
     const grid = document.getElementById("toolHealthGrid");
     if (!grid) return;
+    const seq = ++_toolsHealthSeq;
+    const paint = (...nodes) => {
+        if (seq !== _toolsHealthSeq || !grid.isConnected) return;
+        _snmkReplaceChildren(grid, nodes);
+    };
     try {
-        const res = await apiFetch("/api/tools/health");
-        if (res.ok) {
-            const data = await res.json();
-            const tools = Array.isArray(data.tools) ? data.tools : [];
-            if (tools.length > 0) {
-                const pills = tools.slice(0, 8).map(t => {
-                    const st = String(t.status || 'UNKNOWN').toUpperCase();
-                    const pill = document.createElement('div');
-                    const isHealthy = st === 'HEALTHY';
-                    const isDegraded = st === 'DEGRADED' || st === 'CHECKING';
-                    pill.className = 'tool-health-pill ' + (isHealthy ? 'healthy' : isDegraded ? 'standalone' : 'unavailable');
-                    pill.title = `${t.display_name || t.name || t.tool_id}: ${st}`;
-                    const nameSpan = document.createElement('span');
-                    nameSpan.textContent = t.display_name || t.name || t.tool_id;
-                    const dot = document.createElement('span');
-                    dot.className = 'dot';
-                    pill.appendChild(nameSpan);
-                    pill.appendChild(dot);
-                    return pill;
-                });
-                grid.replaceChildren(...pills);
-                if (data.summary && typeof updateToolHealthIndicators === 'function') {
-                    updateToolHealthIndicators(data.summary);
-                }
-                return;
-            }
-        }
-        const diagRes = await apiFetch("/api/health/diagnostics");
-        if (diagRes.ok) {
-            const tools = [
-                { name: "Amass Engine", status: "HEALTHY" },
-                { name: "GhostJS AST", status: "HEALTHY" },
-                { name: "OWASP Prober", status: "HEALTHY" },
-                { name: "Port Scanner", status: "HEALTHY" },
-                { name: "SSL Auditor", status: "HEALTHY" },
-                { name: "WAF Analyzer", status: "HEALTHY" },
-                { name: "Param Fuzzer", status: "HEALTHY" },
-                { name: "REA Disasm", status: "HEALTHY" }
-            ];
-            const pills = tools.map(t => {
-                const pill = document.createElement('div');
-                pill.className = 'tool-health-pill healthy';
-                pill.title = `Status: ${t.status}`;
-                const nameSpan = document.createElement('span');
-                nameSpan.textContent = t.name;
-                const dot = document.createElement('span');
-                dot.className = 'dot';
-                pill.appendChild(nameSpan);
-                pill.appendChild(dot);
-                return pill;
-            });
-            grid.replaceChildren(...pills);
+        const res = await apiFetch("/api/tools/health", { timeout: 8000, retries: 1, cache: 'no-store' });
+        if (seq !== _toolsHealthSeq) return;
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (seq !== _toolsHealthSeq) return;
+        const tools = Array.isArray(data.tools) ? data.tools : [];
+        if (tools.length === 0) throw new Error('No tool health records returned');
+        const pills = tools.slice(0, 8).map(t => {
+            const st = String(t.status || 'UNKNOWN').toUpperCase();
+            const pill = document.createElement('div');
+            const isHealthy = st === 'HEALTHY';
+            const isDegraded = st === 'DEGRADED' || st === 'CHECKING';
+            pill.className = 'tool-health-pill ' + (isHealthy ? 'healthy' : isDegraded ? 'standalone' : 'unavailable');
+            pill.title = `${t.display_name || t.name || t.tool_id}: ${st}`;
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = t.display_name || t.name || t.tool_id;
+            const dot = document.createElement('span');
+            dot.className = 'dot';
+            pill.appendChild(nameSpan);
+            pill.appendChild(dot);
+            return pill;
+        });
+        paint(...pills);
+        if (data.summary && typeof updateToolHealthIndicators === 'function') {
+            updateToolHealthIndicators(data.summary);
         }
     } catch (e) {
-        console.warn("Diagnostics check:", e);
+        if (seq !== _toolsHealthSeq) return;
+        const reason = e && e.isTimeout ? 'request timed out' : (e && e.message ? e.message : 'request failed');
+        paint(_snmkLoaderErrorBox('Tool health unavailable (' + reason + ').', loadToolsHealth));
     }
 }
 
@@ -18823,13 +18843,24 @@ function onModalProviderChange() {
     const refreshTagsBtn = document.getElementById('btnRefreshOllamaTags');
     const testInferBtn = document.getElementById('btnTestModalInference');
     const secretInput = document.getElementById('modalApiKeySecret');
+    const saveModalBtn = document.getElementById('btnSaveModalKey');
+
+    if (saveModalBtn) {
+        saveModalBtn.disabled = Boolean(provider && provider.discontinued);
+        saveModalBtn.title = (provider && provider.discontinued)
+            ? 'Discontinued provider — new configuration is disabled'
+            : '';
+    }
 
     if (provider) {
         if (instrEl) {
             let docLink = provider.documentation_url
                 ? `<div style="margin-top:6px;"><a href="${provider.documentation_url}" target="_blank" style="color:#38bdf8; text-decoration:none;">Open Official Setup Documentation &rarr;</a></div>`
                 : '';
-            instrEl.innerHTML = `${escapeHtml(provider.setup_instructions || provider.description || '')}${docLink}`;
+            const discBanner = provider.discontinued
+                ? `<div style="margin-bottom:8px;padding:8px 10px;border-radius:6px;background:rgba(255,69,100,0.14);border:1px solid rgba(255,69,100,0.4);color:#ff6b81;font-weight:700;">Discontinued API — new configuration is disabled. Use SNMK Local Security Headers Analyzer (Free Keyless) instead.</div>`
+                : '';
+            instrEl.innerHTML = `${discBanner}${escapeHtml(provider.setup_instructions || provider.description || '')}${docLink}`;
         }
         if (nameInput && !nameInput.value) {
             nameInput.placeholder = `Production ${provider.display_name}`;

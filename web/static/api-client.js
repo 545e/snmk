@@ -22,6 +22,17 @@
     var nativeFetch = global.fetch.bind(global);
     var SNMK = global.SNMK = global.SNMK || {};
 
+    // Compatibility fallback for Element.replaceChildren() on older browsers.
+    if (typeof Element !== 'undefined' && typeof Element.prototype.replaceChildren !== 'function') {
+        Element.prototype.replaceChildren = function () {
+            while (this.firstChild) { this.removeChild(this.firstChild); }
+            for (var i = 0; i < arguments.length; i += 1) {
+                var node = arguments[i];
+                this.appendChild(typeof node === 'string' ? document.createTextNode(node) : node);
+            }
+        };
+    }
+
     var DEFAULT_TIMEOUT_MS = 30000;
     var DEFAULT_RETRIES = 2; // additional attempts, GET/HEAD/OPTIONS only
     var RETRY_BASE_DELAY_MS = 250;

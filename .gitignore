@@ -99,6 +99,9 @@ data/autofix_backups/
 data/forensics_cases/
 data/forensics_import/
 
+# Local V7.7 QA reports and screenshots (contain local host information)
+reports/v77-qa/
+
 # Coverage & static-analysis artefacts
 coverage.xml
 .coverage

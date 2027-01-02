@@ -88,3 +88,16 @@ test('model cards and details keep model data out of markup and handlers', () =>
   assert.match(elements.get('aiModelsGrid').innerHTML, /Temp: <strong>0<\/strong>/);
   assert.match(elements.get('amDetailsDrawer').innerHTML, /Temperature<\/span><span>0<\/span>/);
 });
+
+test('specialty models cannot become Copilot defaults', () => {
+  const { ui, elements } = loadAIModules();
+  for (const [model_id,status,blocked] of [
+    ['whisper-large-v3','NON_CHAT',true],
+    ['openai/gpt-oss-safeguard-20b','AVAILABLE',true],
+    ['openai/gpt-oss-20b','INFERENCE_VERIFIED',false],
+  ]) {
+    ui.render([{id:'sample',provider:'groq',model_id,status,enabled:1}]);
+    const button = elements.get('aiModelsGrid').innerHTML.match(/setDefaultAIModelAction[^>]+>/)[0];
+    assert.equal(button.includes('disabled'),blocked,model_id);
+  }
+});
