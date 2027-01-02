@@ -332,17 +332,47 @@ class BettercapAdapter(BaseIntegrationAdapter):
         return out
 
 
+class LocalSecurityHeadersAdapter(BaseIntegrationAdapter):
+    provider_id = "local_security_headers"
+    display_name = "SNMK Local Security Headers Analyzer"
+    category = "web_security"
+    description = "FREE local, offline HTTP security header analyzer (CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy). Replaces discontinued SecurityHeaders.com API."
+    documentation_url = "https://owasp.org/www-project-secure-headers/"
+    required_permissions = []
+    setup_instructions = (
+        "Free Local Mode — no API key required.\n"
+        "Open Web Security Headers in SNMK and paste raw HTTP response headers from an authorized assessment."
+    )
+
+    def get_credential_fields(self) -> list[dict[str, Any]]:
+        return []
+
+    async def test_connection(self, credentials: dict[str, str] | None = None, endpoint_url: str | None = None) -> dict[str, Any]:
+        start = time.perf_counter()
+        from core.web_security.manual_import import analyze_manual_headers
+        sample = analyze_manual_headers(
+            "HTTP/1.1 200 OK\nX-Content-Type-Options: nosniff\nReferrer-Policy: strict-origin-when-cross-origin",
+            target_url="https://self-check.local/",
+        )
+        ok = (not sample["empty"]) and isinstance(sample.get("score"), int)
+        return {
+            "success": ok,
+            "status": "CONNECTED" if ok else "ERROR",
+            "message": "Free Local Mode ready — local analyzer operational with zero external calls." if ok else "Local header analyzer self-check failed.",
+            "latency_ms": _latency(start),
+        }
+
+
 class SecurityHeadersAdapter(BaseIntegrationAdapter):
     provider_id = "securityheaders"
-    display_name = "Security Headers API"
+    display_name = "Security Headers API (Discontinued)"
     category = "web_security"
-    description = "Official Security Headers API (securityheaders.com) for graded HTTP header analysis."
-    documentation_url = "https://securityheaders.com/api/docs/"
-    required_permissions = ["API Key"]
+    description = "DISCONTINUED external API (securityheaders.com). Use SNMK Local Security Headers Analyzer (Free Local Mode, no API key required) instead."
+    documentation_url = "https://securityheaders.com/api/"
+    required_permissions = ["Discontinued"]
     setup_instructions = (
-        "1. Purchase an API key at https://securityheaders.com/api.\n"
-        "2. Paste it here (or set SECURITY_HEADERS_API_KEY).\n"
-        "Without a key, use the native SNMK header analyzer."
+        "DISCONTINUED: The SecurityHeaders.com subscription API has been discontinued.\n"
+        "Use 'SNMK Local Security Headers Analyzer' (Free Local Mode, zero API key required) instead."
     )
     api_base = "https://api.securityheaders.com/"
 
@@ -350,25 +380,12 @@ class SecurityHeadersAdapter(BaseIntegrationAdapter):
         return [{"key": "api_key", "label": "API Key", "type": "password", "required": True, "placeholder": "Security Headers API key"}]
 
     async def test_connection(self, credentials: dict[str, str], endpoint_url: str | None = None) -> dict[str, Any]:
-        api_key = (credentials.get("api_key") or "").strip()
-        if not api_key:
-            return {"success": False, "status": "NOT_CONFIGURED", "message": "Security Headers API key missing; the native analyzer is available.", "latency_ms": 0}
-        start = time.perf_counter()
-        try:
-            base = validate_integration_endpoint(endpoint_url or self.api_base, provider_id=self.provider_id)
-            async with httpx.AsyncClient(**client_kwargs(timeout=15.0)) as client:
-                res = await client.get(base, params={"q": "example.com", "hide": "on", "followRedirects": "on"}, headers={"x-api-key": api_key})
-            latency = _latency(start)
-            if res.status_code == 200:
-                summary = (res.json() or {}).get("summary", {})
-                return {"success": True, "status": "CONNECTED", "message": f"Security Headers API responded (example.com grade {summary.get('grade', '?')}).", "latency_ms": latency}
-            if res.status_code in (401, 403):
-                return {"success": False, "status": "AUTHENTICATION_FAILED", "message": "Invalid Security Headers API key.", "latency_ms": latency}
-            return {"success": False, "status": "ERROR", "message": f"Security Headers API returned HTTP {res.status_code}.", "latency_ms": latency}
-        except EndpointPolicyError as exc:
-            return {"success": False, "status": "BLOCKED", "message": safe_error("Endpoint blocked.", exc), "latency_ms": 0}
-        except Exception as exc:  # noqa: BLE001
-            return {"success": False, "status": "UNREACHABLE", "message": safe_error("Security Headers API is unreachable.", exc), "latency_ms": _latency(start)}
+        return {
+            "success": False,
+            "status": "DISCONTINUED",
+            "message": "SecurityHeaders.com API is discontinued. Use SNMK Local Security Headers Analyzer (Free Keyless) instead.",
+            "latency_ms": 0,
+        }
 
     async def scan(self, api_key: str, target: str, follow_redirects: bool = True) -> dict[str, Any]:
         """Runs a documented scan and returns the graded summary."""

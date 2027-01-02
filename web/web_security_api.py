@@ -40,6 +40,13 @@ class ExplainRequest(BaseModel):
     question: str | None = Field(default=None, max_length=500)
 
 
+class ManualHeaderImportRequest(BaseModel):
+    raw_headers: str = Field(min_length=0, max_length=65536)
+    target_url: str = Field(default="https://manual-import.local/", max_length=2048)
+    assessment_id: str | None = Field(default=None, max_length=120)
+    save_to_history: bool = True
+
+
 def _handle(exc: Exception) -> HTTPException:
     if isinstance(exc, AuthorizationRequired):
         return HTTPException(status_code=403, detail=str(exc))
@@ -161,12 +168,71 @@ async def delete_security_scan(scan_id: str) -> dict[str, Any]:
     return {"deleted": True, "scan_id": scan_id}
 
 
+@router.post("/security-headers/manual-analyze")
+async def manual_analyze_security_headers(body: ManualHeaderImportRequest) -> dict[str, Any]:
+    """FREE Local Mode: analyze manually pasted HTTP response headers with zero external calls.
+
+    Redacts cookies, credentials, and sensitive header values BEFORE storage or display.
+    """
+    import uuid
+    from core.web_security.manual_import import analyze_manual_headers
+
+    result = analyze_manual_headers(body.raw_headers, target_url=body.target_url)
+    scan_id = None
+    if body.save_to_history and not result["empty"]:
+        scan_id = "wsh_local_" + uuid.uuid4().hex[:10]
+        websec_store.create_scan(
+            scan_id=scan_id,
+            scan_type="headers",
+            target_url=result["target_url"],
+            assessment_id=(body.assessment_id or "").strip() or None,
+            profile="local_manual",
+            authorization_scope="manual_import_authorized",
+            lab_mode=False,
+            idempotency_key=None,
+            limits={"scanner_version": SCANNER_VERSION, "mode": "free_local_manual", "external_scan": False},
+        )
+        websec_store.complete_scan(
+            scan_id,
+            final_url=result["target_url"],
+            method="MANUAL_IMPORT",
+            status_code=result.get("status_code"),
+            evidence_hash=result["evidence_sha256"],
+            observations=result["observations"],
+            findings=result["findings"],
+            clickjacking=None,
+            score=result["score"],
+            grade=result["grade"],
+        )
+        websec_store.add_evidence(
+            scan_id,
+            "redacted_manual_headers",
+            {
+                "headers": result["redacted_headers"],
+                "set_cookie": result["redacted_set_cookie"],
+                "redacted_count": result["redacted_count"],
+                "malformed_lines": result["malformed_lines"],
+            },
+            result["evidence_sha256"],
+        )
+        websec_store.audit(
+            scan_id,
+            "manual_headers_analyzed",
+            actor="operator",
+            detail=f"grade={result['grade']} score={result['score']} redacted={result['redacted_count']}",
+        )
+    result["scan_id"] = scan_id
+    return result
+
+
 @router.get("/security-headers/health")
 async def security_headers_health() -> dict[str, Any]:
     return {
         "status": "HEALTHY",
         "module": "web_security_headers",
         "scanner_version": SCANNER_VERSION,
+        "free_local_mode": True,
+        "replaces_discontinued_provider": "securityheaders.com",
         "lab_mode_allowed": os.environ.get("WEBSEC_ALLOW_LAB_MODE", "false").lower() in ("1", "true", "yes"),
         "allowed_ports": os.environ.get("WEBSEC_ALLOWED_PORTS", "80,443"),
         "providers_configured": False,  # no external provider is needed for header analysis

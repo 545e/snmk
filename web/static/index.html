@@ -1504,14 +1504,7 @@
                     <button class="btn btn-xs btn-outline" onclick="loadToolsHealth()">Check</button>
                 </div>
                 <div class="tool-health-grid" id="toolHealthGrid">
-                    <div class="tool-health-pill healthy"><span>Amass Engine</span><span class="dot"></span></div>
-                    <div class="tool-health-pill healthy"><span>GhostJS AST</span><span class="dot"></span></div>
-                    <div class="tool-health-pill healthy"><span>OWASP Prober</span><span class="dot"></span></div>
-                    <div class="tool-health-pill healthy"><span>Port Scanner</span><span class="dot"></span></div>
-                    <div class="tool-health-pill healthy"><span>SSL Cert Auditor</span><span class="dot"></span></div>
-                    <div class="tool-health-pill healthy"><span>WAF Analyzer</span><span class="dot"></span></div>
-                    <div class="tool-health-pill healthy"><span>Param Fuzzer</span><span class="dot"></span></div>
-                    <div class="tool-health-pill standalone"><span>REA Disassembler</span><span class="dot"></span></div>
+                    <div style="padding: 12px; color: var(--text-muted); font-size: 12px;">Loading tool health status...</div>
                 </div>
             </div>
 
@@ -2861,6 +2854,40 @@
                 </div>
                 <div id="wsStatus" class="mi-status" role="status" aria-live="polite"></div>
                 <div class="ws-progress"><div id="wsProgressBar" class="ws-progress-bar" style="width:0%"></div></div>
+            </div>
+
+            <!-- Free Local Mode: Manual HTTP Response Header Import (Replaces Discontinued SecurityHeaders.com API) -->
+            <div class="mi-card" id="wsLocalImportCard">
+                <div class="mi-card-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                    <span>Free Local Mode — Manual Header Import</span>
+                    <span style="font-size:10px;padding:2px 8px;border-radius:999px;background:rgba(22,229,138,.16);color:#16e58a;border:1px solid rgba(22,229,138,.35);font-weight:800;">NO API KEY REQUIRED · OFFLINE</span>
+                </div>
+                <p style="margin:0 0 10px 0;font-size:12px;color:var(--text-muted);line-height:1.45;">
+                    Replaces the discontinued <strong>SecurityHeaders.com API</strong>. Paste raw HTTP response headers from an authorized assessment. Cookies, Authorization headers, and tokens are redacted before storage or display — zero external scans are initiated.
+                </p>
+                <div class="mi-form-row">
+                    <label class="mi-field mi-field-grow">
+                        <span>Target URL label (for evidence context only)</span>
+                        <input id="wsLocalTargetUrl" class="mi-input" placeholder="https://sample.example.test/" maxlength="2048" autocomplete="off">
+                    </label>
+                    <label class="mi-field">
+                        <span>Assessment ID (optional)</span>
+                        <input id="wsLocalAssessmentId" class="mi-input" placeholder="ASSESS-2027-001" maxlength="120">
+                    </label>
+                </div>
+                <label class="mi-field" style="width:100%;margin-top:6px;">
+                    <span>Raw HTTP Response Headers</span>
+                    <textarea id="wsLocalRawHeaders" class="mi-input" rows="6" placeholder="HTTP/1.1 200 OK&#10;Content-Security-Policy: default-src 'self'&#10;Strict-Transport-Security: max-age=31536000; includeSubDomains&#10;X-Frame-Options: DENY&#10;X-Content-Type-Options: nosniff" style="width:100%;font-family:var(--mono,monospace);font-size:12px;resize:vertical;"></textarea>
+                </label>
+                <div class="mi-form-row" style="margin-top:8px;align-items:center;">
+                    <label class="mi-check"><input type="checkbox" id="wsLocalSaveHistory" checked> Save redacted result to assessment history</label>
+                    <div class="mi-actions">
+                        <button type="button" class="btn btn-secondary" onclick="wsLocalLoadSample()">Load Sample Fixture</button>
+                        <button type="button" class="btn btn-secondary" onclick="wsLocalClear()">Clear</button>
+                        <button type="button" class="btn btn-primary" id="wsLocalAnalyzeBtn" onclick="wsLocalAnalyzeHeaders()">Analyze Headers Locally</button>
+                    </div>
+                </div>
+                <div id="wsLocalResult" style="margin-top:10px;"></div>
             </div>
 
             <!-- Summary -->
@@ -9980,6 +10007,7 @@ Content-Type: application/json
 <script src="security-overview-v63.js?v=6.3.4"></script>
 <script src="health-center-v74.js?v=7.5.6"></script>
 <!-- V7.3 glass icon module loaded in <head>; duplicate v6.3.0 reference removed -->
+<script src="security-headers-local.js?v=1.0.0"></script>
 </body>
 
 </html>

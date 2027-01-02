@@ -183,13 +183,20 @@ PROVIDER_OFFICIAL_META: dict[str, dict[str, Any]] = {
         "free_tier": "free_local",
         "subscription_note": "Free open-source local scanner API key",
     },
+    "local_security_headers": {
+        "registration_url": "https://owasp.org/www-project-secure-headers/",
+        "credential_management_url": "https://owasp.org/www-project-secure-headers/",
+        "free_tier": "free_keyless",
+        "subscription_note": "Free Keyless — built into SNMK, no API key or external scan required",
+    },
     "securityheaders": {
         "registration_url": "https://securityheaders.com/api/",
         "credential_management_url": "https://securityheaders.com/api/",
-        "free_tier": "legacy",
+        "free_tier": "discontinued",
         "deprecated": True,
         "discontinued": True,
-        "subscription_note": "Discontinued subscription API; use local header checks in SNMK instead",
+        "recommended_replacement": "local_security_headers",
+        "subscription_note": "Discontinued subscription API; use SNMK Local Security Headers Analyzer (Free Keyless) instead",
     },
     # --- Cloud Security ---
     "aws": {

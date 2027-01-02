@@ -74,6 +74,7 @@ from core.integrations.security_tooling import (
     BettercapAdapter,
     IP2LocationAdapter,
     IPInfoDBAdapter,
+    LocalSecurityHeadersAdapter,
     SecurityHeadersAdapter,
     SlackAdapter,
     SnykAdapter,
@@ -93,6 +94,7 @@ KEYLESS_PROVIDER_IDS = frozenset({
     "hibp",
     "first_epss",
     "cisa_kev",
+    "local_security_headers",
 })
 
 
@@ -289,6 +291,7 @@ class IntegrationRegistry:
             IPInfoDBAdapter(),
             SlackAdapter(),
             BettercapAdapter(),
+            LocalSecurityHeadersAdapter(),
             SecurityHeadersAdapter(),
             SnykAdapter(),
             ZapAdapter(),
@@ -768,6 +771,15 @@ class IntegrationRegistry:
         adapter = self.get_adapter(canonical_pid)
         if not adapter:
             raise ValueError(f"Unknown integration provider '{provider_id}'")
+
+        from core.integrations.provider_metadata import PROVIDER_OFFICIAL_META
+        official_meta = PROVIDER_OFFICIAL_META.get(canonical_pid, {})
+        if official_meta.get("discontinued") and enabled:
+            replacement = official_meta.get("recommended_replacement") or "a local alternative"
+            raise ValueError(
+                f"Provider '{canonical_pid}' is discontinued and new configurations are disabled. "
+                f"Use '{replacement}' instead."
+            )
 
         display_name = (display_name or "").strip() or adapter.display_name
         clean_creds: dict[str, str] = {}
