@@ -98,24 +98,24 @@ async def update_v76_budget(provider_id: str, req: BudgetPolicyRequest, ws: str 
 async def connect_v76_mcp(provider_id: str, req: MCPConnectRequest, ws: str = Depends(_ws)) -> dict[str, Any]:
     try:
         return await v76_manager.connect_mcp(ws, provider_id, custom_endpoint=req.custom_endpoint, allowed_tools=req.allowed_tools)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid integration request.") from None
 
 
 @integrations_v76_router.post("/mcp/{provider_id}/test", dependencies=[Depends(require_role(["admin", "operator"]))])
 async def test_v76_mcp(provider_id: str, req: MCPConnectRequest, ws: str = Depends(_ws)) -> dict[str, Any]:
     try:
         return await v76_manager.connect_mcp(ws, provider_id, custom_endpoint=req.custom_endpoint, allowed_tools=req.allowed_tools)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid integration request.") from None
 
 
 @integrations_v76_router.post("/mcp/{provider_id}/permissions", dependencies=[Depends(require_role(["admin", "operator"]))])
 async def update_v76_mcp_permissions(provider_id: str, req: MCPPermissionsRequest, ws: str = Depends(_ws)) -> dict[str, Any]:
     try:
         return {"mcp": v76_manager.update_mcp_permissions(ws, provider_id, allowed_tools=req.allowed_tools, read_only_only=req.read_only_only)}
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid integration request.") from None
 
 
 @integrations_v76_router.post("/mcp/{provider_id}/disconnect", dependencies=[Depends(require_role(["admin", "operator"]))])
@@ -127,8 +127,8 @@ async def disconnect_v76_mcp(provider_id: str, ws: str = Depends(_ws)) -> dict[s
 async def start_v76_oauth(provider_id: str, req: OAuthStartRequest, ws: str = Depends(_ws)) -> dict[str, Any]:
     try:
         return v76_manager.start_oauth_pkce(ws, provider_id, client_id=req.client_id, redirect_uri=req.redirect_uri)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid integration request.") from None
 
 
 @integrations_v76_router.get("/oauth/{provider_id}/callback")
@@ -140,8 +140,8 @@ async def v76_oauth_callback(
 ) -> dict[str, Any]:
     try:
         return {"oauth": v76_manager.validate_oauth_callback(ws, provider_id, state=state, code=code)}
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid integration request.") from None
 
 
 @integrations_v76_router.post("/oauth/{provider_id}/revoke", dependencies=[Depends(require_role(["admin", "operator"]))])
